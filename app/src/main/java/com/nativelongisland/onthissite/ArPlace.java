@@ -339,13 +339,21 @@ final class ArPlace {
         float[] from;
         float firedAt = -1f;
         int variant;
-        // The line it flew (world: from the bow, the way), how far from the eye its surface
-        // was last measured, a new place on that line waiting for a second look, and a
-        // slide onto it under way (from where, since when in AR seconds).
+        // The line it was aimed along (world: from the eye through the crosshair), where it
+        // first struck, that surface's facing and how far off it was; how far from the eye
+        // its surface was last measured; a new place on the line waiting for more looks
+        // (and how many agreed); how often it has slid and whether it is now left be; and
+        // a slide under way (from where, since when in AR seconds).
         float[] lineFrom;
         float[] lineWay;
+        float[] firstHit;
+        float[] firstNormal;
+        float firedFrom;
         float measuredFrom = Float.NaN;
         float[] settleTo;
+        int looks;
+        int slides;
+        boolean settled;
         float[] slideFrom;
         float slideAt = -1f;
         // Taken away; its anchor is let go on the GL thread.
