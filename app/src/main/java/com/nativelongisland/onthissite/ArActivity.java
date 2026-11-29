@@ -4756,8 +4756,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float spread = Math.min(viewportWidth, viewportHeight) * 0.012f;
         float x = viewportWidth / 2f + (float) shotRandom.nextGaussian() * spread;
         float y = viewportHeight / 2f + (float) shotRandom.nextGaussian() * spread;
-        Aim aim = surfaceHit(frame, x, y, eye, true);
-        if (aim == null) aim = surfaceHit(frame, viewportWidth / 2f, viewportHeight / 2f, eye, true);
+        Aim aim = surfaceHit(frame, x, y, eye);
+        if (aim == null) aim = surfaceHit(frame, viewportWidth / 2f, viewportHeight / 2f, eye);
         int variant = nextVariant;
         nextVariant = shotRandom.nextInt(ArArrow.VARIANTS);
         float time = placeSeconds();
@@ -4809,10 +4809,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // What it was aimed at: the line from the eye through the crosshair to where it struck.
         thing.lineFrom = eye.clone();
         thing.lineWay = normalize3(hit[0] - eye[0], hit[1] - eye[1], hit[2] - eye[2]);
-        thing.firstHit = hit;
-        thing.firstNormal = normal;
-        thing.firedFrom = distance(hit, eye);
-        thing.measuredFrom = thing.firedFrom;
+        thing.measuredFrom = distance(hit, eye);
         int arrows = 0;
         ArPlace.Placed oldestArrow = null;
         for (ArPlace.Placed other : placed) {
@@ -4840,25 +4837,29 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * The surface an arrow strikes under a screen point: the nearest ARCore finds,
-     * except that a detected wall or floor just behind a depth or feature point wins
-     * (within how far out depth can be at that distance: 6 cm at 1 m, 80 cm at 5 m).
-     * A plane is fitted to many points, so far off it is truer than one depth
-     * reading, which can be a foot or more short at 5 m; up close, a chair in front
-     * of a wall is still the chair. Without features, only planes and depth count
-     * (a feature point's facing is a rough guess, and it can sit beside the line).
+     * The surface an arrow strikes under a screen point, on the line from the eye
+     * through that point. Depth and detected planes come first: the nearest, except
+     * that a detected wall or floor just behind a depth reading wins (within how far
+     * out depth can be at that distance: 6 cm at 1 m, 80 cm at 5 m), since a plane is
+     * fitted to many points and is truer far off; up close, a chair in front of a wall
+     * is still the chair. A feature point counts only where neither is found (a plain
+     * wall can give no depth), and as ARCore matches one that only lies near the line,
+     * perhaps far behind through a doorway, the arrow goes on the line at its distance.
      */
-    private Aim surfaceHit(Frame frame, float x, float y, float[] eye, boolean features) {
+    private Aim surfaceHit(Frame frame, float x, float y, float[] eye) {
         Aim first = null;
         float firstAway = 0f;
+        HitResult feature = null;
         for (HitResult hit : frame.hitTest(x, y)) {
             Trackable trackable = hit.getTrackable();
             Pose pose = hit.getHitPose();
             boolean plane = trackable instanceof Plane
                 && ((Plane) trackable).isPoseInPolygon(pose) && ((Plane) trackable).getSubsumedBy() == null;
-            boolean point = trackable instanceof DepthPoint
-                || features && trackable instanceof Point && ((Point) trackable).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL;
-            if (!plane && !point) continue;
+            if (!plane && !(trackable instanceof DepthPoint)) {
+                if (feature == null && trackable instanceof Point
+                    && ((Point) trackable).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL) feature = hit;
+                continue;
+            }
             float away = distance(pose.getTranslation(), eye);
             if (first == null) {
                 if (plane) return new Aim(pose, trackable);
@@ -4869,36 +4870,74 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (away - firstAway > 0.03f * firstAway * firstAway + 0.03f) break;
             if (plane) return new Aim(pose, trackable);
         }
-        return first;
+        if (first != null || feature == null) return first;
+        float[] way = rayThrough(frame, x, y, eye);
+        if (way == null) return null;
+        Pose pose = feature.getHitPose();
+        float away = distance(pose.getTranslation(), eye);
+        float[] on = {eye[0] + way[0] * away, eye[1] + way[1] * away, eye[2] + way[2] * away};
+        return new Aim(new Pose(on, pose.getRotationQuaternion()), feature.getTrackable());
     }
 
-    // Arrows struck far off are looked at again as the visitor comes closer (ARCore's
-    // depth is a guess at 5 m and good within 4): how often; how much closer than the
-    // last look, and within what distance at all; how near the surface counts as
-    // touching it; how far from where it first struck it may go (10 cm and a fifth of
-    // the distance it was shot from: 1.1 m from 5 m); how alike the surface's facing
-    // must be to the one it struck (within 35 degrees); how many looks in a row must
+    /** The nearest detected plane or depth reading under a screen point (what is really there), or null. */
+    private Aim nearestSurface(Frame frame, float x, float y) {
+        for (HitResult hit : frame.hitTest(x, y)) {
+            Trackable trackable = hit.getTrackable();
+            Pose pose = hit.getHitPose();
+            if (trackable instanceof DepthPoint
+                || trackable instanceof Plane && ((Plane) trackable).isPoseInPolygon(pose) && ((Plane) trackable).getSubsumedBy() == null) {
+                return new Aim(pose, trackable);
+            }
+        }
+        return null;
+    }
+
+    /** The way (world, unit) from the eye through a screen point, or null. */
+    private float[] rayThrough(Frame frame, float x, float y, float[] eye) {
+        Camera camera = frame.getCamera();
+        float[] view = new float[16];
+        float[] projection = new float[16];
+        float[] viewProjection = new float[16];
+        float[] inverse = new float[16];
+        camera.getViewMatrix(view, 0);
+        camera.getProjectionMatrix(projection, 0, 0.05f, 100f);
+        Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
+        if (!Matrix.invertM(inverse, 0, viewProjection, 0)) return null;
+        float[] far = new float[4];
+        Matrix.multiplyMV(far, 0, inverse, 0, new float[] {2f * x / viewportWidth - 1f, 1f - 2f * y / viewportHeight, 1f, 1f}, 0);
+        if (Math.abs(far[3]) < 1e-9f) return null;
+        float[] way = normalize3(far[0] / far[3] - eye[0], far[1] / far[3] - eye[1], far[2] / far[3] - eye[2]);
+        return Float.isNaN(way[0]) ? null : way;
+    }
+
+    // Arrows are looked at again as the visitor comes closer (ARCore's depth is a guess
+    // far off and good within 4 m): how often; how much closer than the last look, and
+    // within what distance at all; how near counts as touching (4 cm and 2.5% of the
+    // distance); how far along its line an arrow may go (30 cm and half its distance,
+    // at most 4 m); how many samples along that line; how many looks in a row must
     // agree; how often it may slide; nearer than what it is left be; and how long a
     // slide takes.
-    private static final long SETTLE_EVERY_MS = 120;
+    private static final long SETTLE_EVERY_MS = 150;
     private static final float SETTLE_CLOSER = 0.8f;
-    private static final float SETTLE_WITHIN_M = 4f;
-    private static final float SETTLE_TOUCHING_M = 0.05f;
-    private static final float SETTLE_REACH_M = 0.1f;
-    private static final float SETTLE_REACH = 0.2f;
-    private static final float SETTLE_SAME_FACING = 0.82f;
+    private static final float SETTLE_WITHIN_M = 4.5f;
+    private static final float SETTLE_TOUCHING_M = 0.04f;
+    private static final float SETTLE_TOUCHING = 0.025f;
+    private static final float SETTLE_REACH_M = 0.3f;
+    private static final float SETTLE_REACH = 0.5f;
+    private static final float SETTLE_REACH_MAX_M = 4f;
+    private static final int SETTLE_SAMPLES = 10;
     private static final int SETTLE_LOOKS = 3;
-    private static final int SETTLE_SLIDES_MAX = 2;
+    private static final int SETTLE_SLIDES_MAX = 3;
     private static final float SETTLE_SURE_M = 1.8f;
     private static final float SLIDE_S = 0.45f;
     private long lastSettleAt;
     private int settleNext;
 
     /**
-     * Arrows that hang in front of a wall, or sank behind it, because ARCore misjudged
-     * how far the surface was, slide along the line they were aimed along onto it as
-     * it is seen better. A few arrows are looked at each time: one waiting for more
-     * looks, and the next in turn.
+     * Arrows that hang in front of a wall, or went in behind it, because ARCore
+     * misjudged how far the surface was, slide along the line they were aimed along
+     * onto it as it is seen better. A few arrows are looked at each time: one waiting
+     * for more looks, and the next in turn.
      */
     private void settleArrows(Frame frame, float[] viewProjection, float[] eye) {
         long now = SystemClock.uptimeMillis();
@@ -4919,15 +4958,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * Looks again at one arrow's surface, once the visitor is within 4 m and a fifth
-     * closer to it than when it was last measured. Only the kind of surface it struck
-     * counts, facing the same way (a wall stays on that wall, never the floor, a desk
-     * or a lamp), and depth or a detected plane, not a loose feature point. If the
-     * arrow isn't touching it, the place where the line it was aimed along meets that
-     * surface is found; it may be no farther from where the arrow first struck than
-     * depth can be out from where it was shot. That surface must be seen there too,
-     * three looks in a row must agree, and then the arrow slides there. It slides at
-     * most twice, and once it touches or has slid within 1.8 m it is left be.
+     * Looks again at one arrow, once the visitor is within 4.5 m and a fifth closer
+     * than when it was last measured. Along the line it was aimed along (from the eye
+     * through the crosshair), the surface seen from here is measured: if the arrow
+     * isn't touching it, the first place that line goes into a surface is found
+     * (ahead of the arrow if it hangs in the air, nearer if it went in behind), the
+     * surface must be seen right there, and three looks in a row must agree before the
+     * arrow slides there. It slides at most three times, and once it touches, or has
+     * slid, within 1.8 m it is left be.
      */
     private void settleArrow(Frame frame, float[] viewProjection, float[] eye, ArPlace.Placed thing) {
         Pose pose = thing.anchor.getPose();
@@ -4936,44 +4974,38 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] point = pose.getTranslation();
         float[] struck = {point[0] + back[0] * sink, point[1] + back[1] * sink, point[2] + back[2] * sink};
         float away = distance(struck, eye);
-        float[] screen = toScreen(viewProjection, struck);
-        if (away < 0.3f || away > SETTLE_WITHIN_M || !(away < thing.measuredFrom * SETTLE_CLOSER) || screen == null) {
+        if (away < 0.3f || away > SETTLE_WITHIN_M || !(away < thing.measuredFrom * SETTLE_CLOSER)) {
             forgetLooks(thing);
             return;
         }
-        Aim seen = surfaceHit(frame, screen[0], screen[1], eye, false);
-        if (seen == null || dot3(seen.pose.getYAxis(), thing.firstNormal) < SETTLE_SAME_FACING) {
+        float slack = SETTLE_TOUCHING_M + SETTLE_TOUCHING * away;
+        float at = dot3(new float[] {struck[0] - thing.lineFrom[0], struck[1] - thing.lineFrom[1], struck[2] - thing.lineFrom[2]}, thing.lineWay);
+        float gap = gapAt(frame, viewProjection, eye, onLine(thing, at));
+        if (Float.isNaN(gap)) {
             forgetLooks(thing);
             return;
         }
-        float[] surface = seen.pose.getTranslation();
-        float slack = SETTLE_TOUCHING_M + 0.01f * away;
-        if (Math.abs(distance(surface, eye) - away) < slack) {
-            // Touching it, seen from here.
-            thing.measuredFrom = away;
-            if (away < SETTLE_SURE_M) thing.settled = true;
+        if (Math.abs(gap) < slack) {
+            touching(thing, away);
+            return;
+        }
+        float reach = Math.min(SETTLE_REACH_MAX_M, SETTLE_REACH_M + SETTLE_REACH * at);
+        float found = gap > 0f
+            ? firstCrossing(frame, viewProjection, eye, thing, at, at + reach)
+            : firstCrossing(frame, viewProjection, eye, thing, Math.max(0.3f, at - reach), at);
+        if (Float.isNaN(found)) {
             forgetLooks(thing);
             return;
         }
-        // Where the line it was aimed along meets that surface (facing back along it).
-        float[] normal = seen.pose.getYAxis();
-        float into = dot3(thing.lineWay, normal);
-        if (into > -0.15f) {
-            forgetLooks(thing);
+        float[] meets = onLine(thing, found);
+        if (distance(meets, struck) < slack) {
+            touching(thing, away);
             return;
         }
-        float along = (dot3(surface, normal) - dot3(thing.lineFrom, normal)) / into;
-        float[] meets = {thing.lineFrom[0] + thing.lineWay[0] * along, thing.lineFrom[1] + thing.lineWay[1] * along,
-            thing.lineFrom[2] + thing.lineWay[2] * along};
+        // The surface must really be there (not the edge of something in front of it).
         float[] there = toScreen(viewProjection, meets);
-        float reach = SETTLE_REACH_M + SETTLE_REACH * thing.firedFrom;
-        if (along < 0.2f || there == null || distance(meets, thing.firstHit) > reach) {
-            forgetLooks(thing);
-            return;
-        }
-        Aim check = surfaceHit(frame, there[0], there[1], eye, false);
-        if (check == null || dot3(check.pose.getYAxis(), thing.firstNormal) < SETTLE_SAME_FACING
-            || Math.abs(distance(check.pose.getTranslation(), eye) - distance(meets, eye)) > 2f * slack) {
+        Aim check = there == null ? null : nearestSurface(frame, there[0], there[1]);
+        if (check == null || Math.abs(distance(check.pose.getTranslation(), eye) - distance(meets, eye)) > slack) {
             forgetLooks(thing);
             return;
         }
@@ -4984,7 +5016,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         if (++thing.looks < SETTLE_LOOKS) return;
-        // It still stands out of the new surface at least 12 degrees.
+        // It still stands out of the surface at least 12 degrees.
         float[] surfaceNormal = check.pose.getYAxis();
         float rise = dot3(back, surfaceNormal);
         if (rise < 0.2f) {
@@ -4999,7 +5031,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Arrow %s slid %.2f m %s onto the surface, seen from %.1f m (last %.1f m)",
-            thing.id, distance(meets, struck), distance(meets, eye) > away ? "on" : "back", away, thing.measuredFrom));
+            thing.id, distance(meets, struck), found > at ? "on" : "back", away, thing.measuredFrom));
         thing.slideFrom = point;
         thing.slideAt = placeSeconds();
         Anchor old = thing.anchor;
@@ -5012,9 +5044,63 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         forgetLooks(thing);
     }
 
+    /** The arrow touches its surface, seen from away: measured from here, and left be once near. */
+    private static void touching(ArPlace.Placed thing, float away) {
+        thing.measuredFrom = away;
+        if (away < SETTLE_SURE_M) thing.settled = true;
+        forgetLooks(thing);
+    }
+
     private static void forgetLooks(ArPlace.Placed thing) {
         thing.settleTo = null;
         thing.looks = 0;
+    }
+
+    /** The point (world) at distance along the line the arrow was aimed along. */
+    private static float[] onLine(ArPlace.Placed thing, float along) {
+        return new float[] {thing.lineFrom[0] + thing.lineWay[0] * along, thing.lineFrom[1] + thing.lineWay[1] * along,
+            thing.lineFrom[2] + thing.lineWay[2] * along};
+    }
+
+    /**
+     * How far beyond a point the surface seen there lies, along the camera's line
+     * through it (metres; below zero, the point is behind the surface), or NaN when
+     * nothing is seen there or it is off the screen.
+     */
+    private float gapAt(Frame frame, float[] viewProjection, float[] eye, float[] point) {
+        float[] screen = toScreen(viewProjection, point);
+        if (screen == null) return Float.NaN;
+        Aim surface = nearestSurface(frame, screen[0], screen[1]);
+        return surface == null ? Float.NaN : distance(surface.pose.getTranslation(), eye) - distance(point, eye);
+    }
+
+    /**
+     * The first distance along the arrow's line, between from and to, where the line
+     * goes into a surface seen from here (from in front of it to behind it), to within
+     * a few centimetres; NaN if it doesn't.
+     */
+    private float firstCrossing(Frame frame, float[] viewProjection, float[] eye, ArPlace.Placed thing, float from, float to) {
+        float lastAlong = Float.NaN;
+        float lastGap = Float.NaN;
+        for (int i = 0; i <= SETTLE_SAMPLES; i++) {
+            float along = from + (to - from) * i / SETTLE_SAMPLES;
+            float gap = gapAt(frame, viewProjection, eye, onLine(thing, along));
+            if (!Float.isNaN(gap) && lastGap > 0f && gap <= 0f) {
+                float near = lastAlong;
+                float far = along;
+                for (int step = 0; step < 5; step++) {
+                    float middle = (near + far) / 2f;
+                    float g = gapAt(frame, viewProjection, eye, onLine(thing, middle));
+                    if (Float.isNaN(g)) break;
+                    if (g > 0f) near = middle;
+                    else far = middle;
+                }
+                return (near + far) / 2f;
+            }
+            lastAlong = along;
+            lastGap = gap;
+        }
+        return Float.NaN;
     }
 
     /** Where a world point is on the screen (pixels), or null behind the camera or at the edges. */
