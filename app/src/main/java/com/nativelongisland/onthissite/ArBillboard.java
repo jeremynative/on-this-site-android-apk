@@ -21,14 +21,14 @@ import java.util.Locale;
 /**
  * The Shinnecock Nation's monument on Sunrise Highway as a 3D thing to place:
  * a tall, deep black cabinet with the Great Seal of the Shinnecock Indian
- * Nation on a disc at its top, a tall LED screen on each face, a stone base
+ * Nation set flush in its top, a tall LED screen on each face, a stone base
  * with "On This Site" lettering between its temperature and time readouts, on
  * a river-rock platform. The Nation's monuments are about 61 ft tall, with a
  * screen on both sides (news reports, 2019-2024); the proportions here are
  * measured from Jeremy's photos: a screen about 40 by 24 ft, the seal cap
  * about 13 ft, the stone base about 7 ft.
  *
- * Its screens change every four seconds: the seal on yellow, "Return our
+ * Its screens change every eight seconds: the seal on yellow, "Return our
  * stolen sacred Shinnecock Hills", #LANDBACK, On This Site, and photographs
  * shared by the Shinnecock Portrait Project (assets/ar/billboard, made by
  * research-workflow/ar-billboard-20261129/make_slides.py). The readouts show
@@ -56,7 +56,7 @@ final class ArBillboard {
     static final float DEFAULT_SCALE = 0.11f;
     static final float MIN_SCALE = 0.03f;
     // Each slide shows this long.
-    static final float SLIDE_SECONDS = 4f;
+    static final float SLIDE_SECONDS = 8f;
 
     static final String[] SLIDES = {
         "slide-1-seal.jpg", "slide-2-return-the-hills.jpg", "slide-3-landback.jpg", "slide-4-on-this-site.jpg",
@@ -84,7 +84,8 @@ final class ArBillboard {
     private static final ArGl.Mesh CABINET = box(CABINET_W, SCREEN_H + BAND_H + CAP_H, CABINET_D, 0f, 0f);
     private static final ArGl.Mesh BAND = box(CABINET_W + 0.06f, BAND_H, CABINET_D + 0.06f, 0f, 0f);
     private static final ArGl.Mesh QUAD = quad();
-    private static final ArGl.Mesh SEAL_DISC = disc(SEAL_D / 2f, 0.18f, 64);
+    // The seal is set flush with the cap's face (Jeremy): a disc only thick enough to sit on it.
+    private static final ArGl.Mesh SEAL_DISC = disc(SEAL_D / 2f, 0.004f, 64);
     private static final ArGl.Mesh BRACKET = box(0.22f, 0.16f, 0.42f, 0f, 0f);
 
     static String[] textures() {

@@ -1949,7 +1949,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /**
      * The Shinnecock Nation's monument (ArBillboard): its slides change every
-     * four seconds; its readouts show the phone's time and the temperature near
+     * eight seconds; its readouts show the phone's time and the temperature near
      * the monuments. Also a soft dark patch under its platform, a tap box that
      * turns to the visitor, and while aiming a ring the size of its platform.
      */

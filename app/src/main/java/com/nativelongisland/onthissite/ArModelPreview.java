@@ -137,7 +137,7 @@ final class ArModelPreview {
         }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
             // Life size (61 ft): from the road, three-quarter, the back, the side, the base's readouts,
-            // and the screen at later moments, as its slides change every four seconds.
+            // and the screen at later moments, as its slides change every eight seconds.
             float[] middle = {0f, 9f, 0f};
             views.add(new View("front", new float[] {4f, 6f, 34f}, middle, up, false, 0f));
             views.add(new View("three-quarter", new float[] {22f, 8f, 26f}, middle, up, false, 4f));
