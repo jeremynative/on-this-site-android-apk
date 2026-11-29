@@ -19,9 +19,12 @@ final class ArModels {
     static final ArGl.Mesh BANNER_CLOTH = ArPlace.cloth(40, 6);
     private static final float[] GOLD = {0.84f, 0.67f, 0.26f, 1f};
     // An arrow in a wall is lit from in front and this much from above (towards the
-    // light: the wall's facing plus this much straight up it), so its shadow falls
-    // straight down the wall, 0.6 m for each metre it stands out.
-    private static final float WALL_LIGHT_RISE = 0.6f;
+    // light: the wall's facing plus this much straight up), about 63 degrees up like
+    // the sun on the ground, so its shadow falls straight down the wall, 2 m for each
+    // metre it stands out, below the arrow even when it was shot steeply upwards from
+    // below; and how far (at size 1) that longer shadow takes to fade out.
+    private static final float WALL_LIGHT_RISE = 2f;
+    private static final float WALL_SHADOW_FADE = 1.5f;
     private static final float[] BRASS = {0.76f, 0.6f, 0.3f, 1f};
     // A banner's rings: round the pole and through a grommet 22.5 mm into the cloth.
     static final ArGl.Mesh RING = ArPlace.torus(
@@ -220,16 +223,31 @@ final class ArModels {
             meshes.add(point);
         }
         if (foot == null) return;
+        // Lit from above, like a room's ceiling lights or the sun. The surface is taken
+        // as level ground, an upright wall or a ceiling, facing the side the arrow
+        // stands out of, so no tilted or turned-round facing can throw a shadow upward.
+        float[] back = normalize(new float[] {arrow[4], arrow[5], arrow[6]});
+        float[] plane;
+        if (normal[1] >= 0.6f) {
+            plane = new float[] {0f, 1f, 0f};
+        } else if (normal[1] <= -0.6f) {
+            return;  // In a ceiling, lit from above, its shadow is out of sight.
+        } else {
+            plane = normalize(new float[] {normal[0], 0f, normal[2]});
+            if (Float.isNaN(plane[0])) return;
+            if (dot(back, plane) < 0f) plane = new float[] {-plane[0], 0f, -plane[2]};
+        }
         float[] cast = ArGl.SUN;
-        if (Math.abs(normal[1]) <= 0.7f) {
-            // On a wall, lit from above and in front, as by a ceiling light: every
-            // arrow's shadow falls straight down the wall, short, all alike.
-            float[] up = normalize(new float[] {-normal[0] * normal[1], 1f - normal[1] * normal[1], -normal[2] * normal[1]});
-            cast = normalize(new float[] {normal[0] + up[0] * WALL_LIGHT_RISE, normal[1] + up[1] * WALL_LIGHT_RISE,
-                normal[2] + up[2] * WALL_LIGHT_RISE});
+        float fade = 0.75f * scale;
+        if (plane[1] < 0.5f) {
+            // In a wall, from in front and steeply above (as high as the sun on the
+            // ground), so every arrow's shadow falls below it, whichever way it was
+            // shot, all alike; it is longer, so it fades out further.
+            cast = normalize(new float[] {plane[0], WALL_LIGHT_RISE, plane[2]});
+            fade = WALL_SHADOW_FADE * scale;
         }
         for (int index = first; index < meshes.size(); index++) {
-            meshes.get(index).shadow(foot, normal, cast, 0.75f * scale, 0.32f);
+            meshes.get(index).shadow(foot, plane, cast, fade, 0.32f);
         }
     }
 

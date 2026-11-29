@@ -137,6 +137,14 @@ final class ArModelPreview {
         }
         saved += save(render(gl, wall, new float[] {0.9f, 1.45f, 1.2f}, new float[] {0f, 1.25f, 0.1f}), new File(out, name + "-volley-wall.png"));
         saved += save(render(gl, ground, new float[] {1.3f, 1.2f, 2.0f}, new float[] {0f, 0.1f, 0.8f}), new File(out, name + "-volley-ground.png"));
+        // Shot from high up, steeply down into the wall, seen from below: the shadows still fall below the arrows.
+        List<ArGl.MeshDraw> below = new ArrayList<>();
+        float[] highAt = {0.25f, 2.0f, 0.9f};
+        for (int i = 0; i < 6; i++) {
+            float[] hit = {-0.3f + random.nextFloat() * 0.6f, 0.8f + random.nextFloat() * 0.4f, 0f};
+            below.addAll(shot(asset, highAt, hit, new float[] {0f, 0f, 1f}, scale, i % ArArrow.VARIANTS, random, gl));
+        }
+        saved += save(render(gl, below, new float[] {0.75f, 0.45f, 1.3f}, new float[] {0f, 0.95f, 0.1f}), new File(out, name + "-volley-wall-below.png"));
         // In flight, halfway to the wall.
         List<ArGl.MeshDraw> flying = new ArrayList<>();
         float[] back = norm(bowAt[0] - 0.1f, bowAt[1] - 1.2f, bowAt[2]);
