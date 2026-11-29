@@ -350,6 +350,10 @@ final class ArPlace {
         int looks;
         int slides;
         boolean settled;
+        // Struck where nothing was seen under the crosshair (a guess from what was near):
+        // looked at again every moment until measured, and when it last was (uptime ms).
+        boolean unsure;
+        long lookedAt;
         float[] slideFrom;
         float slideAt = -1f;
         // Taken away; its anchor is let go on the GL thread.

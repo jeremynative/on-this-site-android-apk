@@ -18,6 +18,10 @@ final class ArModels {
     // Long and narrow, so more columns than rows.
     static final ArGl.Mesh BANNER_CLOTH = ArPlace.cloth(40, 6);
     private static final float[] GOLD = {0.84f, 0.67f, 0.26f, 1f};
+    // An arrow in a wall is lit from in front and this much from above (towards the
+    // light: the wall's facing plus this much straight up it), so its shadow falls
+    // straight down the wall, 0.6 m for each metre it stands out.
+    private static final float WALL_LIGHT_RISE = 0.6f;
     private static final float[] BRASS = {0.76f, 0.6f, 0.3f, 1f};
     // A banner's rings: round the pole and through a grommet 22.5 mm into the cloth.
     static final ArGl.Mesh RING = ArPlace.torus(
@@ -121,9 +125,9 @@ final class ArModels {
      * An arrow, leaning from its surface (its frame: ArArrow), scaled. In the
      * air it has its point and casts no shadow; in a surface the point is
      * hidden in it and the arrow's shadow falls on the surface. In the ground
-     * it is cast by the same light as a flag's; on a wall the light is turned
-     * to come from in front of the wall, so the shadow is short and always
-     * shows, whichever way the wall faces. Each part shines as its material
+     * it is cast by the same light as a flag's; on a wall the light comes from
+     * above and in front of the wall, so the shadow falls straight down it,
+     * short, and always shows, whichever way the wall faces. Each part shines as its material
      * does: lacquered wood softly, carbon and plastic sharply, metal in its
      * own colour, feathers and rubber hardly at all.
      */
@@ -218,11 +222,11 @@ final class ArModels {
         if (foot == null) return;
         float[] cast = ArGl.SUN;
         if (Math.abs(normal[1]) <= 0.7f) {
-            float facing = dot(ArGl.SUN, normal);
-            cast = normalize(new float[] {
-                (ArGl.SUN[0] - normal[0] * facing) * 0.55f + normal[0],
-                (ArGl.SUN[1] - normal[1] * facing) * 0.55f + normal[1],
-                (ArGl.SUN[2] - normal[2] * facing) * 0.55f + normal[2]});
+            // On a wall, lit from above and in front, as by a ceiling light: every
+            // arrow's shadow falls straight down the wall, short, all alike.
+            float[] up = normalize(new float[] {-normal[0] * normal[1], 1f - normal[1] * normal[1], -normal[2] * normal[1]});
+            cast = normalize(new float[] {normal[0] + up[0] * WALL_LIGHT_RISE, normal[1] + up[1] * WALL_LIGHT_RISE,
+                normal[2] + up[2] * WALL_LIGHT_RISE});
         }
         for (int index = first; index < meshes.size(); index++) {
             meshes.get(index).shadow(foot, normal, cast, 0.75f * scale, 0.32f);

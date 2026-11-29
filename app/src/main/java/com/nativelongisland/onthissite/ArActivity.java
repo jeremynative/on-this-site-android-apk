@@ -1654,10 +1654,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final class Aim {
         final Pose pose;
         final Trackable trackable;
+        // False when it is only a guess from what is near (an arrow's is looked at again soon).
+        final boolean sure;
 
         Aim(Pose pose, Trackable trackable) {
+            this(pose, trackable, true);
+        }
+
+        Aim(Pose pose, Trackable trackable, boolean sure) {
             this.pose = pose;
             this.trackable = trackable;
+            this.sure = sure;
         }
     }
 
@@ -4770,7 +4777,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         float[] hit = aim.pose.getTranslation();
-        float[] normal = aim.pose.getYAxis();
+        float[] normal = steadyNormal(aim.pose.getYAxis(), hit, null);
         float[] flight = normalize3(hit[0] - from[0], hit[1] - from[1], hit[2] - from[2]);
         // A few degrees off the line it flew, as real arrows strike.
         float[] back = normalize3(-flight[0] + (float) shotRandom.nextGaussian() * 0.06f,
@@ -4810,6 +4817,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         thing.lineFrom = eye.clone();
         thing.lineWay = normalize3(hit[0] - eye[0], hit[1] - eye[1], hit[2] - eye[2]);
         thing.measuredFrom = distance(hit, eye);
+        // A guess from what is near: looked at again soon, from wherever the visitor is.
+        thing.unsure = !aim.sure;
         int arrows = 0;
         ArPlace.Placed oldestArrow = null;
         for (ArPlace.Placed other : placed) {
@@ -4827,6 +4836,27 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return 0.02f * scale / ArPlace.ARROW_SCALE;
     }
 
+    /**
+     * A surface's facing for an arrow's lean and shadow, steadied: a floor is level and
+     * a wall upright (depth's own facings wobble from spot to spot, which turned
+     * shadows every which way), and an arrow within 1.5 m of another in the same wall
+     * or floor (facing within 20 degrees) takes its facing, so their shadows match.
+     */
+    private float[] steadyNormal(float[] normal, float[] at, ArPlace.Placed self) {
+        float[] steady = normal;
+        if (Math.abs(normal[1]) > 0.8f) {
+            steady = new float[] {0f, Math.signum(normal[1]), 0f};
+        } else if (Math.abs(normal[1]) < 0.35f) {
+            float[] upright = normalize3(normal[0], 0f, normal[2]);
+            if (!Float.isNaN(upright[0])) steady = upright;
+        }
+        for (ArPlace.Placed other : placed) {
+            if (other == self || !other.shot || other.removed || other.normal == null) continue;
+            if (dot3(other.normal, steady) > 0.94f && distance(other.anchor.getPose().getTranslation(), at) < 1.5f) return other.normal.clone();
+        }
+        return steady;
+    }
+
     /** A stuck arrow's turn: +Y back along the shaft (back), +X as near xHint as it can be. */
     private static float[] stuckRotation(float[] back, float[] xHint) {
         float along = dot3(xHint, back);
@@ -4842,9 +4872,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * that a detected wall or floor just behind a depth reading wins (within how far
      * out depth can be at that distance: 6 cm at 1 m, 80 cm at 5 m), since a plane is
      * fitted to many points and is truer far off; up close, a chair in front of a wall
-     * is still the chair. A feature point counts only where neither is found (a plain
-     * wall can give no depth), and as ARCore matches one that only lies near the line,
-     * perhaps far behind through a doorway, the arrow goes on the line at its distance.
+     * is still the chair. Where neither is under the point (a plain wall can give no
+     * depth), the distance of what is just around it is used (nearby); failing that, a
+     * feature point's, and as ARCore matches one that only lies near the line, perhaps
+     * far behind through a doorway, the arrow goes on the line at its distance. Both
+     * of those are guesses (not sure), looked at again soon.
      */
     private Aim surfaceHit(Frame frame, float x, float y, float[] eye) {
         Aim first = null;
@@ -4870,13 +4902,51 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (away - firstAway > 0.03f * firstAway * firstAway + 0.03f) break;
             if (plane) return new Aim(pose, trackable);
         }
-        if (first != null || feature == null) return first;
+        if (first != null) return first;
         float[] way = rayThrough(frame, x, y, eye);
         if (way == null) return null;
+        Aim near = nearby(frame, x, y, eye, way);
+        if (near != null || feature == null) return near;
         Pose pose = feature.getHitPose();
         float away = distance(pose.getTranslation(), eye);
         float[] on = {eye[0] + way[0] * away, eye[1] + way[1] * away, eye[2] + way[2] * away};
-        return new Aim(new Pose(on, pose.getRotationQuaternion()), feature.getTrackable());
+        return new Aim(new Pose(on, pose.getRotationQuaternion()), feature.getTrackable(), false);
+    }
+
+    /**
+     * With nothing under the crosshair itself (a plain wall can give no depth), what is
+     * just around it: depth and planes on a ring 3% of the screen out, then 7%. With
+     * three or more, the arrow goes on the crosshair line at their middle distance
+     * ahead, facing as that one does: a guess, looked at again soon.
+     */
+    private Aim nearby(Frame frame, float x, float y, float[] eye, float[] way) {
+        float[] ahead = negate(frame.getCamera().getDisplayOrientedPose().getZAxis());
+        float side = Math.min(viewportWidth, viewportHeight);
+        List<Aim> found = new ArrayList<>();
+        for (float ring : new float[] {0.03f, 0.07f}) {
+            for (int k = 0; k < 8; k++) {
+                double angle = Math.PI * (2 * k + (ring > 0.05f ? 1 : 0)) / 8;
+                Aim at = nearestSurface(frame, x + (float) Math.cos(angle) * ring * side, y + (float) Math.sin(angle) * ring * side);
+                if (at != null) found.add(at);
+            }
+            if (found.size() >= 3) break;
+        }
+        if (found.size() < 3) return null;
+        float[] depths = new float[found.size()];
+        for (int i = 0; i < depths.length; i++) {
+            float[] p = found.get(i).pose.getTranslation();
+            depths[i] = dot3(new float[] {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]}, ahead);
+        }
+        float[] sorted = depths.clone();
+        java.util.Arrays.sort(sorted);
+        float depth = sorted[sorted.length / 2];
+        Aim middle = found.get(0);
+        for (int i = 0; i < depths.length; i++) if (depths[i] == depth) middle = found.get(i);
+        float lean = dot3(way, ahead);
+        if (depth < 0.2f || lean < 0.1f) return null;
+        float along = depth / lean;
+        float[] on = {eye[0] + way[0] * along, eye[1] + way[1] * along, eye[2] + way[2] * along};
+        return new Aim(new Pose(on, middle.pose.getRotationQuaternion()), middle.trackable, false);
     }
 
     /** The nearest detected plane or depth reading under a screen point (what is really there), or null. */
@@ -4929,6 +4999,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final int SETTLE_LOOKS = 3;
     private static final int SETTLE_SLIDES_MAX = 3;
     private static final float SETTLE_SURE_M = 1.8f;
+    // A shot that was only a guess (nothing under the crosshair): looked at again this often, within this far.
+    private static final long SETTLE_GUESS_EVERY_MS = 800;
+    private static final float SETTLE_GUESS_WITHIN_M = 10f;
     private static final float SLIDE_S = 0.45f;
     private long lastSettleAt;
     private int settleNext;
@@ -4974,10 +5047,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] point = pose.getTranslation();
         float[] struck = {point[0] + back[0] * sink, point[1] + back[1] * sink, point[2] + back[2] * sink};
         float away = distance(struck, eye);
-        if (away < 0.3f || away > SETTLE_WITHIN_M || !(away < thing.measuredFrom * SETTLE_CLOSER)) {
+        long now = SystemClock.uptimeMillis();
+        // Nearer than when it was last measured; or still only a guess, looked at again
+        // every moment from wherever the visitor is, as depth there comes in.
+        boolean closer = away < SETTLE_WITHIN_M && away < thing.measuredFrom * SETTLE_CLOSER;
+        boolean guess = thing.unsure && away < SETTLE_GUESS_WITHIN_M
+            && (thing.settleTo != null || now - thing.lookedAt >= SETTLE_GUESS_EVERY_MS);
+        if (away < 0.3f || !(closer || guess)) {
             forgetLooks(thing);
             return;
         }
+        if (thing.settleTo == null) thing.lookedAt = now;
         float slack = SETTLE_TOUCHING_M + SETTLE_TOUCHING * away;
         float at = dot3(new float[] {struck[0] - thing.lineFrom[0], struck[1] - thing.lineFrom[1], struck[2] - thing.lineFrom[2]}, thing.lineWay);
         float gap = gapAt(frame, viewProjection, eye, onLine(thing, at));
@@ -5017,7 +5097,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (++thing.looks < SETTLE_LOOKS) return;
         // It still stands out of the surface at least 12 degrees.
-        float[] surfaceNormal = check.pose.getYAxis();
+        float[] surfaceNormal = steadyNormal(check.pose.getYAxis(), meets, thing);
         float rise = dot3(back, surfaceNormal);
         if (rise < 0.2f) {
             float lift = 0.2f - rise;
@@ -5039,6 +5119,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         old.detach();
         thing.normal = surfaceNormal;
         thing.measuredFrom = away;
+        thing.unsure = false;
         thing.slides++;
         if (thing.slides >= SETTLE_SLIDES_MAX || away < SETTLE_SURE_M) thing.settled = true;
         forgetLooks(thing);
@@ -5047,6 +5128,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** The arrow touches its surface, seen from away: measured from here, and left be once near. */
     private static void touching(ArPlace.Placed thing, float away) {
         thing.measuredFrom = away;
+        thing.unsure = false;
         if (away < SETTLE_SURE_M) thing.settled = true;
         forgetLooks(thing);
     }
