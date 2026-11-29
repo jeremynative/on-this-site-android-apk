@@ -245,7 +245,7 @@
       { label: "Tribal Nations and Communities", entries: [["wiki", "native-long-island-overview"], ["wiki", "continued-indigenous-presence-today"], ["wiki", "the-tribes-of-long-island"], ["wiki", "western-long-island-native-communities"], ["wiki", "central-long-island-native-communities"], ["wiki", "eastern-long-island-native-communities"], ["wiki", "myth-of-the-thirteen-tribes"], ["site", "montaukett-ancestral-land"], ["site", "shinnecock-indian-reservation"], ["site", "unkechaug-indian-reservation"], ["site", "corchaug-tribe"], ["site", "manhansack-aqua-quash-awamock"], ["site", "setauket-ancestral-land"], ["site", "nissaquogue"], ["site", "matinecock"], ["site", "secatogues"], ["site", "massapequas"], ["site", "merricks"], ["site", "rockaways"], ["site", "canarsie"]] },
       { label: "History", slugs: ["native-long-island-overview", "slavery", "indian-missions-on-long-island", "education-at-shinnecock", "shinnecock-veterans-and-wartime-service", "colonial-descriptions-of-indians", "indian-forts", "13-tribes-of-long-island-david-martine", "early-contact-period-1600-ad-1700-ad", "post-contact", "creation-of-long-island", "land-deeds-and-dispossession", "myth-of-extinction-and-survivance", "myth-of-the-thirteen-tribes", "historic-preservation", "history-and-place-names", "merrick-people-in-early-land-records"] },
       { label: "Sovereignty and Governance", slugs: ["tribal-trustees", "sovereignty-recognition-and-detribalization", "land-deeds-and-dispossession", "continued-indigenous-presence-today"] },
-      { label: "Native Animals and Ecology", slugs: ["white-tailed-deer", "eastern-box-turtle", "wild-turkey", "american-black-duck", "american-eel"] },
+      { label: "Native Animals and Ecology", slugs: ["white-tailed-deer", "eastern-box-turtle", "wild-turkey", "american-black-duck", "american-eel", "raccoon", "snakes", "eastern-cottontail", "geese", "eastern-oyster", "quahog"] },
       { label: "Culture, Ceremony, and Lifeways", slugs: ["duck-decoys", "sweat-lodge", "nunnowa", "wampum", "burial", "powwow", "spirituality-ceremony-cosmology", "language", "dog-ceremonialism", "spring", "summer", "fall", "winter", "food", "fishing", "whaling", "indigenous-whaling-and-maritime-labor", "ecology-and-flexible-sedentism"] },
       { label: "Time Periods and Archaeology", slugs: ["paleo-indian-period", "archaic-period", "orient-transitional-period", "woodland-period", "late-woodland", "early-contact-period-1600-ad-1700-ad", "post-contact", "shell-midden", "killed-pottery", "arrow-heads", "phase-archaeology-investigation", "phase-ii-archaeology-investigation", "phase-iii-archaeological-investigation", "burial-protection-and-sacred-landscapes"] },
       { label: "Preservation and Site Protection", slugs: ["preservation", "burial-protection-and-sacred-landscapes", "vandalism", "phase-archaeology-investigation", "phase-ii-archaeology-investigation", "phase-iii-archaeological-investigation"] },
@@ -14289,23 +14289,29 @@
       return item.fixedSurfaceIsLand == null ? mobileMovingPointIsOnLand(coordinates) : item.fixedSurfaceIsLand;
     }
 
-    // The app's native map can't run the web's CSS wing flap, so a flying duck steps through bundled
-    // frames (up, level, down, level). Older app builds lack the frames and keep the decoy icon.
+    // The app's native map can't run the web's CSS wing flap, so a flying duck or goose steps through
+    // bundled frames (up, level, down, level). The app draws only icons it bundles, so newer animals
+    // and frames are sent only to builds that report them (AndroidApp.hasMapIcon); the first five
+    // animals shipped with every build.
     const NATIVE_DUCK_FLIGHT_FRAMES = ["up", "mid", "down", "mid"];
     const NATIVE_DUCK_FLIGHT_FRAME_MS = 125;
-    function nativeAppHasFlyingDuckIcons() {
-      if (state.nativeAppFlyingDuckIcons === undefined) {
-        try {
-          state.nativeAppFlyingDuckIcons = window.AndroidApp?.hasMapIcon?.("animal-american-black-duck-flying-up") === true;
-        } catch {
-          state.nativeAppFlyingDuckIcons = false;
-        }
+    const NATIVE_ANIMALS_IN_EVERY_APP = new Set(["white-tailed-deer", "eastern-box-turtle", "wild-turkey", "american-black-duck", "american-eel"]);
+    function nativeAppHasMapIcon(name) {
+      const known = (state.nativeAppMapIcons ||= new Map());
+      if (!known.has(name)) {
+        let has = false;
+        try { has = window.AndroidApp?.hasMapIcon?.(name) === true; } catch {}
+        known.set(name, has);
       }
-      return state.nativeAppFlyingDuckIcons;
+      return known.get(name);
+    }
+
+    function nativeAppDrawsAnimal(animal) {
+      return NATIVE_ANIMALS_IN_EVERY_APP.has(animal.slug) || nativeAppHasMapIcon(`animal-${animal.slug}`);
     }
 
     function nativeAnimalIconKey(animal, motion, now) {
-      const frame = motion.flying === true && animal.waters && nativeAppHasFlyingDuckIcons()
+      const frame = motion.flying === true && animal.flight && nativeAppHasMapIcon(`animal-${animal.slug}-flying-up`)
         ? `-flying-${NATIVE_DUCK_FLIGHT_FRAMES[Math.floor(now / NATIVE_DUCK_FLIGHT_FRAME_MS) % NATIVE_DUCK_FLIGHT_FRAMES.length]}`
         : "";
       return `nli-icon-animal-${animal.slug}${frame}${motion.direction === "left" ? "-left" : ""}`;
@@ -14351,6 +14357,7 @@
       const dogMotion = mobileMovingPingPong(MOBILE_DOG_ROUTE, MOBILE_DOG_ONE_WAY_MS, MOBILE_DOG_START_OFFSET_MS, motionNow);
       const animalElapsed = MAP_UTILS.stepNativeAnimalClock(state.mobileNativeAnimalClock,motionNow);
       for (const animal of MAP_UTILS.nativeAnimals || []) {
+        if (!nativeAppDrawsAnimal(animal)) continue;
         const motion = MAP_UTILS.nativeAnimalMotion(animal,animalElapsed,(state.reducedMotionQuery ||= window.matchMedia?.("(prefers-reduced-motion: reduce)"))?.matches === true);
         features.push({type:"Feature",geometry:{type:"Point",coordinates:motion.coordinates},properties:{
           native_kind:"wiki",native_key:animal.slug,moving_kind:"animal",

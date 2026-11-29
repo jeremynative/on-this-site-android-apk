@@ -29,7 +29,19 @@
     "myth-of-the-thirteen-tribes": ["thirteen tribes myth", "13 tribes myth"],
     "language": ["Algonquian Language", "Algonquian place names", "Indigenous Languages of Long Island", "Algonquian Language and Place Names"],
     "indigenous-whaling-and-maritime-labor": ["Indigenous whaling", "Shinnecock whaling"],
-    "shinnecock-ancestral-land": ["Shinnecock"]
+    "shinnecock-ancestral-land": ["Shinnecock"],
+    // The map's animals: plurals and common names in other articles link to each animal's page.
+    "white-tailed-deer": ["white-tailed deer"],
+    "eastern-box-turtle": ["box turtle", "box turtles"],
+    "wild-turkey": ["turkeys", "wild turkey", "wild turkeys"],
+    "american-black-duck": ["ducks", "black duck", "black ducks"],
+    "american-eel": ["eels", "American eel"],
+    "raccoon": ["raccoons"],
+    "snakes": ["snakes"],
+    "eastern-cottontail": ["rabbits", "cottontail", "cottontails"],
+    "geese": ["Canada goose", "Canada geese"],
+    "eastern-oyster": ["oysters", "chunkoo"],
+    "quahog": ["quahogs", "quahaug", "hard clam", "hard clams"]
   });
 
   // One cache per text transform; keys follow the actual text so edits are fresh.
