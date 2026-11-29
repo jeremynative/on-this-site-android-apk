@@ -26,6 +26,21 @@ final class ArScene {
     // photos), and an invitation to add a note or an AR photo there.
     static final String KIND_VISITORS = "visitors";
 
+    // Old word lists' words for woman that AR never shows (Jeremy, 2026-11-29: people
+    // shouldn't learn to call women this in an empathetic, educational activity). The
+    // Knowledgebase keeps them as the historical record; AR drops any item carrying one.
+    private static final java.util.regex.Pattern SHUNNED =
+        java.util.regex.Pattern.compile("(?iu)\\b(skw[aá]|squ[aá]h?|squaw)\\b");
+
+    /** Whether an item would show a word AR never shows. */
+    static boolean shunned(Item item) {
+        for (String text : new String[] {item.title, item.caption, item.more, item.word, item.meaning, item.prompt, item.brief, item.name}) {
+            if (text != null && SHUNNED.matcher(text).find()) return true;
+        }
+        for (String choice : item.choices) if (SHUNNED.matcher(choice).find()) return true;
+        return false;
+    }
+
     /** One visitor's note or photo on a "Visitor experiences" card. */
     static final class Visit {
         String author = "";
@@ -75,6 +90,9 @@ final class ArScene {
         boolean sky;
         String name = "";
         String brief = "";
+        // The line over the card's title, when it has its own ("PRINCESS NOWEDONAH · 1939")
+        // instead of its kind's ("ON THIS SITE").
+        String kicker = "";
         // The "You are here" marker: the land line and the nearest sites with distances.
         String land = "";
         String[] nearby = new String[0];
@@ -212,6 +230,7 @@ final class ArScene {
                 }
                 item.visits[v] = visit;
             }
+            if (shunned(item)) continue;
             scene.items.add(item);
         }
         JSONArray photos = root.optJSONArray("photo_anchors");

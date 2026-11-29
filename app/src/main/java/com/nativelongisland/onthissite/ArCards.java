@@ -131,7 +131,7 @@ final class ArCards {
 
         boolean phrase = ArScene.KIND_PHRASE.equals(item.kind);
         boolean visitors = ArScene.KIND_VISITORS.equals(item.kind);
-        String tag = phrase ? "LANGUAGE" : ArScene.KIND_AUDIO.equals(item.kind) ? "LISTEN"
+        String tag = !item.kicker.isEmpty() ? item.kicker : phrase ? "LANGUAGE" : ArScene.KIND_AUDIO.equals(item.kind) ? "LISTEN"
             : visitors ? "VISITOR EXPERIENCES" : "ON THIS SITE";
         String headline = phrase && !item.word.isEmpty() ? item.word : (item.title.isEmpty() ? "Audio clip" : item.title);
         // A question waits for an answer; long text is a preview, read in full by tapping.

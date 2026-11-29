@@ -71,12 +71,29 @@ final class ArModelPreview {
                     }
                     picture.recycle();
                 }
+                if (asset.kind == ArPlace.Kind.MONUMENT) saved += saveMonumentCards(resources, out);
             }
         } finally {
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
             EGL14.eglDestroySurface(display, surface);
             EGL14.eglDestroyContext(display, context);
             EGL14.eglTerminate(display);
+        }
+        return saved;
+    }
+
+    /** Each of Princess Nowedonah's cards as it floats once opened, with its picture: model-monument-card-<key>.png. */
+    private static int saveMonumentCards(Resources resources, File out) {
+        int saved = 0;
+        for (ArMonument.Card card : ArMonument.CARDS) {
+            Bitmap face = ArCards.promptCard(ArMonument.item(ArMonument.ITEM_PREFIX + card.key), ArMonument.picture(card, resources));
+            try (FileOutputStream stream = new FileOutputStream(new File(out, "model-monument-card-" + card.key + ".png"))) {
+                face.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                saved++;
+            } catch (Exception error) {
+                android.util.Log.w("OnThisSiteAR", "QA monument card " + card.key + " failed: " + error);
+            }
+            face.recycle();
         }
         return saved;
     }
@@ -128,9 +145,9 @@ final class ArModelPreview {
             views.add(new View("face", new float[] {0.12f, 1.74f, 0.85f}, new float[] {0f, 1.70f, 0.03f}, up, false, 0f));
             views.add(new View("basket", new float[] {0.25f, 1.35f, 1.35f}, new float[] {-0.14f, 1.17f, 0.32f}, up, false, 0f));
             views.add(new View("from-above", new float[] {1.2f, 2.9f, 2.2f}, new float[] {0f, 0.5f, 0f}, up, false, 0f));
-            // Close to the cards in front, and a minute later, when they have gone half way round.
-            views.add(new View("cards", new float[] {0.35f, 1.05f, 2.1f}, new float[] {0.1f, 1.0f, 0.6f}, up, false, 0f));
-            views.add(new View("cards-later", new float[] {0.35f, 1.05f, 2.1f}, new float[] {0.1f, 1.0f, 0.6f}, up, false, 60f));
+            // The cards standing round her: from her front, and from beside one of them.
+            views.add(new View("cards", new float[] {0.4f, 1.6f, 4.4f}, new float[] {0f, 1.1f, 0f}, up, false, 0f));
+            views.add(new View("cards-side", new float[] {3.6f, 1.5f, 1.6f}, new float[] {0f, 1.1f, -0.4f}, up, false, 3f));
             return views;
         }
         if (asset.standsUp()) {
@@ -213,7 +230,7 @@ final class ArModelPreview {
             if (wigwam) {
                 ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, true, gl::hasTexture, quads);
             } else {
-                ArMonument.addCards(base, 1f, view.time, view.eye, false, gl::hasTexture, quads);
+                ArMonument.addLabels(base, 1f, view.time, view.eye, gl::hasTexture, quads);
             }
             java.util.Collections.sort(quads, (a, b) -> Float.compare(far(b.point, view.eye), far(a.point, view.eye)));
             gl.beginQuads();
