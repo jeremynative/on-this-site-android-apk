@@ -41,7 +41,15 @@
     "eastern-cottontail": ["rabbits", "cottontail", "cottontails"],
     "geese": ["Canada goose", "Canada geese"],
     "eastern-oyster": ["oysters", "chunkoo"],
-    "quahog": ["quahogs", "quahaug", "hard clam", "hard clams"]
+    "quahog": ["quahogs", "quahaug", "hard clam", "hard clams"],
+    "osprey": ["ospreys", "fish hawk", "fish hawks"],
+    "eagle": ["eagles", "bald eagle", "bald eagles"],
+    "crow": ["crows"],
+    "gull": ["gulls", "herring gull", "herring gulls"],
+    "dove": ["doves", "pigeons", "wild pigeons"],
+    "quail": ["quails", "bobwhite"],
+    "partridge": ["partridges"],
+    "whip-poor-will": ["whippoorwill", "whippoorwills", "whip-poor-wills"]
   });
 
   // One cache per text transform; keys follow the actual text so edits are fresh.
