@@ -1759,6 +1759,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             addWigwamDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.MONUMENT) {
+            addMonumentDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.ARROW) {
             ArModels.add(asset, base, scale, inAir, gl::hasTexture, meshes);
             if (!inAir) addArrowHole(base, scale, distance, draws);
@@ -1855,6 +1859,40 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Matrix.rotateM(ring, 0, -90f, 1f, 0f, 0f);
             Matrix.translateM(ring, 0, 0f, 0f, 0.005f);
             Matrix.scaleM(ring, 0, 0.9f, 0.9f, 1f);
+            draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
+        }
+    }
+
+    /**
+     * The monument on its stone (ArMonument), a soft dark patch where the stone
+     * meets the ground, and a tap box round the figure that turns to face the
+     * visitor; while aiming, a ring the size of its grass.
+     */
+    private void addMonumentDraws(String id, float[] base, float scale, float distance, boolean selected, float[] cameraPoint,
+                                  List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        ArMonument.addMeshes(base, scale, gl::hasTexture, meshes);
+        float[] model = base.clone();
+        Matrix.scaleM(model, 0, scale, scale, scale);
+        float[] foot = {model[12], model[13], model[14]};
+        float[] patch = new float[16];
+        Matrix.setIdentityM(patch, 0);
+        Matrix.translateM(patch, 0, foot[0], foot[1] + 0.002f, foot[2]);
+        Matrix.rotateM(patch, 0, -90f, 1f, 0f, 0f);
+        Matrix.scaleM(patch, 0, 1.1f * scale, 1.1f * scale, 1f);
+        draws.add(Draw.of(null, patch, "place:shadow", 0.5f, distance + 0.02f));
+        if (id != null) {
+            float[] middle = new float[4];
+            Matrix.multiplyMV(middle, 0, model, 0, new float[] {0f, ArMonument.HEIGHT / 2f, 0f, 1f}, 0);
+            float[] point = {middle[0], middle[1], middle[2]};
+            float yaw = ArPlacement.yawTowards(point[0], point[2], cameraPoint[0], cameraPoint[2]);
+            draws.add(Draw.posed(id, new Pose(point, ArPlacement.yawQuaternion(yaw)), null,
+                1.0f * scale, ArMonument.HEIGHT * scale, 0f, distance(point, cameraPoint)));
+        }
+        if (selected && id == null) {
+            float[] ring = model.clone();
+            Matrix.rotateM(ring, 0, -90f, 1f, 0f, 0f);
+            Matrix.translateM(ring, 0, 0f, 0f, 0.005f);
+            Matrix.scaleM(ring, 0, 2f * ArMonument.RADIUS, 2f * ArMonument.RADIUS, 1f);
             draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
         }
     }

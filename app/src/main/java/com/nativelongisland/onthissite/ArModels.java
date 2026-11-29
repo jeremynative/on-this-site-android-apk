@@ -47,6 +47,10 @@ final class ArModels {
             ArWigwam.addMeshes(base, scale, null, ready, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.MONUMENT) {
+            ArMonument.addMeshes(base, scale, ready, meshes);
+            return;
+        }
         boolean banner = asset.kind == ArPlace.Kind.BANNER;
         float[] pole = base.clone();
         Matrix.scaleM(pole, 0, scale, scale, scale);

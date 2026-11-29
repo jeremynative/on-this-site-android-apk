@@ -118,6 +118,18 @@ final class ArModelPreview {
             views.add(new View("inside-up", new float[] {0.35f, 1.3f, -1.35f}, new float[] {0f, 2.45f, -1.9f}, up, false, 7f));
             return views;
         }
+        if (asset.kind == ArPlace.Kind.MONUMENT) {
+            // Life size (scale 1): all round, then close to her face and the basket.
+            float[] body = {0f, 1.0f, 0f};
+            views.add(new View("front", new float[] {0.35f, 1.45f, 3.3f}, body, up, false, 0f));
+            views.add(new View("three-quarter", new float[] {2.4f, 1.55f, 2.4f}, body, up, false, 0f));
+            views.add(new View("side", new float[] {3.3f, 1.35f, -0.2f}, body, up, false, 0f));
+            views.add(new View("back", new float[] {-0.9f, 1.55f, -3.2f}, body, up, false, 0f));
+            views.add(new View("face", new float[] {0.12f, 1.74f, 0.85f}, new float[] {0f, 1.70f, 0.03f}, up, false, 0f));
+            views.add(new View("basket", new float[] {0.25f, 1.35f, 1.35f}, new float[] {-0.14f, 1.17f, 0.32f}, up, false, 0f));
+            views.add(new View("from-above", new float[] {1.2f, 2.9f, 2.2f}, new float[] {0f, 0.5f, 0f}, up, false, 0f));
+            return views;
+        }
         if (asset.standsUp()) {
             float middle = asset.kind == ArPlace.Kind.BANNER ? ArBanner.LENGTH / 2f : ArPlace.FLAG_WIDTH / 2f;
             float[] target = {middle, 1.35f, 0f};
