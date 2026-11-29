@@ -283,7 +283,7 @@ final class ArPlace {
             assets.add(new Asset("arrow:" + style.id, group, style.label, Kind.ARROW, false, 0f, null, style.id));
         }
         assets.add(new Asset("wigwam", "Wigwam (3D, walk inside)", "Wigwam", Kind.WIGWAM, false, 0f, null, "bark"));
-        assets.add(new Asset("monument:marsh", "Monument (3D)", "Woman with a basket", Kind.MONUMENT, false, 0f, null, "marsh"));
+        assets.add(new Asset("monument:marsh", "Monument (3D)", "Princess Nowedonah", Kind.MONUMENT, false, 0f, null, "marsh"));
         return assets.toArray(new Asset[0]);
     }
 
