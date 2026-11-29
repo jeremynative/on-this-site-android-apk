@@ -321,7 +321,8 @@ final class ArPlace {
         private static int nextId;
         final String id = "place:" + (++nextId);
         final Asset asset;
-        final Anchor anchor;
+        // A shot arrow's anchor is replaced when it slides onto the surface (GL thread only).
+        Anchor anchor;
         // Held in the air ahead because no surface was found (an arrow then shows its point).
         boolean inAir;
         // A wigwam's door: each flap's swing and parting, and their speeds (ArWigwam.stepDoor), and when it last moved.
@@ -338,6 +339,15 @@ final class ArPlace {
         float[] from;
         float firedAt = -1f;
         int variant;
+        // The line it flew (world: from the bow, the way), how far from the eye its surface
+        // was last measured, a new place on that line waiting for a second look, and a
+        // slide onto it under way (from where, since when in AR seconds).
+        float[] lineFrom;
+        float[] lineWay;
+        float measuredFrom = Float.NaN;
+        float[] settleTo;
+        float[] slideFrom;
+        float slideAt = -1f;
         // Taken away; its anchor is let go on the GL thread.
         boolean removed;
 

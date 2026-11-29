@@ -770,6 +770,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             collectSeenThings(draws, cameraPoint);
             List<ArGl.MeshDraw> meshes = new ArrayList<>();
             placeQaAssets(frame, cameraPose);
+            settleArrows(frame, viewProjection, cameraPoint);
             collectPlaced(frame, draws, meshes, cameraPoint);
             collectPhotos(current, draws, cameraPose);
 
@@ -811,6 +812,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private boolean visible(ArScene.Item item) {
         return inLayers(item) && !bubblesHidden && !dismissed.contains(item.id);
+    }
+
+    /** Whether the floating bubbles, words and cards are out of view: hidden by hand, or the bow is out. */
+    private boolean bubblesOff() {
+        return bubblesHidden || shootingAsset != null;
     }
 
     private boolean inLayers(ArScene.Item item) {
@@ -881,6 +887,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] forward = {-back[0], -back[1], -back[2]};
         compass.sample(forward);
         lastForward = forward;
+        // While the bow is out, no bubbles come: the bow and arrows have the view until Done.
+        if (shootingAsset != null) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastSpawnAttempt < 500) return;
         lastSpawnAttempt = now;
@@ -1283,8 +1291,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** Free roam: bubbles bob gently, open when walked up to, and grow with nearness. */
     private void collectFreeDraws(List<Draw> draws, Pose cameraPose) {
         float[] cameraPoint = cameraPose.getTranslation();
-        // Inside a wigwam, the place's bubbles, cards and signs wait outside.
-        if (inWigwam(cameraPoint, 0f)) return;
+        // Inside a wigwam, the place's bubbles, cards and signs wait outside; while
+        // the bow is out they wait where they are (unseen, and none opens) until Done.
+        if (inWigwam(cameraPoint, 0f) || shootingAsset != null) return;
         long now = SystemClock.uptimeMillis();
         List<String> stopped = new ArrayList<>();
         for (ArScene.Item item : scene.items) {
@@ -1486,7 +1495,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void lookForThings(Frame frame, Pose cameraPose) {
         SeenThing found;
         while ((found = seenPending.poll()) != null) addSeenThing(found);
-        if (objects == null || !objects.ready() || bubblesHidden || placingAsset != null || video != null) return;
+        if (objects == null || !objects.ready() || bubblesOff() || placingAsset != null || video != null) return;
         if (infoPanel.getVisibility() == View.VISIBLE) return;
         long now = SystemClock.uptimeMillis();
         // Held, not swung: under 15 cm and about 12 degrees of movement in the last half
@@ -1597,7 +1606,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void collectSeenThings(List<Draw> draws, float[] cameraPoint) {
-        if (bubblesHidden || inWigwam(cameraPoint, 0f)) return;
+        if (bubblesOff() || inWigwam(cameraPoint, 0f)) return;
         seenThings.removeIf(seen -> {
             if (seen.anchor.getTrackingState() != TrackingState.STOPPED) return false;
             seen.anchor.detach();
@@ -1874,7 +1883,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         ArWigwam.addMeshes(base, scale, door, gl::hasTexture, meshes);
         List<ArWigwam.Quad> quads = new ArrayList<>();
-        ArWigwam.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, !bubblesHidden, gl::hasTexture, quads);
+        ArWigwam.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, !bubblesOff(), gl::hasTexture, quads);
         for (ArWigwam.Quad quad : quads) {
             // Its words open their cards like the other floating words (not while aiming it).
             Draw draw = Draw.of(id == null ? null : quad.id, quad.model, quad.texture, quad.alpha, distance(quad.point, cameraPoint));
@@ -1908,7 +1917,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void addMonumentDraws(String id, float[] base, float scale, float distance, boolean selected, float[] cameraPoint,
                                   List<Draw> draws, List<ArGl.MeshDraw> meshes) {
         ArMonument.addMeshes(base, scale, gl::hasTexture, meshes);
-        if (id != null && !bubblesHidden) addMonumentCards(base, scale, cameraPoint, draws);
+        if (id != null && !bubblesOff()) addMonumentCards(base, scale, cameraPoint, draws);
         float[] model = base.clone();
         Matrix.scaleM(model, 0, scale, scale, scale);
         float[] foot = {model[12], model[13], model[14]};
@@ -2866,6 +2875,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private String statusText() {
+        if (shootingAsset != null) return "Bow and arrows · the bubbles wait until Done";
         if (bubblesHidden) return "Bubbles hidden · Show all brings them back";
         // Far from the map there is one orb to find, so no count.
         if (scene.far) return scene.placeInvite ? "Tap Place for stickers and the flag" : "Open AR on Long Island for its stories";
@@ -4687,6 +4697,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void stopShooting() {
         synchronized (lock) {
             shootingAsset = null;
+            // The bubbles come back where they were; the next new one waits its usual turn.
+            lastFreeSpawnAt = SystemClock.uptimeMillis();
         }
         if (crosshair != null) crosshair.setVisibility(View.GONE);
         showPlaceTools();
@@ -4744,8 +4756,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float spread = Math.min(viewportWidth, viewportHeight) * 0.012f;
         float x = viewportWidth / 2f + (float) shotRandom.nextGaussian() * spread;
         float y = viewportHeight / 2f + (float) shotRandom.nextGaussian() * spread;
-        Aim aim = aim(frame, x, y, asset, eye);
-        if (aim == null) aim = aim(frame, viewportWidth / 2f, viewportHeight / 2f, asset, eye);
+        Aim aim = surfaceHit(frame, x, y, eye);
+        if (aim == null) aim = surfaceHit(frame, viewportWidth / 2f, viewportHeight / 2f, eye);
         int variant = nextVariant;
         nextVariant = shotRandom.nextInt(ArArrow.VARIANTS);
         float time = placeSeconds();
@@ -4770,7 +4782,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             back = normalize3(back[0] + normal[0] * lift, back[1] + normal[1] * lift, back[2] + normal[2] * lift);
         }
         // Its point a couple of centimetres into the surface.
-        float sink = 0.02f * shootingScale / ArPlace.ARROW_SCALE;
+        float sink = shotSink(shootingScale);
         float[] point = {hit[0] - back[0] * sink, hit[1] - back[1] * sink, hit[2] - back[2] * sink};
         float[] side = normalize3(back[1] * 0f - back[2] * 1f, back[2] * 0f - back[0] * 0f, back[0] * 1f - back[1] * 0f);
         if (Float.isNaN(side[0])) side = new float[] {1f, 0f, 0f};
@@ -4780,10 +4792,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] xAxis = {(float) (side[0] * Math.cos(roll) + across[0] * Math.sin(roll)),
             (float) (side[1] * Math.cos(roll) + across[1] * Math.sin(roll)),
             (float) (side[2] * Math.cos(roll) + across[2] * Math.sin(roll))};
-        float[] zAxis = cross3(xAxis, back);
         Anchor anchor;
         try {
-            anchor = aim.trackable.createAnchor(new Pose(point, ArPlacement.quaternionFromAxes(xAxis, back, zAxis)));
+            anchor = aim.trackable.createAnchor(new Pose(point, stuckRotation(back, xAxis)));
         } catch (RuntimeException error) {
             android.util.Log.w("OnThisSiteAR", "Couldn't stick the arrow: " + error);
             return;
@@ -4795,6 +4806,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         thing.firedAt = time;
         thing.variant = variant;
         thing.scale = shootingScale;
+        thing.lineFrom = from;
+        thing.lineWay = flight;
+        thing.measuredFrom = distance(hit, eye);
         int arrows = 0;
         ArPlace.Placed oldestArrow = null;
         for (ArPlace.Placed other : placed) {
@@ -4805,6 +4819,178 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (arrows >= SHOT_MAX && oldestArrow != null) oldestArrow.removed = true;
         else if (placed.size() >= PLACED_MAX + SHOT_MAX) placed.get(0).removed = true;
         placed.add(thing);
+    }
+
+    /** How far a stuck arrow's point goes into its surface (metres), for arrows of scale. */
+    private static float shotSink(float scale) {
+        return 0.02f * scale / ArPlace.ARROW_SCALE;
+    }
+
+    /** A stuck arrow's turn: +Y back along the shaft (back), +X as near xHint as it can be. */
+    private static float[] stuckRotation(float[] back, float[] xHint) {
+        float along = dot3(xHint, back);
+        float[] x = normalize3(xHint[0] - back[0] * along, xHint[1] - back[1] * along, xHint[2] - back[2] * along);
+        if (Float.isNaN(x[0])) x = normalize3(-back[2], 0f, back[0]);
+        if (Float.isNaN(x[0])) x = new float[] {1f, 0f, 0f};
+        return ArPlacement.quaternionFromAxes(x, back, cross3(x, back));
+    }
+
+    /**
+     * The surface an arrow strikes under a screen point: the nearest ARCore finds,
+     * except that a detected wall or floor just behind a depth or feature point wins
+     * (within how far out depth can be at that distance: 6 cm at 1 m, 80 cm at 5 m).
+     * A plane is fitted to many points, so far off it is truer than one depth
+     * reading, which can be a foot or more short at 5 m; up close, a chair in front
+     * of a wall is still the chair.
+     */
+    private Aim surfaceHit(Frame frame, float x, float y, float[] eye) {
+        Aim first = null;
+        float firstAway = 0f;
+        for (HitResult hit : frame.hitTest(x, y)) {
+            Trackable trackable = hit.getTrackable();
+            Pose pose = hit.getHitPose();
+            boolean plane = trackable instanceof Plane
+                && ((Plane) trackable).isPoseInPolygon(pose) && ((Plane) trackable).getSubsumedBy() == null;
+            boolean point = trackable instanceof DepthPoint
+                || trackable instanceof Point && ((Point) trackable).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL;
+            if (!plane && !point) continue;
+            float away = distance(pose.getTranslation(), eye);
+            if (first == null) {
+                if (plane) return new Aim(pose, trackable);
+                first = new Aim(pose, trackable);
+                firstAway = away;
+                continue;
+            }
+            if (away - firstAway > 0.03f * firstAway * firstAway + 0.03f) break;
+            if (plane) return new Aim(pose, trackable);
+        }
+        return first;
+    }
+
+    // Arrows struck far off are looked at again as the visitor comes closer: how often,
+    // how much closer than the last look (ARCore's depth is a guess at 5 m and good at
+    // 2), how near the surface counts as touching it, the farthest an arrow slides, and
+    // how long the slide takes.
+    private static final long SETTLE_EVERY_MS = 120;
+    private static final float SETTLE_CLOSER = 0.8f;
+    private static final float SETTLE_TOUCHING_M = 0.05f;
+    private static final float SETTLE_MAX_M = 3f;
+    private static final float SLIDE_S = 0.3f;
+    private long lastSettleAt;
+    private int settleNext;
+
+    /**
+     * Arrows that hang in front of a wall, or sank behind it, because ARCore misjudged
+     * how far the surface was, slide along the line they flew onto it as it is seen
+     * better. A few arrows are looked at each time: one waiting for its second look,
+     * and the next in turn.
+     */
+    private void settleArrows(Frame frame, float[] viewProjection, float[] eye) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastSettleAt < SETTLE_EVERY_MS) return;
+        lastSettleAt = now;
+        List<ArPlace.Placed> arrows = new ArrayList<>();
+        ArPlace.Placed waiting = null;
+        for (ArPlace.Placed thing : placed) {
+            if (!thing.shot || thing.removed || thing.from != null || thing.lineWay == null
+                || thing.anchor.getTrackingState() != TrackingState.TRACKING) continue;
+            arrows.add(thing);
+            if (waiting == null && thing.settleTo != null) waiting = thing;
+        }
+        if (arrows.isEmpty()) return;
+        if (waiting != null) settleArrow(frame, viewProjection, eye, waiting);
+        ArPlace.Placed next = arrows.get(settleNext++ % arrows.size());
+        if (next != waiting) settleArrow(frame, viewProjection, eye, next);
+    }
+
+    /**
+     * Looks again at one arrow's surface, once the visitor is a fifth closer to it
+     * than when it was last measured. If the arrow isn't touching the surface seen
+     * where it points, the place where its flight line meets that surface is found;
+     * two looks a moment apart must agree, and the surface must be seen there too,
+     * before the arrow slides to it.
+     */
+    private void settleArrow(Frame frame, float[] viewProjection, float[] eye, ArPlace.Placed thing) {
+        Pose pose = thing.anchor.getPose();
+        float[] back = pose.getYAxis();
+        float sink = shotSink(thing.scale);
+        float[] point = pose.getTranslation();
+        float[] struck = {point[0] + back[0] * sink, point[1] + back[1] * sink, point[2] + back[2] * sink};
+        float away = distance(struck, eye);
+        float[] screen = toScreen(viewProjection, struck);
+        if (away < 0.3f || !(away < thing.measuredFrom * SETTLE_CLOSER) || screen == null) {
+            thing.settleTo = null;
+            return;
+        }
+        Aim seen = surfaceHit(frame, screen[0], screen[1], eye);
+        if (seen == null) return;
+        float[] surface = seen.pose.getTranslation();
+        float slack = SETTLE_TOUCHING_M + 0.01f * away;
+        if (Math.abs(distance(surface, eye) - away) < slack) {
+            // Touching it, seen from here.
+            thing.measuredFrom = away;
+            thing.settleTo = null;
+            return;
+        }
+        // Where the line it flew meets that surface (the surface facing back along it).
+        float[] normal = seen.pose.getYAxis();
+        float into = dot3(thing.lineWay, normal);
+        if (into > -0.15f) return;
+        float along = (dot3(surface, normal) - dot3(thing.lineFrom, normal)) / into;
+        float[] meets = {thing.lineFrom[0] + thing.lineWay[0] * along, thing.lineFrom[1] + thing.lineWay[1] * along,
+            thing.lineFrom[2] + thing.lineWay[2] * along};
+        float[] there = toScreen(viewProjection, meets);
+        if (along < 0.2f || distance(meets, struck) > SETTLE_MAX_M || there == null) return;
+        Aim check = surfaceHit(frame, there[0], there[1], eye);
+        if (check == null || Math.abs(distance(check.pose.getTranslation(), eye) - distance(meets, eye)) > 2f * slack) {
+            thing.settleTo = null;
+            return;
+        }
+        if (thing.settleTo == null || distance(thing.settleTo, meets) > slack) {
+            // A second look in a moment must agree.
+            thing.settleTo = meets;
+            return;
+        }
+        // It still stands out of the new surface at least 12 degrees.
+        float[] surfaceNormal = check.pose.getYAxis();
+        float rise = dot3(back, surfaceNormal);
+        if (rise < 0.2f) {
+            float lift = 0.2f - rise;
+            back = normalize3(back[0] + surfaceNormal[0] * lift, back[1] + surfaceNormal[1] * lift, back[2] + surfaceNormal[2] * lift);
+        }
+        float[] moved = {meets[0] - back[0] * sink, meets[1] - back[1] * sink, meets[2] - back[2] * sink};
+        Anchor anchor;
+        try {
+            anchor = check.trackable.createAnchor(new Pose(moved, stuckRotation(back, pose.getXAxis())));
+        } catch (RuntimeException error) {
+            return;
+        }
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Arrow %s slid %.2f m %s onto the surface, seen from %.1f m (last %.1f m)",
+            thing.id, distance(meets, struck), distance(meets, eye) > away ? "on" : "back", away, thing.measuredFrom));
+        thing.slideFrom = point;
+        thing.slideAt = placeSeconds();
+        Anchor old = thing.anchor;
+        thing.anchor = anchor;
+        old.detach();
+        thing.normal = surfaceNormal;
+        thing.measuredFrom = away;
+        thing.settleTo = null;
+    }
+
+    /** Where a world point is on the screen (pixels), or null behind the camera or at the edges. */
+    private float[] toScreen(float[] viewProjection, float[] point) {
+        float[] clip = new float[4];
+        Matrix.multiplyMV(clip, 0, viewProjection, 0, new float[] {point[0], point[1], point[2], 1f}, 0);
+        if (clip[3] <= 0.05f) return null;
+        float x = (clip[0] / clip[3] + 1f) / 2f * viewportWidth;
+        float y = (1f - clip[1] / clip[3]) / 2f * viewportHeight;
+        float margin = 0.04f * Math.min(viewportWidth, viewportHeight);
+        if (x < margin || y < margin || x > viewportWidth - margin || y > viewportHeight - margin) return null;
+        return new float[] {x, y};
+    }
+
+    private static float dot3(float[] a, float[] b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     }
 
     private void vibrateLight() {
@@ -4841,6 +5027,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return;
             }
             thing.from = null;
+        }
+        if (thing.slideFrom != null) {
+            // Sliding along its flight line onto the surface, as it was seen better.
+            float t = (now - thing.slideAt) / SLIDE_S;
+            if (t >= 0f && t < 1f) {
+                float ease = t * t * (3f - 2f * t);
+                for (int i = 0; i < 3; i++) frame[12 + i] = thing.slideFrom[i] + (point[i] - thing.slideFrom[i]) * ease;
+            } else {
+                thing.slideFrom = null;
+            }
         }
         ArModels.addShot(thing.asset, frame, thing.normal, thing.scale, thing.variant, false, gl::hasTexture, meshes);
         if (shootingAsset != null) return;
