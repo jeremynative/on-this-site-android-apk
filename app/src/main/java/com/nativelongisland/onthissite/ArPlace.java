@@ -162,8 +162,9 @@ final class ArPlace {
     static final String BANNER_POLE = "wood";
     static final String BANNER_POLE_TEXTURE = "place:banner-pole";
 
-    // Arrows start two sizes (two Smaller presses) under the other 3D things (Jeremy: they looked big).
-    static final float ARROW_SCALE = 0.8f / 1.25f / 1.25f;
+    // Arrows start one size (a Smaller press) under the other 3D things: Jeremy found them
+    // big at 0.8, then a little small at two sizes under, so a quarter bigger than that.
+    static final float ARROW_SCALE = 0.8f / 1.25f;
 
     /** What a placeable thing is: a flat sticker, or a 3D flag, land banner, arrow, wigwam or monument. */
     enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD }

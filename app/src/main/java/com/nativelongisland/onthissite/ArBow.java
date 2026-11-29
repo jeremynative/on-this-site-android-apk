@@ -4,30 +4,41 @@ import android.opengl.Matrix;
 import java.util.List;
 
 /**
- * The bow for shooting arrows, seen first-person: a plain brown wooden bow
- * held upright a little left of centre and below the eye, its limbs running
- * off the top and bottom of the view, canted a little as archers hold it, and
- * the chosen arrow drawn back on its string, pointing at the crosshair. Drawn
- * in the 3D scene, after everything else, so it is in photos and videos and
- * under the buttons. No hand.
+ * The bow for shooting arrows, seen first-person, no hands: a plain brown
+ * wooden bow held out on the right of the view, its top leaning in towards the
+ * crosshair, and the chosen arrow drawn back from below the eye, resting on
+ * the bow's inner side and pointing at the crosshair, foreshortened, with a
+ * plain broad head so it reads as an arrow with a point. The bow passes well to
+ * the right of the crosshair, so the aim is never hidden. Drawn in the 3D scene
+ * after everything else, so it is in photos and videos and under the buttons.
  */
 final class ArBow {
     private ArBow() {}
 
     // A real bow and a full-length arrow (metres; x right, y up, -z ahead of the eye):
-    // the grip at arm's length, a little left and below, the string drawn to the cheek.
-    // The whole is then shrunk towards the eye by the arrows' size, which looks the
-    // same from the eye but makes the drawn arrow the size of the arrows it shoots.
-    private static final float[] GRIP = {-0.06f, -0.085f, -0.64f};
-    private static final float CANT_DEGREES = -10f;
+    // the grip at arm's length, right of and below the crosshair. The whole is then
+    // shrunk towards the eye by the arrows' size, which looks the same from the eye
+    // but makes the drawn arrow the size of the arrows it shoots.
+    private static final float[] GRIP = {0.12f, -0.12f, -0.8f};
+    // Its top leans in, towards the crosshair.
+    private static final float CANT_DEGREES = 12f;
     // The bow's length, and how far its tips bend back towards the archer when drawn and at rest.
     private static final float LENGTH = 1.4f;
     private static final float BEND_DRAWN = 0.22f;
     private static final float BEND_REST = 0.12f;
-    // How far the string is drawn back from the grip.
-    static final float DRAW = 0.55f;
-    // The arrow aims at this point straight ahead, where the crosshair is.
-    private static final float[] AIM = {0f, 0f, -8f};
+    // Where the arrow rests on the bow (the bow's own frame): its inner side, just above
+    // the grip, clear of the leather. The string is drawn to just under the chin (the
+    // camera's frame), so the arrow rises from low in the view to the bow's inner side,
+    // never across the bow; shots fly to the crosshair.
+    private static final float[] REST = {-0.042f, 0.03f, 0f};
+    private static final float[] NOCK = {-0.005f, -0.085f, -0.17f};
+    // The arrow's length (ArArrow at size 1) and its plain broad head.
+    private static final float ARROW = ArArrow.NOCK_TOP;
+    // Seen from behind, nearly end-on, so it is broad and dark enough to read as a point.
+    private static final float HEAD_LENGTH = 0.085f;
+    private static final float HEAD_WIDTH = 0.03f;
+    private static final float HEAD_THICK = 0.026f;
+    private static final float[] HEAD_COLOR = {0.27f, 0.26f, 0.25f, 1f};
     // Steps between rest and full draw, for the string as the next arrow is drawn.
     private static final int STEPS = 6;
 
@@ -35,22 +46,51 @@ final class ArBow {
     private static final float[] LEATHER = {0.2f, 0.13f, 0.08f, 1f};
     private static final float[] STRING = {0.9f, 0.88f, 0.82f, 1f};
 
+    // The arrow's line in the camera's frame (life size): the rest, and the way it points.
+    private static final float[] REST_EYE;
+    private static final float[] AHEAD;
     private static final ArGl.Mesh[] LIMBS = new ArGl.Mesh[STEPS + 1];
     private static final ArGl.Mesh[] STRINGS = new ArGl.Mesh[STEPS + 1];
     private static final ArGl.Mesh GRIP_WRAP = limb(0.09f, 0f, 0.036f, 0.034f, 0.03f, 0.028f, 10);
+    private static final ArGl.Mesh HEAD = head();
 
     static {
+        REST_EYE = toEye(REST);
+        AHEAD = normalize(REST_EYE[0] - NOCK[0], REST_EYE[1] - NOCK[1], REST_EYE[2] - NOCK[2]);
         for (int step = 0; step <= STEPS; step++) {
             float pull = step / (float) STEPS;
             float bend = BEND_REST + (BEND_DRAWN - BEND_REST) * pull;
             LIMBS[step] = limb(LENGTH / 2f, bend, 0.032f, 0.014f, 0.022f, 0.01f, 40);
-            STRINGS[step] = string(bend, DRAW * pull);
+            // At rest the string runs straight; drawn, it runs to the arrow's nock.
+            STRINGS[step] = string(bend, step == 0 ? new float[] {0f, 0f, bend} : toBow(nockEye(pull)));
         }
+    }
+
+    /** A point in the bow's own frame, in the camera's frame (life size). */
+    private static float[] toEye(float[] p) {
+        double a = Math.toRadians(CANT_DEGREES);
+        float c = (float) Math.cos(a), s = (float) Math.sin(a);
+        return new float[] {GRIP[0] + p[0] * c - p[1] * s, GRIP[1] + p[0] * s + p[1] * c, GRIP[2] + p[2]};
+    }
+
+    /** A point in the camera's frame (life size), in the bow's own frame. */
+    private static float[] toBow(float[] p) {
+        double a = Math.toRadians(-CANT_DEGREES);
+        float c = (float) Math.cos(a), s = (float) Math.sin(a);
+        float x = p[0] - GRIP[0], y = p[1] - GRIP[1];
+        return new float[] {x * c - y * s, x * s + y * c, p[2] - GRIP[2]};
+    }
+
+    /** The arrow's nock (camera's frame, life size) drawn back pull (0 to 1) along its line. */
+    private static float[] nockEye(float pull) {
+        float drawn = (float) Math.sqrt(sq(REST_EYE[0] - NOCK[0]) + sq(REST_EYE[1] - NOCK[1]) + sq(REST_EYE[2] - NOCK[2]));
+        float back = 0.05f + pull * (drawn - 0.05f);
+        return new float[] {REST_EYE[0] - AHEAD[0] * back, REST_EYE[1] - AHEAD[1] * back, REST_EYE[2] - AHEAD[2] * back};
     }
 
     /**
      * The bow's frame in the world: the camera's (camera, a camera-to-world
-     * matrix), shrunk by size towards the eye, moved to the grip and canted.
+     * matrix), shrunk by size towards the eye, moved to the grip and leaned in.
      */
     static float[] frame(float[] camera, float size) {
         float[] frame = camera.clone();
@@ -62,23 +102,25 @@ final class ArBow {
 
     /** Where the drawn arrow's point is, and the way it points (world), drawn back pull (0 to 1), for arrows of size. */
     static float[][] arrow(float[] camera, float pull, float size) {
-        float length = ArArrow.NOCK_TOP * size;
-        float[] frame = frame(camera, size);
-        float[] nock = local(frame, 0f, 0f, DRAW * pull);
-        float[] aim = new float[4];
-        Matrix.multiplyMV(aim, 0, camera, 0, new float[] {AIM[0], AIM[1], AIM[2], 1f}, 0);
-        float[] ahead = normalize(aim[0] - nock[0], aim[1] - nock[1], aim[2] - nock[2]);
-        float[] point = {nock[0] + ahead[0] * length, nock[1] + ahead[1] * length, nock[2] + ahead[2] * length};
-        return new float[][] {point, ahead};
+        float[] nock = nockEye(pull);
+        float[] tipEye = {(nock[0] + AHEAD[0] * ARROW) * size, (nock[1] + AHEAD[1] * ARROW) * size, (nock[2] + AHEAD[2] * ARROW) * size};
+        float[] tip = new float[4];
+        Matrix.multiplyMV(tip, 0, camera, 0, new float[] {tipEye[0], tipEye[1], tipEye[2], 1f}, 0);
+        float[] ahead = new float[4];
+        Matrix.multiplyMV(ahead, 0, camera, 0, new float[] {AHEAD[0], AHEAD[1], AHEAD[2], 0f}, 0);
+        float[] way = normalize(ahead[0], ahead[1], ahead[2]);
+        return new float[][] {{tip[0], tip[1], tip[2]}, way};
     }
 
     /**
      * The bow (limbs, grip and string, drawn back pull from 0 to 1) and, when
-     * nocked, the arrow on its string in the chosen style, feather variant and size.
+     * nocked, the arrow on its string in the chosen style, feather variant and
+     * size, with its broad head.
      */
     static void addMeshes(float[] camera, float pull, ArPlace.Asset arrow, int variant, float scale, boolean nocked,
                           ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
         int step = Math.max(0, Math.min(STEPS, Math.round(pull * STEPS)));
+        if (!nocked) step = 0;
         float[] frame = frame(camera, scale);
         ArGl.MeshDraw limbs = ArGl.MeshDraw.solid(LIMBS[step], frame, WOOD);
         limbs.ambient = 0.62f;
@@ -91,21 +133,26 @@ final class ArBow {
         ArGl.MeshDraw string = ArGl.MeshDraw.solid(STRINGS[step], frame, STRING);
         string.ambient = 0.85f;
         meshes.add(string);
-        if (!nocked || arrow == null) return;
+        if (!nocked || arrow == null || step == 0) return;
         float[][] at = arrow(camera, step / (float) STEPS, scale);
         float[] back = {-at[1][0], -at[1][1], -at[1][2]};
         float[] side = normalize(-back[2], 0f, back[0]);
         if (Float.isNaN(side[0])) side = new float[] {1f, 0f, 0f};
         float[] z = {side[1] * back[2] - side[2] * back[1], side[2] * back[0] - side[0] * back[2], side[0] * back[1] - side[1] * back[0]};
-        float[] shot = {side[0], side[1], side[2], 0f, back[0], back[1], back[2], 0f, z[0], z[1], z[2], 0f,
+        float[] shaft = {side[0], side[1], side[2], 0f, back[0], back[1], back[2], 0f, z[0], z[1], z[2], 0f,
             at[0][0], at[0][1], at[0][2], 1f};
-        ArModels.addShot(arrow, shot, new float[] {0f, 1f, 0f}, scale, variant, true, ready, meshes);
+        ArModels.addNocked(arrow, shaft, scale, variant, ready, meshes);
+        float[] head = shaft.clone();
+        Matrix.scaleM(head, 0, scale, scale, scale);
+        ArGl.MeshDraw point = ArGl.MeshDraw.solid(HEAD, head, HEAD_COLOR);
+        point.ambient = 0.55f;
+        point.gloss = 0.5f;
+        point.shine = 36f;
+        meshes.add(point);
     }
 
-    private static float[] local(float[] frame, float x, float y, float z) {
-        float[] out = new float[4];
-        Matrix.multiplyMV(out, 0, frame, 0, new float[] {x, y, z, 1f}, 0);
-        return new float[] {out[0], out[1], out[2]};
+    private static float sq(float v) {
+        return v * v;
     }
 
     private static float[] normalize(float x, float y, float z) {
@@ -166,13 +213,11 @@ final class ArBow {
         return new ArGl.Mesh(vertices, indices);
     }
 
-    /** The string from tip to tip, drawn back to the nock (pulled metres behind the grip), as two thin tubes. */
-    private static ArGl.Mesh string(float bend, float pulled) {
+    /** The string from tip to tip by way of nock (the bow's own frame), as two thin tubes. */
+    private static ArGl.Mesh string(float bend, float[] nock) {
         float half = LENGTH / 2f;
         float[] top = curve(half, bend, 1f);
         float[] bottom = curve(half, bend, -1f);
-        // At rest the string runs straight between the tips, a little behind them.
-        float[] nock = pulled > 0.001f ? new float[] {0f, 0f, pulled} : new float[] {0f, 0f, bend};
         float[][] ends = {top, nock, bottom};
         int sides = 5;
         float radius = 0.0018f;
@@ -211,6 +256,47 @@ final class ArBow {
                 indices[i++] = (short) b0;
                 indices[i++] = (short) (b0 + 1);
             }
+        }
+        return new ArGl.Mesh(vertices, indices);
+    }
+
+    /**
+     * A plain head in the arrow's frame (its point ahead, -Y; the shaft behind,
+     * +Y): four faces to a point, a diamond seen from behind, tapering back to
+     * the shaft. Each face is flat-shaded.
+     */
+    private static ArGl.Mesh head() {
+        float[] apex = {0f, -HEAD_LENGTH, 0f};
+        float[] tail = {0f, 0.02f, 0f};
+        float[][] rim = {{HEAD_WIDTH, 0f, 0f}, {0f, 0f, HEAD_THICK}, {-HEAD_WIDTH, 0f, 0f}, {0f, 0f, -HEAD_THICK}};
+        float[] vertices = new float[8 * 3 * 8];
+        short[] indices = new short[8 * 3];
+        int o = 0;
+        for (int f = 0; f < 8; f++) {
+            float[] a = f < 4 ? apex : tail;
+            float[] b = rim[f % 4];
+            float[] c = rim[(f + 1) % 4];
+            if (f >= 4) {
+                float[] swap = b;
+                b = c;
+                c = swap;
+            }
+            float[] e1 = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+            float[] e2 = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+            float[] n = normalize(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]);
+            for (float[] p : new float[][] {a, b, c}) {
+                vertices[o++] = p[0];
+                vertices[o++] = p[1];
+                vertices[o++] = p[2];
+                vertices[o++] = n[0];
+                vertices[o++] = n[1];
+                vertices[o++] = n[2];
+                vertices[o++] = 0f;
+                vertices[o++] = 0f;
+            }
+            indices[f * 3] = (short) (f * 3);
+            indices[f * 3 + 1] = (short) (f * 3 + 1);
+            indices[f * 3 + 2] = (short) (f * 3 + 2);
         }
         return new ArGl.Mesh(vertices, indices);
     }
