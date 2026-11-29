@@ -220,12 +220,9 @@ final class ArBillboard {
             float lettersY = PLATFORM_H + BASE_H * 0.5f;
             if (ready.has(LETTERS)) {
                 float[] letters = at(side, 0f, lettersY, BASE_D / 2f + 0.01f);
-                Matrix.scaleM(letters, 0, 3.9f, 3.9f * LETTERS_ASPECT, 1f);
-                ArGl.MeshDraw words = ambient(ArGl.MeshDraw.textured(QUAD, letters, LETTERS), 0.8f);
-                words.gloss = 0.5f;
-                words.shine = 30f;
-                words.metal = 0.6f;
-                meshes.add(words);
+                Matrix.scaleM(letters, 0, LETTERS_WIDTH, LETTERS_WIDTH * LETTERS_ASPECT, 1f);
+                // Lit like the readouts, so the words stay bright whichever way the sun falls.
+                meshes.add(ambient(ArGl.MeshDraw.textured(QUAD, letters, LETTERS), 1f));
             }
             for (int r = -1; r <= 1; r += 2) {
                 String key = r < 0 ? TEMPERATURE : TIME;
@@ -254,10 +251,15 @@ final class ArBillboard {
 
     // ---- Lettering and readouts ----
 
-    static final float LETTERS_ASPECT = 0.16f;
+    static final float LETTERS_ASPECT = 0.2f;
+    // As wide as the base allows between the readouts (which start 2.33 m out).
+    static final float LETTERS_WIDTH = 4.4f;
     static final float READOUT_ASPECT = 0.5f;
 
-    /** "ON THIS SITE" in raised brushed-silver capitals, as "ICONIC" was set on the sign's base. */
+    /**
+     * "ON THIS SITE" in bold white capitals, as "ICONIC" was set on the sign's base: a dark
+     * outline and drop shadow keep them clear against the stones.
+     */
     private static Bitmap letters() {
         int width = 1024;
         int height = Math.round(width * LETTERS_ASPECT);
@@ -266,19 +268,26 @@ final class ArBillboard {
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTextSize(118);
-        text.setLetterSpacing(0.14f);
-        text.setTextScaleX(1.12f);
-        // Sized to fill nine tenths of the panel, whatever the phone's font.
+        text.setTextSize(150);
+        text.setLetterSpacing(0.1f);
+        text.setTextScaleX(1.08f);
+        // Sized to fill most of the panel, whatever the phone's font.
         float wide = text.measureText("ON THIS SITE");
-        text.setTextSize(118f * Math.min(1f, width * 0.9f / wide));
+        text.setTextSize(150f * Math.min(1f, width * 0.92f / wide));
         float baseline = height / 2f + text.getTextSize() * 0.36f;
-        // The letters' dark edge, then their face, bright at the top shading to brushed silver.
-        text.setColor(Color.argb(255, 24, 24, 24));
-        canvas.drawText("ON THIS SITE", width / 2f + 6f, baseline + 6f, text);
-        text.setShader(new LinearGradient(0, baseline - text.getTextSize() * 0.8f, 0, baseline,
-            Color.rgb(255, 255, 255), Color.rgb(196, 198, 202), Shader.TileMode.CLAMP));
-        canvas.drawText("ON THIS SITE", width / 2f, baseline, text);
+        float x = width / 2f;
+        // A soft drop shadow, then a dark outline, then the white face (slightly warm at its foot).
+        text.setColor(Color.argb(170, 0, 0, 0));
+        canvas.drawText("ON THIS SITE", x + 7f, baseline + 7f, text);
+        text.setStyle(Paint.Style.STROKE);
+        text.setStrokeWidth(12f);
+        text.setStrokeJoin(Paint.Join.ROUND);
+        text.setColor(Color.rgb(18, 18, 18));
+        canvas.drawText("ON THIS SITE", x, baseline, text);
+        text.setStyle(Paint.Style.FILL);
+        text.setShader(new LinearGradient(0, baseline - text.getTextSize() * 0.75f, 0, baseline,
+            Color.rgb(255, 255, 255), Color.rgb(236, 236, 232), Shader.TileMode.CLAMP));
+        canvas.drawText("ON THIS SITE", x, baseline, text);
         return bitmap;
     }
 

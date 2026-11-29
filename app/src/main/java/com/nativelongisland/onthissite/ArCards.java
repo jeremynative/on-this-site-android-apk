@@ -26,6 +26,50 @@ final class ArCards {
         }
     }
 
+    /** A gold arrow pointing down (at the Place button), with a dark edge so it shows on any picture. */
+    static Bitmap downArrow(int width, int height) {
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        android.graphics.Path arrow = new android.graphics.Path();
+        float w = width, h = height, shaft = w * 0.18f;
+        arrow.moveTo(w / 2f - shaft, h * 0.06f);
+        arrow.lineTo(w / 2f + shaft, h * 0.06f);
+        arrow.lineTo(w / 2f + shaft, h * 0.52f);
+        arrow.lineTo(w * 0.92f, h * 0.52f);
+        arrow.lineTo(w / 2f, h * 0.94f);
+        arrow.lineTo(w * 0.08f, h * 0.52f);
+        arrow.lineTo(w / 2f - shaft, h * 0.52f);
+        arrow.close();
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(3f, w * 0.08f));
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setColor(Color.argb(200, 12, 14, 12));
+        canvas.drawPath(arrow, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.rgb(242, 196, 70));
+        canvas.drawPath(arrow, paint);
+        return bitmap;
+    }
+
+    /** Pictures side by side on a dark strip (the 3D pieces a bubble suggests). */
+    static Bitmap tileRow(java.util.List<Bitmap> tiles) {
+        int size = 256;
+        int gap = 18;
+        int count = Math.max(1, tiles.size());
+        Bitmap row = Bitmap.createBitmap(count * size + (count + 1) * gap, size + 2 * gap, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(row);
+        canvas.drawColor(Color.rgb(28, 34, 31));
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        for (int i = 0; i < tiles.size(); i++) {
+            Bitmap tile = tiles.get(i);
+            if (tile == null) continue;
+            float left = gap + i * (size + gap);
+            canvas.drawBitmap(tile, null, new RectF(left, gap, left + size, gap + size), paint);
+        }
+        return row;
+    }
+
     /** Characters of a long caption shown on a floating card; the rest is read by tapping. */
     static final int CARD_PREVIEW_CHARS = 260;
 

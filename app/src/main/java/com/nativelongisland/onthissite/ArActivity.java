@@ -406,6 +406,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         running = new java.lang.ref.WeakReference<>(this);
         cameraOnly = getIntent().getBooleanExtra(EXTRA_CAMERA_ONLY, false);
         if (!cameraOnly) objects = ArObjects.create(this);
+        addPlaceSuggestion();
         identifyQaPhoto();
         // Camera-only AR turns with the device (a tablet is often held
         // sideways); full AR keeps the portrait screen it was built for.
@@ -478,8 +479,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             for (ArScene.Item item : scene.items) {
                 String name = String.format(Locale.US, "%02d-%s", index++, item.id.replaceAll("[^A-Za-z0-9_-]", "_"));
                 try {
-                    Bitmap photo = decodeImage(item.image, 900);
-                    saveQaCard(new java.io.File(out, name + "-card.png"), ArCards.promptCard(item, photo));
+                    saveQaCard(new java.io.File(out, name + "-card.png"), cardBitmap(item));
                     if (item.isHere()) saveQaCard(new java.io.File(out, name + "-pin.png"), ArCards.hereMarker(item));
                     if (item.isSky()) saveQaCard(new java.io.File(out, name + "-sky.png"), ArCards.skySign(item, decodeImage(item.image, 256)));
                 } catch (Exception error) {
@@ -818,7 +818,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             try {
                 Bitmap bitmap;
                 if (key.startsWith("card:")) {
-                    bitmap = ArCards.promptCard(item, decodeImage(item.image, 900));
+                    bitmap = cardBitmap(item);
                 } else if (key.startsWith("seen:")) {
                     bitmap = ArCards.objectLabel(item);
                 } else if (key.startsWith("here:")) {
@@ -2913,6 +2913,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
+        uiRoot = root;
         if (cameraOnly) {
             cameraField = new ArCameraField(this, scene, cameraHost(), loader);
             root.addView(cameraField, new FrameLayout.LayoutParams(-1, -1));
@@ -3864,14 +3865,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         setCredit(item);
         infoActions.removeAllViews();
         if (!item.audio.isEmpty()) infoActions.addView(button("Play", v -> playAudio(item)));
-        if ("place".equals(item.action) && placeButton.getVisibility() == View.VISIBLE) {
-            Button place = button("Place a sticker", v -> {
+        if ("place".equals(item.action) && (placeButton.getVisibility() == View.VISIBLE || qaSuggestion)) {
+            addSuggestionTiles();
+            Button place = button("Open Place", v -> {
                 infoPanel.setVisibility(View.GONE);
                 togglePlaceDrawer(true);
             });
             LinearLayout.LayoutParams placeParams = new LinearLayout.LayoutParams(-2, -2);
             placeParams.rightMargin = dp(10);
             infoActions.addView(place, placeParams);
+            pointOutPlace();
         }
         infoActions.addView(doneButton());
         infoPanel.setVisibility(View.VISIBLE);
@@ -4409,6 +4412,167 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return done;
     }
 
+    // ---- The bubble that suggests a 3D piece to place ----
+
+    static final String PLACE_SUGGESTION = "place-suggestion";
+    private FrameLayout uiRoot;
+    private ImageView placeArrow;
+    private android.animation.ObjectAnimator placeArrowBob;
+    // QA builds: files/qa-ar-suggest shows the suggestion even camera-only, for its pictures.
+    private boolean qaSuggestion;
+    private final java.util.Map<String, Bitmap> suggestionTiles = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The 3D pieces a visitor is invited to place (never the stickers or the
+     * arrows): Princess Nowedonah, the Shinnecock Monument and the wigwam, and,
+     * when the visitor is on an ancestral land, its flag: the Shinnecock flag on
+     * Shinnecock land, else that land's banner. Off every land, or away from
+     * Long Island, no flag.
+     */
+    private List<ArPlace.Asset> placeSuggestions() {
+        List<ArPlace.Asset> assets = new ArrayList<>();
+        for (String id : new String[] {"monument:marsh", "monument:shinnecock-nation", "wigwam"}) {
+            ArPlace.Asset asset = ArPlace.asset(id);
+            if (asset != null) assets.add(asset);
+        }
+        ArPlace.Asset flag = landFlag();
+        if (flag != null) assets.add(flag);
+        return assets;
+    }
+
+    /** The flag for the ancestral land the visitor is on (the pin's "On <land>"), or null. */
+    private ArPlace.Asset landFlag() {
+        if (scene.far || scene.placeInvite) return null;
+        ArScene.Item here = hereItem();
+        if (here == null || !here.land.startsWith("On ")) return null;
+        String land = here.land.substring(3).trim().toLowerCase(Locale.US);
+        for (ArPlace.Phrase community : ArPlace.COMMUNITIES) {
+            String name = community.title.toLowerCase(Locale.US);
+            // The lands' titles and the communities' names share their first letters
+            // (Montaukett and Montauk, Setalcott and Setauket).
+            if (land.length() >= 3 && land.startsWith(name.substring(0, 3))) {
+                return "shinnecock".equals(name) ? ArPlace.asset(ArPlace.FLAG + ":gold") : ArPlace.asset("banner:" + community.id);
+            }
+        }
+        return null;
+    }
+
+    /** How a suggested piece is named in a sentence. */
+    private static String suggestionName(ArPlace.Asset asset) {
+        switch (asset.kind) {
+            case MONUMENT:
+                return "Princess Nowedonah";
+            case BILLBOARD:
+                return "the Shinnecock Monument";
+            case WIGWAM:
+                return "a wigwam to walk into";
+            case FLAG:
+                return "the Shinnecock flag";
+            case BANNER:
+                return "the " + asset.label + " banner";
+            default:
+                return asset.label;
+        }
+    }
+
+    /**
+     * A blue bubble, fourth to appear, that invites the visitor to place a 3D
+     * piece: its card shows them, each starts placing with a tap, and walking up
+     * to it points out the Place button. Only where placing works (full AR), and
+     * not far from Long Island, where the scene has its own invitation to place.
+     */
+    private void addPlaceSuggestion() {
+        qaSuggestion = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-suggest").exists();
+        if ((cameraOnly && !qaSuggestion) || scene.placeInvite) return;
+        List<ArPlace.Asset> assets = placeSuggestions();
+        List<String> names = new ArrayList<>();
+        for (ArPlace.Asset asset : assets) names.add(suggestionName(asset));
+        String list = names.size() > 1
+            ? String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.get(names.size() - 1)
+            : names.isEmpty() ? "" : names.get(0);
+        ArScene.Item item = new ArScene.Item();
+        item.id = PLACE_SUGGESTION;
+        item.layer = ArScene.LAYER_ARCHIVAL;
+        item.kind = ArScene.KIND_NOTE;
+        item.kicker = "PLACE IN YOUR SPACE";
+        item.title = "Set a 3D piece here";
+        item.caption = "Stand " + list + " in the space around you.";
+        item.more = "Tap one to set it on the ground, or tap Place at the bottom left to see them all. "
+            + "You can walk around it, turn it and change its size.";
+        item.action = "place";
+        int at = 0;
+        int free = 0;
+        for (; at < scene.items.size(); at++) {
+            ArScene.Item next = scene.items.get(at);
+            if (next.isHere() || next.isSky() || next.hasSpot()) continue;
+            if (free++ == 3) break;
+        }
+        scene.items.add(Math.min(at, scene.items.size()), item);
+        loader.execute(() -> {
+            for (ArPlace.Asset asset : assets) {
+                try {
+                    suggestionTiles.put(asset.id, ArPlace.tile(asset, getResources()));
+                } catch (RuntimeException error) {
+                    android.util.Log.w("OnThisSiteAR", "Suggestion tile " + asset.id + " failed: " + error);
+                }
+            }
+        });
+    }
+
+    /** A bubble's floating card: the suggestion shows its pieces side by side. */
+    private Bitmap cardBitmap(ArScene.Item item) {
+        if (!PLACE_SUGGESTION.equals(item.id)) return ArCards.promptCard(item, decodeImage(item.image, 900));
+        List<Bitmap> tiles = new ArrayList<>();
+        for (ArPlace.Asset asset : placeSuggestions()) {
+            Bitmap tile = suggestionTiles.get(asset.id);
+            if (tile == null) tile = ArPlace.tile(asset, getResources());
+            tiles.add(tile);
+        }
+        return ArCards.promptCard(item, ArCards.tileRow(tiles));
+    }
+
+    /** In the opened suggestion: a row of the pieces, each placing itself when tapped. */
+    private void addSuggestionTiles() {
+        LinearLayout row = row();
+        row.setGravity(Gravity.CENTER);
+        for (ArPlace.Asset asset : placeSuggestions()) {
+            LinearLayout tile = column();
+            tile.setGravity(Gravity.CENTER_HORIZONTAL);
+            tile.setBackground(rounded(Color.argb(46, 255, 255, 255), 14));
+            tile.setPadding(dp(4), dp(6), dp(4), dp(6));
+            ImageView picture = new ImageView(this);
+            picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Bitmap known = suggestionTiles.get(asset.id);
+            if (known != null) {
+                picture.setImageBitmap(known);
+            } else {
+                loader.execute(() -> {
+                    Bitmap made = ArPlace.tile(asset, getResources());
+                    suggestionTiles.put(asset.id, made);
+                    runOnUiThread(() -> picture.setImageBitmap(made));
+                });
+            }
+            tile.addView(picture, new LinearLayout.LayoutParams(dp(64), dp(64)));
+            TextView name = text(11, true, asset.kind == ArPlace.Kind.FLAG ? "Shinnecock flag" : asset.label);
+            name.setGravity(Gravity.CENTER);
+            name.setMaxLines(2);
+            tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
+            tile.setContentDescription("Place " + suggestionName(asset));
+            tile.setOnClickListener(v -> {
+                infoPanel.setVisibility(View.GONE);
+                stopPointingOutPlace();
+                choosePlace(asset);
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+            params.leftMargin = dp(3);
+            params.rightMargin = dp(3);
+            row.addView(tile, params);
+        }
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+        rowParams.topMargin = dp(10);
+        infoChoices.addView(row, rowParams);
+    }
+
     /** Opens (or closes) the Place drawer, which also stops pointing the button out. */
     private void togglePlaceDrawer(boolean open) {
         synchronized (lock) {
@@ -4418,6 +4582,40 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         fillPlaceDrawer();
         placeDrawer.setVisibility(open ? View.VISIBLE : View.GONE);
         showPlaceTools();
+    }
+
+    /** A gold arrow over the Place button, bobbing to point at it, while the button is pointed out. */
+    private void showPlaceArrow() {
+        if (uiRoot == null || placeButton == null || placeButton.getVisibility() != View.VISIBLE) return;
+        if (placeArrow == null) {
+            placeArrow = new ImageView(this);
+            placeArrow.setImageBitmap(ArCards.downArrow(dp(44), dp(54)));
+            placeArrow.setContentDescription("Place is here");
+            uiRoot.addView(placeArrow, new FrameLayout.LayoutParams(dp(44), dp(54)));
+        }
+        placeArrow.setVisibility(View.INVISIBLE);
+        placeButton.post(() -> {
+            if (placeArrow == null) return;
+            int[] button = new int[2];
+            int[] rootAt = new int[2];
+            placeIcon.getLocationInWindow(button);
+            uiRoot.getLocationInWindow(rootAt);
+            placeArrow.setX(button[0] - rootAt[0] + placeIcon.getWidth() / 2f - dp(22));
+            placeArrow.setY(button[1] - rootAt[1] - dp(60));
+            placeArrow.setVisibility(View.VISIBLE);
+            if (placeArrowBob != null) placeArrowBob.cancel();
+            placeArrowBob = android.animation.ObjectAnimator.ofFloat(placeArrow, View.TRANSLATION_Y, 0f, dp(10));
+            placeArrowBob.setDuration(600);
+            placeArrowBob.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            placeArrowBob.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            placeArrowBob.start();
+        });
+    }
+
+    private void hidePlaceArrow() {
+        if (placeArrowBob != null) placeArrowBob.cancel();
+        placeArrowBob = null;
+        if (placeArrow != null) placeArrow.setVisibility(View.GONE);
     }
 
     /** Far from the map: a gold ring on the Place button that gently pulses, and a gold label. */
@@ -4433,9 +4631,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         placePulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
         placePulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
         placePulse.start();
+        showPlaceArrow();
     }
 
     private void stopPointingOutPlace() {
+        hidePlaceArrow();
         if (placePulse == null) return;
         placePulse.cancel();
         placePulse = null;
@@ -4575,6 +4775,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private void onDiscovered(ArScene.Item item) {
         lastFreeOpenAt = SystemClock.uptimeMillis();
+        if (PLACE_SUGGESTION.equals(item.id) && placeButton.getVisibility() == View.VISIBLE) pointOutPlace();
         vibrateConfirm();
         String name = !item.word.isEmpty() ? item.word : !item.name.isEmpty() ? item.name : item.title.isEmpty() ? "a story" : item.title;
         showFound(item.isHere() ? "📍 " + item.title : "✨ You found " + name.replaceFirst("^(Nearby: |Meet )", ""));
