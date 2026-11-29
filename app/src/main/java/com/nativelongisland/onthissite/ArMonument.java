@@ -12,8 +12,9 @@ import java.nio.ByteOrder;
 import java.util.List;
 
 /**
- * The mini monument from the Place drawer: a woman in a white fringed buckskin
- * dress, holding a woven splint basket, on a fieldstone in dry marsh grass.
+ * The mini monument from the Place drawer: Princess Nowedonah (Lois Hunter), in
+ * a white fringed buckskin dress, holding a woven splint basket, on a fieldstone
+ * in dry marsh grass.
  * Modelled and baked in Blender (research-workflow/ar-monument-statue-20261129:
  * build_statue.py, then export_ar.py), shipped as one packed mesh and one
  * colour atlas whose soft shadowing is baked in.

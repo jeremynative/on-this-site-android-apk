@@ -174,9 +174,8 @@ final class ArObjects {
         new Thing("corn-mush", "corn mush", "\\b(corn mush|mush|porridge|grits|polenta|cornmeal)\\b",
             HARRINGTON_ABOUT, HARRINGTON_CREDIT,
             new Word(SHINNECOCK_POOSEPATUCK, "suppán")),
-        new Thing("woman", "woman", "\\b(woman|women)\\b",
-            HARRINGTON_ABOUT, HARRINGTON_CREDIT,
-            new Word(SHINNECOCK_POOSEPATUCK, "skwá")),
+        // No word for woman: the list's form is too close to a derogatory term, and
+        // Jeremy asked that it never be shown (2026-11-29).
         // A related-language comparison the article gives (the Whale's Fin entry), not a
         // documented local Shinnecock word.
         new Thing("whale", "whale", "\\b(whale|whales)\\b",
