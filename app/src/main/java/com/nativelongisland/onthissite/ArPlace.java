@@ -293,7 +293,7 @@ final class ArPlace {
         }
         assets.add(new Asset("wigwam", "Wigwam (3D, walk inside)", "Wigwam", Kind.WIGWAM, false, 0f, null, "bark"));
         assets.add(new Asset("monument:marsh", "Monuments (3D)", "Princess Nowedonah", Kind.MONUMENT, false, 0f, null, "marsh"));
-        assets.add(new Asset("monument:shinnecock-nation", "Monuments (3D)", "Shinnecock Nation monument", Kind.BILLBOARD, false, 0f, null, "sign"));
+        assets.add(new Asset("monument:shinnecock-nation", "Monuments (3D)", "Shinnecock Monument", Kind.BILLBOARD, false, 0f, null, "sign"));
         return assets.toArray(new Asset[0]);
     }
 
