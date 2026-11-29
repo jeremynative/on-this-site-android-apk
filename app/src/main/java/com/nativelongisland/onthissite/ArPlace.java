@@ -163,7 +163,7 @@ final class ArPlace {
     static final String BANNER_POLE_TEXTURE = "place:banner-pole";
 
     /** What a placeable thing is: a flat sticker, or a 3D flag, land banner, arrow, wigwam or monument. */
-    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT }
+    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD }
 
     /** One placeable thing in the drawer: a sticker in one look, the flag on one colour of pole, a land banner or an arrow. */
     static final class Asset {
@@ -203,12 +203,18 @@ final class ArPlace {
          * into; the monument as a mini monument, half life size.
          */
         float defaultScale() {
-            return kind == Kind.WIGWAM ? 1f : kind == Kind.MONUMENT ? ArMonument.DEFAULT_SCALE : model() ? 0.8f : 1f;
+            return kind == Kind.WIGWAM ? 1f : kind == Kind.MONUMENT ? ArMonument.DEFAULT_SCALE
+                : kind == Kind.BILLBOARD ? ArBillboard.DEFAULT_SCALE : model() ? 0.8f : 1f;
+        }
+
+        /** How small it can be made: the Shinnecock Nation's monument is 61 ft tall, so it goes much smaller. */
+        float minScale() {
+            return kind == Kind.BILLBOARD ? ArBillboard.MIN_SCALE : 0.2f;
         }
 
         /** Planted upright on the ground (the flag and the banners) rather than stuck to whatever was aimed at. */
         boolean standsUp() {
-            return kind == Kind.FLAG || kind == Kind.BANNER || kind == Kind.WIGWAM || kind == Kind.MONUMENT;
+            return kind == Kind.FLAG || kind == Kind.BANNER || kind == Kind.WIGWAM || kind == Kind.MONUMENT || kind == Kind.BILLBOARD;
         }
 
         /** What it is called in hints: "flag", "banner", "arrow", or "it". */
@@ -223,6 +229,7 @@ final class ArPlace {
                 case WIGWAM:
                     return "wigwam";
                 case MONUMENT:
+                case BILLBOARD:
                     return "monument";
                 default:
                     return "it";
@@ -241,6 +248,8 @@ final class ArPlace {
                     return ArWigwam.textures();
                 case MONUMENT:
                     return ArMonument.textures();
+                case BILLBOARD:
+                    return ArBillboard.textures();
                 case ARROW:
                     return arrow().point == ArArrow.Point.STONE
                         ? new String[] {"place:arrow-fletch:" + look, "place:arrow-shaft:" + look, "place:arrow-point:" + look}
@@ -283,7 +292,8 @@ final class ArPlace {
             assets.add(new Asset("arrow:" + style.id, group, style.label, Kind.ARROW, false, 0f, null, style.id));
         }
         assets.add(new Asset("wigwam", "Wigwam (3D, walk inside)", "Wigwam", Kind.WIGWAM, false, 0f, null, "bark"));
-        assets.add(new Asset("monument:marsh", "Monument (3D)", "Princess Nowedonah", Kind.MONUMENT, false, 0f, null, "marsh"));
+        assets.add(new Asset("monument:marsh", "Monuments (3D)", "Princess Nowedonah", Kind.MONUMENT, false, 0f, null, "marsh"));
+        assets.add(new Asset("monument:shinnecock-nation", "Monuments (3D)", "Shinnecock Nation monument", Kind.BILLBOARD, false, 0f, null, "sign"));
         return assets.toArray(new Asset[0]);
     }
 
@@ -350,6 +360,8 @@ final class ArPlace {
                 return ArWigwam.texture(key);
             case MONUMENT:
                 return ArMonument.texture(key, resources);
+            case BILLBOARD:
+                return ArBillboard.texture(key, resources);
             case ARROW:
                 if (key.startsWith("place:arrow-shaft:")) return ArArrow.shaft(asset.arrow());
                 if (key.startsWith("place:arrow-point:")) return ArArrow.stone(asset.arrow());
@@ -967,6 +979,7 @@ final class ArPlace {
         if (asset.kind == Kind.BANNER) return ArBanner.tile(asset.phrase);
         if (asset.kind == Kind.WIGWAM) return ArWigwam.tile();
         if (asset.kind == Kind.MONUMENT) return ArMonument.tile(resources);
+        if (asset.kind == Kind.BILLBOARD) return ArBillboard.tile(resources);
         if (asset.kind == Kind.ARROW) return ArArrow.tile(asset.arrow());
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         Bitmap art = artwork(asset, resources);

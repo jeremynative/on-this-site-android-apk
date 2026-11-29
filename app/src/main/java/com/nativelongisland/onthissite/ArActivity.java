@@ -1765,6 +1765,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             addMonumentDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.BILLBOARD) {
+            addBillboardDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.ARROW) {
             ArModels.add(asset, base, scale, inAir, gl::hasTexture, meshes);
             if (!inAir) addArrowHole(base, scale, distance, draws);
@@ -1933,6 +1937,96 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
+    /** Whether an asset's texture tiles (the wigwam's bark and mats, the monument sign's stone). */
+    static boolean repeats(ArPlace.Asset asset, String key) {
+        return asset.kind == ArPlace.Kind.WIGWAM ? ArWigwam.repeats(key) : asset.kind == ArPlace.Kind.BILLBOARD && ArBillboard.repeats(key);
+    }
+
+    // The monument sign's readouts as last drawn, redrawn when the minute or the temperature changes.
+    private String billboardClock = "";
+    private String billboardTemperature = "";
+    private long billboardTemperatureAt;
+
+    /**
+     * The Shinnecock Nation's monument (ArBillboard): its slides change every
+     * four seconds; its readouts show the phone's time and the temperature near
+     * the monuments. Also a soft dark patch under its platform, a tap box that
+     * turns to the visitor, and while aiming a ring the size of its platform.
+     */
+    private void addBillboardDraws(String id, float[] base, float scale, float distance, boolean selected, float[] cameraPoint,
+                                   List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        String clock = ArBillboard.clock();
+        if (!clock.equals(billboardClock) && gl.hasTexture(ArBillboard.TIME)) {
+            billboardClock = clock;
+            gl.queueTexture(ArBillboard.TIME, ArBillboard.readout(clock));
+        }
+        String degrees = ArBillboard.temperature;
+        if (!degrees.isEmpty() && !degrees.equals(billboardTemperature) && gl.hasTexture(ArBillboard.TEMPERATURE)) {
+            billboardTemperature = degrees;
+            gl.queueTexture(ArBillboard.TEMPERATURE, ArBillboard.readout(degrees));
+        }
+        fetchBillboardTemperature();
+        ArBillboard.addMeshes(base, scale, placeSeconds(), gl::hasTexture, meshes);
+        float[] model = base.clone();
+        Matrix.scaleM(model, 0, scale, scale, scale);
+        float[] patch = new float[16];
+        Matrix.setIdentityM(patch, 0);
+        Matrix.translateM(patch, 0, model[12], model[13] + 0.002f, model[14]);
+        Matrix.rotateM(patch, 0, -90f, 1f, 0f, 0f);
+        Matrix.scaleM(patch, 0, 11f * scale, 11f * scale, 1f);
+        draws.add(Draw.of(null, patch, "place:shadow", 0.45f, distance + 0.02f));
+        if (id != null) {
+            float[] middle = new float[4];
+            Matrix.multiplyMV(middle, 0, model, 0, new float[] {0f, ArBillboard.HEIGHT / 2f, 0f, 1f}, 0);
+            float[] point = {middle[0], middle[1], middle[2]};
+            float yaw = ArPlacement.yawTowards(point[0], point[2], cameraPoint[0], cameraPoint[2]);
+            draws.add(Draw.posed(id, new Pose(point, ArPlacement.yawQuaternion(yaw)), null,
+                ArBillboard.BASE_W * scale, ArBillboard.HEIGHT * scale, 0f, distance(point, cameraPoint)));
+        }
+        if (selected && id == null) {
+            float[] ring = model.clone();
+            Matrix.rotateM(ring, 0, -90f, 1f, 0f, 0f);
+            Matrix.translateM(ring, 0, 0f, 0f, 0.005f);
+            Matrix.scaleM(ring, 0, ArBillboard.PLATFORM_W * 1.1f, ArBillboard.PLATFORM_W * 1.1f, 1f);
+            draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
+        }
+    }
+
+    /**
+     * The temperature near the monuments (Hampton Bays, on Sunrise Highway), from
+     * Open-Meteo, at most every half hour. Only that fixed spot is asked for:
+     * nothing about the visitor is sent. Offline, the readout shows "--°".
+     */
+    private void fetchBillboardTemperature() {
+        long now = SystemClock.uptimeMillis();
+        if (billboardTemperatureAt != 0 && now - billboardTemperatureAt < 30 * 60 * 1000L) return;
+        billboardTemperatureAt = now;
+        loader.execute(() -> {
+            java.net.HttpURLConnection connection = null;
+            try {
+                java.net.URL url = new java.net.URL("https://api.open-meteo.com/v1/forecast?latitude=40.886&longitude=-72.506"
+                    + "&current=temperature_2m&temperature_unit=fahrenheit");
+                connection = (java.net.HttpURLConnection) url.openConnection();
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(8000);
+                try (InputStream in = connection.getInputStream()) {
+                    java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+                    byte[] buffer = new byte[4096];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) body.write(buffer, 0, read);
+                    org.json.JSONObject current = new org.json.JSONObject(body.toString("UTF-8")).getJSONObject("current");
+                    ArBillboard.temperature = Math.round(current.getDouble("temperature_2m")) + "°";
+                }
+            } catch (Exception error) {
+                // Try again in a minute.
+                billboardTemperatureAt = SystemClock.uptimeMillis() - 29 * 60 * 1000L;
+                android.util.Log.i("OnThisSiteAR", "Monument temperature unavailable: " + error);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+
     /** A small dark mark round the shaft where an arrow has gone into its surface. */
     private void addArrowHole(float[] base, float scale, float distance, List<Draw> draws) {
         float[] patch = base.clone();
@@ -1948,7 +2042,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (gl.hasTexture(key) || !loading.add(key)) continue;
             loader.execute(() -> {
                 try {
-                    gl.queueTexture(key, ArPlace.texture(asset, key, getResources()), asset.kind == ArPlace.Kind.WIGWAM && ArWigwam.repeats(key));
+                    gl.queueTexture(key, ArPlace.texture(asset, key, getResources()), repeats(asset, key));
                 } catch (RuntimeException error) {
                     android.util.Log.w("OnThisSiteAR", "Artwork " + key + " failed: " + error);
                 }
@@ -2638,7 +2732,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             seenGestured = true;
         } else if (drag[0] == PINCH_MOVE) {
             if (pinchingPlacement) {
-                placingScale = Math.max(PLACE_SCALE_MIN, Math.min(PLACE_SCALE_MAX, pinchFromScale * drag[1] / pinchFromSpacing));
+                float least = placingAsset != null ? placingAsset.minScale() : PLACE_SCALE_MIN;
+                placingScale = Math.max(least, Math.min(PLACE_SCALE_MAX, pinchFromScale * drag[1] / pinchFromSpacing));
                 return;
             }
             if (pinchSeen == null) return;
@@ -3328,7 +3423,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             } else if (thing != null) {
                 switch (action) {
                     case "smaller":
-                        thing.scale = Math.max(PLACE_SCALE_MIN, thing.scale / 1.25f);
+                        thing.scale = Math.max(thing.asset.minScale(), thing.scale / 1.25f);
                         break;
                     case "bigger":
                         thing.scale = Math.min(PLACE_SCALE_MAX, thing.scale * 1.25f);

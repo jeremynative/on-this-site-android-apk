@@ -51,6 +51,10 @@ final class ArModels {
             ArMonument.addMeshes(base, scale, ready, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.BILLBOARD) {
+            ArBillboard.addMeshes(base, scale, 0f, ready, meshes);
+            return;
+        }
         boolean banner = asset.kind == ArPlace.Kind.BANNER;
         float[] pole = base.clone();
         Matrix.scaleM(pole, 0, scale, scale, scale);
