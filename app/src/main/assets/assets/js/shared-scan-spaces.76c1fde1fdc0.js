@@ -1184,7 +1184,8 @@
         // Placed photos need ARCore Cloud Anchors, which the iOS app doesn't resolve yet.
         return iosAr().open(JSON.stringify(scene)).catch(error => ctx.showBanner?.(String(error?.message || "AR could not open.")));
       }
-      const full = await withPlacedPhotos(scene).catch(() => scene);
+      // Shooting arrows with a bow is for visitors who are logged in.
+      const full = { ...(await withPlacedPhotos(scene).catch(() => scene)), signed_in: Boolean(ctx.state?.profile) };
       window.AndroidApp.openArNearby(androidBridgeToken(), JSON.stringify(full));
     }
 
