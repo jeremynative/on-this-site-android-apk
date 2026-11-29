@@ -128,6 +128,9 @@ final class ArModelPreview {
             views.add(new View("face", new float[] {0.12f, 1.74f, 0.85f}, new float[] {0f, 1.70f, 0.03f}, up, false, 0f));
             views.add(new View("basket", new float[] {0.25f, 1.35f, 1.35f}, new float[] {-0.14f, 1.17f, 0.32f}, up, false, 0f));
             views.add(new View("from-above", new float[] {1.2f, 2.9f, 2.2f}, new float[] {0f, 0.5f, 0f}, up, false, 0f));
+            // Close to the cards in front, and a minute later, when they have gone half way round.
+            views.add(new View("cards", new float[] {0.35f, 1.05f, 2.1f}, new float[] {0.1f, 1.0f, 0.6f}, up, false, 0f));
+            views.add(new View("cards-later", new float[] {0.35f, 1.05f, 2.1f}, new float[] {0.1f, 1.0f, 0.6f}, up, false, 60f));
             return views;
         }
         if (asset.standsUp()) {
@@ -201,13 +204,17 @@ final class ArModelPreview {
         for (ArGl.MeshDraw mesh : meshes) gl.drawShadow(viewProjection, mesh, gl.texture(mesh.texture), view.time);
         for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), view.time, view.eye);
         gl.endMeshes();
-        if (wigwam) {
-            // Its fire, smoke and words, back to front, as AR draws them.
+        if (wigwam || asset.kind == ArPlace.Kind.MONUMENT) {
+            // A wigwam's fire, smoke and words, or the cards round the monument, back to front, as AR draws them.
             float[] forward = normalize(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]);
             float[] right = normalize(forward[1] * 0f - forward[2] * 1f, forward[2] * 0f - forward[0] * 0f, forward[0] * 1f - forward[1] * 0f);
             float[] upward = {right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0]};
             List<ArWigwam.Quad> quads = new ArrayList<>();
-            ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, true, gl::hasTexture, quads);
+            if (wigwam) {
+                ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, true, gl::hasTexture, quads);
+            } else {
+                ArMonument.addCards(base, 1f, view.time, view.eye, false, gl::hasTexture, quads);
+            }
             java.util.Collections.sort(quads, (a, b) -> Float.compare(far(b.point, view.eye), far(a.point, view.eye)));
             gl.beginQuads();
             for (ArWigwam.Quad quad : quads) gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive);
