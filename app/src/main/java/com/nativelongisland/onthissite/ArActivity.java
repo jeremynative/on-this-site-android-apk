@@ -1866,11 +1866,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /**
      * The monument on its stone (ArMonument), a soft dark patch where the stone
      * meets the ground, and a tap box round the figure that turns to face the
-     * visitor; while aiming, a ring the size of its grass.
+     * visitor; while aiming, a ring the size of its grass. Once placed, the
+     * cards about her life circle her (hidden by Hide all) and open when tapped.
      */
     private void addMonumentDraws(String id, float[] base, float scale, float distance, boolean selected, float[] cameraPoint,
                                   List<Draw> draws, List<ArGl.MeshDraw> meshes) {
         ArMonument.addMeshes(base, scale, gl::hasTexture, meshes);
+        if (id != null && !bubblesHidden) {
+            List<ArWigwam.Quad> cards = new ArrayList<>();
+            ArMonument.addCards(base, scale, placeSeconds(), cameraPoint, true, gl::hasTexture, cards);
+            for (ArWigwam.Quad card : cards) draws.add(Draw.of(card.id, card.model, card.texture, card.alpha, distance(card.point, cameraPoint)));
+        }
         float[] model = base.clone();
         Matrix.scaleM(model, 0, scale, scale, scale);
         float[] foot = {model[12], model[13], model[14]};
@@ -2535,6 +2541,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             ArScene.Item word = ArWigwam.item(picked.itemId.substring(ArWigwam.LABEL_ID.length()));
             if (word != null) {
                 runOnUiThread(() -> showItem(word));
+                return;
+            }
+        }
+        if (picked != null && picked.itemId.startsWith(ArMonument.CARD_ID)) {
+            ArScene.Item card = ArMonument.item(picked.itemId.substring(ArMonument.CARD_ID.length()));
+            if (card != null) {
+                runOnUiThread(() -> showItem(card));
                 return;
             }
         }
