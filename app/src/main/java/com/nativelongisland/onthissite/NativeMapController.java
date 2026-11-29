@@ -290,6 +290,16 @@ final class NativeMapController {
     private float lastBlockedTouchScaleX = Float.NaN;
     private float lastBlockedTouchScaleY = Float.NaN;
     private final Runnable applyLatestMovingFeaturesTask = this::applyMovingFeaturesToStyle;
+    private static final String CANOE_IMAGE = "nli-icon-biography-canoe";
+    private static final String CANOE_PADDLING_IMAGE = "nli-icon-biography-canoe-paddling";
+    private static final int CANOE_PADDLE_FRAMES = 16;
+    private static final long CANOE_PADDLE_FRAME_MS = 150L; // 16 × 150 ms = the web's 2.4 s stroke
+    private Bitmap[] canoePaddleFrames;
+    private Bitmap[] canoePaddleFramesLeft;
+    private int canoePaddleFrame = -1;
+    private boolean canoesOnWater;
+    private boolean mapResumed;
+    private final Runnable canoePaddleTask = this::tickCanoePaddles;
     private final JSONObject bundledSiteIconKeysBySlug = new JSONObject();
     private JSONObject bundledTerritoryFallback;
     private String lastStateSignature = "";
@@ -1399,7 +1409,14 @@ final class NativeMapController {
                     Expression.eq(Expression.get("on_water"), Expression.literal(true))
                 ))
                 .withProperties(
-                    iconImage("nli-icon-biography-canoe"),
+                    // A travelling canoe shows the frame-swapped paddling image; others hold the paddle still.
+                    iconImage(Expression.concat(
+                        Expression.switchCase(
+                            Expression.eq(Expression.get("motion_phase"), Expression.literal("moving")),
+                            Expression.literal(CANOE_PADDLING_IMAGE), Expression.literal(CANOE_IMAGE)),
+                        Expression.switchCase(
+                            Expression.eq(Expression.get("direction"), Expression.literal("left")),
+                            Expression.literal("-left"), Expression.literal("")))),
                     iconSize(Expression.interpolate(
                         Expression.linear(), Expression.zoom(),
                         Expression.stop(7, 0.43f),
@@ -1548,6 +1565,94 @@ final class NativeMapController {
         style.addLayer(layer);
     }
 
+    // The canoe carries the web's wooden paddle (.biography-person-canoe::after): the same
+    // shape and colour, pivoting near the top of the shaft, and the same 2.4 s stroke
+    // (-28° → 30° at 55% → 18° at 75% → -28°). A canoe faces its direction of travel; one
+    // that is travelling paddles, and one that is not holds its paddle still.
+    // The bitmap is 64 × 96 with the hull 10 px below its centre, as in the old 64 × 64
+    // hull-only canoe, so the hull still sits under the person while the blade swings below.
+    private static Bitmap drawCanoe(float paddleDegrees, boolean facingLeft) {
+        Bitmap bitmap = Bitmap.createBitmap(64, 96, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        if (facingLeft) canvas.scale(-1f, 1f, 32f, 0f);
+        RectF hull = new RectF(7f, 58f, 57f, 71f);
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(Color.rgb(116, 73, 31));
+        canvas.drawRoundRect(hull, 7f, 7f, fill);
+        Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
+        outline.setColor(Color.rgb(63, 41, 22));
+        outline.setStyle(Paint.Style.STROKE);
+        outline.setStrokeWidth(2.5f);
+        canvas.drawRoundRect(hull, 7f, 7f, outline);
+        // The web paddle is 5 × 19 px on a 25 px hull; this hull is 50 px, so 10 × 38.
+        float width = 10f, length = 38f, pivotX = 36f, pivotY = 51f, pivotFromTop = 6f;
+        float left = pivotX - width / 2f, top = pivotY - pivotFromTop;
+        Path paddle = new Path();
+        float[][] outlinePoints = { { 0.36f, 0f }, { 0.64f, 0f }, { 0.64f, 0.56f }, { 1f, 0.68f }, { 0.88f, 1f }, { 0.12f, 1f }, { 0f, 0.68f }, { 0.36f, 0.56f } };
+        for (int i = 0; i < outlinePoints.length; i++) {
+            float x = left + outlinePoints[i][0] * width, y = top + outlinePoints[i][1] * length;
+            if (i == 0) paddle.moveTo(x, y); else paddle.lineTo(x, y);
+        }
+        paddle.close();
+        canvas.save();
+        canvas.rotate(paddleDegrees, pivotX, pivotY);
+        Paint wood = new Paint(Paint.ANTI_ALIAS_FLAG);
+        wood.setColor(Color.rgb(152, 107, 57));
+        canvas.drawPath(paddle, wood);
+        Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edge.setColor(Color.rgb(63, 41, 22));
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(1.2f);
+        canvas.drawPath(paddle, edge);
+        canvas.restore();
+        return bitmap;
+    }
+
+    /** The stroke's angle at a point in its cycle (0–1), eased like CSS ease-in-out between keyframes. */
+    private static float paddleStrokeDegrees(float cycle) {
+        float[] at = { 0f, 0.55f, 0.75f, 1f };
+        float[] degrees = { -28f, 30f, 18f, -28f };
+        for (int i = 0; i < at.length - 1; i++) {
+            if (cycle > at[i + 1]) continue;
+            float t = (cycle - at[i]) / (at[i + 1] - at[i]);
+            float eased = (float) ((1 - Math.cos(Math.PI * t)) / 2);
+            return degrees[i] + (degrees[i + 1] - degrees[i]) * eased;
+        }
+        return degrees[0];
+    }
+
+    private void addCanoeImages(Style style) {
+        style.addImage(CANOE_IMAGE, drawCanoe(-28f, false));
+        style.addImage(CANOE_IMAGE + "-left", drawCanoe(-28f, true));
+        canoePaddleFrames = new Bitmap[CANOE_PADDLE_FRAMES];
+        canoePaddleFramesLeft = new Bitmap[CANOE_PADDLE_FRAMES];
+        for (int i = 0; i < CANOE_PADDLE_FRAMES; i++) {
+            float degrees = paddleStrokeDegrees(i / (float) CANOE_PADDLE_FRAMES);
+            canoePaddleFrames[i] = drawCanoe(degrees, false);
+            canoePaddleFramesLeft[i] = drawCanoe(degrees, true);
+        }
+        canoePaddleFrame = -1;
+        showCanoePaddleFrame(style);
+    }
+
+    private void showCanoePaddleFrame(Style style) {
+        if (canoePaddleFrames == null || style == null) return;
+        int frame = (int) ((SystemClock.uptimeMillis() / CANOE_PADDLE_FRAME_MS) % CANOE_PADDLE_FRAMES);
+        if (frame == canoePaddleFrame) return;
+        canoePaddleFrame = frame;
+        style.addImage(CANOE_PADDLING_IMAGE, canoePaddleFrames[frame]);
+        style.addImage(CANOE_PADDLING_IMAGE + "-left", canoePaddleFramesLeft[frame]);
+    }
+
+    /** Swaps in the next stroke frame while a canoe is on the water and the map is showing. */
+    private void tickCanoePaddles() {
+        mapView.removeCallbacks(canoePaddleTask);
+        if (!canoesOnWater || !mapResumed) return;
+        // Keep ticking through a style reload; frames resume once the new style has its images.
+        if (styleReady && map != null && map.getStyle() != null) showCanoePaddleFrame(map.getStyle());
+        mapView.postDelayed(canoePaddleTask, CANOE_PADDLE_FRAME_MS);
+    }
+
     private void addBundledMapIcons(Style style) {
         try {
             // Transparent 24 dp square for the site footprint layer (see SITE_POINT_FOOTPRINT_LAYER_ID).
@@ -1555,19 +1660,7 @@ final class NativeMapController {
             footprint.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT);
             style.addImage(SITE_POINT_FOOTPRINT_IMAGE, footprint);
             style.addImage("nli-icon-story-bubble", createStoryBubbleBitmap());
-            Bitmap canoe = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
-            Canvas canoeCanvas = new Canvas(canoe);
-            Paint canoeFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-            canoeFill.setColor(Color.rgb(116, 73, 31));
-            canoeFill.setStyle(Paint.Style.FILL);
-            RectF canoeHull = new RectF(7f, 42f, 57f, 55f);
-            canoeCanvas.drawRoundRect(canoeHull, 7f, 7f, canoeFill);
-            Paint canoeStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-            canoeStroke.setColor(Color.rgb(63, 41, 22));
-            canoeStroke.setStyle(Paint.Style.STROKE);
-            canoeStroke.setStrokeWidth(2.5f);
-            canoeCanvas.drawRoundRect(canoeHull, 7f, 7f, canoeStroke);
-            style.addImage("nli-icon-biography-canoe", canoe);
+            addCanoeImages(style);
             String[] assets = activity.getAssets().list("assets/map-icons");
             if (assets == null) return;
             // Decode a few icons per frame. Dots remain visible underneath,
@@ -1892,6 +1985,11 @@ final class NativeMapController {
             return;
         }
         mapView.postInvalidateOnAnimation();
+        boolean anyCanoe = movingFeaturesJson.contains("\"on_water\":true");
+        if (anyCanoe != canoesOnWater) {
+            canoesOnWater = anyCanoe;
+            tickCanoePaddles();
+        }
         lastMovingFeatureApplyAt = SystemClock.uptimeMillis();
         movingFeatureAppliedCount += 1;
         recordMovingFeatureDebugSample(lastMovingFeatureApplyAt);
@@ -3011,8 +3109,8 @@ final class NativeMapController {
     }
 
     void onStart() { mapView.onStart(); }
-    void onResume() { mapView.onResume(); }
-    void onPause() { mapView.onPause(); }
+    void onResume() { mapView.onResume(); mapResumed = true; tickCanoePaddles(); }
+    void onPause() { mapResumed = false; mapView.removeCallbacks(canoePaddleTask); mapView.onPause(); }
     void onStop() { mapView.onStop(); }
     void onLowMemory() { mapView.onLowMemory(); }
 
