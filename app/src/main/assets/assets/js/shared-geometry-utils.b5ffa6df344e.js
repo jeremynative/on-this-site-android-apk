@@ -95,17 +95,29 @@
 
   function ringBounds(ring = []) {
     if (!ring?.length) return null;
-    const lngs = ring.map(point => Number(point?.[0])).filter(Number.isFinite);
-    const lats = ring.map(point => Number(point?.[1])).filter(Number.isFinite);
-    if (!lngs.length || !lats.length) return null;
-    return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
+    // One pass, no temporary arrays (the same result as min/max over the finite longitudes and latitudes).
+    let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+    for (let i = 0; i < ring.length; i++) {
+      const point = ring[i];
+      const lng = Number(point?.[0]);
+      const lat = Number(point?.[1]);
+      if (Number.isFinite(lng)) { if (lng < minLng) minLng = lng; if (lng > maxLng) maxLng = lng; }
+      if (Number.isFinite(lat)) { if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat; }
+    }
+    if (minLng === Infinity || minLat === Infinity) return null;
+    return [[minLng, minLat], [maxLng, maxLat]];
   }
 
   function ringCenter(ring = [], options = {}) {
     if (!ring?.length) return null;
     if (options.method === "bounds") {
+      // options.centers (a WeakMap) keeps each ring's center for callers whose rings never change in place.
+      const cached = options.centers?.get(ring);
+      if (cached !== undefined) return cached && [cached[0], cached[1]];
       const bounds = ringBounds(ring);
-      return bounds ? [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2] : null;
+      const center = bounds ? [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2] : null;
+      options.centers?.set(ring, center && [center[0], center[1]]);
+      return center;
     }
     const coords = ring
       .map(point => [Number(point?.[0]), Number(point?.[1])])
@@ -215,7 +227,107 @@
     };
   }
 
+  // Shape chunks (assets/data/map-geometry) store each ring as whole-number steps of 1e-6 degrees ("c6" in place of
+  // "coordinates"), or of 1e-7 ("c7") for a shape with a 7-decimal point. At the server's brotli level they are about 40%
+  // smaller than decimal GeoJSON, and exact: an integer over 1e6 or 1e7 rounds to the same number as the decimal it came
+  // from, and the build checks that every chunk expands back to its shapes. A geometry whose points fit neither (more
+  // decimals, or a third value) stays as it is.
+  const COMPACT_SCALES = [["c6", 1e6], ["c7", 1e7]];
+  const COMPACT_DEPTH = { LineString: 0, MultiPoint: 0, Polygon: 1, MultiLineString: 1, MultiPolygon: 2 };
+
+  function compactRing(positions, scale) {
+    const steps = new Array(positions.length * 2);
+    let x = 0;
+    let y = 0;
+    for (let index = 0; index < positions.length; index++) {
+      const position = positions[index];
+      if (!Array.isArray(position) || position.length !== 2) return null;
+      const nextX = Math.round(position[0] * scale);
+      const nextY = Math.round(position[1] * scale);
+      if (nextX / scale !== position[0] || nextY / scale !== position[1]) return null;
+      steps[index * 2] = nextX - x;
+      steps[index * 2 + 1] = nextY - y;
+      x = nextX;
+      y = nextY;
+    }
+    return steps;
+  }
+
+  function compactGeometry(geometry) {
+    const depth = COMPACT_DEPTH[geometry?.type];
+    if (depth === undefined || !Array.isArray(geometry.coordinates)) return geometry;
+    for (const [name, scale] of COMPACT_SCALES) {
+      let exact = true;
+      const walk = (value, level) => {
+        if (!exact || !Array.isArray(value)) {
+          exact = false;
+          return null;
+        }
+        if (level === 0) {
+          const steps = compactRing(value, scale);
+          if (!steps) exact = false;
+          return steps;
+        }
+        return value.map(item => walk(item, level - 1));
+      };
+      const steps = walk(geometry.coordinates, depth);
+      if (!exact) continue;
+      const compact = {};
+      for (const key of Object.keys(geometry)) {
+        if (key === "coordinates") compact[name] = steps;
+        else compact[key] = geometry[key];
+      }
+      return compact;
+    }
+    return geometry;
+  }
+
+  function expandRing(steps, scale) {
+    const positions = new Array(steps.length / 2);
+    let x = 0;
+    let y = 0;
+    for (let index = 0, point = 0; index < steps.length; index += 2, point++) {
+      x += steps[index];
+      y += steps[index + 1];
+      positions[point] = [x / scale, y / scale];
+    }
+    return positions;
+  }
+
+  function expandGeometry(geometry) {
+    const entry = geometry && COMPACT_SCALES.find(([name]) => Array.isArray(geometry[name]));
+    if (!entry) return geometry;
+    const depth = COMPACT_DEPTH[geometry.type];
+    if (depth === undefined) return geometry;
+    const [name, scale] = entry;
+    const walk = (value, level) => (level === 0 ? expandRing(value, scale) : value.map(item => walk(item, level - 1)));
+    const expanded = {};
+    for (const key of Object.keys(geometry)) {
+      if (key === name) expanded.coordinates = walk(geometry[name], depth);
+      else expanded[key] = geometry[key];
+    }
+    return expanded;
+  }
+
+  // A shape chunk: { sites: [{ id, slug, geometry }], placeNameAreas: [GeoJSON features] }.
+  function convertMapGeometryPayload(payload, convert) {
+    if (!payload || typeof payload !== "object") return payload;
+    const converted = { ...payload };
+    if (Array.isArray(payload.sites)) {
+      converted.sites = payload.sites.map(site => (site?.geometry ? { ...site, geometry: convert(site.geometry) } : site));
+    }
+    if (Array.isArray(payload.placeNameAreas)) {
+      converted.placeNameAreas = payload.placeNameAreas.map(feature => (feature?.geometry ? { ...feature, geometry: convert(feature.geometry) } : feature));
+    }
+    return converted;
+  }
+
+  const compactMapGeometryPayload = payload => convertMapGeometryPayload(payload, compactGeometry);
+  const expandMapGeometryPayload = payload => convertMapGeometryPayload(payload, expandGeometry);
+
   window.NLI_GEOMETRY_UTILS = {
+    compactMapGeometryPayload,
+    expandMapGeometryPayload,
     cacheSiteDisplayGeometry,
     createPointInGeometryTester,
     normalizeHex,

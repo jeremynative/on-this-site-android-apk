@@ -41,6 +41,20 @@ class AppBridge {
     }
 
     /**
+     * True when this build bundles assets/map-icons/<name>.png (registered on the native map as
+     * nli-icon-<name>), so the live web app only uses newer map art in builds that have it.
+     */
+    @JavascriptInterface
+    public boolean hasMapIcon(String name) {
+        if (name == null || !name.matches("[a-z0-9-]{1,80}")) return false;
+        try (java.io.InputStream ignored = activity.getAssets().open("assets/map-icons/" + name + ".png")) {
+            return true;
+        } catch (java.io.IOException missing) {
+            return false;
+        }
+    }
+
+    /**
      * Google or Facebook sign-in, in the browser: both refuse app web views.
      * The browser hands the result back through SignInReturnActivity.
      */

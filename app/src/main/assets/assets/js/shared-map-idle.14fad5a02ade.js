@@ -25,8 +25,13 @@
 (function () {
   const IDLE_MS = 45000;
   const CHECK_MS = 1000;
+  // How far short of a pin or figure the card's line stops, so its dot sits beside the icon, not on it.
+  const LINE_ICON_CLEAR_PX = 17;
   const STOP_ZOOM = 13.6;
   const ANIMAL_ZOOM = 12.6;
+  // In 3D the tilted view shows far more land around a stop, so stops are flown to this much closer (Jeremy,
+  // 2026-11-28: the 3D tour's places and people were too far out).
+  const TILT_ZOOM_IN = 1;
   // Long enough to read a card at a relaxed pace.
   const CARD_MS = 16000;
   const FOLLOW_MS = 2000;
@@ -621,8 +626,8 @@
       return {
         left: Math.max(POINT_CLEAR.left, (stop.center[0] - bounds[0][0]) * scale),
         right: Math.max(POINT_CLEAR.right, (bounds[1][0] - stop.center[0]) * scale),
-        up: Math.max(POINT_CLEAR.up, (mercator(bounds[1][1]) - y) * scale),
-        down: Math.max(POINT_CLEAR.down, (y - mercator(bounds[0][1])) * scale)
+        up: Math.max(POINT_CLEAR.up, (mercator(bounds[1][1]) - y) * scale * squash()),
+        down: Math.max(POINT_CLEAR.down, (y - mercator(bounds[0][1])) * scale * squash())
       };
     }
 
@@ -638,11 +643,14 @@
         const [a, b] = [shore[next - 1], shore[next]];
         return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
       };
-      return Math.max(at(from), at(to), ...shore.filter(point => point[0] > from && point[0] < to).map(point => point[1]));
+      return Math.max(at(from), at(to), ...shore.filter(point => point[0] > from && point[0] < to).map(point => point[1])) * squash();
     }
 
     function planIsland(stop, area, width, height) {
-      let zoom = Math.max(7, Math.min(9.6, Math.log2((area.width - 24) * 360 / (256 * (LONG_ISLAND.east - LONG_ISLAND.west)))));
+      // Flat: the island across the open map. 3D: the same, a little closer (the island's middle row is drawn at the
+      // zoom's own scale, its far shore smaller), with room at the sides.
+      const tilted = squash() < 1;
+      let zoom = Math.max(7, Math.min(tilted ? 10 : 9.6, Math.log2((area.width - (tilted ? 120 : 24)) * 360 / (256 * (LONG_ISLAND.east - LONG_ISLAND.west)))));
       let span = reach(stop, zoom);
       let below = offShore(-width / 2, width / 2, zoom) + CARD_BESIDE_PX;
       while (zoom > 7 && span.up + Math.max(span.down, below + height) > area.height) {
@@ -663,10 +671,10 @@
 
     function planSite(stop, area, width, height) {
       const bounds = stopBounds(stop);
-      let zoom = stop.zoom || STOP_ZOOM;
+      let zoom = stopZoom(stop);
       if (bounds) {
         const across = (area.width - width - 2 * CARD_BESIDE_PX - 24) / (bounds[1][0] - bounds[0][0]);
-        const high = (area.height - 24) / (mercator(bounds[1][1]) - mercator(bounds[0][1]));
+        const high = (area.height - 24) / ((mercator(bounds[1][1]) - mercator(bounds[0][1])) * squash());
         zoom = Math.max(9, Math.min(zoom, Math.log2(Math.min(across, high) * 360 / 256)));
       }
       const span = reach(stop, zoom);
@@ -767,15 +775,24 @@
     function drawLine(stop) {
       lineStop = stop;
       const side = card?.dataset.side;
-      const point = card && !card.hidden && (labelPoint(stop, side) || stopScreenPoint(stop));
+      const label = card && !card.hidden ? labelPoint(stop, side) : null;
+      const point = card && !card.hidden && (label || stopScreenPoint(stop));
       if (!point) return hideLine();
       const rect = card.getBoundingClientRect();
-      const [x, y] = point;
+      let [x, y] = point;
       if (!rect.width || (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) return hideLine();
       const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
       const end = side === "left" ? [rect.right, clamp(y, rect.top + 24, rect.bottom - 24)]
         : side === "right" ? [rect.left, clamp(y, rect.top + 24, rect.bottom - 24)]
           : [clamp(x, rect.left + 24, rect.right - 24), rect.top];
+      // At a pin or a walking figure the line and its dot stop just outside the icon, so they never cover it (Jeremy,
+      // 2026-11-26). A shape's title label already has the line end beside it.
+      if (!label) {
+        const length = Math.hypot(end[0] - x, end[1] - y);
+        if (length <= LINE_ICON_CLEAR_PX * 2) return hideLine();
+        x += (end[0] - x) * LINE_ICON_CLEAR_PX / length;
+        y += (end[1] - y) * LINE_ICON_CLEAR_PX / length;
+      }
       if (!line) {
         line = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         line.setAttribute("class", "map-idle-line");
@@ -848,7 +865,7 @@
       });
       const point = stopScreenPoint(stop);
       if (point) {
-        let span = reach(stop, beside?.zoom || stop.zoom || STOP_ZOOM);
+        let span = reach(stop, beside?.zoom || stopZoom(stop));
         if ((span.left + span.right) * (span.up + span.down) > area.width * area.height * 0.35) span = POINT_CLEAR;
         rects.push({ left: point[0] - span.left - 16, top: point[1] - span.up - 16, right: point[0] + span.right + 16, bottom: point[1] + span.down + 16 });
       }
@@ -1009,7 +1026,8 @@
       if (stop && beside) {
         return {
           zoom: beside.zoom,
-          offset: [Math.round(beside.x - (box.left + box.right) / 2), Math.round(beside.y - (box.top + box.bottom) / 2)],
+          // On a tilted map a step up or down the ground is shorter on screen, so the stop is aimed that much further out.
+          offset: [Math.round(beside.x - (box.left + box.right) / 2), Math.round((beside.y - (box.top + box.bottom) / 2) / squash())],
           width: free.right - free.left,
           point: [beside.x, beside.y]
         };
@@ -1028,7 +1046,20 @@
     // The zoom that fits the whole island across the visible map.
     function islandZoom(frame) {
       const metresPerPixelAtZoom0 = 156543.03 * Math.cos(ISLAND.center[1] * Math.PI / 180);
-      return Math.max(7, Math.min(9.6, Math.log2(metresPerPixelAtZoom0 * frame.width / (ISLAND.widthKm * 1000))));
+      return Math.max(7, Math.min(squash() < 1 ? 10 : 9.6, Math.log2(metresPerPixelAtZoom0 * frame.width / (ISLAND.widthKm * 1000))));
+    }
+
+    // How much shorter a step up or down the ground looks on screen than across it: cos(tilt) in 3D, 1 on a flat map.
+    function squash() {
+      const tilt = Number(ctx.camera?.tilt?.()) || 0;
+      return tilt > 5 ? Math.cos(Math.min(70, tilt) * Math.PI / 180) : 1;
+    }
+
+    // The zoom a place, person or animal is shown at: closer on a tilted 3D map, TILT_ZOOM_IN at a 52-degree tilt (where
+    // Jeremy found the stops too far out) and more, up to it, the steeper the tilt; about half of it at 35 degrees.
+    function stopZoom(stop) {
+      const closer = TILT_ZOOM_IN * Math.min(1, (1 - squash()) / (1 - Math.cos(52 * Math.PI / 180)));
+      return (stop.zoom || STOP_ZOOM) + closer;
     }
 
     // The native (or desktop) map when the page hands one over; otherwise the web map.
@@ -1107,7 +1138,7 @@
       // arrival, then followed (follow()).
       const center = stop.centerAt ? stop.centerAt(flight + 300) || stop.center : stop.center;
       flight = stop.island ? FLY_MAX_MS : flight;
-      const zoom = frame.zoom ?? (stop.island ? islandZoom(frame) : stop.zoom || STOP_ZOOM);
+      const zoom = frame.zoom ?? (stop.island ? islandZoom(frame) : stopZoom(stop));
       moveTo({ center, zoom, bearing: 0, pitch: 0, duration: flight }, true, frame);
       if (!stop.island) here = center;
       later(() => arrive(stop), flight + 300);
@@ -1149,7 +1180,7 @@
       here = center;
       // A short framed move (the app's native ease can't take the framing).
       const frame = framing(stop);
-      moveTo({ center, zoom: frame.zoom ?? (stop.zoom || STOP_ZOOM), bearing: 0, pitch: 0, duration: FOLLOW_MS }, nativeCamera(), frame);
+      moveTo({ center, zoom: frame.zoom ?? stopZoom(stop), bearing: 0, pitch: 0, duration: FOLLOW_MS }, nativeCamera(), frame);
       window.setTimeout(() => running && lineStop === stop && drawLine(stop), FOLLOW_MS + 50);
     }
 

@@ -1002,6 +1002,9 @@
       bannedContributorProfiles: [],
       bannedContributionPlaceholders: {},
       publicComments: [],
+      socialComments: new Map(),
+      socialLatest: [],
+      socialLatestPost: null,
       siteHeroCarouselTimer: null,
       siteHeroCarouselKey: "",
       commentVotes: [],
@@ -2541,6 +2544,14 @@
     }
 
     const directusAssetUrl = value => SHARED_UTILS.directusAssetUrl(value, DIRECTUS);
+    // Imported Facebook/Instagram pictures: a square WebP for avatars, a 640 px WebP for attachments.
+    const socialImageUrl = (value, size = 0) => {
+      const url = directusAssetUrl(value);
+      if (!url) return "";
+      return size
+        ? `${url}?width=${size}&height=${size}&fit=cover&quality=72&format=webp`
+        : `${url}?width=640&quality=74&format=webp&withoutEnlargement=true`;
+    };
     const repairSiteTitles = sites => SITE_TITLE_UTILS.repairSites(sites);
 
     const relationId = SHARED_UTILS.relationId;
@@ -4742,9 +4753,18 @@
               fresh: options.fresh === true
             }).catch(() => ({ data: [] }))
           : Promise.resolve({ data: [] });
-        const [commentsResponse, plantsResponse] = await Promise.all([commentsRequest, plantsRequest]);
+        const socialPath = ["site", "wiki"].includes(sourceType) ? COMMENT_UTILS.social.listPath(sourceType, item.slug) : "";
+        const socialRequest = socialPath
+          ? fetchJson(socialPath, {
+              cacheKey: `mobile-social-${key}`,
+              ttl: DISCUSSION_SOURCE_REFRESH_TTL_MS,
+              fresh: options.fresh === true
+            }).catch(() => ({ data: null }))
+          : Promise.resolve({ data: null });
+        const [commentsResponse, plantsResponse, socialResponse] = await Promise.all([commentsRequest, plantsRequest, socialRequest]);
         mergeDiscussionSourceComments(sourceType, item, commentsResponse.data || []);
         if (sourceType === "site") mergePlantObservationRecords(plantsResponse.data || []);
+        if (Array.isArray(socialResponse?.data)) state.socialComments.set(`${sourceType}:${item.slug}`, socialResponse.data);
         return true;
       })().catch(error => {
         console.warn("Discussion data will refresh when this article is reopened.", error);
@@ -12643,6 +12663,8 @@
       const currentName = profile?.display_name || profile?.username || "Contributor";
       const currentAvatar = directusAssetUrl(profile?.avatar);
       const currentInitial = (currentName || "?").trim().slice(0, 1) || "?";
+      // Facebook and Instagram comments on posts about this place or article.
+      const socialRows = state.socialComments.get(`${sourceType}:${item.slug}`) || [];
       return `
         <section class="section discussion-section" data-discussion-type="${escapeHtml(sourceType)}" data-discussion-id="${escapeHtml(item.id)}" data-discussion-slug="${escapeHtml(item.slug)}" data-discussion-title="${escapeHtml(item.title)}">
           <div class="discussion-heading">
@@ -12653,8 +12675,10 @@
             </div>
           </div>
           <div class="comments">
-            ${rootComments.length ? rootComments.map(comment => renderComment(comment)).join("") : `<div class="comment-empty-state"><strong>No community notes yet</strong><span>Be the first to add helpful context for future visitors.</span></div>`}
+            ${rootComments.length ? rootComments.map(comment => renderComment(comment)).join("") : socialRows.length ? "" : `<div class="comment-empty-state"><strong>No community notes yet</strong><span>Be the first to add helpful context for future visitors.</span></div>`}
           </div>
+          ${COMMENT_UTILS.social.commentsHtml(socialRows, { assetUrl: socialImageUrl, indent: 18 })}
+          ${COMMENT_UTILS.social.noteHtml(socialRows)}
           ${canContribute ? `
             <div class="discussion-composer">
               <span class="comment-avatar" aria-hidden="true">${currentAvatar ? `<img src="${escapeHtml(currentAvatar)}" alt="">` : escapeHtml(currentInitial)}</span>
@@ -14265,6 +14289,28 @@
       return item.fixedSurfaceIsLand == null ? mobileMovingPointIsOnLand(coordinates) : item.fixedSurfaceIsLand;
     }
 
+    // The app's native map can't run the web's CSS wing flap, so a flying duck steps through bundled
+    // frames (up, level, down, level). Older app builds lack the frames and keep the decoy icon.
+    const NATIVE_DUCK_FLIGHT_FRAMES = ["up", "mid", "down", "mid"];
+    const NATIVE_DUCK_FLIGHT_FRAME_MS = 125;
+    function nativeAppHasFlyingDuckIcons() {
+      if (state.nativeAppFlyingDuckIcons === undefined) {
+        try {
+          state.nativeAppFlyingDuckIcons = window.AndroidApp?.hasMapIcon?.("animal-american-black-duck-flying-up") === true;
+        } catch {
+          state.nativeAppFlyingDuckIcons = false;
+        }
+      }
+      return state.nativeAppFlyingDuckIcons;
+    }
+
+    function nativeAnimalIconKey(animal, motion, now) {
+      const frame = motion.flying === true && animal.waters && nativeAppHasFlyingDuckIcons()
+        ? `-flying-${NATIVE_DUCK_FLIGHT_FRAMES[Math.floor(now / NATIVE_DUCK_FLIGHT_FRAME_MS) % NATIVE_DUCK_FLIGHT_FRAMES.length]}`
+        : "";
+      return `nli-icon-animal-${animal.slug}${frame}${motion.direction === "left" ? "-left" : ""}`;
+    }
+
     function nativeMovingFeatureCollection(now = performance.now()) {
       if (landHistoryEnabled()) return nativeMapFeatureCollection();
       if (state.profileMapMode) return nativeMapFeatureCollection();
@@ -14308,8 +14354,8 @@
         const motion = MAP_UTILS.nativeAnimalMotion(animal,animalElapsed,(state.reducedMotionQuery ||= window.matchMedia?.("(prefers-reduced-motion: reduce)"))?.matches === true);
         features.push({type:"Feature",geometry:{type:"Point",coordinates:motion.coordinates},properties:{
           native_kind:"wiki",native_key:animal.slug,moving_kind:"animal",
-          icon_key:`nli-icon-animal-${animal.slug}${motion.direction === "left" ? "-left" : ""}`,
-          title:animal.title,label:animal.title,show_label:false,direction:motion.direction
+          icon_key:nativeAnimalIconKey(animal,motion,motionNow),
+          title:animal.title,label:animal.title,show_label:false,direction:motion.direction,flying:motion.flying === true
         }});
       }
       features.push({
@@ -14616,7 +14662,8 @@
       for (const {animal,marker,button} of state.mobileNativeAnimalMarkers.values()) {
         const motion = MAP_UTILS.nativeAnimalMotion(animal,elapsed,reduced);
         marker.setLngLat(motion.coordinates);
-        button.dataset.direction = motion.direction;
+        if (MAP_UTILS.setNativeAnimalMarkerState) MAP_UTILS.setNativeAnimalMarkerState(button,motion);
+        else button.dataset.direction = motion.direction;
       }
     }
 
@@ -17130,6 +17177,17 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         button.hidden = !available.has(button.dataset.mobilePromoKind || "");
       });
       mobilePromoDockEl.hidden = available.size === 0 && !landHistoryController;
+      // Opening the app, one notice opens by itself once (Jeremy, 2026-11-28): On This Date when there is a moment for
+      // the day, else one of the others at random. It waits for the moments to load, so On This Date isn't missed.
+      if (!state.mobileStartupSpotlightShown && !state.mobileStartupPromoScheduled && available.size && state.sortedTimelineEvents?.length) {
+        state.mobileStartupPromoScheduled = true;
+        window.setTimeout(() => {
+          if (state.mobileStartupSpotlightShown || isOfflineTextMode()) return;
+          const kinds = availableMobilePromoKinds().filter(kind => kind !== "question");
+          if (!kinds.length) return;
+          showMobilePromo(kinds.includes("on-this-date") ? "on-this-date" : kinds[Math.floor(Math.random() * kinds.length)]);
+        }, 1500);
+      }
     }
 
     function showMobilePromo(kind) {
@@ -20939,8 +20997,84 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       mobileActivityListEl.scrollTop = 0;
     }
 
+    // "Latest comments" from Facebook and Instagram (Directus social_comments), above the feed.
+    const SOCIAL_LATEST_TTL_MS = 10 * 60 * 1000;
+
+    function ensureMobileSocialLatest() {
+      if (isOfflineTextMode() || state.socialLatestLoading || (state.socialLatestAt && Date.now() - state.socialLatestAt < SOCIAL_LATEST_TTL_MS)) return;
+      state.socialLatestLoading = true;
+      const comments = fetchJson(COMMENT_UTILS.social.latestPath(12), { cacheKey: "mobile-social-latest", ttl: SOCIAL_LATEST_TTL_MS })
+        .then(response => {
+          if (Array.isArray(response?.data)) state.socialLatest = response.data;
+        })
+        .catch(() => {});
+      const post = fetchJson(COMMENT_UTILS.social.latestPostPath(), { cacheKey: "mobile-social-latest-post", ttl: SOCIAL_LATEST_TTL_MS })
+        .then(response => {
+          if (Array.isArray(response?.data)) state.socialLatestPost = response.data[0] || null;
+        })
+        .catch(() => {});
+      Promise.all([comments, post]).finally(() => {
+        state.socialLatestLoading = false;
+        state.socialLatestAt = Date.now();
+        if ((state.socialLatest.length || state.socialLatestPost) && activitySheetEl?.classList.contains("open")) renderMobileActivitySheet();
+      });
+    }
+
+    function mobileSocialLatestThumb(row) {
+      if (row.target_type === "wiki") {
+        // An article's own first picture (a biography's portrait), when its text is loaded.
+        const article = state.wikiBySlug.get(row.target_slug);
+        return article?.content ? firstContentImage(article.content) : "";
+      }
+      const site = state.siteBySlug.get(row.target_slug);
+      return site ? mobileSiteThumbnailUrl(site) || listingImage(site) || "" : "";
+    }
+
+    function revealMobileSocialComment(id, attempts = 0) {
+      const target = detailBodyEl?.querySelector(`[data-comment-card="${CSS.escape(`social-${id}`)}"]`);
+      if (!target) {
+        if (attempts < 40) window.setTimeout(() => revealMobileSocialComment(id, attempts + 1), 120);
+        return;
+      }
+      target.classList.add("quote-jump-highlight");
+      window.setTimeout(() => target.classList.remove("quote-jump-highlight"), 1600);
+      // The comment is brought to the top of the page's visible part: the part of the sheet on screen, not the whole
+      // screen or the middle of its scroll box. "Centre it" put it behind the map when the sheet was half open, and the
+      // page went on rendering after the scroll on slower phones (tablet A; on Jeremy's S25, logged in, it showed the
+      // comment form below the comments, 2026-11-28). Done again for 2.5 s, until the visitor touches the page.
+      let handsOn = false;
+      detailBodyEl?.addEventListener("pointerdown", () => { handsOn = true; }, { once: true, passive: true });
+      const keepInView = tries => {
+        const card = !handsOn && detailBodyEl?.querySelector(`[data-comment-card="social-${id}"]`);
+        if (card) {
+          const box = card.getBoundingClientRect(), view = detailBodyEl.getBoundingClientRect();
+          const top = Math.max(view.top, 0), bottom = Math.min(view.bottom, innerHeight);
+          if (box.top < top + 8 || box.top > bottom - 80) detailBodyEl.scrollTop += box.top - top - Math.min(100, (bottom - top) / 4);
+        }
+        if (!handsOn && tries < 5) setTimeout(() => keepInView(tries + 1), 500);
+      };
+      keepInView(-1);
+    }
+
+    function openMobileSocialLatest(button) {
+      const slug = button.dataset.socialLatestSlug || "";
+      const id = button.dataset.socialLatestId || "";
+      // The feed closes, as for its other cards, so the place or article and its comment show (Jeremy, 2026-11-28: a
+      // tapped latest comment left the Community Activity sheet open over it).
+      activitySheetEl?.classList.remove("open");
+      if (button.dataset.socialLatestType === "wiki") {
+        if (!state.wikiBySlug.has(slug)) return;
+        openWikiArticle(slug);
+      } else {
+        if (!state.siteBySlug.has(slug)) return;
+        openSite(slug);
+      }
+      revealMobileSocialComment(id);
+    }
+
     function renderMobileActivitySheet(options = {}) {
       if (!mobileActivityListEl) return;
+      ensureMobileSocialLatest();
       const feed = chronologicalMobileActivityFeed();
       const cards = mobileActivityLearningCards(feed);
       const unreadKeys = new Set(mobileUnreadActivityItems().map(item => ACTIVITY_UTILS.activityItemKey(item)));
@@ -20950,7 +21084,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         cards.length || 1,
         Math.max(Number(state.mobileActivityRenderLimit || MOBILE_ACTIVITY_INITIAL_LIMIT), lastUnreadIndex + 1)
       ));
-      const signature = `${mobileActivityFeedSignature(feed)}\u001dlimit:${renderLimit}`;
+      const socialSignature = `${(state.socialLatest || []).map(row => `${row.id}:${row.comment_time}`).join(",")}|${state.socialLatestPost?.id || ""}:${state.socialLatestPost?.posted_at || ""}`;
+      const signature = `${mobileActivityFeedSignature(feed)}\u001dlimit:${renderLimit}\u001dsocial:${socialSignature}`;
       if (signature === state.mobileActivityRenderedSignature && mobileActivityListEl.hasChildNodes()) {
         observeVisibleMobileActivityCards();
         return;
@@ -20958,6 +21093,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const preservedScrollTop = mobileActivityListEl.scrollTop;
       mobileActivityListEl.innerHTML = `
         <p class="summary">Recent public activity from the archive. Open a title or image for the full source; use the actions to respond in place.</p>
+        ${COMMENT_UTILS.social.latestPostHtml(state.socialLatestPost, { imageUrl: id => socialImageUrl(id, 192) })}
+        ${COMMENT_UTILS.social.latestHtml(state.socialLatest, { limit: 5, thumbFor: mobileSocialLatestThumb })}
         ${cards.slice(0, renderLimit).map(mobileActivityCardHtml).join("") || `<p class="summary">No public activity has loaded yet.</p>`}
         ${renderLimit < cards.length ? `<button class="learning-card-load-more" type="button" data-mobile-activity-show-more>Load ${Math.min(MOBILE_ACTIVITY_INCREMENT, cards.length - renderLimit)} more updates</button>` : ""}
       `;
@@ -22628,6 +22765,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
     });
     mobileActivityListEl?.addEventListener("click", async event => {
+      const socialLatest = event.target.closest("[data-social-latest]");
+      if (socialLatest) {
+        event.preventDefault();
+        openMobileSocialLatest(socialLatest);
+        return;
+      }
       const showMore = event.target.closest("[data-mobile-activity-show-more]");
       if (showMore) {
         loadMoreMobileActivityCards();
