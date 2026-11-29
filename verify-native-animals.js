@@ -22,7 +22,10 @@ assert(source.includes('Expression.literal(0.40f), Expression.literal(0.42f)'), 
 // Icons the live web app sends only when hasMapIcon says this build bundles them: the six newer map
 // animals (web PR 904) and the duck's and goose's flight frames.
 for (const name of ['american-black-duck-flying-up', 'american-black-duck-flying-mid', 'american-black-duck-flying-down',
-  'raccoon', 'snakes', 'eastern-cottontail', 'geese', 'eastern-oyster', 'quahog', 'geese-flying-up', 'geese-flying-mid', 'geese-flying-down']) {
+  'raccoon', 'snakes', 'eastern-cottontail', 'geese', 'eastern-oyster', 'quahog', 'geese-flying-up', 'geese-flying-mid', 'geese-flying-down',
+  // Jefferson's birds (web PR 906) and their three shared flight shapes.
+  'osprey', 'eagle', 'crow', 'gull', 'dove', 'quail', 'partridge', 'whip-poor-will',
+  ...['raptor', 'gull', 'bird'].flatMap(shape => ['up', 'mid', 'down'].map(frame => `flight-${shape}-flying-${frame}`))]) {
   const png = fs.readFileSync(base + `assets/map-icons/animal-${name}.png`);
   assert.equal(png.readUInt32BE(16), 150); assert.equal(png.readUInt32BE(20), 100);
 }
