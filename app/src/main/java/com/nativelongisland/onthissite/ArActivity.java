@@ -4777,7 +4777,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         float[] hit = aim.pose.getTranslation();
-        float[] normal = steadyNormal(aim.pose.getYAxis(), hit, null);
+        float[] normal = steadyNormal(aim.pose.getYAxis(), hit, null, eye);
         float[] flight = normalize3(hit[0] - from[0], hit[1] - from[1], hit[2] - from[2]);
         // A few degrees off the line it flew, as real arrows strike.
         float[] back = normalize3(-flight[0] + (float) shotRandom.nextGaussian() * 0.06f,
@@ -4837,17 +4837,23 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * A surface's facing for an arrow's lean and shadow, steadied: a floor is level and
-     * a wall upright (depth's own facings wobble from spot to spot, which turned
-     * shadows every which way), and an arrow within 1.5 m of another in the same wall
-     * or floor (facing within 20 degrees) takes its facing, so their shadows match.
+     * A surface's facing for an arrow's lean and shadow, steadied. Depth's own facings
+     * wobble from spot to spot and from where they are seen (tilted, even turned
+     * into the wall when seen from below), which turned shadows every which way. So
+     * it is turned to face the eye it is seen from (a seen surface faces the viewer),
+     * then taken as level ground (facing up within 53 degrees), a ceiling (facing
+     * down), or else an upright wall; and an arrow within 1.5 m of another in the same
+     * wall or floor (facing within 20 degrees) takes its facing, so their shadows match.
      */
-    private float[] steadyNormal(float[] normal, float[] at, ArPlace.Placed self) {
+    private float[] steadyNormal(float[] normal, float[] at, ArPlace.Placed self, float[] eye) {
         float[] steady = normal;
-        if (Math.abs(normal[1]) > 0.8f) {
-            steady = new float[] {0f, Math.signum(normal[1]), 0f};
-        } else if (Math.abs(normal[1]) < 0.35f) {
-            float[] upright = normalize3(normal[0], 0f, normal[2]);
+        if (dot3(normal, new float[] {eye[0] - at[0], eye[1] - at[1], eye[2] - at[2]}) < 0f) steady = negate(normal);
+        if (steady[1] >= 0.6f) {
+            steady = new float[] {0f, 1f, 0f};
+        } else if (steady[1] <= -0.6f) {
+            steady = new float[] {0f, -1f, 0f};
+        } else {
+            float[] upright = normalize3(steady[0], 0f, steady[2]);
             if (!Float.isNaN(upright[0])) steady = upright;
         }
         for (ArPlace.Placed other : placed) {
@@ -5097,7 +5103,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (++thing.looks < SETTLE_LOOKS) return;
         // It still stands out of the surface at least 12 degrees.
-        float[] surfaceNormal = steadyNormal(check.pose.getYAxis(), meets, thing);
+        float[] surfaceNormal = steadyNormal(check.pose.getYAxis(), meets, thing, eye);
         float rise = dot3(back, surfaceNormal);
         if (rise < 0.2f) {
             float lift = 0.2f - rise;
