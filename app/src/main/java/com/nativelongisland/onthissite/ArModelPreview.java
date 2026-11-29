@@ -72,6 +72,7 @@ final class ArModelPreview {
                     picture.recycle();
                 }
                 if (asset.kind == ArPlace.Kind.MONUMENT) saved += saveMonumentCards(resources, out);
+                if (asset.kind == ArPlace.Kind.ARROW) saved += saveShooting(gl, asset, resources, out);
             }
         } finally {
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
@@ -96,6 +97,111 @@ final class ArModelPreview {
             face.recycle();
         }
         return saved;
+    }
+
+    /**
+     * Shooting an arrow: the bow drawn back and just loosed, and arrows shot from
+     * a bow 2 m back stuck in a wall and in the ground, each at its own angle and
+     * with its own feathers, and one in flight.
+     */
+    private static int saveShooting(ArGl gl, ArPlace.Asset asset, Resources resources, File out) {
+        int saved = 0;
+        String name = "model-" + asset.id.replace(':', '-');
+        saved += save(ArCards.bow(560, 420, asset.arrow(), true), new File(out, name + "-bow-drawn.png"));
+        saved += save(ArCards.bow(560, 420, asset.arrow(), false), new File(out, name + "-bow-loosed.png"));
+        for (int variant = 1; variant < ArArrow.VARIANTS; variant++) {
+            String key = ArModels.fletchKey(asset, variant);
+            if (!gl.hasTexture(key)) gl.queueTexture(key, ArPlace.texture(asset, key, resources));
+        }
+        gl.processUploads();
+        java.util.Random random = new java.util.Random(7);
+        float scale = asset.defaultScale();
+        float[] bowAt = {0.15f, 1.35f, 2.2f};
+        // A wall facing +Z at z 0, and the ground (y 0) in front of it.
+        List<ArGl.MeshDraw> wall = new ArrayList<>();
+        List<ArGl.MeshDraw> ground = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            float[] hit = {-0.3f + random.nextFloat() * 0.6f, 1.1f + random.nextFloat() * 0.4f, 0f};
+            wall.addAll(shot(asset, bowAt, hit, new float[] {0f, 0f, 1f}, scale, i % ArArrow.VARIANTS, random, gl));
+            float[] dirt = {-0.35f + random.nextFloat() * 0.7f, 0f, 0.5f + random.nextFloat() * 0.6f};
+            ground.addAll(shot(asset, bowAt, dirt, new float[] {0f, 1f, 0f}, scale, (i + 1) % ArArrow.VARIANTS, random, gl));
+        }
+        saved += save(render(gl, wall, new float[] {0.9f, 1.45f, 1.2f}, new float[] {0f, 1.25f, 0.1f}), new File(out, name + "-volley-wall.png"));
+        saved += save(render(gl, ground, new float[] {1.3f, 1.2f, 2.0f}, new float[] {0f, 0.1f, 0.8f}), new File(out, name + "-volley-ground.png"));
+        // In flight, halfway to the wall.
+        List<ArGl.MeshDraw> flying = new ArrayList<>();
+        float[] back = norm(bowAt[0] - 0.1f, bowAt[1] - 1.2f, bowAt[2]);
+        float[] frame = axes(back, new float[] {(bowAt[0] + 0.1f) / 2f, (bowAt[1] + 1.2f) / 2f, bowAt[2] / 2f});
+        ArModels.addShot(asset, frame, new float[] {0f, 1f, 0f}, scale, 2, true, gl::hasTexture, flying);
+        saved += save(render(gl, flying, new float[] {1.0f, 1.4f, 1.6f}, new float[] {0.1f, 1.25f, 1.1f}), new File(out, name + "-flying.png"));
+        return saved;
+    }
+
+    /** One arrow from the bow struck at hit on a surface facing normal, as AR's fire() sticks it. */
+    private static List<ArGl.MeshDraw> shot(ArPlace.Asset asset, float[] bowAt, float[] hit, float[] normal, float scale, int variant,
+                                            java.util.Random random, ArGl gl) {
+        float[] flight = norm(hit[0] - bowAt[0], hit[1] - bowAt[1], hit[2] - bowAt[2]);
+        float[] back = norm(-flight[0] + (float) random.nextGaussian() * 0.06f, -flight[1] + (float) random.nextGaussian() * 0.06f,
+            -flight[2] + (float) random.nextGaussian() * 0.06f);
+        float rise = back[0] * normal[0] + back[1] * normal[1] + back[2] * normal[2];
+        if (rise < 0.2f) back = norm(back[0] + normal[0] * (0.2f - rise), back[1] + normal[1] * (0.2f - rise), back[2] + normal[2] * (0.2f - rise));
+        float sink = 0.02f * scale / ArPlace.ARROW_SCALE;
+        float[] point = {hit[0] - back[0] * sink, hit[1] - back[1] * sink, hit[2] - back[2] * sink};
+        List<ArGl.MeshDraw> meshes = new ArrayList<>();
+        ArModels.addShot(asset, axes(back, point), normal, scale, variant, false, gl::hasTexture, meshes);
+        return meshes;
+    }
+
+    /** A frame at origin whose +Y is y (unit), turned at random about it. */
+    private static float[] axes(float[] y, float[] origin) {
+        float[] x = norm(-y[2], 0f, y[0]);
+        if (Float.isNaN(x[0])) x = new float[] {1f, 0f, 0f};
+        float[] z = {x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]};
+        return new float[] {x[0], x[1], x[2], 0f, y[0], y[1], y[2], 0f, z[0], z[1], z[2], 0f, origin[0], origin[1], origin[2], 1f};
+    }
+
+    private static float[] norm(float x, float y, float z) {
+        float length = (float) Math.sqrt(x * x + y * y + z * z);
+        return length < 1e-6f ? new float[] {Float.NaN, Float.NaN, Float.NaN} : new float[] {x / length, y / length, z / length};
+    }
+
+    private static int save(Bitmap picture, File file) {
+        try (FileOutputStream stream = new FileOutputStream(file)) {
+            picture.compress(Bitmap.CompressFormat.PNG, 100, stream);
+            return 1;
+        } catch (Exception error) {
+            android.util.Log.w("OnThisSiteAR", "QA picture " + file.getName() + " failed: " + error);
+            return 0;
+        } finally {
+            picture.recycle();
+        }
+    }
+
+    /** Meshes (with their shadows) drawn from eye towards target, as draw() draws a view. */
+    private static Bitmap render(ArGl gl, List<ArGl.MeshDraw> meshes, float[] eye, float[] target) {
+        float[] projection = new float[16];
+        float[] camera = new float[16];
+        float[] viewProjection = new float[16];
+        Matrix.perspectiveM(projection, 0, 50f, WIDTH / (float) HEIGHT, 0.05f, 100f);
+        Matrix.setLookAtM(camera, 0, eye[0], eye[1], eye[2], target[0], target[1], target[2], 0f, 1f, 0f);
+        Matrix.multiplyMM(viewProjection, 0, projection, 0, camera, 0);
+        GLES20.glClearColor(0.74f, 0.73f, 0.7f, 1f);
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+        gl.beginMeshes();
+        for (ArGl.MeshDraw mesh : meshes) gl.drawShadow(viewProjection, mesh, gl.texture(mesh.texture), 0f);
+        for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), 0f, eye);
+        gl.endMeshes();
+        ByteBuffer pixels = ByteBuffer.allocateDirect(WIDTH * HEIGHT * 4).order(ByteOrder.nativeOrder());
+        GLES20.glReadPixels(0, 0, WIDTH, HEIGHT, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels);
+        Bitmap upsideDown = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        pixels.position(0);
+        upsideDown.copyPixelsFromBuffer(pixels);
+        android.graphics.Matrix flip = new android.graphics.Matrix();
+        flip.preScale(1f, -1f);
+        Bitmap picture = Bitmap.createBitmap(upsideDown, 0, 0, WIDTH, HEIGHT, flip, false);
+        upsideDown.recycle();
+        return picture;
     }
 
     /** Where the camera stands and looks, the surface the thing is on, and the moment of the wave. */

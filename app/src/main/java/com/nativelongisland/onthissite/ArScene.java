@@ -127,6 +127,8 @@ final class ArScene {
     // out where the phone can place them (placeInvite).
     boolean far = false;
     boolean placeInvite = false;
+    // Whether the visitor is logged in to On This Site (arrows are only for them).
+    boolean signedIn = false;
     final List<Item> items = new ArrayList<>();
 
     /**
@@ -172,6 +174,7 @@ final class ArScene {
         scene.skyAfter = Math.max(0, root.optInt("sky_after", 0));
         scene.far = root.optBoolean("far", false);
         scene.placeInvite = root.optBoolean("place_invite", false);
+        scene.signedIn = root.optBoolean("signed_in", false);
         JSONObject here = root.optJSONObject("here");
         if (here != null) {
             scene.hereLat = here.optDouble("lat", Double.NaN);

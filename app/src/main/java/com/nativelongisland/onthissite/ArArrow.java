@@ -262,6 +262,18 @@ final class ArArrow {
      * is at the left and the shaft along the bottom.
      */
     static Bitmap fletching(Style style) {
+        return fletching(style, 0);
+    }
+
+    // Shot arrows come in this many feather variants (variant 0 is the drawer's own).
+    static final int VARIANTS = 4;
+
+    /**
+     * The fletching as variant 0 to VARIANTS - 1: the same kind of feather, each
+     * cut and barred a little differently (natural feathers), or a vane a shade
+     * lighter or darker (plastic), so a volley of arrows isn't all alike.
+     */
+    static Bitmap fletching(Style style, int variant) {
         int width = 512;
         int half = 256;
         Bitmap bitmap = Bitmap.createBitmap(width, half * 2, Bitmap.Config.ARGB_8888);
@@ -271,11 +283,22 @@ final class ArArrow {
             canvas.save();
             canvas.translate(0, which * half);
             canvas.clipRect(0, 2, width, half - 2);
-            if (style.traditional) feather(canvas, width, half - 4, style.bird, cock, new Random(style.id.hashCode() * 31 + which));
-            else vane(canvas, width, half - 4, cock ? style.cock : style.hen);
+            if (style.traditional) {
+                feather(canvas, width, half - 4, style.bird, cock, new Random(style.id.hashCode() * 31 + which + variant * 7919));
+            } else {
+                vane(canvas, width, half - 4, shade(cock ? style.cock : style.hen, VANE_SHADES[variant % VANE_SHADES.length]));
+            }
             canvas.restore();
         }
         return bitmap;
+    }
+
+    private static final float[] VANE_SHADES = {1f, 1.1f, 0.88f, 1.05f};
+
+    /** A colour a shade lighter (above 1) or darker (below 1). */
+    private static int shade(int color, float by) {
+        return Color.rgb(Math.min(255, Math.round(Color.red(color) * by)), Math.min(255, Math.round(Color.green(color) * by)),
+            Math.min(255, Math.round(Color.blue(color) * by)));
     }
 
     /** The cut feather's outline: height (0 to 1 of the picture) at t, 0 at the rear and 1 at the front. */
