@@ -52,109 +52,24 @@ final class ArCards {
         return bitmap;
     }
 
-    /**
-     * A simple wooden bow seen from behind it, held low in the view with the
-     * chosen arrow drawn back and pointing up at the aiming dot (drawn), or just
-     * loosed: string straight, no arrow.
-     */
-    static Bitmap bow(int width, int height, ArArrow.Style style, boolean drawn) {
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+    /** A small white crosshair (four ticks round an open centre) with a dark edge, for aiming the bow. */
+    static Bitmap crosshair(int size) {
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        float w = width, h = height;
-        float tipY = drawn ? 0.8f * h : 0.72f * h;
-        float tipIn = drawn ? 0.07f * w : 0.03f * w;
-        float[] left = {tipIn, tipY};
-        float[] right = {w - tipIn, tipY};
-        float gripY = 0.34f * h;
-        float controlY = 2f * gripY - tipY;
-        android.graphics.Path limbs = new android.graphics.Path();
-        limbs.moveTo(left[0], left[1]);
-        limbs.quadTo(w / 2f, controlY, right[0], right[1]);
-        float[] nock = {w / 2f, drawn ? 0.985f * h : tipY};
+        float c = size / 2f;
+        float gap = size * 0.16f;
+        float reach = size * 0.46f;
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        // The string, behind the bow.
-        paint.setStrokeWidth(Math.max(2f, w * 0.008f));
-        paint.setColor(Color.rgb(236, 230, 214));
-        canvas.drawLine(left[0], left[1], nock[0], nock[1], paint);
-        canvas.drawLine(right[0], right[1], nock[0], nock[1], paint);
-        // The limbs: a dark edge, then the wood, then its grain's lighter line.
-        paint.setStrokeWidth(w * 0.05f);
-        paint.setColor(Color.argb(220, 20, 14, 10));
-        canvas.drawPath(limbs, paint);
-        paint.setStrokeWidth(w * 0.036f);
-        paint.setColor(Color.rgb(132, 86, 46));
-        canvas.drawPath(limbs, paint);
-        paint.setStrokeWidth(w * 0.01f);
-        paint.setColor(Color.rgb(176, 124, 74));
-        canvas.drawPath(limbs, paint);
-        // The leather grip.
-        paint.setStrokeWidth(w * 0.058f);
-        paint.setStrokeCap(Paint.Cap.BUTT);
-        paint.setColor(Color.rgb(58, 38, 26));
-        canvas.drawLine(w / 2f - w * 0.06f, gripY + 0.004f * h, w / 2f + w * 0.06f, gripY + 0.004f * h, paint);
-        if (!drawn) return bitmap;
-        // The arrow, nocked on the string and resting on the grip, pointing up the view.
-        float shaftW = Math.max(3f, w * 0.022f);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeWidth(shaftW + 4f);
-        paint.setColor(Color.argb(200, 12, 10, 8));
-        canvas.drawLine(w / 2f, nock[1], w / 2f, 0.06f * h, paint);
-        paint.setStrokeWidth(shaftW);
-        paint.setColor(style.shaftColor);
-        canvas.drawLine(w / 2f, nock[1], w / 2f, 0.06f * h, paint);
-        // Its point.
-        android.graphics.Path point = new android.graphics.Path();
-        point.moveTo(w / 2f, 0f);
-        point.lineTo(w / 2f + w * 0.03f, 0.1f * h);
-        point.lineTo(w / 2f - w * 0.03f, 0.1f * h);
-        point.close();
-        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setColor(style.pointColor);
-        canvas.drawPath(point, fill);
-        // Its fletching, two vanes either side of the shaft near the nock.
-        int feather = featherColor(style);
-        for (int side = -1; side <= 1; side += 2) {
-            android.graphics.Path vane = new android.graphics.Path();
-            float x = w / 2f;
-            vane.moveTo(x, 0.7f * h);
-            vane.lineTo(x + side * w * 0.05f, 0.8f * h);
-            vane.lineTo(x + side * w * 0.05f, 0.93f * h);
-            vane.lineTo(x, 0.95f * h);
-            vane.close();
-            fill.setColor(feather);
-            canvas.drawPath(vane, fill);
-        }
-        // Painted crest rings ahead of the fletching.
-        paint.setStrokeCap(Paint.Cap.BUTT);
-        for (int i = 0; i < style.crest.length; i++) {
-            paint.setColor(style.crest[i]);
-            float y = 0.66f * h - i * 0.02f * h;
-            canvas.drawLine(w / 2f, y, w / 2f, y - 0.012f * h, paint);
+        for (int pass = 0; pass < 2; pass++) {
+            paint.setStrokeWidth(pass == 0 ? Math.max(4f, size * 0.13f) : Math.max(2f, size * 0.065f));
+            paint.setColor(pass == 0 ? Color.argb(150, 0, 0, 0) : Color.WHITE);
+            canvas.drawLine(c, c - reach, c, c - gap, paint);
+            canvas.drawLine(c, c + gap, c, c + reach, paint);
+            canvas.drawLine(c - reach, c, c - gap, c, paint);
+            canvas.drawLine(c + gap, c, c + reach, c, paint);
         }
         return bitmap;
-    }
-
-    /** A colour for the arrow's fletching in the bow picture: the bird's, or the plastic vanes'. */
-    private static int featherColor(ArArrow.Style style) {
-        if (!style.traditional) return style.hen;
-        switch (style.bird) {
-            case "turkey":
-                return Color.rgb(128, 92, 58);
-            case "goose":
-                return Color.rgb(188, 186, 180);
-            case "jay":
-                return Color.rgb(46, 96, 178);
-            case "flicker":
-                return Color.rgb(226, 176, 60);
-            case "crow":
-                return Color.rgb(30, 30, 34);
-            case "cardinal":
-                return Color.rgb(196, 40, 40);
-            default:
-                return Color.rgb(150, 130, 110);
-        }
     }
 
     /** Pictures side by side on a dark strip (the 3D pieces a bubble suggests). */

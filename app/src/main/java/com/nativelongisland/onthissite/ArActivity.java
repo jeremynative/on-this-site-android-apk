@@ -696,6 +696,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (!isDismiss(draw)) gl.drawQuad(videoViewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive);
             }
         }
+        gl.endQuads();
+        if (videoViewProjection != null && !videoBow.isEmpty()) {
+            GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
+            drawMeshes(videoViewProjection, videoEye, videoBow);
+        }
+        gl.beginQuads();
         ArVideo recording = video;
         float aspect = gl.aspect("video-credit");
         if (recording != null && aspect > 0f) {
@@ -731,6 +737,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         videoFrameSource = frame;
         videoDraws = Collections.emptyList();
         videoMeshes = Collections.emptyList();
+        videoBow = Collections.emptyList();
         videoViewProjection = null;
         synchronized (lock) {
             if (camera.getTrackingState() != TrackingState.TRACKING) {
@@ -785,6 +792,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 gl.drawQuad(viewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive);
             }
             gl.endQuads();
+            // The bow last, over everything in the scene (nothing placed can hide it),
+            // so it is in photos and videos too.
+            List<ArGl.MeshDraw> bow = bowMeshes(cameraPose);
+            videoBow = bow;
+            if (!bow.isEmpty()) {
+                GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
+                drawMeshes(viewProjection, cameraPoint, bow);
+            }
 
             postStatus(statusText(), hintText());
         }
@@ -2876,7 +2891,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return cameraField.draggedOnce() ? "" : "Drag a bubble down or up to move it";
         }
         if (shootingAsset != null) {
-            return aimFound ? "Tap to shoot \u00b7 aim with the dot" : "Aim the dot at a wall, a tree or the ground";
+            return aimFound ? "Tap to shoot" : "Aim at a wall, a tree or the ground";
         }
         if (placingAsset != null) {
             boolean arrow = placingAsset.kind == ArPlace.Kind.ARROW;
@@ -4626,11 +4641,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final float FLIGHT_MAX_S = 0.6f;
     private final java.util.Random shotRandom = new java.util.Random();
     private final List<float[]> misses = new ArrayList<>();
-    private ImageView bowView;
-    private View aimDot;
+    private ImageView crosshair;
     private boolean aimDotFound = true;
-    private Bitmap bowDrawn;
-    private Bitmap bowLoosed;
+    // The bow: when it last loosed (AR seconds; the string snaps, then the next arrow
+    // is drawn), the next arrow's feather variant, and the bow's draws this frame
+    // (drawn last, over the scene; also into a video).
+    private float loosedAt = -10f;
+    private int nextVariant;
+    private List<ArGl.MeshDraw> videoBow = Collections.emptyList();
+    private static final float SNAP_S = 0.08f;
+    private static final float DRAW_S = 0.16f;
 
     /** An arrow chosen in the drawer: shoot it, a tap at a time, until Done. */
     private void startShooting(ArPlace.Asset asset) {
@@ -4649,23 +4669,18 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         placeDrawer.setVisibility(View.GONE);
         stopPointingOutPlace();
-        bowDrawn = ArCards.bow(dp(280), dp(210), asset.arrow(), true);
-        bowLoosed = ArCards.bow(dp(280), dp(210), asset.arrow(), false);
-        if (bowView == null) {
-            bowView = new ImageView(this);
-            bowView.setContentDescription("A bow with an arrow drawn back");
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(280), dp(210), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            params.bottomMargin = dp(196);
-            uiRoot.addView(bowView, params);
-            aimDot = new View(this);
-            aimDot.setContentDescription("Where the arrow will go");
-            uiRoot.addView(aimDot, new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+        nextVariant = shotRandom.nextInt(ArArrow.VARIANTS);
+        loosedAt = placeSeconds() - SNAP_S;
+        if (crosshair == null) {
+            // Under the buttons, over the view: the 3D bow is drawn in the scene itself.
+            crosshair = new ImageView(this);
+            crosshair.setImageBitmap(ArCards.crosshair(dp(30)));
+            crosshair.setContentDescription("Crosshair: where the arrow will go");
+            uiRoot.addView(crosshair, 1, new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER));
         }
-        bowView.setImageBitmap(bowDrawn);
-        bowView.setVisibility(View.VISIBLE);
         aimDotFound = !aimFound;
         setAimDot(aimFound);
-        aimDot.setVisibility(View.VISIBLE);
+        crosshair.setVisibility(View.VISIBLE);
         showPlaceTools();
     }
 
@@ -4673,18 +4688,38 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         synchronized (lock) {
             shootingAsset = null;
         }
-        if (bowView != null) bowView.setVisibility(View.GONE);
-        if (aimDot != null) aimDot.setVisibility(View.GONE);
+        if (crosshair != null) crosshair.setVisibility(View.GONE);
         showPlaceTools();
     }
 
-    /** The aiming dot: white over a surface it can stick in, faint red where there is none. */
+    /** The crosshair: clear white over a surface an arrow can stick in, faint where there is none. */
     private void setAimDot(boolean found) {
-        if (aimDot == null || found == aimDotFound) return;
+        if (crosshair == null || found == aimDotFound) return;
         aimDotFound = found;
-        GradientDrawable dot = oval(found ? Color.WHITE : Color.argb(150, 230, 70, 60));
-        dot.setStroke(dp(2), Color.argb(200, 0, 0, 0));
-        aimDot.setBackground(dot);
+        crosshair.setAlpha(found ? 1f : 0.45f);
+    }
+
+    /**
+     * How far the bow is drawn (0 to 1) and whether an arrow is on its string,
+     * at time: just after loosing the string snaps forward empty, then the next
+     * arrow is drawn back.
+     */
+    private float[] bowState(float time) {
+        float since = time - loosedAt;
+        if (since < SNAP_S) return new float[] {0f, 0f};
+        return new float[] {Math.min(1f, (since - SNAP_S) / DRAW_S), 1f};
+    }
+
+    /** The bow and its nocked arrow, first-person, for this frame (empty when not shooting). */
+    private List<ArGl.MeshDraw> bowMeshes(Pose cameraPose) {
+        ArPlace.Asset asset = shootingAsset;
+        if (asset == null) return Collections.emptyList();
+        float[] camera = new float[16];
+        cameraPose.toMatrix(camera, 0);
+        float[] state = bowState(placeSeconds());
+        List<ArGl.MeshDraw> meshes = new ArrayList<>();
+        ArBow.addMeshes(camera, state[0], asset, nextVariant, shootingScale, state[1] > 0f, gl::hasTexture, meshes);
+        return meshes;
     }
 
     /**
@@ -4700,18 +4735,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         lastShotAt = now;
         float[] eye = cameraPose.getTranslation();
         float[] forward = negate(cameraPose.getZAxis());
-        float[] down = negate(cameraPose.getYAxis());
-        // The bow is held a little below the eye.
-        float[] from = {eye[0] + forward[0] * 0.25f + down[0] * 0.12f, eye[1] + forward[1] * 0.25f + down[1] * 0.12f,
-            eye[2] + forward[2] * 0.25f + down[2] * 0.12f};
+        // It flies from where the drawn arrow's point is on the bow.
+        float[] camera = new float[16];
+        cameraPose.toMatrix(camera, 0);
+        float[][] drawn = ArBow.arrow(camera, bowState(placeSeconds())[0], shootingScale);
+        float[] from = drawn[0];
+        forward = drawn[1];
         float spread = Math.min(viewportWidth, viewportHeight) * 0.012f;
         float x = viewportWidth / 2f + (float) shotRandom.nextGaussian() * spread;
         float y = viewportHeight / 2f + (float) shotRandom.nextGaussian() * spread;
         Aim aim = aim(frame, x, y, asset, eye);
         if (aim == null) aim = aim(frame, viewportWidth / 2f, viewportHeight / 2f, asset, eye);
-        int variant = shotRandom.nextInt(ArArrow.VARIANTS);
+        int variant = nextVariant;
+        nextVariant = shotRandom.nextInt(ArArrow.VARIANTS);
         float time = placeSeconds();
-        runOnUiThread(this::loose);
+        loosedAt = time;
+        runOnUiThread(this::vibrateLight);
         if (aim == null) {
             synchronized (misses) {
                 misses.add(new float[] {from[0], from[1], from[2], forward[0], forward[1], forward[2], time, variant});
@@ -4766,19 +4805,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (arrows >= SHOT_MAX && oldestArrow != null) oldestArrow.removed = true;
         else if (placed.size() >= PLACED_MAX + SHOT_MAX) placed.get(0).removed = true;
         placed.add(thing);
-    }
-
-    /** The bow looses: its string snaps forward, then the next arrow is nocked. */
-    private void loose() {
-        if (bowView == null) return;
-        bowView.setImageBitmap(bowLoosed);
-        bowView.animate().cancel();
-        bowView.setTranslationY(dp(8));
-        bowView.animate().translationY(0f).setDuration(180).start();
-        vibrateLight();
-        bowView.postDelayed(() -> {
-            if (shootingAsset != null && bowView != null) bowView.setImageBitmap(bowDrawn);
-        }, 220);
     }
 
     private void vibrateLight() {
