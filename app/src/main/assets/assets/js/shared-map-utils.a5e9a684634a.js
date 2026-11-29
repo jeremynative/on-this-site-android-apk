@@ -157,40 +157,58 @@
     ];
   }
 
-  // Illustrative habitat loops, not sightings, migration tracks, or collecting locations.
-  // Closed routes keep the turnaround continuous; terrestrial loops are mask-tested.
-  const animalFlightPlans = new WeakMap();
+  // Illustrative homes and journeys, not sightings, migration tracks, or collecting locations.
+  // research-workflow/animals-roam-20261128/build-homes.cjs places every home and every walking or
+  // swimming path in the animal's habitat on both land masks: land animals never cross water, the eel
+  // swims by water, duck and goose fly but rest on water, and oyster and quahog stay on one bay bed.
+  // Each page load starts every animal at a random home; it rests there, then tours its homes back
+  // and forth. Generated data: [lng, lat] homes and, for walkers and swimmers, waypoints per leg.
+  const ANIMAL_HOMES = /*ANIMAL_HOMES*/{"white-tailed-deer":{"habitat":"land","travel":"walk","radius":0.006,"homes":[[-73.48,40.8],[-73.08,40.87],[-72.84,40.87],[-72.556,40.906],[-72.22,40.97],[-71.976,41.034]],"paths":[[[-73.486,40.8],[-73.086,40.87]],[[-73.086,40.87],[-72.846,40.87]],[[-72.846,40.87],[-72.56225,40.89625],[-72.562,40.906]],[[-72.562,40.906],[-72.507,40.8852],[-72.497,40.8852],[-72.28325,40.94145],[-72.226,40.97]],[[-72.226,40.97],[-72.04225,40.99875],[-71.982,41.034]]]},"eastern-box-turtle":{"habitat":"land","travel":"walk","radius":0.002,"homes":[[-73.222,40.848],[-72.96,40.88],[-72.8,40.86],[-72.64,40.9]],"paths":[[[-73.224,40.848],[-72.962,40.88]],[[-72.962,40.88],[-72.802,40.86]],[[-72.802,40.86],[-72.64575,40.89625],[-72.642,40.9]]]},"wild-turkey":{"habitat":"land","travel":"walk","radius":0.005,"homes":[[-73.4,40.85],[-72.98,40.9],[-72.8,40.85],[-72.62,40.89]],"paths":[[[-73.405,40.85],[-73.09125,40.85125],[-72.985,40.9]],[[-72.985,40.9],[-72.87375,40.89375],[-72.805,40.85]],[[-72.805,40.85],[-72.625,40.89]]]},"raccoon":{"habitat":"land","travel":"walk","radius":0.004,"homes":[[-73.6,40.74],[-73.3,40.81],[-72.9,40.8],[-72.36,40.94],[-72.064,40.994]],"paths":[[[-73.604,40.74],[-73.304,40.81]],[[-73.304,40.81],[-72.904,40.8]],[[-72.904,40.8],[-72.86525,40.80625],[-72.507,40.8852],[-72.497,40.8852],[-72.38325,40.91895],[-72.364,40.94]],[[-72.364,40.94],[-72.068,40.994]]]},"snakes":{"habitat":"land","travel":"walk","radius":0.003,"homes":[[-73.45,40.76],[-73.15,40.82],[-72.76,40.83],[-72.4,40.89]],"paths":[[[-73.453,40.76],[-73.153,40.82]],[[-73.153,40.82],[-72.91175,40.83125],[-72.91107,40.83307],[-72.90925,40.83375],[-72.763,40.83]],[[-72.763,40.83],[-72.507,40.8852],[-72.497,40.8852],[-72.403,40.89]]]},"eastern-cottontail":{"habitat":"land","travel":"walk","radius":0.003,"homes":[[-73.68,40.73],[-73.35,40.76],[-72.96,40.83],[-72.604,40.908],[-72.26,40.96]],"paths":[[[-73.683,40.73],[-73.353,40.76]],[[-73.353,40.76],[-72.963,40.83]],[[-72.963,40.83],[-72.74925,40.84625],[-72.60925,40.90625],[-72.607,40.908]],[[-72.607,40.908],[-72.58825,40.89395],[-72.507,40.8852],[-72.497,40.8852],[-72.31325,40.93645],[-72.263,40.96]]]},"american-black-duck":{"habitat":"water","travel":"fly","radius":0.006,"homes":[[-73.522,40.632],[-73.2,40.69],[-72.914,40.748],[-72.709,40.792],[-72.476,40.858],[-72.534,40.935]]},"geese":{"habitat":"water","travel":"fly","radius":0.006,"homes":[[-73.518,40.882],[-73.366,40.914],[-73.12,40.68],[-72.61,40.922],[-72.332,41.002],[-72.106,41.058]]},"american-eel":{"habitat":"water","travel":"swim","radius":0.005,"homes":[[-73.25,40.67],[-72.96,40.73],[-72.72,40.785],[-72.486,40.864]],"paths":[[[-73.255,40.67],[-72.965,40.73]],[[-72.965,40.73],[-72.87125,40.73625],[-72.75625,40.77875],[-72.725,40.785]],[[-72.725,40.785],[-72.74125,40.78125],[-72.75375,40.76625],[-72.75375,40.76125],[-72.47625,40.83875],[-72.48125,40.84875],[-72.491,40.864]]]},"eastern-oyster":{"habitat":"water","travel":"still","radius":0.0015,"homes":[[-73.52,40.885],[-73.38,40.915],[-73.18,40.69],[-72.73,40.785],[-72.47,40.862],[-72.432,40.952],[-72.12,41.05]]},"quahog":{"habitat":"water","travel":"still","radius":0.0015,"homes":[[-73.614,40.618],[-73.1,40.7],[-72.886,40.739],[-72.498,40.852],[-72.56,40.94],[-72.282,41.004]]}};
+  const animalPlans = new WeakMap();
   const nativeAnimals = Object.freeze([
-    { slug: "white-tailed-deer", title: "Deer (autuk)", habitat: "land", duration: 1200000, offset: 0.12,
-      route: [[-72.89,40.86],[-72.883,40.862],[-72.877,40.858],[-72.883,40.855],[-72.89,40.86]] },
-    { slug: "eastern-box-turtle", title: "Turtle (matcík)", habitat: "land", duration: 1800000, offset: 0.38,
-      route: [[-72.647,40.869],[-72.645,40.87],[-72.643,40.869],[-72.645,40.868],[-72.647,40.869]] },
-    { slug: "wild-turkey", title: "Turkey", habitat: "land", duration: 1200000, offset: 0.6,
-      route: [[-72.804,40.837],[-72.797,40.839],[-72.79,40.837],[-72.797,40.833],[-72.804,40.837]] },
-    { slug: "american-black-duck", title: "Duck (nanásecus)", habitat: "water", offset: 0,
-      route: [[-72.482,40.859],[-72.476,40.862],[-72.47,40.857],[-72.477,40.855],[-72.482,40.859]],
-      // The duck floats a loop on one bay for `stay`, then flies to the next bay's loop start.
-      // Every loop is open water in both land masks; flights cross land. `startAt` puts the
-      // first take-off about three minutes after the map opens.
-      stay: 540000, startAt: 360000,
-      waters: [
-        { name: "Shinnecock Bay", route: [[-72.482,40.859],[-72.476,40.862],[-72.47,40.857],[-72.477,40.855],[-72.482,40.859]] },
-        { name: "Great Peconic Bay", route: [[-72.545,40.935],[-72.535,40.942],[-72.522,40.937],[-72.533,40.929],[-72.545,40.935]] },
-        { name: "Moriches Bay", route: [[-72.72,40.791],[-72.71,40.796],[-72.698,40.793],[-72.708,40.788],[-72.72,40.791]] },
-        { name: "Bellport Bay", route: [[-72.925,40.748],[-72.915,40.753],[-72.903,40.749],[-72.914,40.743],[-72.925,40.748]] }
-      ] },
-    { slug: "american-eel", title: "Eel", habitat: "water", duration: 1200000, offset: 0.45,
-      // Sheltered loop inside Shinnecock Bay, north of the barrier beach.
-      route: [[-72.492,40.864],[-72.487,40.869],[-72.478,40.866],[-72.485,40.862],[-72.492,40.864]] }
+    { slug: "white-tailed-deer", title: "Deer (autuk)", stay: 480000 },
+    { slug: "eastern-box-turtle", title: "Turtle (matcík)", stay: 720000 },
+    { slug: "wild-turkey", title: "Turkey", stay: 540000 },
+    { slug: "american-black-duck", title: "Duck (nanásecus)", stay: 540000, flight: "duck" },
+    { slug: "american-eel", title: "Eel", stay: 540000 },
+    { slug: "raccoon", title: "Raccoon (áhsup)", stay: 480000 },
+    { slug: "snakes", title: "Snake (skuk)", stay: 600000 },
+    { slug: "eastern-cottontail", title: "Rabbit (moh-tux)", stay: 600000 },
+    { slug: "geese", title: "Goose (hakenah)", stay: 600000, flight: "goose" },
+    { slug: "eastern-oyster", title: "Oyster (chunkoo)" },
+    { slug: "quahog", title: "Quahog (poquahoc)" }
   ].map(item => {
-    const freezeRoute = route => Object.freeze(route.map(point => Object.freeze(point)));
-    const frozen = { ...item, route: freezeRoute(item.route) };
-    if (item.waters) {
-      frozen.waters = Object.freeze(item.waters.map(water => Object.freeze({ ...water, route: freezeRoute(water.route) })));
-      frozen.duration = animalFlightPlan(frozen).total;
-    }
-    return Object.freeze(frozen);
+    const data = ANIMAL_HOMES[item.slug];
+    const point = value => Object.freeze(value.slice());
+    const animal = {
+      ...item,
+      habitat: data.habitat, travel: data.travel, radius: data.radius,
+      homes: Object.freeze(data.homes.map(point)),
+      paths: Object.freeze((data.paths || []).map(leg => Object.freeze(leg.map(point))))
+    };
+    animal.route = animalHomeLoop(animal, 0);
+    return animal;
   }));
+  // A random start per page load; window.NLI_ANIMAL_RANDOM lets checks fix it.
+  const animalRandom = typeof window !== "undefined" && typeof window.NLI_ANIMAL_RANDOM === "function" ? window.NLI_ANIMAL_RANDOM : Math.random;
+  nativeAnimals.forEach(animal => {
+    const plan = animalPlan(animal);
+    animal.duration = plan.total;
+    if (plan.still) {
+      animal.home = Math.min(animal.homes.length - 1, Math.floor(animalRandom() * animal.homes.length));
+      animal.startAt = 0;
+    } else {
+      const rests = plan.legs.filter(leg => leg.kind === "rest");
+      const rest = rests[Math.min(rests.length - 1, Math.floor(animalRandom() * rests.length))];
+      animal.startAt = Math.round(rest.from + rest.length * (0.1 + 0.8 * animalRandom()));
+    }
+    Object.freeze(animal);
+  });
+  function animalHomeLoop(animal, index) {
+    const [lng, lat] = animal.homes[index], r = animal.radius, k = Math.cos(40.85 * Math.PI / 180);
+    const round = v => Math.round(v * 10000) / 10000;
+    return Object.freeze([[lng - r, lat], [lng, lat + r * k], [lng + r, lat], [lng, lat - r * k], [lng - r, lat]].map(p => Object.freeze(p.map(round))));
+  }
   function animalRouteModel(route) {
     let total = 0;
     const segments = route.slice(1).map((end, index) => {
@@ -206,46 +224,62 @@
     const t = Math.max(0,Math.min(1,(distance-segment.from)/segment.length));
     // Ease to rest at each turn, never flip or teleport across a loop boundary.
     const eased = t*t*(3-2*t);
-    return { coordinates: segment.start.map((v,i)=>v+(segment.end[i]-v)*eased), direction: segment.end[0] < segment.start[0] ? "left" : "right", flying: false };
+    return { coordinates: segment.start.map((v,i)=>v+(segment.end[i]-v)*eased), direction: segment.end[0] < segment.start[0] ? "left" : "right", flying: false, traveling: false };
   }
-  // A flight lasts its distance at about 250 m/s (an illustration, not a duck's real speed),
-  // between 40 seconds and 2 minutes.
-  function animalFlightMs(start, end) {
-    const metres = Math.hypot((end[0]-start[0])*111320*Math.cos(start[1]*Math.PI/180), (end[1]-start[1])*110574);
-    return Math.round(Math.max(40000, Math.min(120000, metres / 250 * 1000)) / 1000) * 1000;
+  // Along a path, eased at the start and end of the whole journey.
+  function animalPathMotion(model, phase) {
+    const eased = phase*phase*(3-2*phase), distance = eased * model.total;
+    const segment = model.segments.find(s => distance < s.from+s.length) || model.segments[model.segments.length-1];
+    const t = segment.length ? Math.max(0,Math.min(1,(distance-segment.from)/segment.length)) : 1;
+    return { coordinates: segment.start.map((v,i)=>v+(segment.end[i]-v)*t), direction: segment.end[0] < segment.start[0] ? "left" : "right" };
   }
-  function animalFlightPlan(animal) {
-    let plan = animalFlightPlans.get(animal);
+  // A journey lasts its distance at an illustrative pace (flight 250 m/s, walking and swimming 150 m/s),
+  // between 40 seconds and 2½ minutes.
+  function animalTravelMs(points, metresPerSecond) {
+    let metres = 0;
+    for (let i = 1; i < points.length; i++) metres += Math.hypot((points[i][0]-points[i-1][0])*111320*Math.cos(points[i][1]*Math.PI/180), (points[i][1]-points[i-1][1])*110574);
+    return Math.round(Math.max(40000, Math.min(150000, metres / metresPerSecond * 1000)) / 1000) * 1000;
+  }
+  function animalPlan(animal) {
+    let plan = animalPlans.get(animal);
     if (plan) return plan;
     const legs = [];
     let total = 0;
-    animal.waters.forEach((water, index) => {
-      const next = animal.waters[(index + 1) % animal.waters.length];
-      legs.push({ kind: "float", name: water.name, model: animalRouteModel(water.route), from: total, length: animal.stay });
+    const count = animal.homes.length;
+    if (animal.travel === "still" || count < 2) {
+      plan = { legs: [{ kind: "rest", home: 0, from: 0, length: 1 }], total: 1, still: true };
+      animalPlans.set(animal, plan);
+      return plan;
+    }
+    // Back and forth along the homes (0, 1, … n-1, … 1), so every journey is a short, checked leg.
+    const order = [...Array(count).keys(), ...[...Array(Math.max(0, count - 2)).keys()].map(i => count - 2 - i)];
+    order.forEach((home, index) => {
+      const next = order[(index + 1) % order.length];
+      legs.push({ kind: "rest", home, model: animalRouteModel(animalHomeLoop(animal, home)), from: total, length: animal.stay });
       total += animal.stay;
-      const length = animalFlightMs(water.route[0], next.route[0]);
-      legs.push({ kind: "fly", start: water.route[0], end: next.route[0], from: total, length });
+      let points = [animalHomeLoop(animal, home)[0], animalHomeLoop(animal, next)[0]];
+      if (animal.travel !== "fly") {
+        const leg = animal.paths[Math.min(home, next)];
+        points = next > home ? leg.slice() : leg.slice().reverse();
+      }
+      const length = animalTravelMs(points, animal.travel === "fly" ? 250 : 150);
+      legs.push({ kind: "travel", model: animalRouteModel(points), from: total, length });
       total += length;
     });
     plan = { legs, total };
-    animalFlightPlans.set(animal, plan);
+    animalPlans.set(animal, plan);
     return plan;
   }
-  const animalRouteModels = new WeakMap();
   function nativeAnimalMotion(animal, elapsed = 0, reducedMotion = false) {
-    if (animal.waters) {
-      // Reduced motion keeps the duck still on its first bay.
-      const plan = animalFlightPlan(animal);
-      const time = ((reducedMotion ? 0 : Math.max(0, elapsed)) + (animal.startAt || 0)) % plan.total;
-      const leg = plan.legs.find(item => time < item.from + item.length) || plan.legs[plan.legs.length - 1];
-      const t = Math.max(0, Math.min(1, (time - leg.from) / leg.length));
-      if (leg.kind === "float") return { ...animalLoopMotion(leg.model, t), water: leg.name };
-      const eased = t*t*(3-2*t);
-      return { coordinates: leg.start.map((v,i)=>v+(leg.end[i]-v)*eased), direction: leg.end[0] < leg.start[0] ? "left" : "right", flying: true };
-    }
-    let model = animalRouteModels.get(animal);
-    if (!model) { model = animalRouteModel(animal.route); animalRouteModels.set(animal,model); }
-    return animalLoopMotion(model, (((reducedMotion ? 0 : Math.max(0,elapsed)) / animal.duration + animal.offset) % 1));
+    const plan = animalPlan(animal);
+    // Shellfish stay on one bed for the visit, chosen at random when the page opens.
+    if (plan.still) return { coordinates: animal.homes[animal.home || 0].slice(), direction: "right", flying: false, traveling: false, home: animal.home || 0 };
+    // Reduced motion keeps each animal still where it first appears.
+    const time = ((reducedMotion ? 0 : Math.max(0, elapsed)) + (animal.startAt || 0)) % plan.total;
+    const leg = plan.legs.find(item => time < item.from + item.length) || plan.legs[plan.legs.length - 1];
+    const t = Math.max(0, Math.min(1, (time - leg.from) / leg.length));
+    if (leg.kind === "rest") return { ...animalLoopMotion(leg.model, t), home: leg.home };
+    return { ...animalPathMotion(leg.model, t), flying: animal.travel === "fly", traveling: true };
   }
   function stepNativeAnimalClock(clock, now, paused = false) {
     const delta = clock.lastAt == null ? 0 : now-clock.lastAt;
@@ -259,10 +293,13 @@
     const name = animal.slug === "american-black-duck" ? "american-black-duck-decoy-v2" : animal.slug;
     return `assets/map-icons/animal-${name}.png`;
   }
-  // Flying duck in the decoy icon's flat style; CSS shows it while data-flying="true" and flaps the wing.
-  const NATIVE_ANIMAL_FLIGHT_SVG = '<svg class="native-animal-flight" viewBox="0 0 150 100" focusable="false"><path d="M10 56L26 50C44 46 70 45 90 48C100 45 108 39 116 35C121 31 129 30 134 33C137 35 139 37 140 39L150 42L149 45L139 46C133 47 127 47 123 46C115 51 109 57 102 61C94 67 78 70 60 69C44 68 32 65 25 61Z"/><path class="native-animal-wing" d="M50 49C55 37 50 24 40 11L30 2C46 6 60 14 70 26L76 36L83 48Z"/></svg>';
+  // Flying duck and goose in the icons' flat style; CSS shows them while data-flying="true" and flaps the wing.
+  const NATIVE_ANIMAL_FLIGHT_SVG = Object.freeze({
+    duck: '<svg class="native-animal-flight" viewBox="0 0 150 100" focusable="false"><path d="M10 56L26 50C44 46 70 45 90 48C100 45 108 39 116 35C121 31 129 30 134 33C137 35 139 37 140 39L150 42L149 45L139 46C133 47 127 47 123 46C115 51 109 57 102 61C94 67 78 70 60 69C44 68 32 65 25 61Z"/><path class="native-animal-wing" d="M50 49C55 37 50 24 40 11L30 2C46 6 60 14 70 26L76 36L83 48Z"/></svg>',
+    goose: '<svg class="native-animal-flight" viewBox="0 0 150 100" focusable="false"><path d="M6 55L22 50C38 46 58 45 76 47C84 47 90 46 96 44C104 41 112 38 120 36C126 34 131 33 136 34C139 35 141 37 142 39L150 41L149 44L141 45C135 46 128 46 122 47C114 50 106 53 99 56C92 62 78 66 60 66C44 65 31 62 24 58Z"/><path class="native-animal-wing" d="M46 48C52 35 47 21 36 9L26 1C43 4 58 12 68 24L76 35L84 47Z"/></svg>'
+  });
   function nativeAnimalHtml(animal) {
-    return `<button type="button" class="native-animal-marker" data-native-animal="${animal.slug}" aria-label="Open ${animal.title} article"><span class="native-animal-shell" aria-hidden="true"><img src="${nativeAnimalIcon(animal)}" alt="">${animal.waters ? NATIVE_ANIMAL_FLIGHT_SVG : ""}</span></button>`;
+    return `<button type="button" class="native-animal-marker" data-native-animal="${animal.slug}" aria-label="Open ${animal.title} article"><span class="native-animal-shell" aria-hidden="true"><img src="${nativeAnimalIcon(animal)}" alt="">${NATIVE_ANIMAL_FLIGHT_SVG[animal.flight] || ""}</span></button>`;
   }
   // Writes marker state only when it changes, so a resting animal causes no style work.
   function setNativeAnimalMarkerState(button, motion) {
