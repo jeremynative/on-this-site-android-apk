@@ -52,6 +52,7 @@ final class ArModelPreview {
             ArGl gl = new ArGl();
             gl.init();
             GLES20.glViewport(0, 0, WIDTH, HEIGHT);
+            gl.queueTexture(ArModels.SHADOW_TEXTURE, ArModels.shadowTexture());
             for (ArPlace.Asset asset : assets) {
                 if (!asset.model()) continue;
                 for (String key : asset.textures()) {
@@ -136,6 +137,8 @@ final class ArModelPreview {
             ground.addAll(shot(asset, bowAt, dirt, new float[] {0f, 1f, 0f}, scale, (i + 1) % ArArrow.VARIANTS, random, gl));
         }
         saved += save(render(gl, wall, new float[] {0.9f, 1.45f, 1.2f}, new float[] {0f, 1.25f, 0.1f}), new File(out, name + "-volley-wall.png"));
+        // Up close where they went in, as a visitor walking up to them sees the start of each shadow.
+        saved += save(render(gl, wall, new float[] {0.25f, 1.2f, 0.45f}, new float[] {0f, 1.3f, 0f}), new File(out, name + "-volley-wall-close.png"));
         saved += save(render(gl, ground, new float[] {1.3f, 1.2f, 2.0f}, new float[] {0f, 0.1f, 0.8f}), new File(out, name + "-volley-ground.png"));
         // Shot from high up, steeply down into the wall, seen from below: the shadows still fall below the arrows.
         List<ArGl.MeshDraw> below = new ArrayList<>();

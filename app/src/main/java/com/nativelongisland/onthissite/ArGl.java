@@ -156,9 +156,16 @@ final class ArGl {
             + "uniform float u_Metal;\n"
             + "uniform float u_Ambient;\n"
             + "uniform float u_ShadowAlpha;\n"
+            + "uniform float u_SoftShadow;\n"
             + "uniform vec4 u_Color;\n"
             + "void main() {\n"
             + "  vec4 cloth = u_UseTexture > 0.5 ? texture2D(u_Texture, v_TexCoord) : vec4(1.0);\n"
+            + "  if (u_SoftShadow > 0.5) {\n"
+            + "    float soft = u_ShadowAlpha * v_Fade * cloth.a;\n"
+            + "    if (soft < 0.003) discard;\n"
+            + "    gl_FragColor = vec4(0.0, 0.0, 0.0, soft);\n"
+            + "    return;\n"
+            + "  }\n"
             + "  if (cloth.a < 0.5) discard;\n"
             + "  if (u_ShadowAlpha > 0.0) {\n"
             + "    gl_FragColor = vec4(0.0, 0.0, 0.0, u_ShadowAlpha * v_Fade);\n"
@@ -384,6 +391,11 @@ final class ArGl {
         float[] shadowDirection = SUN;
         float shadowFade;
         float shadowAlpha = 0.42f;
+        // A soft shadow is drawn only as a shadow (shadowOnly), already lying on its
+        // surface, its picture's alpha shading it (edges blurred, fading out), and it
+        // leaves the depth alone so overlapping soft shadows blend.
+        boolean shadowOnly;
+        boolean softShadow;
 
         static MeshDraw solid(Mesh mesh, float[] model, float[] color) {
             MeshDraw draw = new MeshDraw();
@@ -435,7 +447,8 @@ final class ArGl {
 
     /** eye is the camera's position (world), for highlights. */
     void drawMesh(float[] viewProjection, MeshDraw draw, int texture, float time, float[] eye) {
-        if (meshProgram == 0) return;
+        if (meshProgram == 0 || draw.shadowOnly) return;
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_SoftShadow"), 0f);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, draw.model, 0);
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(meshProgram, "u_Mvp"), 1, false, mvp, 0);
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(meshProgram, "u_Model"), 1, false, draw.model, 0);
@@ -486,12 +499,23 @@ final class ArGl {
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_ShadowDir"), 1, draw.shadowDirection, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_FadeLength"), draw.shadowFade);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_ShadowAlpha"), draw.shadowAlpha);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_SoftShadow"), draw.softShadow ? 1f : 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_UseTexture"), texture != 0 ? 1f : 0f);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(meshProgram, "u_Texture"), 0);
+        if (draw.softShadow) GLES20.glDepthMask(false);
         drawElements(draw.mesh);
+        if (draw.softShadow) GLES20.glDepthMask(true);
     }
+
+    /** A strip lying flat (facing +Z), x from -0.5 to 0.5 across and y from 0 to 1 along, texture u across and v along. */
+    static final Mesh SHADOW_STRIP = new Mesh(new float[] {
+        -0.5f, 0f, 0f, 0f, 0f, 1f, 0f, 0f,
+        0.5f, 0f, 0f, 0f, 0f, 1f, 1f, 0f,
+        -0.5f, 1f, 0f, 0f, 0f, 1f, 0f, 1f,
+        0.5f, 1f, 0f, 0f, 0f, 1f, 1f, 1f,
+    }, new short[] {0, 1, 2, 2, 1, 3});
 
     private void drawElements(Mesh mesh) {
         int position = GLES20.glGetAttribLocation(meshProgram, "a_Position");

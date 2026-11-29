@@ -20,11 +20,16 @@ final class ArModels {
     private static final float[] GOLD = {0.84f, 0.67f, 0.26f, 1f};
     // An arrow in a wall is lit from in front and this much from above (towards the
     // light: the wall's facing plus this much straight up), about 63 degrees up like
-    // the sun on the ground, so its shadow falls straight down the wall, 2 m for each
-    // metre it stands out, below the arrow even when it was shot steeply upwards from
-    // below; and how far (at size 1) that longer shadow takes to fade out.
+    // the sun on the ground, so its shadow falls straight down the wall, below the
+    // arrow even when it was shot steeply down into it.
     private static final float WALL_LIGHT_RISE = 2f;
-    private static final float WALL_SHADOW_FADE = 1.5f;
+    // An arrow's soft shadow (addSoftShadow): its picture, its width and longest
+    // reach at size 1 (6.4 cm and 29 cm at the arrows' usual size), and how dark it
+    // is where it is darkest, by the arrow.
+    static final String SHADOW_TEXTURE = "shadow:arrow";
+    private static final float SHADOW_WIDTH_M = 0.1f;
+    private static final float SHADOW_MAX_M = 0.45f;
+    private static final float SHADOW_ALPHA = 0.34f;
     private static final float[] BRASS = {0.76f, 0.6f, 0.3f, 1f};
     // A banner's rings: round the pole and through a grommet 22.5 mm into the cloth.
     static final ArGl.Mesh RING = ArPlace.torus(
@@ -158,8 +163,11 @@ final class ArModels {
                         Ready ready, List<ArGl.MeshDraw> meshes) {
         float[] arrow = frame.clone();
         Matrix.scaleM(arrow, 0, scale, scale, scale);
-        drawArrow(asset, arrow, flying, flying, fletchKey(asset, variant), flying ? null : new float[] {frame[12], frame[13], frame[14]},
-            normal, scale, ready, meshes);
+        // Its shadow starts where it goes into the surface: its point is a couple of centimetres in (ArActivity.shotSink).
+        float[] back = normalize(new float[] {frame[4], frame[5], frame[6]});
+        float sink = 0.02f * scale / ArPlace.ARROW_SCALE;
+        float[] entry = {frame[12] + back[0] * sink, frame[13] + back[1] * sink, frame[14] + back[2] * sink};
+        drawArrow(asset, arrow, flying, flying, fletchKey(asset, variant), flying ? null : entry, normal, scale, ready, meshes);
     }
 
     /**
@@ -184,7 +192,6 @@ final class ArModels {
         String shaft = textures[1];
         if (!ready.has(fletch)) fletch = textures[0];
         if (!ready.has(shaft) || !ready.has(fletch)) return;
-        int first = meshes.size();
         ArGl.MeshDraw shaftDraw = ArGl.MeshDraw.textured(inAir ? parts.shaftInAir : parts.shaftInSurface, arrow, shaft);
         switch (style.shaft) {
             case "carbon":
@@ -237,18 +244,85 @@ final class ArModels {
             if (Float.isNaN(plane[0])) return;
             if (dot(back, plane) < 0f) plane = new float[] {-plane[0], 0f, -plane[2]};
         }
-        float[] cast = ArGl.SUN;
-        float fade = 0.75f * scale;
-        if (plane[1] < 0.5f) {
-            // In a wall, from in front and steeply above (as high as the sun on the
-            // ground), so every arrow's shadow falls below it, whichever way it was
-            // shot, all alike; it is longer, so it fades out further.
-            cast = normalize(new float[] {plane[0], WALL_LIGHT_RISE, plane[2]});
-            fade = WALL_SHADOW_FADE * scale;
+        // In a wall, from in front and steeply above (as high as the sun on the
+        // ground), so every arrow's shadow falls below it, whichever way it was shot.
+        float[] cast = plane[1] < 0.5f ? normalize(new float[] {plane[0], WALL_LIGHT_RISE, plane[2]}) : ArGl.SUN;
+        addSoftShadow(arrow, foot, plane, cast, scale, ready, meshes);
+    }
+
+    /**
+     * An arrow's shadow on its surface (facing plane, through foot, where the
+     * arrow goes in), cast along cast: one soft streak, the SHADOW_TEXTURE picture,
+     * from where the arrow goes in towards where the light throws its nock. It
+     * starts narrow, rounded and nearly sharp at the arrow and grows wider,
+     * blurrier and fainter towards its end, with a hint of the feathers, and it is
+     * never longer than SHADOW_MAX_M at size 1, so it seldom runs off its wall. It
+     * lies only on the side the shadow falls (nothing where the point is buried).
+     */
+    private static void addSoftShadow(float[] arrow, float[] foot, float[] plane, float[] cast, float scale, Ready ready,
+                                      List<ArGl.MeshDraw> meshes) {
+        if (!ready.has(SHADOW_TEXTURE)) return;
+        float[] nock = {arrow[12] + arrow[4] * ArArrow.NOCK_TOP, arrow[13] + arrow[5] * ArArrow.NOCK_TOP, arrow[14] + arrow[6] * ArArrow.NOCK_TOP};
+        float[] out = {nock[0] - foot[0], nock[1] - foot[1], nock[2] - foot[2]};
+        float height = dot(out, plane);
+        float facing = dot(cast, plane);
+        if (height <= 0.005f * scale || facing <= 0.05f) return;
+        float[] along = {out[0] - cast[0] * height / facing, out[1] - cast[1] * height / facing, out[2] - cast[2] * height / facing};
+        float reach = (float) Math.sqrt(dot(along, along));
+        float[] way;
+        if (reach < 0.01f * scale) {
+            // Thrown straight back at it: a short shadow down the surface (or away, on the ground).
+            way = plane[1] < 0.5f ? new float[] {0f, -1f, 0f} : normalize(new float[] {-ArGl.SUN[0], 0f, -ArGl.SUN[2]});
+        } else {
+            way = new float[] {along[0] / reach, along[1] / reach, along[2] / reach};
         }
-        for (int index = first; index < meshes.size(); index++) {
-            meshes.get(index).shadow(foot, plane, cast, fade, 0.32f);
+        float length = Math.max(0.04f * scale, Math.min(reach, SHADOW_MAX_M * scale));
+        float width = SHADOW_WIDTH_M * scale;
+        float[] side = normalize(new float[] {plane[1] * way[2] - plane[2] * way[1], plane[2] * way[0] - plane[0] * way[2],
+            plane[0] * way[1] - plane[1] * way[0]});
+        float[] model = {
+            side[0] * width, side[1] * width, side[2] * width, 0f,
+            way[0] * length, way[1] * length, way[2] * length, 0f,
+            plane[0], plane[1], plane[2], 0f,
+            foot[0], foot[1], foot[2], 1f};
+        ArGl.MeshDraw shadow = ArGl.MeshDraw.textured(ArGl.SHADOW_STRIP, model, SHADOW_TEXTURE);
+        shadow.shadowOnly = true;
+        shadow.softShadow = true;
+        meshes.add(shadow.shadow(foot, plane, plane, 1000f, SHADOW_ALPHA));
+    }
+
+    /**
+     * The soft shadow's picture (alpha only): across (u) the shaft's shadow, about
+     * 8 mm wide at the arrow, its edges blurring from about 3 mm to 2 cm along
+     * the way, widening a little for the feathers near the end; along (v, from
+     * the arrow) it comes in softly over the first few percent (a rounded start)
+     * and fades away to nothing at the end.
+     */
+    static android.graphics.Bitmap shadowTexture() {
+        int wide = 64;
+        int tall = 256;
+        int[] pixels = new int[wide * tall];
+        float half = SHADOW_WIDTH_M / 2f;
+        for (int j = 0; j < tall; j++) {
+            float t = (j + 0.5f) / tall;
+            float feathers = smooth(0.66f, 0.74f, t) * (1f - smooth(0.86f, 0.95f, t));
+            float core = (0.0042f + 0.003f * t) / ArPlace.ARROW_SCALE + 0.008f / ArPlace.ARROW_SCALE * feathers;
+            float blur = (0.0025f + 0.017f * t) / ArPlace.ARROW_SCALE;
+            float alongFade = smooth(0f, 0.04f, t) * (1f - t);
+            // A wider blur spreads the same shadow thinner.
+            float strength = alongFade * Math.min(1f, (core + 0.003f / ArPlace.ARROW_SCALE) / (core + blur * 0.45f));
+            for (int i = 0; i < wide; i++) {
+                float across = Math.abs((i + 0.5f) / wide - 0.5f) * 2f * half;
+                float a = strength * (1f - smooth(core - blur, core + blur, across));
+                pixels[j * wide + i] = Math.round(Math.max(0f, Math.min(1f, a)) * 255f) << 24;
+            }
         }
+        return android.graphics.Bitmap.createBitmap(pixels, wide, tall, android.graphics.Bitmap.Config.ARGB_8888);
+    }
+
+    private static float smooth(float from, float to, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - from) / (to - from)));
+        return t * t * (3f - 2f * t);
     }
 
     /** The arrow's frame: base leaned about its own X, towards +Z in the ground (the visitor) or up in a wall. */
