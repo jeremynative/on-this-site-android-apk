@@ -499,6 +499,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         for (ArObjects.Thing thing : ArObjects.THINGS) {
             if (openId.equals("seen-" + thing.key)) infoPanel.postDelayed(() -> showItem(thingItem(thing, 0)), 1500);
         }
+        ArScene.Item monumentCard = ArMonument.item(openId);
+        if (monumentCard != null) infoPanel.postDelayed(() -> showItem(monumentCard), 1500);
         for (ArScene.Item item : scene.items) {
             if (item.id.equals(openId)) {
                 infoPanel.postDelayed(() -> showItem(item), 1500);
@@ -1867,16 +1869,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * The monument on its stone (ArMonument), a soft dark patch where the stone
      * meets the ground, and a tap box round the figure that turns to face the
      * visitor; while aiming, a ring the size of its grass. Once placed, the
-     * cards about her life circle her (hidden by Hide all) and open when tapped.
+     * cards about her life stand round her (hidden by Hide all).
      */
     private void addMonumentDraws(String id, float[] base, float scale, float distance, boolean selected, float[] cameraPoint,
                                   List<Draw> draws, List<ArGl.MeshDraw> meshes) {
         ArMonument.addMeshes(base, scale, gl::hasTexture, meshes);
-        if (id != null && !bubblesHidden) {
-            List<ArWigwam.Quad> cards = new ArrayList<>();
-            ArMonument.addCards(base, scale, placeSeconds(), cameraPoint, true, gl::hasTexture, cards);
-            for (ArWigwam.Quad card : cards) draws.add(Draw.of(card.id, card.model, card.texture, card.alpha, distance(card.point, cameraPoint)));
-        }
+        if (id != null && !bubblesHidden) addMonumentCards(base, scale, cameraPoint, draws);
         float[] model = base.clone();
         Matrix.scaleM(model, 0, scale, scale, scale);
         float[] foot = {model[12], model[13], model[14]};
@@ -1900,6 +1898,38 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Matrix.translateM(ring, 0, 0f, 0f, 0.005f);
             Matrix.scaleM(ring, 0, 2f * ArMonument.RADIUS, 2f * ArMonument.RADIUS, 1f);
             draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
+        }
+    }
+
+    /**
+     * Princess Nowedonah's cards, each where it stands round her: its year and
+     * title until the visitor walks up to it, which opens it, as a bubble opens,
+     * into a card with its picture and a ✕ that puts it away for the visit.
+     * Tapping either reads it in full.
+     */
+    private void addMonumentCards(float[] base, float scale, float[] cameraPoint, List<Draw> draws) {
+        float time = placeSeconds();
+        for (int i = 0; i < ArMonument.CARDS.length; i++) {
+            ArMonument.Card card = ArMonument.CARDS[i];
+            String itemId = ArMonument.ITEM_PREFIX + card.key;
+            if (dismissed.contains(itemId)) continue;
+            float[] point = ArMonument.cardPoint(base, scale, i, time);
+            float far = distance(point, cameraPoint);
+            if (!discovered.contains(itemId) && far < ArMonument.OPEN_WITHIN) {
+                discovered.add(itemId);
+                ArScene.Item found = ArMonument.item(itemId);
+                runOnUiThread(() -> onDiscovered(found));
+            }
+            int drawn = draws.size();
+            if (discovered.contains(itemId)) {
+                addCard(draws, ArMonument.item(itemId), point, cameraPoint, ArMonument.CARD_WIDTH);
+                addCardDismiss(draws, drawn, ArMonument.CARD_WIDTH, far);
+            } else {
+                String key = ArMonument.labelTexture(card);
+                if (!gl.hasTexture(key)) continue;
+                draws.add(Draw.of(itemId, ArMonument.facing(point, cameraPoint, ArMonument.LABEL_WIDTH,
+                    ArMonument.LABEL_WIDTH * ArMonument.LABEL_ASPECT), key, 0.96f, far));
+            }
         }
     }
 
@@ -2544,9 +2574,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return;
             }
         }
-        if (picked != null && picked.itemId.startsWith(ArMonument.CARD_ID)) {
-            ArScene.Item card = ArMonument.item(picked.itemId.substring(ArMonument.CARD_ID.length()));
+        if (picked != null && picked.itemId.startsWith(ArMonument.ITEM_PREFIX)) {
+            // One of Princess Nowedonah's cards: a tap opens it, from afar too, and reads it in full.
+            ArScene.Item card = ArMonument.item(picked.itemId);
             if (card != null) {
+                discovered.add(card.id);
                 runOnUiThread(() -> showItem(card));
                 return;
             }
@@ -3752,7 +3784,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** "MEET SOMEONE", "LANGUAGE", "ON THIS SITE"…: what kind of bubble this is, in its colour. */
     private void setCardHeader(ArScene.Item item, String heading) {
-        String kind = ArScene.KIND_PHRASE.equals(item.kind) ? "LANGUAGE"
+        String kind = !item.kicker.isEmpty() ? item.kicker
+            : ArScene.KIND_PHRASE.equals(item.kind) ? "LANGUAGE"
             : ArScene.KIND_AUDIO.equals(item.kind) ? "LISTEN"
             : item.id.startsWith("person-") ? "MEET SOMEONE"
             : item.id.startsWith("story-") || item.id.startsWith("note-") || item.id.startsWith("plant-")
