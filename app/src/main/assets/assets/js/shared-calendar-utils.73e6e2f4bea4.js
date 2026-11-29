@@ -226,8 +226,13 @@
     svg.setAttribute("aria-hidden", "true"); root.append(svg); host.append(root);
     const more = document.createElement("button"); more.className="event-map-more";more.type="button";root.append(more);
     let zoomSettleTimer = 0, renderedZoom, blockerEls = null, blockerVersion = -1, blockerAt = 0;
+    // A card with no room is searched for again at most this often while only the camera moves (Jeremy's choice,
+    // 2026-11-26): the search and the panel reads ran on every frame, 5-9 ms each on a slower laptop. Such a card can
+    // come back up to this much later.
+    const RETRY_MS = 150;
+    let searchAt = -Infinity, searchKey = "", retryTimer = 0;
     const watchedBlockers = new WeakSet();
-    let dismissed = new Set(), cards = [], frame = 0, page = 0, signature = "", layoutVersion = 0, placedKey = "";
+    let dismissed = new Set(), cards = [], frame = 0, page = 0, signature = "", layoutVersion = 0, sizeVersion = 0, placedKey = "", moreSize = null;
     const anchors = new Map();
     let indexedGeometry=null, indexedLand=null;
     try { dismissed = new Set(JSON.parse(sessionStorage.getItem("nli-event-card-dismissals") || "[]")); } catch (_) {}
@@ -240,8 +245,8 @@
       const imageUrl=options.imageUrl?.(e);
       if(imageUrl && /^https?:\/\//i.test(imageUrl)) {
         const image=add("img","event-map-image","");image.src=imageUrl;image.alt=e.title;image.loading="eager";image.decoding="async";
-        image.addEventListener("load",refresh,{once:true});
-        image.addEventListener("error",()=>{image.remove();refresh();},{once:true});
+        image.addEventListener("load",()=>sizeChanged(),{once:true});
+        image.addEventListener("error",()=>{image.remove();sizeChanged();},{once:true});
       }
       add("span","event-map-category",eventTypeLabel(e.event_type));
       const title=add("button","event-map-title",e.title);title.type="button";title.addEventListener("click",()=>options.open(e));
@@ -260,6 +265,16 @@
       close.addEventListener("click",()=>{dismissed.add(key(e));try{sessionStorage.setItem("nli-event-card-dismissals",JSON.stringify([...dismissed]));}catch(_){}signature="";refresh();more.focus();});
       for(const name of ["pointerdown","click","dblclick","wheel"])card.addEventListener(name,event=>event.stopPropagation());
     }
+    // A card's signature joins its fields, including the whole body; it was rebuilt on every frame of a pan. The joined
+    // string is kept per event and rebuilt only when one of its fields is a different value.
+    const signatures=new WeakMap();
+    const SIGNATURE_FIELDS=["title","venue","siteTitle","address_label","summary","body","cover_image"];
+    function cardSignature(e){
+      const kept=signatures.get(e);const k=key(e);
+      if(kept&&kept.k===k&&SIGNATURE_FIELDS.every((f,i)=>kept.v[i]===e[f]))return kept.s;
+      const v=SIGNATURE_FIELDS.map(f=>e[f]);const sig=k+v.map(String).join("");
+      signatures.set(e,{k,v,s:sig});return sig;
+    }
     function render() {
       frame=0;if(!host.isConnected)return;
       const bounds=host.getBoundingClientRect(), w=bounds.width,h=bounds.height;
@@ -268,7 +283,7 @@
       const limit=w<600?1:w<1000?2:3, count=visible.length;
       page=count?page%Math.ceil(count/limit):0;
       const selected=visible.slice(page*limit,(page+1)*limit);
-      const next=selected.map(e=>key(e)+e.title+e.venue+e.siteTitle+e.address_label+e.summary+e.body+e.cover_image).join("|")+`:${w<600}`;
+      const next=selected.map(cardSignature).join("|")+`:${w<600}`;
       if(next!==signature){cards.forEach(c=>{c.el.remove();c.line.remove();});cards=[];signature=next;for(const e of selected){const el=document.createElement("article");el.className="event-map-card";root.append(el);content(e,el);const line=document.createElementNS(svg.namespaceURI,"line");line.setAttribute("class","event-map-connector");line.setAttribute("stroke","#fff");line.setAttribute("stroke-width","1");line.setAttribute("vector-effect","non-scaling-stroke");svg.append(line);cards.push({e,el,line});}}
       // Layer redraws call refresh() often; skip placement when neither the camera,
       // the selected cards, nor the surrounding panels have changed since last time.
@@ -276,14 +291,40 @@
       const nextPlacedKey=`${signature}|${count}/${all.length}|${w}x${h}|${camera}|${layoutVersion}|${options.landGeometry?.()===indexedGeometry}`;
       // Unplaced (hidden) cards keep retrying, since land/water inputs can change underneath them.
       if(nextPlacedKey===placedKey&&cards.every(c=>c.el.isConnected&&!c.el.hidden))return;
+      // Cards that found no room are searched for again only every RETRY_MS while nothing but the camera changes. When
+      // every card is waiting, nothing is read or written now; a timer runs the search once the time is up, so a card
+      // still comes back after the map stops.
+      const nextSearchKey=`${signature}|${count}/${all.length}|${w}x${h}|${layoutVersion}|${sizeVersion}|${options.landGeometry?.()===indexedGeometry}`;
+      const sinceSearch=performance.now()-searchAt, waiting=nextSearchKey===searchKey&&sinceSearch<RETRY_MS;
+      const retryLater=()=>{if(!retryTimer)retryTimer=setTimeout(()=>{retryTimer=0;placedKey="";refresh();},Math.max(0,RETRY_MS-sinceSearch)+1);};
+      if(waiting&&cards.length&&cards.every(c=>c.el.isConnected&&c.el.hidden&&c.size&&c.size.version===sizeVersion)){retryLater();return;}
+      if(!waiting){searchAt=performance.now();searchKey=nextSearchKey;}
       placedKey=nextPlacedKey;
       // Panels can be created without a watched attribute change, so re-query every few seconds.
       if(!blockerEls||blockerVersion!==layoutVersion||performance.now()-blockerAt>4000||!blockerEls.every(el=>el.isConnected)){blockerAt=performance.now();blockerEls=[...document.querySelectorAll("#article,#detail,#timeline-dock,.daily-card-stack,.sheet,.activity-panel,.notification-panel,.article-contents,.topbar,.mobile-activity-button,.mobile-notification-button,.mobile-location-button,.maplibregl-ctrl,.mapboxgl-ctrl,.leaflet-control,.daily-card-restore-dock,.monthly-support-goal,.research-question-restore,.research-question-prompt,.android-beta-prompt,.land-history-toggle")].filter(el=>!root.contains(el));blockerEls.forEach(el=>{if(!watchedBlockers.has(el)){watchedBlockers.add(el);observer.observe(el);}});blockerVersion=layoutVersion;}
+      // A card's size changes only with its content, an image, a font or the map's size (each bumps sizeVersion), so it
+      // is kept; a card that stays hidden is no longer shown and hidden again (two layouts) on every frame. Panels
+      // opening or closing (layoutVersion) move the obstacles, not the cards; a card measured while the cards were
+      // hidden (zero) is measured again then, as before. Cards due for measuring are shown here, before the panels are
+      // read, and measured right after them: the one layout the panels' boxes need covers the cards (they sit in this
+      // absolute, clipped layer and can't move a panel), where reading them later made the browser lay out again.
+      const unmeasured=cards.filter(c=>!c.size||c.size.version!==sizeVersion||(!(c.size.w&&c.size.h)&&c.size.layout!==layoutVersion));
+      for(const c of unmeasured)c.el.hidden=false;
+      // The Events button's text depends only on the events, so it is set here too, and a button due for measuring is
+      // shown and measured in the same layout (whether it shows is decided below, as before).
+      const hidden=all.some(e=>dismissed.has(key(e)));
+      const moreText=count>limit?`More events · ${page+1}/${Math.ceil(count/limit)}`:hidden?"Restore event cards":"Events";
+      if(more.textContent!==moreText)more.textContent=moreText;
+      const moreDue=!moreSize||moreSize.text!==moreText||moreSize.version!==sizeVersion;
+      if(moreDue)more.hidden=false;
       const blockers=blockerEls.filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden").map(el=>{const r=el.getBoundingClientRect();return{x:r.left-bounds.left,y:r.top-bounds.top,w:r.width,h:r.height};});
+      for(const c of unmeasured)c.size={w:c.el.offsetWidth,h:c.el.offsetHeight,version:sizeVersion,layout:layoutVersion};
+      if(moreDue)moreSize={text:moreText,version:sizeVersion,w:more.offsetWidth,h:more.offsetHeight};
       const geometry=options.landGeometry?.();
       if(geometry!==indexedGeometry){indexedGeometry=geometry;indexedLand=geometry&&window.NLI_GEOMETRY_UTILS?.createPointInGeometryTester?.(geometry);}
       const isLand=indexedLand||options.isLand;
-      const placed=[], waterCache=new Map();
+      // Panels plus the cards placed so far, kept as one list (it was copied for every sample point).
+      const placed=[], waterCache=new Map(), obstacles=blockers.slice();
       const water=(x,y)=>{const k=`${x},${y}`;if(!waterCache.has(k))waterCache.set(k,isLand?.(options.unproject([x,y]))===false);return waterCache.get(k);};
       // Connect to an edge midpoint, with the short portion beneath the venue icon omitted.
       function connection(r,p){
@@ -294,14 +335,14 @@
           const start={x:p.x+(end.x-p.x)*14/length,y:p.y+(end.y-p.y)*14/length};
           let clear=true;const steps=Math.ceil((length-14)/8);
           for(let i=0;i<=steps;i++){const t=i/steps,x=start.x+(end.x-start.x)*t,y=start.y+(end.y-start.y)*t;
-            if((x>r.x+.1&&x<r.x+r.w-.1&&y>r.y+.1&&y<r.y+r.h-.1)||!water(x,y)||[...blockers,...placed].some(b=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)){clear=false;break;}
+            if((x>r.x+.1&&x<r.x+r.w-.1&&y>r.y+.1&&y<r.y+r.h-.1)||!water(x,y)||obstacles.some(b=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)){clear=false;break;}
           }
           if(clear)return {start,end};
         }
         return null;
       }
       function placement(r,p){
-        if(r.x<0||r.y<0||r.x+r.w>w||r.y+r.h>h||[...blockers,...placed].some(b=>overlap(r,b)))return null;
+        if(r.x<0||r.y<0||r.x+r.w>w||r.y+r.h>h||obstacles.some(b=>overlap(r,b)))return null;
         const link=connection(r,p);if(!link)return null;
         // Include the entire card perimeter and interior; never accept a land fallback.
         const nx=Math.ceil(r.w/16),ny=Math.ceil(r.h/16);
@@ -309,11 +350,11 @@
         return {...r,link};
       }
       for(const c of cards){
-        c.el.hidden=false;
-        const p=project(c.e.center),cw=c.el.offsetWidth,ch=c.el.offsetHeight;
+        const p=project(c.e.center),cw=c.size.w,ch=c.size.h;
         const anchor=anchors.get(key(c.e)), projected=anchor&&project(anchor);
         c.pos=projected?placement({x:projected.x,y:projected.y,w:cw,h:ch},p):null;
-        if(!c.pos){
+        if(!c.pos&&waiting&&c.el.hidden)retryLater();
+        else if(!c.pos){
           const candidates=[];
           for(let y=14;y+ch<h-52;y+=Math.max(40,ch/2))for(let x=12;x+cw<w-10;x+=Math.max(40,cw/2)){
             candidates.push({x,y,w:cw,h:ch,score:Math.hypot(x+cw/2-p.x,y+ch/2-p.y)});
@@ -321,17 +362,23 @@
           for(const candidate of candidates.sort((a,b)=>a.score-b.score)){c.pos=placement(candidate,p);if(c.pos)break;}
           if(c.pos)anchors.set(key(c.e),options.unproject([c.pos.x,c.pos.y]));
         }
-        c.el.hidden=!c.pos;c.line.style.display=c.pos?"":"none";if(!c.pos)continue;
-        placed.push(c.pos);const r=c.pos;c.el.style.left="0";c.el.style.top="0";c.el.style.transform=`translate(${r.x}px,${r.y}px)`;
+        // Written only when they change: a write marks the layout dirty, and the read below then forced a layout.
+        if(c.el.hidden!==!c.pos)c.el.hidden=!c.pos;const display=c.pos?"":"none";if(c.line.style.display!==display)c.line.style.display=display;if(!c.pos)continue;
+        placed.push(c.pos);obstacles.push(c.pos);const r=c.pos;c.el.style.left="0";c.el.style.top="0";c.el.style.transform=`translate(${r.x}px,${r.y}px)`;
         c.line.setAttribute("x1",r.link.start.x);c.line.setAttribute("y1",r.link.start.y);c.line.setAttribute("x2",r.link.end.x);c.line.setAttribute("y2",r.link.end.y);
       }
-      const hidden=all.some(e=>dismissed.has(key(e)));
-      more.hidden=!all.length || (!hidden&&count<=limit&&cards.every(c=>c.pos));
-      more.textContent=count>limit?`More events · ${page+1}/${Math.ceil(count/limit)}`:hidden?"Restore event cards":"Events";
+      const moreHidden=!all.length || (!hidden&&count<=limit&&cards.every(c=>c.pos));
+      if(more.hidden!==moreHidden)more.hidden=moreHidden;
       // Keep the Events button clear of the timeline dock and corner controls; hide it rather than float it mid-map.
-      if(!more.hidden){let bottom=12;const mw=more.offsetWidth||64,mh=more.offsetHeight||40;
+      if(!more.hidden){let bottom=12;
+        // The button's size changes only with its text, a font or the map's size (sizeVersion). Reading it on every frame
+        // of a pan forced a whole layout each time (most of this function's cost at 4x CPU). The desktop map hides the
+        // button (no Events button there), so it measures 0 x 0: that is kept too, or it was read again on every render.
+        if(!moreSize||moreSize.text!==moreText||moreSize.version!==sizeVersion)moreSize={text:moreText,version:sizeVersion,w:more.offsetWidth,h:more.offsetHeight};
+        const mw=moreSize.w||64,mh=moreSize.h||40;
         for(let i=0;i<4;i++){const r={x:w-12-mw,y:h-bottom-mh,w:mw,h:mh},hit=blockers.filter(b=>overlap(r,b));if(!hit.length)break;bottom=Math.ceil(h-Math.min(...hit.map(b=>b.y))+8);}
-        more.style.bottom=`${bottom}px`;more.style.visibility=bottom>h*0.5?"hidden":"";}
+        const moreBottom=`${bottom}px`,moreVisibility=bottom>h*0.5?"hidden":"";
+        if(more.style.bottom!==moreBottom)more.style.bottom=moreBottom;if(more.style.visibility!==moreVisibility)more.style.visibility=moreVisibility;}
     }
     function refresh(){if(!frame&&!zoomSettleTimer)frame=requestAnimationFrame(render);}
     // Card placement samples land/water around every card, which is too heavy to
@@ -345,6 +392,10 @@
         const p=project(anchors.get(key(c.e))||c.e.center);
         if(!p)continue;
         c.el.style.transform=`translate(${p.x}px,${p.y}px)`;c.line.style.display="none";
+        // A card moved here is placed again once the zoom settles. The placement key doesn't record this ride, so a
+        // zoom change too small to move the rounded camera key (3D re-fitting its camera to the ground after a jump)
+        // skipped placement and left the card where it rode, often off screen with its line hidden.
+        placedKey="";
       }
     }
     function onMove(){
@@ -357,11 +408,15 @@
     more.addEventListener("pointerdown",e=>e.stopPropagation());
     map.on("move",onMove);map.on("moveend",onMove);map.on("resize",refresh);
     const layoutChanged=()=>{layoutVersion++;refresh();};
-    const observer=new ResizeObserver(layoutChanged);observer.observe(host);
+    // Card and button sizes: images, fonts and the map's own size (the narrow-screen card width).
+    const sizeChanged=()=>{sizeVersion++;layoutChanged();};
+    // The same observer watches the map and the panels (obstacles); only the map's size can change a card's.
+    const observer=new ResizeObserver(entries=>entries.some(entry=>entry.target===host)?sizeChanged():layoutChanged());observer.observe(host);
+    document.fonts?.addEventListener?.("loadingdone",sizeChanged);
     // Some code rewrites panel classes to the same value on every map frame; only real changes matter.
     const mutations=new MutationObserver(records=>{if(records.some(r=>r.target.getAttribute(r.attributeName)!==r.oldValue))layoutChanged();});for(const el of document.querySelectorAll("#article,#detail,#timeline-dock,.daily-card-stack,.sheet,.activity-panel,.notification-panel"))mutations.observe(el,{attributes:true,attributeOldValue:true,attributeFilter:["class","style","hidden"]});
     const expiryTimer=setInterval(layoutChanged,60000);
-    refresh();return {refresh,destroy(){clearInterval(expiryTimer);cancelAnimationFrame(frame);observer.disconnect();mutations.disconnect();clearTimeout(zoomSettleTimer);map.off("moveend",onMove);map.off("move",onMove);map.off("resize",refresh);root.remove();}};
+    refresh();return {refresh,destroy(){document.fonts?.removeEventListener?.("loadingdone",sizeChanged);clearInterval(expiryTimer);clearTimeout(retryTimer);cancelAnimationFrame(frame);observer.disconnect();mutations.disconnect();clearTimeout(zoomSettleTimer);map.off("moveend",onMove);map.off("move",onMove);map.off("resize",refresh);root.remove();}};
   }
 
   window.NLI_CALENDAR_UTILS = {

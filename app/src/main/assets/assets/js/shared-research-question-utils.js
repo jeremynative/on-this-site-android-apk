@@ -28,6 +28,32 @@
     }[char]));
   }
 
+  // Body classes for the two rules in shared-research-question.css that were body:has(…): a body-level :has() made
+  // Chrome re-check the whole page whenever any element anywhere changed its hidden attribute (the map's event cards do
+  // while the 3D map turns), which was half the style work of a turn (2026-11-27). has-daily-learning-card-open: a
+  // shown .daily-card-stack holds a shown .daily-learning-card (desktop; its cards can be added later, so the stack's
+  // whole subtree is watched). has-research-question-restore: the "?" restore button is shown. Each is set from a
+  // MutationObserver on just those elements, before the next frame is drawn.
+  function mirrorBodyStates(restore) {
+    if (typeof MutationObserver !== "function") return;
+    const stacks = [...document.querySelectorAll(".daily-card-stack")];
+    const toggle = (className, on) => {
+      if (document.body.classList.contains(className) !== on) document.body.classList.toggle(className, on);
+    };
+    const syncCards = () => toggle("has-daily-learning-card-open", stacks.some(stack => !stack.hidden
+      && [...stack.querySelectorAll(".daily-learning-card")].some(card => !card.hidden)));
+    syncCards();
+    if (stacks.length) {
+      const observer = new MutationObserver(syncCards);
+      for (const stack of stacks) observer.observe(stack, { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true });
+    }
+    if (restore) {
+      const syncRestore = () => toggle("has-research-question-restore", !restore.hidden);
+      syncRestore();
+      new MutationObserver(syncRestore).observe(restore, { attributes: true, attributeFilter: ["hidden"] });
+    }
+  }
+
   function validEmail(value) {
     return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(value || "").trim());
   }
@@ -237,6 +263,7 @@
     const archive = shell.querySelector("[data-research-question-archive]");
     const archiveList = shell.querySelector("[data-research-question-archive-list]");
     const showRestore = options.showRestore !== false;
+    mirrorBodyStates(restore);
     let archiveRequest = null;
     let archiveLoaded = false;
     const autoPrompt = options.autoPrompt !== false;
@@ -605,5 +632,75 @@
     return instance;
   }
 
-  window.NLI_RESEARCH_QUESTION_UTILS = { init, QUESTION_PAGE_URL, ANDROID_BETA_EMAIL_URL };
+  // The menu's "Get the App" (Jeremy, 2026-11-28): a choice of two, the App Store for iPhone and iPad, and how to join
+  // the Android beta on Google Play (the steps from the approved beta-tester post). Esc, the backdrop or Close shut it,
+  // and the focus goes back to the menu link.
+  let appChooser = null;
+  let appChooserOpener = null;
+  function closeAppChooser() {
+    if (!appChooser || appChooser.hidden) return;
+    appChooser.hidden = true;
+    document.body.classList.remove("app-download-prompt-open");
+    appChooserOpener?.focus?.();
+    appChooserOpener = null;
+  }
+  function openAppChooser(opener) {
+    if (!appChooser) {
+      appChooser = document.createElement("div");
+      appChooser.className = "app-download-prompt app-chooser";
+      appChooser.hidden = true;
+      appChooser.innerHTML = `
+        <button class="app-download-backdrop" type="button" data-app-chooser-close tabindex="-1" aria-label="Close"></button>
+        <section class="app-download-card" role="dialog" aria-modal="true" aria-labelledby="app-chooser-title">
+          ${APP_ICON_SVG}
+          <p class="app-download-kicker">On This Site app</p>
+          <h2 id="app-chooser-title">Get the App</h2>
+          <div class="app-chooser-options">
+            <section class="app-chooser-option" aria-labelledby="app-chooser-ios">
+              <h3 id="app-chooser-ios">iPhone and iPad</h3>
+              <p>Free on the App Store. Explore Native Long Island places, photographs, and histories on an interactive map.</p>
+              <a class="app-download-action" href="${IOS_APP_STORE_URL}" target="_blank" rel="noopener" data-app-chooser-ios>Download on the App Store</a>
+            </section>
+            <section class="app-chooser-option" aria-labelledby="app-chooser-android">
+              <h3 id="app-chooser-android">Android (beta)</h3>
+              <ol>
+                <li>Email us the Google account email address used on your Android phone. We must add that exact address before the private Google Play link will work.</li>
+                <li>After we confirm your invitation, open the beta link while signed in to that same Google account.</li>
+                <li>Stay opted in for 14 days. Google Play requires at least 12 testers for 14 days in a row before the app can be released to everyone.</li>
+              </ol>
+              <p class="app-chooser-note">The test is open to phones in the United States.</p>
+              <a class="app-download-action" href="${ANDROID_BETA_EMAIL_URL}" data-app-chooser-android>Email for a beta invite</a>
+            </section>
+          </div>
+          <button class="app-download-continue" type="button" data-app-chooser-close>Close</button>
+        </section>`;
+      document.body.appendChild(appChooser);
+      appChooser.querySelectorAll("[data-app-chooser-close]").forEach(control => control.addEventListener("click", closeAppChooser));
+      appChooser.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeAppChooser();
+          return;
+        }
+        if (event.key !== "Tab") return;
+        // The focus stays inside the dialog.
+        const controls = [...appChooser.querySelectorAll(".app-download-card a, .app-download-card button")];
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+    }
+    appChooserOpener = opener || document.activeElement;
+    appChooser.hidden = false;
+    document.body.classList.add("app-download-prompt-open");
+    appChooser.querySelector("[data-app-chooser-ios]")?.focus({ preventScroll: true });
+  }
+
+  window.NLI_RESEARCH_QUESTION_UTILS = { init, QUESTION_PAGE_URL, ANDROID_BETA_EMAIL_URL, openAppChooser };
 }());

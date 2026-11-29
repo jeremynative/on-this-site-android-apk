@@ -12,7 +12,14 @@
     // The AR button shows in any version of the app; one too old for AR
     // bubbles is asked to update.
     function arAppAvailable() {
-      return Boolean(window.AndroidApp?.openArNearby || window.AndroidApp?.openScanSpace);
+      return Boolean(window.AndroidApp?.openArNearby || window.AndroidApp?.openScanSpace || iosAr());
+    }
+
+    // The iOS app's native AR screen (ARKit): it offers OnThisSiteIOSAR the way the
+    // Android app offers AndroidApp.openArNearby. Stickers, the flag and placed photos
+    // come later on iOS (canPlace).
+    function iosAr() {
+      return window.OnThisSiteIOSAR || null;
     }
 
     function arUserLocation() {
@@ -177,6 +184,42 @@
           { id: "mohawk-story", title: "Historians doubt the old story that the Mohawk destroyed the Canarsie", text: "Later writers repeated a dramatic story that the Canarsie of Flatlands, in Brooklyn, were conquered or wiped out by the Mohawk. Modern scholarship treats it as a tradition that slipped into popular history, not proof that Canarsie community life ended.", more: "Seventeenth-century Dutch and English grants, petitions and patents still name Canarsie people on the land as it became colonial property. Displacement and changed community names do not amount to disappearance; Lenape people continue in their homeland and beyond it.", source: "John A. Strong, Long Island Historical Journal 14, nos. 1–2 (2001); On This Site, Canarsie" }
         ]
       }
+    };
+
+    // New York City: inside the five boroughs these three essentials replace the Long Island ones, and
+    // the city's own "Did you know?" teachings follow, places within AR_NYC_NEAR_KM first. Off a mapped
+    // ancestral land (Manhattan, the Bronx, Staten Island) the pin says Lenapehoking. Drafts and sources:
+    // research-workflow/manhattan-nyc-20261128/.
+    const AR_NYC_NEAR_KM = 2;
+    const AR_NYC = {
+      // The city's boundary, simplified (OpenStreetMap relation 175905).
+      boundary: { type: "MultiPolygon", coordinates: [[[[-74.2581,40.5087],[-74.253,40.4867],[-74.2253,40.4766],[-73.9779,40.5191],[-73.9021,40.4921],[-73.8935,40.505],[-73.8126,40.53],[-73.7836,40.5364],[-73.7572,40.5312],[-73.7565,40.5862],[-73.7376,40.5935],[-73.7381,40.6026],[-73.7455,40.6119],[-73.7665,40.6149],[-73.7671,40.624],[-73.7394,40.6353],[-73.7411,40.6473],[-73.7248,40.6523],[-73.7303,40.7222],[-73.708,40.7278],[-73.7002,40.7393],[-73.7016,40.7525],[-73.7503,40.7825],[-73.7797,40.8121],[-73.7804,40.8264],[-73.7584,40.8453],[-73.7484,40.8718],[-73.8243,40.8891],[-73.8511,40.9101],[-73.8593,40.9005],[-73.9183,40.9176],[-73.9636,40.8266],[-74.014,40.7576],[-74.0264,40.7001],[-74.0558,40.6515],[-74.087,40.6515],[-74.126,40.6422],[-74.1817,40.6465],[-74.1914,40.642],[-74.2024,40.6316],[-74.2048,40.6061],[-74.1996,40.5978],[-74.2146,40.5605],[-74.2314,40.5592],[-74.2475,40.5494],[-74.246,40.521],[-74.2581,40.5087]]],[[[-74.0439,40.6902],[-74.0463,40.6893],[-74.0436,40.6888],[-74.0439,40.6902]]],[[[-74.0389,40.6997],[-74.0399,40.6986],[-74.0384,40.6987],[-74.0389,40.6997]]]] },
+      here: {
+        title: "You are in Lenapehoking, the Lenape homeland",
+        land: "New York City · Lenapehoking",
+        caption: "New York City lies in Lenapehoking, the homeland of the Lenape. Lenape people lived around the harbor, its islands and its rivers when European ships arrived.",
+        more: "Settlers, and later the United States, pushed Lenape people west onto reservations in Oklahoma, Wisconsin and Ontario. Lenape nations live there today, and Lenape people come back to New York to teach their own history.",
+        credit: "Native News Online (2022); On This Site, Manhattan"
+      },
+      essentials: [
+        { id: "lenapehoking", title: "New York City stands in Lenapehoking, the Lenape homeland", text: "Lenape communities lived around the harbor, its islands and its rivers long before the Dutch arrived. Manhattan’s own name comes from Munsee, the Lenape language.", more: "Settlers, and later the United States, pushed Lenape people west onto reservations in Oklahoma, Wisconsin and Ontario, where Lenape nations live today. Lenape people come back to New York to teach their own history: the Lenape Center, founded in 2008, works to continue Lenapehoking in the city.", source: "Jenna Kunze, Native News Online (2022); Joe Baker and Hadrien Coumans, Urban Omnibus (2020); Robert Juet’s journal (1609); On This Site, Manhattan" },
+        { id: "urban-native", title: "New York has one of the largest urban Native communities in the country", text: "The 2020 Census counted 180,866 New Yorkers who are American Indian or Alaska Native, alone or with another race: about 2 percent of the city. Queens has the most, then Brooklyn, the Bronx, Manhattan and Staten Island.", more: "Sutton King (Menominee and Oneida), president of the Urban Indigenous Collective, puts the city’s Indigenous community at more than 181,000, including Taíno people and Indigenous peoples of Mexico and the global south. She says people are often surprised to hear it.", source: "U.S. Census Bureau, 2020 Census (table P6); Lynn Brown, BBC Travel (2024)" },
+        { id: "every-day", title: "You are on Native land every day of the year, not only in November", text: "Liana Shewey (Mvskoke), co-owner of Relative Arts in the East Village, asks New Yorkers to support Native people and keep them visible all year round.", more: "Learn whose land you stand on, listen to Lenape and other Native New Yorkers, and visit Native-run places such as the American Indian Community House and Relative Arts.", source: "Lynn Brown, BBC Travel (2024)" }
+      ],
+      // at: [lng, lat] for teachings tied to one spot; nearer ones come first.
+      didYouKnow: [
+        { id: "verrazzano-1524", title: "Did you know? About 30 boats crossed the harbor to see Verrazzano in 1524", text: "Giovanni da Verrazzano found the land at the harbor densely populated. People dressed in birds’ feathers of many colors came toward his boat with shouts of wonder, and about 30 small boats crossed the bay to see the strangers.", more: "He described the meeting in a letter to the King of France dated July 8, 1524.", source: "Giovanni da Verrazzano, letter to Francis I (1524), translated by Susan Tarrow in Lawrence C. Wroth (1970)" },
+        { id: "wickquasgeck-trail", title: "Did you know? Broadway began as the Wickquasgeck Trail, a Native path", text: "Native people’s main trail ran the length of Manhattan, winding around swamps and rocky outcrops. The Dutch widened its southern end into their main street, and under the English it became Broadway.", more: "Around 1642 David de Vries wrote of a road “over which the Indians from Wickquasgeck passed daily.” The old trail follows Broadway up to about 23rd Street and again in Washington Heights, by way of St. Nicholas Avenue.", source: "New Netherland Institute, A Tour of New Netherland: Broadway; Michael Alexander King, SAH Archipedia; David de Vries (1853)", at: [-74.01339, 40.7053] },
+        { id: "manna-hata-1609", title: "Did you know? Hudson’s mate wrote “Manna-hata” in 1609", text: "On October 2, 1609, Robert Juet of the Half Moon wrote of “that side of the river that is called Manna-hata,” one of the earliest written forms of Manhattan’s name.", more: "The voyage was violent. On September 6 an arrow from a canoe killed the sailor John Colman, and on October 2 the crew’s muskets and cannon killed about ten Native people.", source: "Robert Juet, journal of the Half Moon (1609)" },
+        { id: "purchase-1626", title: "Did you know? The $24 legend comes from a 1626 letter about 60 guilders", text: "On November 5, 1626, Pieter Schaghen wrote from Amsterdam that the colonists had bought the island Manhattes from its Native people “for the value of 60 guilders.”", more: "Playwright Mary Kathryn Nagle (Cherokee Nation) explains that the Lenape did not see land as something to own and sell, and that in Lenapehoking women made the big decisions. Joe Baker (Delaware Tribe of Indians) of the Lenape Center calls the sale a “tenacious myth.”", source: "Pieter Schaghen’s letter (1626), New York State Library translation; Jenna Kunze, Native News Online (2022)" },
+        { id: "corlears-1643", title: "Did you know? In 1643 soldiers killed about 40 sleeping people at Corlear’s Hook", text: "On the night of February 25–26, 1643, Governor Willem Kieft’s soldiers attacked Native families sheltering at Corlear’s Hook on the East River, killing about 40, and at Pavonia across the Hudson, killing about 80.", more: "The colonist David de Vries, who had argued against the attack, called it “a disgrace to our nation.”", source: "David de Vries, Voyages from Holland to America (1853), pp. 166–170", at: [-73.9789, 40.7117] },
+        { id: "heye-1922", title: "Did you know? A museum of Native American art opened at Broadway and 155th Street in 1922", text: "George Gustav Heye founded the Museum of the American Indian in 1916, and it opened to the public at Audubon Terrace in Upper Manhattan in 1922.", more: "In 1989 a federal law made the museum part of the Smithsonian, as the National Museum of the American Indian.", source: "Smithsonian Institution Archives", at: [-73.94667, 40.83361] },
+        { id: "heye-center-1994", title: "Did you know? The Smithsonian’s Native museum in New York opened at Bowling Green in 1994", text: "The National Museum of the American Indian opened its George Gustav Heye Center in the Alexander Hamilton U.S. Custom House on October 30, 1994, ten years before its museum in Washington, DC.", more: "Its exhibition Native New York tells stories such as that of the Mohawk ironworkers who helped build the city’s skyline.", source: "Smithsonian Institution Archives; Lynn Brown, BBC Travel (2024)", at: [-74.01375, 40.70406] },
+        { id: "aich-1969", title: "Did you know? Native volunteers founded the American Indian Community House in 1969", text: "They set out to improve the lives of Native people in New York and to build understanding between cultures. Its members come from 72 different tribes.", more: "It is the oldest nonprofit in the city serving Native Americans, and it opens many of its talks and film screenings to the public.", source: "American Indian Community House; Lynn Brown, BBC Travel (2024)" },
+        { id: "mohawk-ironworkers", title: "Did you know? Mohawk ironworkers helped build New York’s skyline", text: "Mohawk ironworkers from Kahnawake, near Montreal, worked high steel in New York, and their families made a Brooklyn neighborhood known as Little Caughnawaga.", more: "By the late 1950s an estimated 500 to 700 Mohawk people lived in Brooklyn, around Pacific and Nevins Streets in Boerum Hill.", source: "Lynn Brown, BBC Travel (2024); Brooklyn Public Library, Brooklynology (2009); On This Site, Little Caughnawaga", at: [-73.98309, 40.68545] },
+        { id: "relative-arts-2022", title: "Did you know? Two Native designers run Relative Arts in the East Village", text: "Korina Emmerich (Puyallup) and Liana Shewey (Mvskoke) opened Relative Arts at 367 East 10th Street in 2022, a shop, open studio and community space for Native artists.", more: "It hosts classes, poetry readings and music. Shewey says the shop mainly keeps the doors open so the space can serve the community.", source: "FABnyc; Lynn Brown, BBC Travel (2024)", at: [-73.97876, 40.72657] },
+        { id: "powwows", title: "Did you know? New York holds a powwow in Queens every summer", text: "The Thunderbird American Indian Powwow comes to the Queens County Farm Museum each summer, and every October an Indigenous Peoples’ Day festival gathers on Randall’s Island.", more: "Native events happen all year: talks, film screenings, walks and festivals across the five boroughs.", source: "Lynn Brown, BBC Travel (2024)" }
+      ]
     };
 
     function arDistanceKm(a, b) {
@@ -753,7 +796,7 @@
     // orb's card also opens (action). Phones without full AR (camera only) have
     // no Place button.
     function arFarScene(here) {
-      const canPlace = Boolean(window.AndroidApp?.isArSupported?.());
+      const canPlace = Boolean(window.AndroidApp?.isArSupported?.() || iosAr()?.canPlace);
       const nearest = (state.sites || [])
         .filter(site => Array.isArray(site.center) && site.summary && !arSensitiveSite(site))
         .map(site => ({ site, km: arDistanceKm(here, { lng: Number(site.center[0]), lat: Number(site.center[1]) }) }))
@@ -791,7 +834,9 @@
     // preferLand: the slug of the ancestral land chosen to lead the scene, when several overlap.
     function regionArScene(here, random = Math.random, landPages = {}, sitePages = {}, preferLand = "") {
       const entries = arLandEntries();
-      const essentials = AR_LEARNINGS.essentials.map(learning => arLearning(learning, "all"));
+      const nyc = Boolean(here) && arInsideGeometry(here, AR_NYC.boundary);
+      const essentials = nyc ? AR_NYC.essentials.map(learning => arLearning(learning, "nyc"))
+        : AR_LEARNINGS.essentials.map(learning => arLearning(learning, "all"));
       if (!here) {
         // Without a location: the essentials, then a few ancestral lands to learn about.
         const lands = arShuffled(entries.filter(entry => entry.isAncestralLand && AR_LEARNINGS.lands[entry.slug]), random).slice(0, 3);
@@ -799,9 +844,11 @@
           .map(learning => arLearning(learning, entry.slug)));
         return arScene("Around you", [...essentials, ...learned, ...arPickWords(AR_WORDS, random).map(word => arWordCard(word, random))], random, null, true);
       }
-      if (arFarFromMap(here, entries)) return arFarScene(here);
+      if (!nyc && arFarFromMap(here, entries)) return arFarScene(here);
       const homelands = arHomelands(here, entries)
         .sort((a, b) => (b.entry.slug === preferLand) - (a.entry.slug === preferLand));
+      // In the city but on no mapped land (Manhattan, the Bronx, Staten Island): Lenapehoking leads.
+      const cityHere = nyc && (!homelands[0] || Boolean(homelands[0].near));
       const own = [];
       const around = [];
       homelands.forEach(({ entry, near }, index) => {
@@ -824,7 +871,7 @@
       const nearby = arNearbySites(here, homelandSites);
       const island = (state.sites || []).find(site => site.slug === AR_ISLAND_SLUG && site.summary);
       around.push(...landHere, ...arPlaceNames(here, new Set(nearby.map(({ site }) => site.slug)), sitePages), ...arNeighbours(here, homelands, entries));
-      if (island) {
+      if (island && !cityHere) {
         // The page's plain opening reads better on the card than the summary's list of spellings.
         const plain = arSiteMore(sitePages[island.slug]).split("\n\n")[0];
         const caption = plain || arText(island.summary);
@@ -864,7 +911,13 @@
       // No land within 10 km: off the island (the Connecticut shore, Westchester, the water).
       const landLine = !first ? "Near Long Island (Paumanok)"
         : first.near ? `Near ${landTitle} · ${arKm(first.near.km)}` : `On ${landTitle}`;
-      const hereItem = {
+      const hereItem = cityHere ? {
+        id: "here", layer: "archival", kind: "here", placement: "discover",
+        title: AR_NYC.here.title, land: AR_NYC.here.land, nearby: nearest,
+        caption: AR_NYC.here.caption,
+        more: [AR_NYC.here.more, nearest.length ? `Nearby:\n${nearest.join("\n")}` : ""].filter(Boolean).join("\n\n"),
+        credit: AR_NYC.here.credit
+      } : {
         id: "here", layer: "archival", kind: "here", placement: "discover",
         title: !first ? "You are near Long Island (Paumanok)" : first.near ? `Near ${landTitle}` : `You are on ${landTitle}`,
         land: landLine, nearby: nearest,
@@ -879,7 +932,19 @@
       const joinSite = first ? { slug: first.entry.slug, title: landTitle } : nearby[0] && { slug: nearby[0].site.slug, title: arText(nearby[0].site.title) };
       const visitors = joinSite ? [arVisitors(joinSite.slug, joinSite.title,
         [joinSite.slug, ...nearby.slice(0, AR_HERE_NEARBY).map(({ site }) => site.slug)])] : [];
-      const ordered = [...essentials, ...own, ...arInterleave(arShuffled(around, random), arShuffled(others, random))]
+      // The city's "Did you know?" teachings: those within AR_NYC_NEAR_KM first, nearest first, then
+      // the land you stand on (Brooklyn and Queens lands keep their own), then the rest in order.
+      const cityNear = [];
+      const cityRest = [];
+      if (nyc) {
+        AR_NYC.didYouKnow
+          .map(learning => ({ learning, km: learning.at ? arDistanceKm(here, { lng: learning.at[0], lat: learning.at[1] }) : Infinity }))
+          .forEach(item => (item.km <= AR_NYC_NEAR_KM ? cityNear : cityRest).push(item));
+        cityNear.sort((a, b) => a.km - b.km);
+      }
+      const city = list => list.map(({ learning }) => arLearning(learning, "nyc"));
+      const ordered = [...essentials, ...city(cityNear), ...(cityHere ? city(cityRest) : []), ...own, ...(cityHere ? [] : city(cityRest)),
+        ...arInterleave(arShuffled(around, random), arShuffled(others, random))]
         .slice(0, AR_MAX_ITEMS - 1 - visitors.length - signs.length);
       const scene = arScene("Around you", [hereItem, ...ordered, ...visitors, ...signs], random, here, true);
       // The signs rise once this many bubbles (those that float up anywhere) are open.
@@ -988,6 +1053,7 @@
     // Phones that can't run full AR get the camera with the bubbles over it,
     // in apps that have that mode.
     function arSupported() {
+      if (iosAr()) return Boolean(iosAr().supported);
       const app = window.AndroidApp;
       return Boolean(app?.openArNearby) && (!app.isArSupported || app.isArSupported() || Boolean(app.hasArCameraMode?.()));
     }
@@ -1114,6 +1180,10 @@
     };
 
     async function openArBubbles(scene) {
+      if (iosAr()) {
+        // Placed photos need ARCore Cloud Anchors, which the iOS app doesn't resolve yet.
+        return iosAr().open(JSON.stringify(scene)).catch(error => ctx.showBanner?.(String(error?.message || "AR could not open.")));
+      }
       const full = await withPlacedPhotos(scene).catch(() => scene);
       window.AndroidApp.openArNearby(androidBridgeToken(), JSON.stringify(full));
     }
@@ -1277,13 +1347,22 @@
 
     // At Ma's House, say, AR asks whether to show Ma's House or Shinnecock
     // Ancestral Land; with only one place to show, it opens straight away.
+    // The question teaches a word first: "_____ nutap" (said nuh-dap) is your
+    // current location, so each place is offered as "Ma's House nutap",
+    // "Shinnecock Ancestral Land nutap". ("Around you", offered off any
+    // ancestral land, is not a place name and keeps its plain title.)
     function askArPlace(choices) {
       openSheet(sheetEl);
       if (!listEl) return openArChoice(choices.find(choice => choice.kind === "land"));
       const escape = value => String(value).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
-      listEl.innerHTML = `<p class="summary">You are near more than one place. Which should AR show?</p>
+      const named = choice => choice.kind === "site" || Boolean(choice.land);
+      listEl.innerHTML = `<div class="ar-nutap" role="note" aria-label="nutap, said nuh-dap: your current location">
+          <div class="ar-nutap-term" aria-hidden="true"><span class="ar-nutap-blank"></span><span class="ar-nutap-word">nutap</span>
+            <span class="ar-nutap-say">(nuh-dap)</span></div>
+          <div class="ar-nutap-means" aria-hidden="true">your current location</div>
+        </div>
         <div class="ar-choices">${choices.map((choice, index) => `<button class="ar-choice" type="button" data-ar-choice="${index}">
-          <strong>${escape(choice.title)}</strong><span>${escape(choice.note)}</span></button>`).join("")}</div>`;
+          <strong>${escape(choice.title)}${named(choice) ? ` <span class="ar-nutap-word">nutap</span>` : ""}</strong><span>${escape(choice.note)}</span></button>`).join("")}</div>`;
       listEl.querySelectorAll("[data-ar-choice]").forEach(button => button.addEventListener("click", () => {
         sheetEl?.querySelector("[data-close-sheet]")?.click();
         openArChoice(choices[Number(button.dataset.arChoice)]);

@@ -466,27 +466,39 @@
     return "precise";
   }
 
+  // The category tests run against each site's whole text on every render; siteLayerTextMatches keeps each answer
+  // per site until one of its text fields changes (none has the g flag, so a test gives the same answer each time).
+  const CATEGORY_TEXT_SHELL = /\bshell\s*(midden|heap|deposit|bed)|midden|shellfish|oyster|clam\b/;
+  const CATEGORY_TEXT_FISHING = /\bfish|fishing|fishery|eel|weir|net|brook|creek|pond|bay|harbor|inlet\b/;
+  const CATEGORY_TEXT_WHALING = /\bwhal|whaling|whale\b/;
+  const CATEGORY_TEXT_BURIAL = /\bburial|burial site|cemetery|grave|sacred|ceremonial|spiritual|council rock|ritual\b/;
+  const CATEGORY_TEXT_VILLAGE = /\bvillage|settlement|camp|wigwam|fort|reservation|community|neighborhood\b/;
+  const CATEGORY_TEXT_TRAIL = /\btrail|path|route|road|travel|portage|crossing|neck|landing\b/;
+  const CATEGORY_TEXT_WATER = /\bwater|river|bay|pond|harbor|inlet|shore|beach|coast|coastal|creek|brook|spring|well|island|neck|marsh|meadow\b/;
+  const CATEGORY_TEXT_ISLAND = /\bisland\b/;
+  const CATEGORY_TEXT_MARSH = /\bmarsh|meadow|wetland|swamp|bog\b/;
+  const CATEGORY_TEXT_TOWN = /\btown|township|hamlet|village|district|neighborhood|community|area\b/;
+
   function siteLayerCategoryKeys(site = {}) {
     if (Array.isArray(site.precomputed_layer_category_keys) && site.precomputed_layer_category_keys.length) {
       return [...new Set(site.precomputed_layer_category_keys.filter(Boolean))];
     }
-    const text = siteLayerText(site);
     const rawType = normalizeText(site.site_type || "");
     const title = normalizeText(site.title || "");
     const keys = new Set();
     const add = key => keys.add(key);
-    if (/\bshell\s*(midden|heap|deposit|bed)|midden|shellfish|oyster|clam\b/.test(text)) add("shell-middens");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_SHELL)) add("shell-middens");
     if (siteHasMaterialCulture(site)) add("material-culture");
-    if (/\bfish|fishing|fishery|eel|weir|net|brook|creek|pond|bay|harbor|inlet\b/.test(text)) add("fishing-sites");
-    if (/\bwhal|whaling|whale\b/.test(text)) add("whaling-sites");
-    if (/\bburial|burial site|cemetery|grave|sacred|ceremonial|spiritual|council rock|ritual\b/.test(text) || /burial|sacred/.test(rawType)) add("burial-sacred");
-    if (/\bvillage|settlement|camp|wigwam|fort|reservation|community|neighborhood\b/.test(text) || /village|settlement|reservation/.test(rawType)) add("villages-settlements");
-    if (/\btrail|path|route|road|travel|portage|crossing|neck|landing\b/.test(text)) add("trails-routes");
-    if (/\bwater|river|bay|pond|harbor|inlet|shore|beach|coast|coastal|creek|brook|spring|well|island|neck|marsh|meadow\b/.test(text)) add("waterways-coastal");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_FISHING)) add("fishing-sites");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_WHALING)) add("whaling-sites");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_BURIAL) || /burial|sacred/.test(rawType)) add("burial-sacred");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_VILLAGE) || /village|settlement|reservation/.test(rawType)) add("villages-settlements");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_TRAIL)) add("trails-routes");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_WATER)) add("waterways-coastal");
     if (siteIsAlgonquianPlaceName(site)) add("place-names");
-    if (/\bisland\b/.test(text)) add("islands");
-    if (/\bmarsh|meadow|wetland|swamp|bog\b/.test(text)) add("marshes-wetlands");
-    if (/\btown|township|hamlet|village|district|neighborhood|community|area\b/.test(text)) add("town-area-place-names");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_ISLAND)) add("islands");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_MARSH)) add("marshes-wetlands");
+    if (siteLayerTextMatches(site, CATEGORY_TEXT_TOWN)) add("town-area-place-names");
     if (/Polygon/.test(site.geojson?.type || site.display_geojson?.type || "")) add("polygons");
     if (siteLocationAccuracy(site) === "approximate") add("approximate-locations");
     else add("precise-locations");

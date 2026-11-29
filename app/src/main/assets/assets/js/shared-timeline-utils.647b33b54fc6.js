@@ -481,6 +481,55 @@
       );
   }
 
+  // eventsForSource for many sources of one type, in one pass over the moments: for each source ({ id, slug }), the
+  // moments eventMatchesSource gives it, in the list's order, then sorted the same way. (Asked one source at a time,
+  // every place's "Sites connected to this place" scanned all the moments once per place: about 95 ms at mid.)
+  function eventsForSources(events = [], sourceType = "", sources = [], options = {}) {
+    const valueForSort = typeof options.sortValue === "function" ? options.sortValue : event => momentOrderValue(event, options.sortOptions || {});
+    const relationField = { site: "site", wiki: "wiki_article", calendar_event: "calendar_event" }[sourceType] || "";
+    const list = events || [];
+    const byRelated = new Map();
+    const bySlug = new Map();
+    const byId = new Map();
+    const add = (index, key, position) => {
+      const positions = index.get(key);
+      if (positions) positions.push(position);
+      else index.set(key, [position]);
+    };
+    for (let position = 0; position < list.length; position++) {
+      const event = list[position];
+      if (!event) continue;
+      if (relationField) {
+        const related = Number(relatedRecordId(event[relationField]));
+        if (Number.isFinite(related)) add(byRelated, related, position);
+      }
+      if (event.source_type !== sourceType) continue;
+      add(bySlug, event.source_slug, position);
+      const id = Number(event.source_id);
+      if (Number.isFinite(id)) add(byId, id, position);
+    }
+    return (sources || []).map(source => {
+      // As eventsForSource's default: a missing id is "" (so 0).
+      const numericSourceId = Number(source?.id === undefined ? "" : source.id);
+      const slug = source?.slug;
+      const matched = new Set();
+      const take = positions => { if (positions) for (const position of positions) matched.add(position); };
+      if (Number.isFinite(numericSourceId)) {
+        if (relationField) take(byRelated.get(numericSourceId));
+        take(byId.get(numericSourceId));
+      }
+      if (slug) take(bySlug.get(slug));
+      return [...matched]
+        .sort((a, b) => a - b)
+        .map(position => list[position])
+        .sort((a, b) =>
+          valueForSort(a) - valueForSort(b) ||
+          String(a.date_label || "").localeCompare(String(b.date_label || "")) ||
+          String(a.title || "").localeCompare(String(b.title || ""))
+        );
+    });
+  }
+
   function locationLabel(event = {}, options = {}) {
     const clean = value => cleanText(options, value);
     const explicit = clean(event.location_label || event.location || event.place_label || "");
@@ -747,6 +796,10 @@
       const rawDateLabel = dateLabelForEvent(event);
       const chronologicalSort = chronologicalSortValue(event, options);
       const fallbackSort = sortForEvent(event);
+      // The description HTML is made when first read and then kept. The map's walking people build every biography's
+      // timeline for its places and dates and never read it; making it (auto-linked) for every moment was most of that
+      // build. A timeline panel reads it as it renders, so it gets the same HTML at the same moment as before.
+      let descriptionHtml;
       return {
         type: "moment",
         event,
@@ -755,7 +808,13 @@
         dateLabel: usefulDateLabel(rawDateLabel, event, options),
         title: entryTitle,
         location: locationText,
-        descriptionHtml: descriptionHtmlForEvent(event),
+        get descriptionHtml() {
+          if (descriptionHtml === undefined) descriptionHtml = descriptionHtmlForEvent(event);
+          return descriptionHtml;
+        },
+        set descriptionHtml(value) {
+          descriptionHtml = value;
+        },
         sourceNote: sourceNoteForEvent(event),
         coordinates: coordinatesForEvent(event) || matchedPlace?.coordinates || null,
         label: entryTitle,
@@ -906,6 +965,7 @@
     eventMatchesSource,
     contentTarget,
     eventsForSource,
+    eventsForSources,
     locationLabel,
     teaser,
     completeSentences,

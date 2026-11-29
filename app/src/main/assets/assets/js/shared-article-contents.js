@@ -106,8 +106,7 @@
       badge.textContent=String(entry.count); badge.setAttribute('aria-hidden','true');
       entry.button.append(badge); entry.button.setAttribute('aria-label',`${entry.label}, ${entry.count} ${entry.count === 1 ? "item" : "items"}`);
     }
-    function position() {
-      const rect = panel.getBoundingClientRect();
+    function position(rect = panel.getBoundingClientRect()) {
       const available = innerWidth - rect.right - 24;
       const nextFloating = !mobile && innerWidth > 860 && available >= 216;
       if (nextFloating !== floating || (nextFloating ? nav.parentNode !== document.body : nav.parentNode !== panel)) {
@@ -135,10 +134,14 @@
       // toggle(…, false) leaves the attribute alone when the class is absent. classList.remove
       // always rewrites it, which re-fired panelObserver and ran this every frame while closed.
       if (!visible) { nav.hidden = true; panel.classList.toggle('has-article-contents-inline', false); return; }
+      // A list floating beside the panel (fixed, outside it) can't change the panel's box, so the box is read now, in
+      // the layout the check above already made, and not after the list is rebuilt (which made the browser lay out
+      // again). An inline list is part of the panel: its box is still read after the list.
+      const panelRect = floating && nav.parentNode === document.body ? panel.getBoundingClientRect() : undefined;
       if (dirty) { dirty = false; collect(); }
       nav.hidden = entries.length < 2;
       if (nav.hidden) { panel.classList.toggle('has-article-contents-inline', false); return; }
-      position();
+      position(panelRect);
       // Restoring a closed reader must restore its reserved inline row, too.
       panel.classList.toggle('has-article-contents-inline', !floating);
       if (measure) {

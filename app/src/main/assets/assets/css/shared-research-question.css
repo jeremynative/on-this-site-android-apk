@@ -142,6 +142,69 @@
   .app-download-prompt { align-items: center; }
 }
 
+/* "Get the App" in the menu: a choice of two (shared-research-question-utils.js openAppChooser). */
+.app-chooser .app-download-card {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.app-chooser-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+}
+
+.app-chooser-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid rgba(40, 93, 72, 0.2);
+  border-radius: 14px;
+  background: #f4f8f3;
+}
+
+.app-chooser-option h3 {
+  margin: 0;
+  color: #17251e;
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.app-download-card .app-chooser-option p,
+.app-chooser-option ol {
+  margin: 0;
+  color: #3d4d44;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.app-chooser-option ol {
+  padding-left: 20px;
+}
+
+.app-chooser-option li + li {
+  margin-top: 6px;
+}
+
+.app-download-card .app-chooser-option .app-chooser-note {
+  color: #5b6a61;
+  font-size: 13px;
+}
+
+.app-chooser-option .app-download-action {
+  margin-top: auto;
+}
+
+@media (max-width: 640px) {
+  .app-chooser-options { grid-template-columns: 1fr; }
+  .app-chooser .app-download-card h2 { font-size: 21px; }
+}
+
 @keyframes app-download-rise {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
@@ -562,8 +625,10 @@ body.research-question-dialog-open .research-question-prompt,
 
 /* A daily/event card is the higher-priority first-load message. Do not stack
    the question prompt over it; the prompt becomes available once that card is
-   closed. */
-body:has(.daily-card-stack:not([hidden]) .daily-learning-card:not([hidden])) .research-question-prompt {
+   closed. The body classes named has-… mirror those elements' states (mirrorBodyStates in
+   shared-research-question-utils.js); they replace body-level :has() rules, which made Chrome re-check the whole page
+   whenever any element changed its hidden attribute. Each class is repeated so the rule keeps its specificity. */
+body.has-daily-learning-card-open.has-daily-learning-card-open.has-daily-learning-card-open.has-daily-learning-card-open .research-question-prompt {
   display: none;
 }
 
@@ -591,7 +656,7 @@ body:has(.daily-card-stack:not([hidden]) .daily-learning-card:not([hidden])) .re
     left: max(12px, var(--app-left-safe, env(safe-area-inset-left)));
   }
 
-  body:has(.research-question-restore:not([hidden])) .timeline-dock:not(.large) {
+  body.has-research-question-restore.has-research-question-restore .timeline-dock:not(.large) {
     right: max(8px, var(--app-right-safe, env(safe-area-inset-right)));
     left: calc(64px + var(--app-left-safe, env(safe-area-inset-left)));
     width: auto;

@@ -471,7 +471,214 @@
     return `<div class="activity-comment-thread" aria-label="Existing comments"><div class="activity-comment-thread-heading"><strong>${comments.length} comment${comments.length === 1 ? "" : "s"}</strong><span>${comments.length ? "Join the conversation below." : "Start the conversation."}</span></div>${entries || `<p class="activity-thread-empty">No comments yet.</p>`}</div>`;
   }
 
+  /* Facebook and Instagram comments on Poster's posts (Directus social_comments,
+     imported hourly by scripts/sync-social-comments.mjs). Display fields only:
+     masking, held comments and [deleted] are settled by the importer. */
+  const SOCIAL_FIELDS = [
+    "id", "network", "parent_comment", "target_type", "target_slug", "target_title", "author_name", "author_avatar",
+    "comment_text", "comment_image", "comment_time", "post_time", "permalink", "deleted"
+  ].join(",");
+
+  function socialEscape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character]);
+  }
+
+  function socialListPath(sourceType, slug) {
+    if (!sourceType || !slug) return "";
+    return `/items/social_comments?limit=500&sort=comment_time,id&fields=${SOCIAL_FIELDS}&filter[target_type][_eq]=${encodeURIComponent(sourceType)}&filter[target_slug][_eq]=${encodeURIComponent(slug)}`;
+  }
+
+  function socialLatestPath(limit = 12) {
+    return `/items/social_comments?limit=${Number(limit) || 12}&sort=-comment_time,-id&fields=${SOCIAL_FIELDS}&filter[deleted][_eq]=false`;
+  }
+
+  function socialNetworkLabel(network) {
+    return network === "instagram" ? "Instagram" : "Facebook";
+  }
+
+  function socialDate(value, withTime = false) {
+    const date = new Date(value || "");
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString("en-US", withTime
+      ? { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }
+      : { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  // Oldest first, with each comment's replies (oldest first) under it. Several posts
+  // about the same place share one list.
+  function socialIndex(rows = []) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter(row => row && row.id != null)
+      .slice()
+      .sort((a, b) => String(a.comment_time || "").localeCompare(String(b.comment_time || "")) || Number(a.id) - Number(b.id));
+    const byId = new Map(list.map(row => [String(row.id), row]));
+    const children = new Map();
+    const roots = [];
+    list.forEach(row => {
+      const parentId = row.parent_comment == null ? "" : String(row.parent_comment);
+      if (parentId && parentId !== String(row.id) && byId.has(parentId)) {
+        if (!children.has(parentId)) children.set(parentId, []);
+        children.get(parentId).push(row);
+      } else roots.push(row);
+    });
+    return { list, byId, roots, children };
+  }
+
+  function socialThread(rows = []) {
+    const { byId, roots, children } = socialIndex(rows);
+    const ordered = [];
+    const seen = new Set();
+    const walk = (row, depth) => {
+      const key = String(row.id);
+      if (seen.has(key)) return;
+      seen.add(key);
+      const parent = depth ? byId.get(String(row.parent_comment)) : null;
+      ordered.push({ comment: row, depth, parentName: parent ? parent.author_name || "" : "" });
+      (children.get(key) || []).forEach(child => walk(child, depth + 1));
+    };
+    roots.forEach(row => walk(row, 0));
+    return ordered;
+  }
+
+  function socialCommentHtml(comment, depth, parentName, options) {
+    const deleted = comment.deleted === true;
+    const network = comment.network === "instagram" ? "instagram" : "facebook";
+    const label = socialNetworkLabel(network);
+    const name = deleted ? "[deleted]" : (comment.author_name || `${label} user`);
+    const avatar = !deleted && comment.author_avatar ? options.assetUrl(comment.author_avatar, 96) : "";
+    const image = !deleted && comment.comment_image ? options.assetUrl(comment.comment_image) : "";
+    const initial = deleted ? "?" : (name.replace(/^@/, "").trim().slice(0, 1).toUpperCase() || "?");
+    const postDate = socialDate(comment.post_time);
+    const source = `Comment on ${label}${postDate ? `, on the ${postDate} post` : ""}`;
+    const link = !deleted && /^https:\/\//i.test(String(comment.permalink || ""))
+      ? ` · <a href="${socialEscape(comment.permalink)}" target="_blank" rel="nofollow noopener noreferrer ugc">View on ${label}</a>`
+      : "";
+    return `
+      <article class="comment social-comment social-comment-${network}${depth ? " reply" : ""}${deleted ? " deleted" : ""}" data-comment-card="social-${socialEscape(comment.id)}" data-depth="${depth}">
+        <span class="comment-avatar social-comment-avatar" aria-hidden="true">${avatar ? `<img src="${socialEscape(avatar)}" alt="" loading="lazy" decoding="async">` : socialEscape(initial)}</span>
+        <div>
+          <div class="comment-bubble">
+            ${depth && parentName ? `<span class="reply-label">Replying to ${socialEscape(parentName)}</span>` : ""}
+            <strong class="comment-author social-comment-author">${socialEscape(name)}</strong>
+            ${comment.comment_text ? `<p class="comment-text">${socialEscape(comment.comment_text)}</p>` : ""}
+            ${image ? `<img class="comment-image" src="${socialEscape(image)}" alt="" loading="lazy" decoding="async">` : ""}
+          </div>
+          <div class="comment-meta-row"><span>${socialEscape(socialDate(comment.comment_time, true))}</span></div>
+          <p class="social-comment-source">${socialEscape(source)}${link}</p>
+        </div>
+      </article>`;
+  }
+
+  // Replies nest one indented column per level, up to this many; deeper ones stay in the last column.
+  const SOCIAL_MAX_NEST = 3;
+
+  function socialCommentsHtml(rows, options = {}) {
+    const { list, roots, children } = socialIndex(rows);
+    if (!list.length) return "";
+    const settings = { assetUrl: options.assetUrl || (() => "") };
+    const seen = new Set();
+    const branch = (parent, depth) => {
+      const replies = (children.get(String(parent.id)) || []).filter(reply => !seen.has(String(reply.id)));
+      if (!replies.length) return "";
+      const body = replies.map(reply => {
+        seen.add(String(reply.id));
+        return socialCommentHtml(reply, depth, parent.author_name || "", settings) + branch(reply, depth + 1);
+      }).join("");
+      return depth > SOCIAL_MAX_NEST ? body : `<div class="social-replies">${body}</div>`;
+    };
+    const threads = roots.map(root => {
+      seen.add(String(root.id));
+      return `<div class="social-thread">${socialCommentHtml(root, 0, "", settings)}${branch(root, 1)}</div>`;
+    }).join("");
+    const networks = [...new Set(list.map(row => socialNetworkLabel(row.network)))].join(" and ");
+    return `
+      <div class="social-comments" data-social-comments>
+        <p class="social-comments-heading"><strong>From ${socialEscape(networks)}</strong> <span>${list.length} comment${list.length === 1 ? "" : "s"} on our posts</span></p>
+        ${threads}
+      </div>`;
+  }
+
+  function socialNoteHtml(rows) {
+    if (!Array.isArray(rows) || !rows.length) return "";
+    return `<p class="social-comments-note">Comments from Facebook and Instagram appear here too. Replies you write here stay on this site.</p>`;
+  }
+
+  // "Latest comments": newest first, never [deleted] ones, each with its place's thumbnail.
+  function socialLatestHtml(rows, options = {}) {
+    const limit = Number(options.limit || 5);
+    const thumbFor = options.thumbFor || (() => "");
+    const items = (Array.isArray(rows) ? rows : [])
+      .filter(row => row && row.deleted !== true && row.target_slug && (row.comment_text || row.comment_image))
+      .sort((a, b) => String(b.comment_time || "").localeCompare(String(a.comment_time || "")))
+      .slice(0, limit);
+    if (!items.length) return "";
+    return `
+      <section class="social-latest" aria-label="Latest comments">
+        <h3 class="social-latest-title">Latest comments</h3>
+        ${items.map(row => {
+          const thumb = thumbFor(row) || "";
+          const title = row.target_title || row.target_slug;
+          const label = socialNetworkLabel(row.network);
+          const text = String(row.comment_text || "").replace(/\s+/g, " ").trim();
+          return `
+            <button class="social-latest-item" type="button" data-social-latest data-social-latest-type="${socialEscape(row.target_type)}" data-social-latest-slug="${socialEscape(row.target_slug)}" data-social-latest-id="${socialEscape(row.id)}">
+              <span class="social-latest-thumb" aria-hidden="true">${thumb ? `<img src="${socialEscape(thumb)}" alt="" loading="lazy" decoding="async">` : socialEscape(String(title).slice(0, 1).toUpperCase())}</span>
+              <span class="social-latest-copy">
+                <span class="social-latest-place">${socialEscape(title)}</span>
+                <span class="social-latest-text"><strong>${socialEscape(row.author_name || `${label} user`)}</strong> ${socialEscape(text.length > 120 ? `${text.slice(0, 117).trimEnd()}...` : text || "shared a photo")}</span>
+                <span class="social-latest-meta">${socialEscape(label)} · ${socialEscape(socialDate(row.comment_time))}</span>
+              </span>
+            </button>`;
+        }).join("")}
+      </section>`;
+  }
+
+  // "Latest on Instagram": the newest @onthissite post (Directus social_feed_posts), linking to it.
+  const SOCIAL_FEED_FIELDS = "id,network,permalink,caption,image,media_type,posted_at,target_type,target_slug,target_title";
+
+  function socialLatestPostPath() {
+    return `/items/social_feed_posts?limit=1&sort=-posted_at&fields=${SOCIAL_FEED_FIELDS}&filter[network][_eq]=instagram`;
+  }
+
+  function socialLatestPostHtml(post, options = {}) {
+    if (!post || !/^https:\/\/(www\.)?instagram\.com\//i.test(String(post.permalink || ""))) return "";
+    const image = post.image && options.imageUrl ? options.imageUrl(post.image) : "";
+    let caption = String(post.caption || "").replace(/\s+/g, " ").trim();
+    // Poster's captions open with the place's name, which the card already shows above.
+    const title = String(post.target_title || "").trim();
+    if (title && caption.toLowerCase().startsWith(title.toLowerCase())) {
+      caption = caption.slice(title.length).replace(/^[\s\-–—:|·.]+/, "").trim() || caption;
+    }
+    return `
+      <section class="social-latest-post" aria-label="Latest on Instagram">
+        <h3 class="social-latest-title">Latest on Instagram</h3>
+        <a class="social-latest-post-card" href="${socialEscape(post.permalink)}" target="_blank" rel="noopener noreferrer">
+          ${image ? `<span class="social-latest-post-image"><img src="${socialEscape(image)}" alt="" loading="lazy" decoding="async"></span>` : ""}
+          <span class="social-latest-copy">
+            ${post.target_title ? `<span class="social-latest-place">${socialEscape(post.target_title)}</span>` : ""}
+            ${caption ? `<span class="social-latest-post-text">${socialEscape(caption)}</span>` : ""}
+            <span class="social-latest-meta">@onthissite · ${socialEscape(socialDate(post.posted_at))} · <span class="social-latest-post-link">View on Instagram</span></span>
+          </span>
+        </a>
+      </section>`;
+  }
+
+  const social = {
+    fields: SOCIAL_FIELDS,
+    latestPostPath: socialLatestPostPath,
+    latestPostHtml: socialLatestPostHtml,
+    listPath: socialListPath,
+    latestPath: socialLatestPath,
+    thread: socialThread,
+    commentsHtml: socialCommentsHtml,
+    noteHtml: socialNoteHtml,
+    latestHtml: socialLatestHtml,
+    networkLabel: socialNetworkLabel,
+    date: socialDate
+  };
+
   window.NLI_COMMENT_UTILS = {
+    social,
     relationId,
     commentVotes,
     directusReaction,
