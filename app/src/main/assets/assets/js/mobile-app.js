@@ -245,7 +245,7 @@
       { label: "Tribal Nations and Communities", entries: [["wiki", "native-long-island-overview"], ["wiki", "continued-indigenous-presence-today"], ["wiki", "the-tribes-of-long-island"], ["wiki", "western-long-island-native-communities"], ["wiki", "central-long-island-native-communities"], ["wiki", "eastern-long-island-native-communities"], ["wiki", "myth-of-the-thirteen-tribes"], ["site", "montaukett-ancestral-land"], ["site", "shinnecock-indian-reservation"], ["site", "unkechaug-indian-reservation"], ["site", "corchaug-tribe"], ["site", "manhansack-aqua-quash-awamock"], ["site", "setauket-ancestral-land"], ["site", "nissaquogue"], ["site", "matinecock"], ["site", "secatogues"], ["site", "massapequas"], ["site", "merricks"], ["site", "rockaways"], ["site", "canarsie"]] },
       { label: "History", slugs: ["native-long-island-overview", "slavery", "indian-missions-on-long-island", "education-at-shinnecock", "shinnecock-veterans-and-wartime-service", "colonial-descriptions-of-indians", "indian-forts", "13-tribes-of-long-island-david-martine", "early-contact-period-1600-ad-1700-ad", "post-contact", "creation-of-long-island", "land-deeds-and-dispossession", "myth-of-extinction-and-survivance", "myth-of-the-thirteen-tribes", "historic-preservation", "history-and-place-names", "merrick-people-in-early-land-records"] },
       { label: "Sovereignty and Governance", slugs: ["tribal-trustees", "sovereignty-recognition-and-detribalization", "land-deeds-and-dispossession", "continued-indigenous-presence-today"] },
-      { label: "Native Animals and Ecology", slugs: ["white-tailed-deer", "eastern-box-turtle", "wild-turkey", "american-black-duck", "american-eel", "raccoon", "snakes", "eastern-cottontail", "geese", "eastern-oyster", "quahog"] },
+      { label: "Native Animals and Ecology", slugs: ["white-tailed-deer", "eastern-box-turtle", "wild-turkey", "american-black-duck", "american-eel", "raccoon", "snakes", "eastern-cottontail", "geese", "eastern-oyster", "quahog", "osprey", "eagle", "crow", "gull", "dove", "quail", "partridge", "whip-poor-will"] },
       { label: "Culture, Ceremony, and Lifeways", slugs: ["duck-decoys", "sweat-lodge", "nunnowa", "wampum", "burial", "powwow", "spirituality-ceremony-cosmology", "language", "dog-ceremonialism", "spring", "summer", "fall", "winter", "food", "fishing", "whaling", "indigenous-whaling-and-maritime-labor", "ecology-and-flexible-sedentism"] },
       { label: "Time Periods and Archaeology", slugs: ["paleo-indian-period", "archaic-period", "orient-transitional-period", "woodland-period", "late-woodland", "early-contact-period-1600-ad-1700-ad", "post-contact", "shell-midden", "killed-pottery", "arrow-heads", "phase-archaeology-investigation", "phase-ii-archaeology-investigation", "phase-iii-archaeological-investigation", "burial-protection-and-sacred-landscapes"] },
       { label: "Preservation and Site Protection", slugs: ["preservation", "burial-protection-and-sacred-landscapes", "vandalism", "phase-archaeology-investigation", "phase-ii-archaeology-investigation", "phase-iii-archaeological-investigation"] },
@@ -14311,10 +14311,11 @@
     }
 
     function nativeAnimalIconKey(animal, motion, now) {
-      const frame = motion.flying === true && animal.flight && nativeAppHasMapIcon(`animal-${animal.slug}-flying-up`)
-        ? `-flying-${NATIVE_DUCK_FLIGHT_FRAMES[Math.floor(now / NATIVE_DUCK_FLIGHT_FRAME_MS) % NATIVE_DUCK_FLIGHT_FRAMES.length]}`
-        : "";
-      return `nli-icon-animal-${animal.slug}${frame}${motion.direction === "left" ? "-left" : ""}`;
+      // Duck and goose have their own frames; the other birds share one of three flight shapes.
+      const base = animal.frames || animal.slug;
+      const flapping = motion.flying === true && animal.flight && nativeAppHasMapIcon(`animal-${base}-flying-up`);
+      const name = flapping ? `${base}-flying-${NATIVE_DUCK_FLIGHT_FRAMES[Math.floor(now / NATIVE_DUCK_FLIGHT_FRAME_MS) % NATIVE_DUCK_FLIGHT_FRAMES.length]}` : animal.slug;
+      return `nli-icon-animal-${name}${motion.direction === "left" ? "-left" : ""}`;
     }
 
     function nativeMovingFeatureCollection(now = performance.now()) {
