@@ -19,9 +19,11 @@ for (const layer of ['dog', 'whale']) {
   assert(block.includes('Expression.stop(7,') && block.includes('Expression.stop(13,'), layer+' zoom endpoints missing');
 }
 assert(source.includes('Expression.literal(0.40f), Expression.literal(0.42f)'), 'Wildlife maximum must be smaller while preserving dog size');
-// The flying duck's frames (the live web app steps through them only when hasMapIcon says they are bundled).
-for (const frame of ['up', 'mid', 'down']) {
-  const png = fs.readFileSync(base + `assets/map-icons/animal-american-black-duck-flying-${frame}.png`);
+// Icons the live web app sends only when hasMapIcon says this build bundles them: the six newer map
+// animals (web PR 904) and the duck's and goose's flight frames.
+for (const name of ['american-black-duck-flying-up', 'american-black-duck-flying-mid', 'american-black-duck-flying-down',
+  'raccoon', 'snakes', 'eastern-cottontail', 'geese', 'eastern-oyster', 'quahog', 'geese-flying-up', 'geese-flying-mid', 'geese-flying-down']) {
+  const png = fs.readFileSync(base + `assets/map-icons/animal-${name}.png`);
   assert.equal(png.readUInt32BE(16), 150); assert.equal(png.readUInt32BE(20), 100);
 }
 const bridge = fs.readFileSync('app/src/main/java/com/nativelongisland/onthissite/AppBridge.java', 'utf8');
