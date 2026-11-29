@@ -128,15 +128,45 @@ final class ArModels {
      * own colour, feathers and rubber hardly at all.
      */
     private static void addArrow(ArPlace.Asset asset, float[] base, float scale, boolean inAir, Ready ready, List<ArGl.MeshDraw> meshes) {
-        ArArrow.Style style = asset.arrow();
-        ArArrow.Parts parts = ArArrow.parts(style);
-        String[] textures = asset.textures();
-        String fletch = textures[0];
-        String shaft = textures[1];
-        if (!ready.has(shaft) || !ready.has(fletch)) return;
         float[] normal = normalize(new float[] {base[4], base[5], base[6]});
         float[] arrow = lean(base, normal);
         Matrix.scaleM(arrow, 0, scale, scale, scale);
+        drawArrow(asset, arrow, inAir, asset.textures()[0], inAir ? null : new float[] {base[12], base[13], base[14]},
+            normal, scale, ready, meshes);
+    }
+
+    /** The feathers' texture for a shot arrow's variant (0 is the drawer's own). */
+    static String fletchKey(ArPlace.Asset asset, int variant) {
+        String key = asset.textures()[0];
+        return variant <= 0 ? key : key + ":" + variant;
+    }
+
+    /**
+     * An arrow shot from the bow. frame's origin is its point, and its +Y runs
+     * back along the shaft, as it flew. Flying, its point shows and it casts no
+     * shadow; stuck in a surface (normal, world), the point is in the surface
+     * and the arrow's shadow falls on it.
+     */
+    static void addShot(ArPlace.Asset asset, float[] frame, float[] normal, float scale, int variant, boolean flying,
+                        Ready ready, List<ArGl.MeshDraw> meshes) {
+        float[] arrow = frame.clone();
+        Matrix.scaleM(arrow, 0, scale, scale, scale);
+        drawArrow(asset, arrow, flying, fletchKey(asset, variant), flying ? null : new float[] {frame[12], frame[13], frame[14]},
+            normal, scale, ready, meshes);
+    }
+
+    /**
+     * An arrow's parts in its frame (arrow, already scaled), each with its
+     * material's shine; with a foot, its shadow on the surface through it facing normal.
+     */
+    private static void drawArrow(ArPlace.Asset asset, float[] arrow, boolean inAir, String fletch, float[] foot, float[] normal,
+                                  float scale, Ready ready, List<ArGl.MeshDraw> meshes) {
+        ArArrow.Style style = asset.arrow();
+        ArArrow.Parts parts = ArArrow.parts(style);
+        String[] textures = asset.textures();
+        String shaft = textures[1];
+        if (!ready.has(fletch)) fletch = textures[0];
+        if (!ready.has(shaft) || !ready.has(fletch)) return;
         int first = meshes.size();
         ArGl.MeshDraw shaftDraw = ArGl.MeshDraw.textured(inAir ? parts.shaftInAir : parts.shaftInSurface, arrow, shaft);
         switch (style.shaft) {
@@ -174,9 +204,8 @@ final class ArModels {
                 point = finish(ArGl.MeshDraw.solid(parts.point, arrow, rgba(style.pointColor)), 0.06f, 8f);
             }
             meshes.add(point);
-            return;
         }
-        float[] foot = {base[12], base[13], base[14]};
+        if (foot == null) return;
         float[] cast = ArGl.SUN;
         if (Math.abs(normal[1]) <= 0.7f) {
             float facing = dot(ArGl.SUN, normal);

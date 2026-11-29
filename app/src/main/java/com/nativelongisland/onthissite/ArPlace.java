@@ -162,6 +162,9 @@ final class ArPlace {
     static final String BANNER_POLE = "wood";
     static final String BANNER_POLE_TEXTURE = "place:banner-pole";
 
+    // Arrows start two sizes (two Smaller presses) under the other 3D things (Jeremy: they looked big).
+    static final float ARROW_SCALE = 0.8f / 1.25f / 1.25f;
+
     /** What a placeable thing is: a flat sticker, or a 3D flag, land banner, arrow, wigwam or monument. */
     enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD }
 
@@ -203,6 +206,7 @@ final class ArPlace {
          * into; the monument as a mini monument, half life size.
          */
         float defaultScale() {
+            if (kind == Kind.ARROW) return ARROW_SCALE;
             return kind == Kind.WIGWAM ? 1f : kind == Kind.MONUMENT ? ArMonument.DEFAULT_SCALE
                 : kind == Kind.BILLBOARD ? ArBillboard.DEFAULT_SCALE : model() ? 0.8f : 1f;
         }
@@ -325,6 +329,14 @@ final class ArPlace {
         float scale = 1f;
         // Turned by hand about the anchor's +Y (radians).
         float turn;
+        // An arrow shot from the bow: its anchor's +Y runs back along the shaft from the
+        // point, as it flew; normal is the surface it struck (world). It flew from
+        // `from` (world) starting at firedAt (AR seconds), with feather variant `variant`.
+        boolean shot;
+        float[] normal;
+        float[] from;
+        float firedAt = -1f;
+        int variant;
         // Taken away; its anchor is let go on the GL thread.
         boolean removed;
 
@@ -365,7 +377,10 @@ final class ArPlace {
             case ARROW:
                 if (key.startsWith("place:arrow-shaft:")) return ArArrow.shaft(asset.arrow());
                 if (key.startsWith("place:arrow-point:")) return ArArrow.stone(asset.arrow());
-                return ArArrow.fletching(asset.arrow());
+                // "place:arrow-fletch:<style>" or, for a shot arrow's feathers, "...:<variant>".
+                String tail = key.substring("place:arrow-fletch:".length());
+                int colon = tail.indexOf(':');
+                return ArArrow.fletching(asset.arrow(), colon < 0 ? 0 : Integer.parseInt(tail.substring(colon + 1)));
             default:
                 return sticker(asset, resources);
         }
