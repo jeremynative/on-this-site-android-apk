@@ -56,7 +56,7 @@ final class ArModelPreview {
                 if (!asset.model()) continue;
                 for (String key : asset.textures()) {
                     if (!gl.hasTexture(key)) {
-                        gl.queueTexture(key, ArPlace.texture(asset, key, resources), asset.kind == ArPlace.Kind.WIGWAM && ArWigwam.repeats(key));
+                        gl.queueTexture(key, ArPlace.texture(asset, key, resources), ArActivity.repeats(asset, key));
                     }
                 }
                 gl.processUploads();
@@ -135,6 +135,21 @@ final class ArModelPreview {
             views.add(new View("inside-up", new float[] {0.35f, 1.3f, -1.35f}, new float[] {0f, 2.45f, -1.9f}, up, false, 7f));
             return views;
         }
+        if (asset.kind == ArPlace.Kind.BILLBOARD) {
+            // Life size (61 ft): from the road, three-quarter, the back, the side, the base's readouts,
+            // and the screen at later moments, as its slides change every four seconds.
+            float[] middle = {0f, 9f, 0f};
+            views.add(new View("front", new float[] {4f, 6f, 34f}, middle, up, false, 0f));
+            views.add(new View("three-quarter", new float[] {22f, 8f, 26f}, middle, up, false, 4f));
+            views.add(new View("back", new float[] {-6f, 7f, -32f}, middle, up, false, 8f));
+            views.add(new View("side", new float[] {30f, 6f, 2f}, middle, up, false, 12f));
+            views.add(new View("base", new float[] {1.5f, 2.0f, 8.5f}, new float[] {0f, 1.6f, 0f}, up, false, 16f));
+            views.add(new View("seal", new float[] {2f, 15.5f, 12f}, new float[] {0f, 16.5f, 0f}, up, false, 20f));
+            for (int i = 6; i < ArBillboard.SLIDES.length; i++) {
+                views.add(new View("slide-" + (i + 1), new float[] {3f, 5f, 28f}, middle, up, false, i * ArBillboard.SLIDE_SECONDS + 1f));
+            }
+            return views;
+        }
         if (asset.kind == ArPlace.Kind.MONUMENT) {
             // Life size (scale 1): all round, then close to her face and the basket.
             float[] body = {0f, 1.0f, 0f};
@@ -211,6 +226,8 @@ final class ArModelPreview {
             float[] pusher = {view.eye[0], view.eye[1], view.eye[2] - 0.55f};
             for (int i = 0; i < 60; i++) ArWigwam.stepDoor(door, pusher, 1f / 60f, view.time + i / 60f);
             ArWigwam.addMeshes(base, 1f, door, gl::hasTexture, meshes);
+        } else if (asset.kind == ArPlace.Kind.BILLBOARD) {
+            ArBillboard.addMeshes(base, 1f, view.time, gl::hasTexture, meshes);
         } else {
             ArModels.add(asset, base, 1f, view.inAir, gl::hasTexture, meshes);
         }
