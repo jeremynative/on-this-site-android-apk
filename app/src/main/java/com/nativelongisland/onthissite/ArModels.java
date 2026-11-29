@@ -131,7 +131,7 @@ final class ArModels {
         float[] normal = normalize(new float[] {base[4], base[5], base[6]});
         float[] arrow = lean(base, normal);
         Matrix.scaleM(arrow, 0, scale, scale, scale);
-        drawArrow(asset, arrow, inAir, asset.textures()[0], inAir ? null : new float[] {base[12], base[13], base[14]},
+        drawArrow(asset, arrow, inAir, inAir, asset.textures()[0], inAir ? null : new float[] {base[12], base[13], base[14]},
             normal, scale, ready, meshes);
     }
 
@@ -151,7 +151,7 @@ final class ArModels {
                         Ready ready, List<ArGl.MeshDraw> meshes) {
         float[] arrow = frame.clone();
         Matrix.scaleM(arrow, 0, scale, scale, scale);
-        drawArrow(asset, arrow, flying, fletchKey(asset, variant), flying ? null : new float[] {frame[12], frame[13], frame[14]},
+        drawArrow(asset, arrow, flying, flying, fletchKey(asset, variant), flying ? null : new float[] {frame[12], frame[13], frame[14]},
             normal, scale, ready, meshes);
     }
 
@@ -159,7 +159,17 @@ final class ArModels {
      * An arrow's parts in its frame (arrow, already scaled), each with its
      * material's shine; with a foot, its shadow on the surface through it facing normal.
      */
-    private static void drawArrow(ArPlace.Asset asset, float[] arrow, boolean inAir, String fletch, float[] foot, float[] normal,
+    /**
+     * The arrow drawn back on the bow (ArBow): its whole shaft, no point of its
+     * own (the bow gives it a plain broad head) and no shadow.
+     */
+    static void addNocked(ArPlace.Asset asset, float[] frame, float scale, int variant, Ready ready, List<ArGl.MeshDraw> meshes) {
+        float[] arrow = frame.clone();
+        Matrix.scaleM(arrow, 0, scale, scale, scale);
+        drawArrow(asset, arrow, true, false, fletchKey(asset, variant), null, new float[] {0f, 1f, 0f}, scale, ready, meshes);
+    }
+
+    private static void drawArrow(ArPlace.Asset asset, float[] arrow, boolean inAir, boolean withPoint, String fletch, float[] foot, float[] normal,
                                   float scale, Ready ready, List<ArGl.MeshDraw> meshes) {
         ArArrow.Style style = asset.arrow();
         ArArrow.Parts parts = ArArrow.parts(style);
@@ -188,7 +198,7 @@ final class ArModels {
         meshes.add(style.traditional ? finish(nock, style.gloss, 18f) : finish(nock, 0.45f, 50f));
         ArGl.MeshDraw vanes = ArGl.MeshDraw.textured(parts.fletching, arrow, fletch);
         meshes.add(style.traditional ? finish(vanes, "crow".equals(style.bird) ? 0.14f : 0.05f, 8f) : finish(vanes, 0.3f, 30f));
-        if (inAir) {
+        if (inAir && withPoint) {
             ArGl.MeshDraw point;
             if (style.point == ArArrow.Point.STONE) {
                 // Knapped stone, its broad face turned to the visitor (an arrow in

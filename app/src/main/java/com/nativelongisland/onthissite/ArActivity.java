@@ -4739,8 +4739,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] camera = new float[16];
         cameraPose.toMatrix(camera, 0);
         float[][] drawn = ArBow.arrow(camera, bowState(placeSeconds())[0], shootingScale);
+        // A miss flies on straight ahead, past the crosshair.
         float[] from = drawn[0];
-        forward = drawn[1];
         float spread = Math.min(viewportWidth, viewportHeight) * 0.012f;
         float x = viewportWidth / 2f + (float) shotRandom.nextGaussian() * spread;
         float y = viewportHeight / 2f + (float) shotRandom.nextGaussian() * spread;

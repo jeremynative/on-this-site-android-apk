@@ -121,7 +121,7 @@ final class ArModelPreview {
         for (int state = 0; state < 2; state++) {
             List<ArGl.MeshDraw> bow = new ArrayList<>();
             ArBow.addMeshes(camera, state == 0 ? 1f : 0f, asset, 1, asset.defaultScale(), state == 0, gl::hasTexture, bow);
-            saved += save(render(gl, bow, eye, ahead), new File(out, name + (state == 0 ? "-bow-drawn.png" : "-bow-loosed.png")));
+            saved += save(renderPhone(gl, bow, eye, ahead), new File(out, name + (state == 0 ? "-bow-drawn.png" : "-bow-loosed.png")));
         }
         java.util.Random random = new java.util.Random(7);
         float scale = asset.defaultScale();
@@ -184,6 +184,42 @@ final class ArModelPreview {
         } finally {
             picture.recycle();
         }
+    }
+
+    // A tall phone's view in AR (Galaxy S25 held upright): about 65 degrees top to bottom, 0.46 wide to high.
+    private static final int PHONE_WIDTH = 322;
+
+    /** Meshes drawn first-person as a tall phone shows AR, with the shooting crosshair at the centre. */
+    private static Bitmap renderPhone(ArGl gl, List<ArGl.MeshDraw> meshes, float[] eye, float[] target) {
+        float[] projection = new float[16];
+        float[] camera = new float[16];
+        float[] viewProjection = new float[16];
+        GLES20.glViewport(0, 0, PHONE_WIDTH, HEIGHT);
+        Matrix.perspectiveM(projection, 0, 65f, PHONE_WIDTH / (float) HEIGHT, 0.02f, 100f);
+        Matrix.setLookAtM(camera, 0, eye[0], eye[1], eye[2], target[0], target[1], target[2], 0f, 1f, 0f);
+        Matrix.multiplyMM(viewProjection, 0, projection, 0, camera, 0);
+        GLES20.glClearColor(0.74f, 0.73f, 0.7f, 1f);
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+        gl.beginMeshes();
+        for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), 0f, eye);
+        gl.endMeshes();
+        ByteBuffer pixels = ByteBuffer.allocateDirect(PHONE_WIDTH * HEIGHT * 4).order(ByteOrder.nativeOrder());
+        GLES20.glReadPixels(0, 0, PHONE_WIDTH, HEIGHT, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels);
+        GLES20.glViewport(0, 0, WIDTH, HEIGHT);
+        Bitmap upsideDown = Bitmap.createBitmap(PHONE_WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        pixels.position(0);
+        upsideDown.copyPixelsFromBuffer(pixels);
+        android.graphics.Matrix flip = new android.graphics.Matrix();
+        flip.preScale(1f, -1f);
+        Bitmap picture = Bitmap.createBitmap(upsideDown, 0, 0, PHONE_WIDTH, HEIGHT, flip, false);
+        upsideDown.recycle();
+        Bitmap marked = picture.copy(Bitmap.Config.ARGB_8888, true);
+        picture.recycle();
+        Bitmap cross = ArCards.crosshair(30);
+        new android.graphics.Canvas(marked).drawBitmap(cross, (PHONE_WIDTH - 30) / 2f, (HEIGHT - 30) / 2f, null);
+        cross.recycle();
+        return marked;
     }
 
     /** Meshes (with their shadows) drawn from eye towards target, as draw() draws a view. */
