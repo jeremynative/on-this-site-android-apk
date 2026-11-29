@@ -107,13 +107,22 @@ final class ArModelPreview {
     private static int saveShooting(ArGl gl, ArPlace.Asset asset, Resources resources, File out) {
         int saved = 0;
         String name = "model-" + asset.id.replace(':', '-');
-        saved += save(ArCards.bow(560, 420, asset.arrow(), true), new File(out, name + "-bow-drawn.png"));
-        saved += save(ArCards.bow(560, 420, asset.arrow(), false), new File(out, name + "-bow-loosed.png"));
         for (int variant = 1; variant < ArArrow.VARIANTS; variant++) {
             String key = ArModels.fletchKey(asset, variant);
             if (!gl.hasTexture(key)) gl.queueTexture(key, ArPlace.texture(asset, key, resources));
         }
         gl.processUploads();
+        // The bow first-person, as AR draws it: drawn with the arrow nocked, then just loosed.
+        float[] eye = {0f, 1.5f, 0f};
+        float[] camera = new float[16];
+        Matrix.setIdentityM(camera, 0);
+        Matrix.translateM(camera, 0, eye[0], eye[1], eye[2]);
+        float[] ahead = {0f, 1.5f, -1f};
+        for (int state = 0; state < 2; state++) {
+            List<ArGl.MeshDraw> bow = new ArrayList<>();
+            ArBow.addMeshes(camera, state == 0 ? 1f : 0f, asset, 1, asset.defaultScale(), state == 0, gl::hasTexture, bow);
+            saved += save(render(gl, bow, eye, ahead), new File(out, name + (state == 0 ? "-bow-drawn.png" : "-bow-loosed.png")));
+        }
         java.util.Random random = new java.util.Random(7);
         float scale = asset.defaultScale();
         float[] bowAt = {0.15f, 1.35f, 2.2f};
