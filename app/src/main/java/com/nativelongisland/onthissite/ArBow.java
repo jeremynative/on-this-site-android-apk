@@ -5,33 +5,39 @@ import java.util.List;
 
 /**
  * The bow for shooting arrows, seen first-person, no hands: a plain brown
- * wooden bow held out on the right of the view, its top leaning in towards the
- * crosshair, and the chosen arrow drawn back from below the eye, resting on
- * the bow's inner side and pointing at the crosshair, foreshortened, with a
- * plain broad head so it reads as an arrow with a point. The bow passes well to
- * the right of the crosshair, so the aim is never hidden. Drawn in the 3D scene
+ * wooden bow standing nearly upright near the right edge of the view, and the
+ * chosen arrow drawn back almost to the eye, its feathers off the bottom right
+ * corner, foreshortened and pointing straight at the crosshair, resting on the
+ * bow's inner side, with a plain dark head so it reads as an arrow with a
+ * point. The bow keeps clear of the crosshair, so the aim is never hidden. Drawn in the 3D scene
  * after everything else, so it is in photos and videos and under the buttons.
  */
 final class ArBow {
     private ArBow() {}
 
-    // A real bow and a full-length arrow (metres; x right, y up, -z ahead of the eye):
-    // the grip at arm's length, right of and below the crosshair. The whole is then
-    // shrunk towards the eye by the arrows' size, which looks the same from the eye
-    // but makes the drawn arrow the size of the arrows it shoots.
-    private static final float[] GRIP = {0.12f, -0.12f, -0.8f};
-    // Its top leans in, towards the crosshair.
-    private static final float CANT_DEGREES = 12f;
+    // A real bow and a full-length arrow (metres; x right, y up, -z ahead of the eye).
+    // The arrow is drawn back almost to the eye, its feathers off the bottom right
+    // corner of the view, and points straight at the crosshair's far distance, so
+    // it is foreshortened into the middle of the view. The bow stands where that
+    // line meets it at arm's length, near the right edge, nearly upright. The whole
+    // is then shrunk towards the eye by the arrows' size, which looks the same from
+    // the eye but makes the drawn arrow the size of the arrows it shoots.
+    // On a phone it comes in from the right edge about four fifths of the way down and
+    // rests on the bow about three quarters across.
+    private static final float[] NOCK = {0.143f, -0.201f, -0.12f};
+    private static final float[] AIM = {0f, 0f, -8f};
+    private static final float GRIP_DEPTH = -0.8f;
+    // Nearly upright, its top leaning in a little.
+    private static final float CANT_DEGREES = 4f;
+    // The grip, set so the arrow's line passes the bow's inner side (REST).
+    private static final float[] GRIP;
     // The bow's length, and how far its tips bend back towards the archer when drawn and at rest.
     private static final float LENGTH = 1.4f;
     private static final float BEND_DRAWN = 0.22f;
     private static final float BEND_REST = 0.12f;
     // Where the arrow rests on the bow (the bow's own frame): its inner side, just above
-    // the grip, clear of the leather. The string is drawn to just under the chin (the
-    // camera's frame), so the arrow rises from low in the view to the bow's inner side,
-    // never across the bow; shots fly to the crosshair.
+    // the grip, clear of the leather.
     private static final float[] REST = {-0.042f, 0.03f, 0f};
-    private static final float[] NOCK = {-0.005f, -0.085f, -0.17f};
     // The arrow's length (ArArrow at size 1) and its plain broad head.
     private static final float ARROW = ArArrow.NOCK_TOP;
     // Seen from behind, nearly end-on, so it is broad and dark enough to read as a point.
@@ -55,8 +61,12 @@ final class ArBow {
     private static final ArGl.Mesh HEAD = head();
 
     static {
-        REST_EYE = toEye(REST);
-        AHEAD = normalize(REST_EYE[0] - NOCK[0], REST_EYE[1] - NOCK[1], REST_EYE[2] - NOCK[2]);
+        AHEAD = normalize(AIM[0] - NOCK[0], AIM[1] - NOCK[1], AIM[2] - NOCK[2]);
+        float along = (GRIP_DEPTH - NOCK[2]) / AHEAD[2];
+        REST_EYE = new float[] {NOCK[0] + AHEAD[0] * along, NOCK[1] + AHEAD[1] * along, GRIP_DEPTH};
+        double a = Math.toRadians(CANT_DEGREES);
+        float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+        GRIP = new float[] {REST_EYE[0] - (REST[0] * c - REST[1] * sn), REST_EYE[1] - (REST[0] * sn + REST[1] * c), GRIP_DEPTH};
         for (int step = 0; step <= STEPS; step++) {
             float pull = step / (float) STEPS;
             float bend = BEND_REST + (BEND_DRAWN - BEND_REST) * pull;
@@ -64,13 +74,6 @@ final class ArBow {
             // At rest the string runs straight; drawn, it runs to the arrow's nock.
             STRINGS[step] = string(bend, step == 0 ? new float[] {0f, 0f, bend} : toBow(nockEye(pull)));
         }
-    }
-
-    /** A point in the bow's own frame, in the camera's frame (life size). */
-    private static float[] toEye(float[] p) {
-        double a = Math.toRadians(CANT_DEGREES);
-        float c = (float) Math.cos(a), s = (float) Math.sin(a);
-        return new float[] {GRIP[0] + p[0] * c - p[1] * s, GRIP[1] + p[0] * s + p[1] * c, GRIP[2] + p[2]};
     }
 
     /** A point in the camera's frame (life size), in the bow's own frame. */
