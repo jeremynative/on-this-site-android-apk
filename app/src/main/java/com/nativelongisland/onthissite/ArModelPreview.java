@@ -314,6 +314,10 @@ final class ArModelPreview {
             views.add(new View("gust", new float[] {mid + 0.6f, 1.6f, far}, centre, up, false, ArLandback.gustTime(flag)));
             views.add(new View("gust-behind", new float[] {mid - 0.6f, 1.6f, -far}, centre, up, false, ArLandback.gustTime(flag) + 0.3f));
             views.add(new View("gust-side", new float[] {mid + far * 0.8f, 1.7f, far * 0.6f}, centre, up, false, ArLandback.gustTime(flag) + 0.6f));
+            // The gust rising, in six steps (the cloth must go out smoothly, nothing through the pole).
+            for (int i = 0; i < 6; i++) {
+                views.add(new View("rise-" + i, new float[] {mid + 0.6f, 1.6f, far}, centre, up, false, ArLandback.riseTime(flag, i / 5f)));
+            }
             return views;
         }
         if (asset.kind == ArPlace.Kind.ARCHER) {

@@ -102,12 +102,20 @@ final class ArLandback {
 
     // ---- The wind ----
 
+    // The app's clock (ArActivity.placeSeconds) starts again every 600 s: every rate here runs a
+    // whole number of times in 600 s, so nothing jumps when it does.
     // One round of the wind (seconds): at rest, the gust rising, blown out, falling, at rest.
-    static final float ROUND = 14f;
+    static final float ROUND = 15f;
     private static final float RISE0 = 5f;
     private static final float RISE1 = 6.5f;
     private static final float FALL0 = 10f;
     private static final float FALL1 = 12.5f;
+    // A breath of air at rest comes and goes every 7.5 s; the gust sways between its two moments
+    // 0.45 times a second; the flutter runs 0.9 times a second at rest and 3.3 in the gust.
+    private static final float BREATH_S = 7.5f;
+    private static final float SWAY_HZ = 0.45f;
+    private static final float SLOW_HZ = 0.9f;
+    private static final float FAST_HZ = 3.3f;
 
     /** Each flag its own time in the wind, so two placed side by side don't move as one. */
     private static float phase(Design d) {
@@ -124,8 +132,13 @@ final class ArLandback {
         else if (c < FALL1) w = 1f - smooth((c - FALL0) / (FALL1 - FALL0));
         else w = 0f;
         // Even at rest, a breath of air now and then.
-        float breath = 0.07f + 0.06f * (float) Math.sin(t * 0.9f + phase(d));
+        float breath = 0.07f + 0.06f * (float) Math.sin(2 * Math.PI * t / BREATH_S + phase(d));
         return Math.max(w, breath);
+    }
+
+    /** A time while the gust rises: step 0 just before it starts, 1 just after it has (for QA views). */
+    static float riseTime(Design d, float step) {
+        return RISE0 - 0.3f + step * (RISE1 - RISE0 + 0.6f) - phase(d) + ROUND * 4;
     }
 
     /** A time (seconds) when the flag is at rest, and one when it is blown out (for QA views). */
@@ -139,11 +152,14 @@ final class ArLandback {
 
     // ---- The cloth ----
 
-    /** A flag's cloth: its grid, its simulated shapes, and the mesh redrawn each frame. */
+    /** A flag's cloth: its grid, its simulated shapes and their normals, and the mesh redrawn each frame. */
     private static final class Cloth {
         int columns;
         int rows;
         float[][] shapes;
+        float[][] shapeNormals;
+        float[] points;
+        float[] across;
         float[] data;
         ArGl.Mesh mesh;
         float lastTime = Float.NaN;
@@ -173,6 +189,10 @@ final class ArLandback {
         for (int s = 0; s < count; s++) {
             for (int i = 0; i < n * 3; i++) c.shapes[s][i] = data.getShort() / 5000f;
         }
+        c.shapeNormals = new float[count][n * 3];
+        for (int s = 0; s < count; s++) normals(c, c.shapes[s], c.shapeNormals[s], 3, 0);
+        c.points = new float[n * 3];
+        c.across = new float[n * 3];
         c.data = new float[n * 8];
         for (int j = 0; j < c.rows; j++) {
             for (int i = 0; i < c.columns; i++) {
@@ -205,24 +225,32 @@ final class ArLandback {
      * The cloth at wind w and time t: rest blending to breeze as the wind rises, breeze to the
      * gust (the gust itself swaying between its two moments), a flutter running out along the
      * cloth from where it is tied, and its normals.
+     *
+     * The flutter is a slow wave and a fast one, each at its own fixed rate, mixed by the wind.
+     * (Until apk-842 one wave's rate followed the wind: rate times the clock jumped wildly while
+     * the wind changed, and the flags shook between rest and gust; Jeremy saw it on the S25.)
+     * It pushes along the simulated shapes' own normals, blended like the shapes, which never
+     * flip the way the blended cloth's can.
      */
     private static void shape(Design d, Cloth c, float w, float t) {
         int n = c.columns * c.rows;
-        float[] rest = c.shapes[0];
-        float[] breeze = c.shapes[1];
-        float sway = 0.5f + 0.5f * (float) Math.sin(t * 2.8f);
+        float[][] s = c.shapes;
+        float[][] sn = c.shapeNormals;
+        float sway = 0.5f + 0.5f * (float) Math.sin(2 * Math.PI * SWAY_HZ * t);
         float lo = smooth(Math.min(1f, w / 0.5f));
         float hi = smooth(Math.max(0f, (w - 0.5f) / 0.5f));
-        float[] p = new float[n * 3];
+        float[] p = c.points;
+        float[] across = c.across;
         for (int k = 0; k < n * 3; k++) {
-            float calm = rest[k] + (breeze[k] - rest[k]) * lo;
-            float gust = c.shapes[2][k] + (c.shapes[3][k] - c.shapes[2][k]) * sway;
+            float calm = s[0][k] + (s[1][k] - s[0][k]) * lo;
+            float gust = s[2][k] + (s[3][k] - s[2][k]) * sway;
             p[k] = calm + (gust - calm) * hi;
+            float calmNormal = sn[0][k] + (sn[1][k] - sn[0][k]) * lo;
+            float gustNormal = sn[2][k] + (sn[3][k] - sn[2][k]) * sway;
+            across[k] = calmNormal + (gustNormal - calmNormal) * hi;
         }
-        normals(c, p);
-        // The flutter, along each point's normal, growing away from where the cloth is tied.
+        // The flutter, growing away from where the cloth is tied.
         float amp = 0.01f + 0.045f * w;
-        float rate = 0.9f + 2.4f * w;
         for (int j = 0; j < c.rows; j++) {
             float v = j / (float) (c.rows - 1);
             for (int i = 0; i < c.columns; i++) {
@@ -238,16 +266,18 @@ final class ArLandback {
                     default:
                         free = u;
                 }
-                float wave = (float) Math.sin(2 * Math.PI * (1.6f * free - rate * t) + 0.9f * (d.rig == Rig.CROSSBAR ? u : v));
+                double offset = 0.9f * (d.rig == Rig.CROSSBAR ? u : v);
+                double slow = Math.sin(2 * Math.PI * (1.6f * free - SLOW_HZ * t) + offset);
+                double fast = Math.sin(2 * Math.PI * (1.6f * free - FAST_HZ * t) + offset);
+                float wave = (float) (slow * (1f - w) + fast * w);
                 float push = amp * (float) Math.pow(free, 1.3) * wave;
-                int o = (j * c.columns + i) * 8;
                 int q = (j * c.columns + i) * 3;
-                p[q] += c.data[o + 3] * push;
-                p[q + 1] += c.data[o + 4] * push;
-                p[q + 2] += c.data[o + 5] * push;
+                p[q] += across[q] * push;
+                p[q + 1] += across[q + 1] * push;
+                p[q + 2] += across[q + 2] * push;
             }
         }
-        normals(c, p);
+        normals(c, p, c.data, 8, 3);
         for (int k = 0; k < n; k++) {
             c.data[k * 8] = p[k * 3];
             c.data[k * 8 + 1] = p[k * 3 + 1];
@@ -255,8 +285,8 @@ final class ArLandback {
         }
     }
 
-    /** Each point's normal across the grid, from its neighbours (into the cloth's data). */
-    private static void normals(Cloth c, float[] p) {
+    /** Each point's normal across the grid, from its neighbours: into out, every stride floats from offset. */
+    private static void normals(Cloth c, float[] p, float[] out, int stride, int offset) {
         for (int j = 0; j < c.rows; j++) {
             for (int i = 0; i < c.columns; i++) {
                 int l = j * c.columns + Math.max(0, i - 1);
@@ -274,10 +304,10 @@ final class ArLandback {
                 float nz = ax * by - ay * bx;
                 float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
                 if (len < 1e-9f) len = 1f;
-                int o = (j * c.columns + i) * 8;
-                c.data[o + 3] = -nx / len;
-                c.data[o + 4] = -ny / len;
-                c.data[o + 5] = -nz / len;
+                int o = (j * c.columns + i) * stride + offset;
+                out[o] = -nx / len;
+                out[o + 1] = -ny / len;
+                out[o + 2] = -nz / len;
             }
         }
     }
