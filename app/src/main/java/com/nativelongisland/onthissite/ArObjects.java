@@ -207,8 +207,49 @@ final class ArObjects {
         return first;
     }
 
+    // A description of a picture of something (a painting of the sea on a sign, a poster of a
+    // whale, a door on a screen) is not the thing itself.
+    private static final Pattern PICTURE = Pattern.compile(
+        "\\b(picture|pictures|painting|paintings|poster|posters|photo|photos|photograph|photographs|print|prints|drawing|drawings|"
+            + "illustration|illustrations|artwork|mural|murals|sign|signs|signboard|logo|logos|emblem|emblems|seal|crest|badge|sticker|"
+            + "stickers|label|screen(?!\\s*doors?)|screens|television|tv|monitor|display|book|books|magazine|map|maps|calendar|cartoon)\\b",
+        Pattern.CASE_INSENSITIVE);
+    // Before "door", words that make it something else (a cabinet door) or make the door a
+    // passing mention of a bigger subject (a wall with a door, a window by a door): upright
+    // rectangles a description may call a door.
+    private static final Pattern NOT_A_DOOR = Pattern.compile(
+        "\\b(cabinet|cabinets|cupboard|cupboards|closet|closets|wardrobe|wardrobes|refrigerator|fridge|freezer|locker|lockers|"
+            + "shower|oven|microwave|dishwasher|bookcase|bookshelf|shelf|shelves|window|windows|mirror|mirrors|wall|walls|"
+            + "hallway|corridor|room|elevator|appliance|machine|box|boxes|crate|furniture)\\b",
+        Pattern.CASE_INSENSITIVE);
+
+    /**
+     * What a whole description is of, strictly: the thing it names as its subject (named in
+     * its first sentence's opening words: "A white wooden door with a brass knob"), not one in
+     * passing ("a hallway leading to a door") or in a picture ("a painting of the sea"); a door
+     * only when nothing before it makes it a cabinet's, a closet's, or part of a wall or window.
+     * Null when it is none of the Knowledgebase's things.
+     */
+    static Thing judge(String description) {
+        if (description == null) return null;
+        String first = description.trim();
+        int stop = first.indexOf('.');
+        if (stop > 0) first = first.substring(0, stop);
+        if (PICTURE.matcher(first).find()) return null;
+        Thing thing = thingIn(first);
+        if (thing == null) return null;
+        java.util.regex.Matcher match = thing.mention.matcher(first);
+        if (!match.find()) return null;
+        String before = first.substring(0, match.start()).trim();
+        int words = before.isEmpty() ? 0 : before.split("\\s+").length;
+        boolean door = "door".equals(thing.key);
+        if (words > (door ? 5 : 7)) return null;
+        if (door && NOT_A_DOOR.matcher(before).find()) return null;
+        return thing;
+    }
+
     interface Result {
-        /** Called on the recognizer's own thread; thing is null when nothing known was named. */
+        /** Called on the recognizer's own thread, once the whole description is in; thing is null when nothing known is its subject (judge). */
         void described(String description, Thing thing);
     }
 
@@ -270,21 +311,12 @@ final class ArObjects {
         worker.execute(() -> {
             Bitmap picture = null;
             StringBuilder text = new StringBuilder();
-            boolean[] reported = new boolean[1];
             try {
                 // Most of the view (80% of its short side): a door is big, and a tight crop
-                // of its panel alone may not read as a door.
+                // of its panel alone may not read as a door. The whole description is waited
+                // for, so what it is of (not just a word in it) decides.
                 picture = centerOf(nv21, width, height, rotationDegrees, 0.8f);
-                // The text arrives a few words at a time: a door is named the moment it is
-                // mentioned, without waiting for the rest of the description.
-                describer.runInference(ImageDescriptionRequest.builder(picture).build(), chunk -> {
-                    text.append(chunk);
-                    Thing thing = thingIn(text.toString());
-                    if (thing != null && !reported[0] && !closed) {
-                        reported[0] = true;
-                        result.described(text.toString(), thing);
-                    }
-                }).get();
+                describer.runInference(ImageDescriptionRequest.builder(picture).build(), text::append).get();
             } catch (Throwable error) {
                 android.util.Log.w("OnThisSiteAR", "On-device recognition failed: " + error);
             } finally {
@@ -292,8 +324,10 @@ final class ArObjects {
             }
             busy = false;
             String description = text.toString();
-            android.util.Log.i("OnThisSiteAR", "Seen: " + (description.length() > 200 ? description.substring(0, 200) + "..." : description));
-            if (!reported[0] && !closed) result.described(description, null);
+            Thing thing = judge(description);
+            android.util.Log.i("OnThisSiteAR", "Seen: " + (description.length() > 200 ? description.substring(0, 200) + "..." : description)
+                + " -> " + (thing == null ? "nothing" : thing.key));
+            if (!closed) result.described(description, thing);
         });
     }
 
@@ -308,7 +342,7 @@ final class ArObjects {
 
     private void finish(String description, Result result) {
         busy = false;
-        if (!closed) result.described(description, thingIn(description));
+        if (!closed) result.described(description, judge(description));
     }
 
     void close() {
