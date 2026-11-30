@@ -53,7 +53,7 @@ final class ArMonument {
     // It starts as a mini monument, half life size; Larger three times is life size.
     static final float DEFAULT_SCALE = 0.5f;
 
-    private static final class Part {
+    static final class Part {
         final ArGl.Mesh mesh;
         final boolean shiny;
 
@@ -347,14 +347,19 @@ final class ArMonument {
 
     private static synchronized void load(Resources resources) {
         if (parts != null) return;
+        parts = readPacked(resources, MESH_ASSET);
+    }
+
+    /** A mesh in the packed format above (the archer's too, ArSkyArcher): its parts, and which are shiny. */
+    static Part[] readPacked(Resources resources, String asset) {
         ByteBuffer data;
-        try (InputStream in = resources.getAssets().open(MESH_ASSET)) {
+        try (InputStream in = resources.getAssets().open(asset)) {
             data = ByteBuffer.wrap(readAll(in)).order(ByteOrder.LITTLE_ENDIAN);
         } catch (IOException error) {
-            throw new IllegalStateException("monument mesh missing", error);
+            throw new IllegalStateException(asset + " missing", error);
         }
-        if (data.getInt() != 0x4d53544f) throw new IllegalStateException("not a monument mesh"); // "OTSM"
-        if (data.getInt() != 1) throw new IllegalStateException("monument mesh version");
+        if (data.getInt() != 0x4d53544f) throw new IllegalStateException("not a packed mesh: " + asset); // "OTSM"
+        if (data.getInt() != 1) throw new IllegalStateException("packed mesh version: " + asset);
         Part[] read = new Part[data.getInt()];
         for (int p = 0; p < read.length; p++) {
             boolean shiny = data.getInt() == 1;
@@ -377,7 +382,7 @@ final class ArMonument {
             data.position(data.position() + indices * 2);
             read[p] = new Part(new ArGl.Mesh(interleaved, triangles), shiny);
         }
-        parts = read;
+        return read;
     }
 
     private static byte[] readAll(InputStream in) throws IOException {

@@ -300,6 +300,26 @@ final class ArModelPreview {
             views.add(new View("inside-wampum-close", new float[] {-1.05f, 0.8f, -1.2f}, new float[] {-1.41f, 0.44f, -1.38f}, up, false, 5f));
             return views;
         }
+        if (asset.kind == ArPlace.Kind.ARCHER) {
+            // The figure from the visitor's side and round him; then the show, seen from where the
+            // visitor stands: a ship out of warp, sailing in, the shot, the strike, the cloud
+            // overhead and sailing away (times from the first ship's run).
+            float[] body = {0f, 1.0f, 0f};
+            views.add(new View("visitor", new float[] {0.3f, 1.4f, 3.6f}, body, up, false, -1f));
+            views.add(new View("three-quarter", new float[] {-2.6f, 1.5f, 2.6f}, body, up, false, -1f));
+            views.add(new View("back", new float[] {2.4f, 1.6f, -2.4f}, body, up, false, -1f));
+            views.add(new View("close", new float[] {-0.6f, 1.75f, 1.5f}, new float[] {0f, 1.5f, -0.1f}, up, false, -1f));
+            float[] eye = {0.4f, 1.55f, 3.2f};
+            views.add(new View("sky-warp", eye, new float[] {0f, 10f, -90f}, up, false, 1.5f + 0.45f));
+            views.add(new View("sky-arrive", eye, new float[] {0f, 15f, -90f}, up, false, 1.5f + 1.0f));
+            views.add(new View("sky-sailing", eye, new float[] {0f, 15f, -40f}, up, false, 1.5f + 10f));
+            views.add(new View("sky-shot", eye, new float[] {0f, 12f, -4f}, up, false, 1.5f + 16.9f));
+            views.add(new View("sky-strike", eye, new float[] {0f, 14f, -2f}, up, false, 1.5f + 17.25f));
+            views.add(new View("sky-cloud", eye, new float[] {0f, 16f, 4f}, up, false, 1.5f + 19.5f));
+            views.add(new View("sky-away", eye, new float[] {0f, 14f, 60f}, up, false, 1.5f + 30f));
+            views.add(new View("sky-fleet", eye, new float[] {0f, 12f, -50f}, up, false, 30f));
+            return views;
+        }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
             // Life size (61 ft): from the road, three-quarter, the back, the side, the base's readouts,
             // and the screen at later moments, as its slides change every eight seconds.
@@ -377,7 +397,7 @@ final class ArModelPreview {
         float[] viewProjection = new float[16];
         boolean wigwam = asset.kind == ArPlace.Kind.WIGWAM;
         // A phone's camera sees about this much; a little wider inside a wigwam, as a visitor looks round.
-        Matrix.perspectiveM(projection, 0, wigwam && view.name.startsWith("inside") ? 64f : 50f, WIDTH / (float) HEIGHT, 0.05f, 100f);
+        Matrix.perspectiveM(projection, 0, wigwam && view.name.startsWith("inside") ? 64f : 50f, WIDTH / (float) HEIGHT, 0.05f, 800f);
         Matrix.setLookAtM(camera, 0, view.eye[0], view.eye[1], view.eye[2], view.target[0], view.target[1], view.target[2], 0f, 1f, 0f);
         Matrix.multiplyMM(viewProjection, 0, projection, 0, camera, 0);
         // The anchor, posed as AR poses it: at the origin, turned to whoever placed it.
@@ -393,6 +413,8 @@ final class ArModelPreview {
             ArWigwam.addMeshes(base, 1f, door, gl::hasTexture, meshes);
         } else if (asset.kind == ArPlace.Kind.BILLBOARD) {
             ArBillboard.addMeshes(base, 1f, view.time, gl::hasTexture, meshes);
+        } else if (asset.kind == ArPlace.Kind.ARCHER) {
+            ArSkyArcher.addMeshes(base, ArSkyArcher.DEFAULT_SCALE, view.time, gl::hasTexture, meshes);
         } else {
             ArModels.add(asset, base, 1f, view.inAir, gl::hasTexture, meshes);
         }
@@ -403,7 +425,7 @@ final class ArModelPreview {
         for (ArGl.MeshDraw mesh : meshes) gl.drawShadow(viewProjection, mesh, gl.texture(mesh.texture), view.time);
         for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), view.time, view.eye);
         gl.endMeshes();
-        if (wigwam || asset.kind == ArPlace.Kind.MONUMENT) {
+        if (wigwam || asset.kind == ArPlace.Kind.MONUMENT || asset.kind == ArPlace.Kind.ARCHER) {
             // A wigwam's fire, smoke and words, or the cards round the monument, back to front, as AR draws them.
             float[] forward = normalize(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]);
             float[] right = normalize(forward[1] * 0f - forward[2] * 1f, forward[2] * 0f - forward[0] * 0f, forward[0] * 1f - forward[1] * 0f);
@@ -411,6 +433,8 @@ final class ArModelPreview {
             List<ArWigwam.Quad> quads = new ArrayList<>();
             if (wigwam) {
                 ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, true, gl::hasTexture, quads);
+            } else if (asset.kind == ArPlace.Kind.ARCHER) {
+                ArSkyArcher.addQuads(base, ArSkyArcher.DEFAULT_SCALE, view.time, view.eye, right, upward, gl::hasTexture, quads);
             } else {
                 ArMonument.addLabels(base, 1f, view.time, view.eye, gl::hasTexture, quads);
             }

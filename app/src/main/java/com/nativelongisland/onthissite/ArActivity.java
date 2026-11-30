@@ -265,6 +265,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private List<ArGl.MeshDraw> videoMeshes = Collections.emptyList();
     // The camera's right and up (world) this frame, for pictures that face it.
     private float[] cameraRight = {1f, 0f, 0f};
+    // How far the camera sees (metres): the sky ships (ArSkyArcher) drop out of warp hundreds of metres off.
+    private static final float FAR = 800f;
     private float[] cameraUp = {0f, 1f, 0f};
     private float[] videoEye = new float[3];
     // QA builds: assets to place as soon as tracking starts (files/qa-ar-place).
@@ -1072,7 +1074,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             float[] projection = new float[16];
             float[] viewProjection = new float[16];
             camera.getViewMatrix(view, 0);
-            camera.getProjectionMatrix(projection, 0, 0.05f, 100f);
+            camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
             Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
             if (!wasTracking) android.util.Log.i("OnThisSiteAR", "Tracking");
             wasTracking = true;
@@ -1327,7 +1329,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] projection = new float[16];
         float[] viewProjection = new float[16];
         camera.getViewMatrix(view, 0);
-        camera.getProjectionMatrix(projection, 0, 0.05f, 100f);
+        camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
         Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
         for (int attempt = 0; attempt < (directional ? 10 : 12); attempt++) {
             // Places sharing a direction fan out a little and sit at different distances.
@@ -1759,7 +1761,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** Placed stickers and the "You are here" pin blend premultiplied, so a glow lights what is behind it instead of darkening it. */
     private static boolean blendsPremultiplied(Draw draw) {
         return draw.texture != null && (draw.texture.startsWith("place:") || draw.texture.startsWith("here:") || draw.texture.startsWith("wig:")
-            || draw.texture.startsWith("seal:"));
+            || draw.texture.startsWith("seal:") || draw.texture.startsWith("sky:"));
     }
 
     /** Puts a bubble, card, pin or sign away for the rest of this visit. */
@@ -2238,6 +2240,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             addBillboardDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.ARCHER) {
+            addArcherDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.ARROW) {
             // Its own shadow shows where it went in (no round mark).
             ArModels.add(asset, base, scale, inAir, gl::hasTexture, meshes);
@@ -2407,9 +2413,57 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
-    /** Whether an asset's texture tiles (the wigwam's bark and mats, the monument sign's stone). */
+    /** Whether an asset's texture tiles (the wigwam's bark and mats, the monument sign's stone, the sky ships' planks and sails). */
     static boolean repeats(ArPlace.Asset asset, String key) {
+        if (asset.kind == ArPlace.Kind.ARCHER) return ArSkyArcher.repeats(key);
         return asset.kind == ArPlace.Kind.WIGWAM ? ArWigwam.repeats(key) : asset.kind == ArPlace.Kind.BILLBOARD && ArBillboard.repeats(key);
+    }
+
+    /**
+     * The archer and the sky ships (ArSkyArcher): the bronze figure on his rock, and once placed
+     * the ships, arrows and clouds over him, timed from when he was placed. Also a soft dark patch
+     * under the rock, a tap box round him that turns to the visitor, and while aiming a ring.
+     */
+    private void addArcherDraws(String id, float[] base, float scale, float distance, boolean selected, float[] cameraPoint,
+                                List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        ArPlace.Placed thing = placedById(id);
+        float time = -1f;
+        if (thing != null) {
+            float now = placeSeconds();
+            if (thing.startedAt < 0f) thing.startedAt = now;
+            time = (now - thing.startedAt + 600f) % 600f;
+        }
+        ArSkyArcher.addMeshes(base, scale, time, gl::hasTexture, meshes);
+        List<ArWigwam.Quad> quads = new ArrayList<>();
+        ArSkyArcher.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, gl::hasTexture, quads);
+        for (ArWigwam.Quad quad : quads) {
+            Draw draw = Draw.of(null, quad.model, quad.texture, quad.alpha, distance(quad.point, cameraPoint));
+            draw.additive = quad.additive;
+            draws.add(draw);
+        }
+        float[] model = base.clone();
+        Matrix.scaleM(model, 0, scale, scale, scale);
+        float[] patch = new float[16];
+        Matrix.setIdentityM(patch, 0);
+        Matrix.translateM(patch, 0, model[12], model[13] + 0.002f, model[14]);
+        Matrix.rotateM(patch, 0, -90f, 1f, 0f, 0f);
+        Matrix.scaleM(patch, 0, 2.2f * scale, 2.2f * scale, 1f);
+        draws.add(Draw.of(null, patch, "place:shadow", 0.45f, distance + 0.02f));
+        if (id != null) {
+            float[] middle = new float[4];
+            Matrix.multiplyMV(middle, 0, model, 0, new float[] {0f, ArSkyArcher.HEIGHT / 2f, 0f, 1f}, 0);
+            float[] point = {middle[0], middle[1], middle[2]};
+            float yaw = ArPlacement.yawTowards(point[0], point[2], cameraPoint[0], cameraPoint[2]);
+            draws.add(Draw.posed(id, new Pose(point, ArPlacement.yawQuaternion(yaw)), null,
+                2f * ArSkyArcher.RADIUS * scale, ArSkyArcher.HEIGHT * scale, 0f, distance(point, cameraPoint)));
+        }
+        if (selected && id == null) {
+            float[] ring = model.clone();
+            Matrix.rotateM(ring, 0, -90f, 1f, 0f, 0f);
+            Matrix.translateM(ring, 0, 0f, 0f, 0.005f);
+            Matrix.scaleM(ring, 0, 2f * ArSkyArcher.RADIUS, 2f * ArSkyArcher.RADIUS, 1f);
+            draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
+        }
     }
 
     // The monument sign's readouts as last drawn, redrawn when the minute or the temperature changes.
@@ -5400,7 +5454,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] viewProjection = new float[16];
         float[] inverse = new float[16];
         camera.getViewMatrix(view, 0);
-        camera.getProjectionMatrix(projection, 0, 0.05f, 100f);
+        camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
         Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
         if (!Matrix.invertM(inverse, 0, viewProjection, 0)) return null;
         float[] far = new float[4];
