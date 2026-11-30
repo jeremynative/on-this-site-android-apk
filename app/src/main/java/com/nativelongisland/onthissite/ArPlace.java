@@ -167,7 +167,7 @@ final class ArPlace {
     static final float ARROW_SCALE = 0.8f / 1.25f;
 
     /** What a placeable thing is: a flat sticker, or a 3D flag, land banner, arrow, wigwam or monument. */
-    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD, ARCHER }
+    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD, ARCHER, LANDBACK }
 
     /** One placeable thing in the drawer: a sticker in one look, the flag on one colour of pole, a land banner or an arrow. */
     static final class Asset {
@@ -220,13 +220,14 @@ final class ArPlace {
         /** Planted upright on the ground (the flag and the banners) rather than stuck to whatever was aimed at. */
         boolean standsUp() {
             return kind == Kind.FLAG || kind == Kind.BANNER || kind == Kind.WIGWAM || kind == Kind.MONUMENT || kind == Kind.BILLBOARD
-                || kind == Kind.ARCHER;
+                || kind == Kind.ARCHER || kind == Kind.LANDBACK;
         }
 
         /** What it is called in hints: "flag", "banner", "arrow", or "it". */
         String noun() {
             switch (kind) {
                 case FLAG:
+                case LANDBACK:
                     return "flag";
                 case BANNER:
                     return "banner";
@@ -258,6 +259,8 @@ final class ArPlace {
                     return ArMonument.textures();
                 case ARCHER:
                     return ArSkyArcher.textures();
+                case LANDBACK:
+                    return ArLandback.textures(landback());
                 case BILLBOARD:
                     return ArBillboard.textures();
                 case ARROW:
@@ -280,6 +283,10 @@ final class ArPlace {
         ArArrow.Style arrow() {
             return ArArrow.style(look);
         }
+
+        ArLandback.Design landback() {
+            return ArLandback.design(look);
+        }
     }
 
     static final Asset[] ASSETS = catalog();
@@ -293,6 +300,9 @@ final class ArPlace {
         }
         for (String[] pole : POLES) {
             assets.add(new Asset(TATTERED_FLAG + ":" + pole[0], "Shinnecock flag, tattered (3D)", pole[1], Kind.FLAG, false, 0f, null, pole[0]));
+        }
+        for (ArLandback.Design flag : ArLandback.DESIGNS) {
+            assets.add(new Asset("landback:" + flag.id, "LANDBACK flags (3D)", flag.label, Kind.LANDBACK, false, 0f, null, flag.id));
         }
         for (Phrase community : COMMUNITIES) {
             assets.add(new Asset("banner:" + community.id, "Land banners (3D)", community.title + " Land", Kind.BANNER, false, 0f, community, BANNER_POLE));
@@ -405,6 +415,8 @@ final class ArPlace {
                 return ArMonument.texture(key, resources);
             case ARCHER:
                 return ArSkyArcher.texture(key, resources);
+            case LANDBACK:
+                return ArLandback.texture(key, resources);
             case BILLBOARD:
                 return ArBillboard.texture(key, resources);
             case ARROW:
@@ -1028,6 +1040,7 @@ final class ArPlace {
         if (asset.kind == Kind.WIGWAM) return ArWigwam.tile();
         if (asset.kind == Kind.MONUMENT) return ArMonument.tile(resources);
         if (asset.kind == Kind.ARCHER) return ArSkyArcher.tile(resources);
+        if (asset.kind == Kind.LANDBACK) return ArLandback.tile(asset.landback(), resources);
         if (asset.kind == Kind.BILLBOARD) return ArBillboard.tile(resources);
         if (asset.kind == Kind.ARROW) return ArArrow.tile(asset.arrow());
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);

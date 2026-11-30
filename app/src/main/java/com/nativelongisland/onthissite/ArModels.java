@@ -69,6 +69,10 @@ final class ArModels {
             ArSkyArcher.addMeshes(base, scale, -1f, ready, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.LANDBACK) {
+            ArLandback.addMeshes(asset.landback(), base, scale, 0f, ready, meshes);
+            return;
+        }
         boolean banner = asset.kind == ArPlace.Kind.BANNER;
         float[] pole = base.clone();
         Matrix.scaleM(pole, 0, scale, scale, scale);

@@ -300,6 +300,20 @@ final class ArModelPreview {
             views.add(new View("inside-wampum-close", new float[] {-1.05f, 0.8f, -1.2f}, new float[] {-1.41f, 0.44f, -1.38f}, up, false, 5f));
             return views;
         }
+        if (asset.kind == ArPlace.Kind.LANDBACK) {
+            // At rest, and blown out by the gust, from the visitor's side; from behind in the gust
+            // (double-sided: LANDBACK reads); and from the side.
+            ArLandback.Design flag = asset.landback();
+            boolean wide = flag.rig == ArLandback.Rig.TWO_POLES;
+            float mid = flag.rig == ArLandback.Rig.CROSSBAR || wide ? 0f : flag.wide / 2f;
+            float[] centre = {mid, flag.top - flag.high / 2f, 0f};
+            float far = wide ? 6.2f : 5.4f;
+            views.add(new View("rest", new float[] {mid + 0.6f, 1.6f, far}, centre, up, false, ArLandback.restTime(flag)));
+            views.add(new View("gust", new float[] {mid + 0.6f, 1.6f, far}, centre, up, false, ArLandback.gustTime(flag)));
+            views.add(new View("gust-behind", new float[] {mid - 0.6f, 1.6f, -far}, centre, up, false, ArLandback.gustTime(flag) + 0.3f));
+            views.add(new View("gust-side", new float[] {mid + far * 0.8f, 1.7f, far * 0.6f}, centre, up, false, ArLandback.gustTime(flag) + 0.6f));
+            return views;
+        }
         if (asset.kind == ArPlace.Kind.ARCHER) {
             // The figure from the visitor's side and round him; then the show, seen from where the
             // visitor stands: a ship out of warp, sailing in, the shot, the strike, the cloud
@@ -440,6 +454,8 @@ final class ArModelPreview {
             ArBillboard.addMeshes(base, 1f, view.time, gl::hasTexture, meshes);
         } else if (asset.kind == ArPlace.Kind.ARCHER) {
             ArSkyArcher.addMeshes(base, ArSkyArcher.DEFAULT_SCALE, view.time, gl::hasTexture, meshes);
+        } else if (asset.kind == ArPlace.Kind.LANDBACK) {
+            ArLandback.addMeshes(asset.landback(), base, 1f, view.time, gl::hasTexture, meshes);
         } else {
             ArModels.add(asset, base, 1f, view.inAir, gl::hasTexture, meshes);
         }

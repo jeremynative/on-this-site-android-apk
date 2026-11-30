@@ -457,6 +457,9 @@ final class ArGl {
         boolean shadowOnly;
         boolean softShadow;
         float[] strip;
+        // A cloth that isn't waved by the shader (the LANDBACK flags) but is still double-sided:
+        // its back takes the picture turned round (mirror).
+        boolean twoSided;
         // Shown only where the camera sees sky (the archer's ships): cut away where a tree,
         // building or person stands in front of the sky (ArGl.setSkyMask).
         boolean skyOnly;
@@ -526,7 +529,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Time"), time);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_Eye"), 1, eye, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_UseTexture"), texture != 0 ? 1f : 0f);
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_TwoSided"), draw.wave > 0f ? 1f : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_TwoSided"), draw.wave > 0f || draw.twoSided ? 1f : 0f);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_Mirror"), 1, draw.mirror, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Gloss"), draw.gloss);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Ambient"), draw.ambient);
