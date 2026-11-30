@@ -872,7 +872,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         gl.beginQuads();
         if (videoViewProjection != null) {
             for (Draw draw : videoDraws) {
-                if (!isDismiss(draw)) gl.drawQuad(videoViewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive);
+                if (isDismiss(draw)) continue;
+                if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+                gl.drawQuad(videoViewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive);
+                if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
         }
         gl.endQuads();
@@ -970,7 +973,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             boolean photo = captureWanted;
             for (Draw draw : draws) {
                 if (photo && isDismiss(draw)) continue;
+                if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
                 gl.drawQuad(viewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive);
+                if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();
             // The bow last, over everything in the scene (nothing placed can hide it),
@@ -2179,6 +2184,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             // Its words open their cards like the other floating words (not while aiming it).
             Draw draw = Draw.of(id == null ? null : quad.id, quad.model, quad.texture, quad.alpha, distance(quad.point, cameraPoint));
             draw.additive = quad.additive;
+            draw.over = quad.over;
             draws.add(draw);
         }
         float[] model = ArWigwam.model(base, scale);
@@ -6145,6 +6151,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         String texture;
         // How far it glows onto what is behind it (fire) rather than covering it.
         float additive;
+        // Drawn without testing depth (a wigwam's door glow, over its swaying flaps).
+        boolean over;
         float[] model;
         float alpha;
         float distance;

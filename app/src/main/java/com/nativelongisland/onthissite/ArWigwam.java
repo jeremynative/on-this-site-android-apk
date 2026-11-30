@@ -48,14 +48,15 @@ final class ArWigwam {
     private ArWigwam() {}
 
     // At scale 1 (metres): about 4.2 by 3.8 m and 2.45 m high, with a door a
-    // grown person can walk through and an open smoke hole 90 cm across (the sky shows through it).
+    // grown person can walk through and an open smoke hole 1.2 m across (the sky shows through it,
+    // nothing over it: the poles end at its rim).
     static final float RX = 2.1f;
     static final float RZ = 1.9f;
     static final float HEIGHT = 2.45f;
     static final float DOOR_HALF = 0.4f;
     // Low enough that a grown person stoops to go in.
     static final float DOOR_TOP = 1.42f;
-    static final float HOLE = 0.45f;
+    static final float HOLE = 0.6f;
     // Steeper than a half ellipse, as bent poles stand.
     private static final float SHAPE = 2f / 2.2f;
     // The fire, under the smoke hole.
@@ -453,6 +454,9 @@ final class ArWigwam {
         final float additive;
         // A word's label can be tapped (LABEL_ID and its key); the rest can't (null).
         String id;
+        // Drawn over the wigwam without testing depth (the door's glow: the hide flaps sway in and
+        // out through it, and would cut dark shapes in it).
+        boolean over;
 
         Quad(float[] model, float[] point, String texture, float alpha, float additive) {
             this.model = model;
@@ -522,7 +526,7 @@ final class ArWigwam {
             quads.add(new Quad(facing(point, right, up, size, size, i * 0.9f + (i % 2 == 0 ? 1f : -1f) * time * 0.12f),
                 point, "wig:smoke", alpha, 0f));
         }
-        if (!in) doorLight(model, time, pulse, quads);
+        if (!in) doorLight(model, time, pulse, eye, quads);
         if (!labels) return;
         for (Label label : LABELS) {
             String key = "wig:label:" + label.key;
@@ -541,13 +545,24 @@ final class ArWigwam {
      * front, widening and fading over two metres. Both flicker with the fire, a little more
      * than real firelight would, to invite the visitor in.
      */
-    private static void doorLight(float[] model, float time, float pulse, List<Quad> quads) {
+    private static void doorLight(float[] model, float time, float pulse, float[] eye, List<Quad> quads) {
         float flicker = 0.8f + 0.2f * pulse + 0.05f * (float) Math.sin(time * 7.7f);
         float plane = doorPlane();
-        float[] glow = model.clone();
-        Matrix.translateM(glow, 0, 0f, DOOR_TOP * 0.5f, plane + 0.05f);
-        Matrix.scaleM(glow, 0, DOOR_HALF * 3.6f, DOOR_TOP * 1.3f, 1f);
-        quads.add(new Quad(glow, local(model, 0f, DOOR_TOP * 0.5f, plane + 0.05f), "wig:doorglow", 0.85f * flicker, 1f));
+        // Seen from in front only: it fades as the visitor goes round to the side, and is gone
+        // behind (it is drawn over the wigwam, so it must not show through its walls).
+        float[] centre = local(model, 0f, DOOR_TOP * 0.5f, plane);
+        float[] facingOut = normalize(model[8], model[9], model[10]);
+        float[] toEye = normalize(eye[0] - centre[0], eye[1] - centre[1], eye[2] - centre[2]);
+        float front = facingOut[0] * toEye[0] + facingOut[1] * toEye[1] + facingOut[2] * toEye[2];
+        float seen = Math.max(0f, Math.min(1f, (front - 0.05f) / 0.4f));
+        if (seen > 0f) {
+            float[] glow = model.clone();
+            Matrix.translateM(glow, 0, 0f, DOOR_TOP * 0.5f, plane + 0.05f);
+            Matrix.scaleM(glow, 0, DOOR_HALF * 3.6f, DOOR_TOP * 1.3f, 1f);
+            Quad light = new Quad(glow, local(model, 0f, DOOR_TOP * 0.5f, plane + 0.05f), "wig:doorglow", 0.85f * flicker * seen, 1f);
+            light.over = true;
+            quads.add(light);
+        }
         float[] spill = model.clone();
         Matrix.translateM(spill, 0, 0f, SINK + 0.012f, plane + 1.0f);
         Matrix.rotateM(spill, 0, -90f, 1f, 0f, 0f);
@@ -781,9 +796,9 @@ final class ArWigwam {
             for (int i = 0; i <= 60; i++) path.add(dome(from + (to - from) * i / 60f, phi, -0.06f));
             tube(b, path, 0.024f, 6, 1f);
         }
-        // Poles bent over the top, crossing above the smoke hole.
+        // Poles bent up the dome to the smoke hole's rim, from both sides (none crosses the hole).
         for (float degrees : new float[] {28f, 72f, 116f, 160f}) {
-            arch(b, (float) Math.toRadians(degrees), rim, -0.065f, HEIGHT + 0.03f, 0.026f);
+            arch(b, (float) Math.toRadians(degrees), rim, -0.065f, 0.026f);
         }
         // The door's posts and lintel, between the bark and the lining.
         for (int side = -1; side <= 1; side += 2) {
@@ -806,7 +821,7 @@ final class ArWigwam {
         float door = doorAngle();
         float rim = phiRim();
         for (float degrees : new float[] {30f, 60f, 90f, 120f, 150f}) {
-            arch(b, (float) Math.toRadians(degrees), rim, 0.1f, HEIGHT - 0.14f, 0.028f);
+            arch(b, (float) Math.toRadians(degrees), rim, 0.1f, 0.028f);
         }
         for (float y : new float[] {0.6f, 1.05f, 1.55f, 2.02f, 2.3f}) {
             float phi = phiAt(y);
@@ -819,18 +834,17 @@ final class ArWigwam {
         }
     }
 
-    /** A pole from the ground at angle up the dome, over the top at height across, and down the far side. */
-    private static void arch(Builder b, float angle, float rim, float inset, float across, float radius) {
-        List<float[]> path = new ArrayList<>();
-        for (int i = 0; i <= 16; i++) path.add(dome(angle, rim * i / 16f, inset));
-        float[] near = dome(angle, rim, inset);
-        float[] far = dome(angle + (float) Math.PI, rim, inset);
-        for (int i = 1; i < 6; i++) {
-            float t = i / 6f;
-            path.add(new float[] {near[0] + (far[0] - near[0]) * t, across + (near[1] - across) * (float) Math.pow(2 * t - 1, 2), near[2] + (far[2] - near[2]) * t});
+    /**
+     * A pair of bent poles on opposite sides (at angle and opposite it), each from the ground
+     * up the dome to the smoke hole's rim, where they are tied: the hole stays open.
+     */
+    private static void arch(Builder b, float angle, float rim, float inset, float radius) {
+        for (int side = 0; side < 2; side++) {
+            float a = angle + side * (float) Math.PI;
+            List<float[]> path = new ArrayList<>();
+            for (int i = 0; i <= 16; i++) path.add(dome(a, rim * i / 16f, inset));
+            tube(b, path, radius, 6, 1f);
         }
-        for (int i = 16; i >= 0; i--) path.add(dome(angle + (float) Math.PI, rim * i / 16f, inset));
-        tube(b, path, radius, 6, 1f);
     }
 
     // ---- The hearth ----
