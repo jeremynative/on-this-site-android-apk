@@ -127,6 +127,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // to read as the landscape; signs that lie the same way stack up.
     // Far enough that the visitor walks up to it (DISCOVER_DISTANCE) to open it.
     private static final float HERE_AHEAD_M = 2.4f;
+    // The "You are here" pin waits until the visitor has turned to look round this far (degrees, in
+    // all) and at least the first of these times, or until the second: so it doesn't stand in front
+    // of whatever they first point the phone at (a seal, a sign).
+    private static final double HERE_LOOK_DEG = 70;
+    private static final long HERE_MIN_WAIT_MS = 3000;
+    private static final long HERE_MAX_WAIT_MS = 20000;
+    private double lookedAround;
+    private double lastLookFacing = Double.NaN;
     private static final float HERE_BELOW_EYE_M = 0.3f;
     private static final float HERE_WIDTH_M = 0.52f;
     private static final float SKY_DISTANCE_M = 9f;
@@ -433,6 +441,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // The seal once ARCore has found it, how far its story has played (seconds, counted only while
     // it is in view), and the camera time it was last seen.
     private com.google.ar.core.AugmentedImage sealImage;
+    // When it was last in view (uptime) and where (world): while it plays, and for a moment
+    // after, the AR's bubbles, cards, words and pin keep out of its way.
+    private volatile long sealSeenMs;
+    private float[] sealCentre;
+    private static final long SEAL_QUIET_MS = 4000;
     private float sealTime;
     private long sealSeenAt;
     // The story is drawn on its own thread into one bitmap while the GL thread uploads the other.
@@ -459,12 +472,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (ArSealStory.IMAGE_NAME.equals(image.getName()) && image.getTrackingState() != TrackingState.STOPPED) {
                 if (sealImage == null) android.util.Log.i("OnThisSiteAR", "Found the Southampton seal");
                 sealImage = image;
+                sealCentre = image.getCenterPose().getTranslation();
+                dropSeenNearSeal();
             }
         }
         com.google.ar.core.AugmentedImage image = sealImage;
         boolean seen = image != null && image.getTrackingState() == TrackingState.TRACKING
             && image.getTrackingMethod() == com.google.ar.core.AugmentedImage.TrackingMethod.FULL_TRACKING;
         long now = frame.getTimestamp();
+        if (seen) sealSeenMs = SystemClock.uptimeMillis();
         if (seen && sealSeenAt != 0) sealTime += Math.min(0.1f, (now - sealSeenAt) / 1e9f);
         sealSeenAt = seen ? now : 0;
         sealClock = sealTime;
@@ -487,6 +503,28 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Matrix.scaleM(model, 0, image.getExtentX(), image.getExtentZ(), 1f);
         float[] middle = image.getCenterPose().getTranslation();
         draws.add(Draw.of(null, model, ArSealStory.TEXTURE, 1f, distance(middle, cameraPoint)));
+    }
+
+    /** Whether the seal's story is playing (it is in view, or was a moment ago). */
+    private boolean sealPlaying() {
+        return sealImage != null && SystemClock.uptimeMillis() - sealSeenMs < SEAL_QUIET_MS;
+    }
+
+    /** Whether a point (world) is on or by the seal (within 1.5 m of its middle). */
+    private boolean nearSeal(float[] point) {
+        float[] centre = sealCentre;
+        return centre != null && point != null && distance(point, centre) < 1.5f;
+    }
+
+    /** Word labels already put on the seal (its painting read as sea or a beach) are taken off. */
+    private void dropSeenNearSeal() {
+        for (java.util.Iterator<SeenThing> it = seenThings.iterator(); it.hasNext(); ) {
+            SeenThing seen = it.next();
+            if (seen.anchor != null && nearSeal(seen.anchor.getPose().getTranslation())) {
+                seen.anchor.detach();
+                it.remove();
+            }
+        }
     }
 
     /** Starts drawing the story (about 30 frames a second) on its own thread, once the seal is first seen. */
@@ -958,7 +996,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Whether the floating bubbles, words and cards are out of view: hidden by hand, or the bow is out. */
     private boolean bubblesOff() {
-        return bubblesHidden || shootingAsset != null;
+        return bubblesHidden || shootingAsset != null || sealPlaying();
     }
 
     private boolean inLayers(ArScene.Item item) {
@@ -1029,8 +1067,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] forward = {-back[0], -back[1], -back[2]};
         compass.sample(forward);
         lastForward = forward;
-        // While the bow is out, no bubbles come: the bow and arrows have the view until Done.
-        if (shootingAsset != null) return;
+        // While the bow is out, no bubbles come: the bow and arrows have the view until Done;
+        // nor while the Southampton seal's story plays.
+        if (shootingAsset != null || sealPlaying()) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastSpawnAttempt < 500) return;
         lastSpawnAttempt = now;
@@ -1041,11 +1080,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (inWigwam(cameraPoint, 0f)) return;
         double facing = ArCompass.arHeading(forward);
         if (Double.isNaN(facing)) return;  // looking straight up or down
-        // First of all, the "You are here" arrow, just ahead and below eye level.
+        if (!Double.isNaN(lastLookFacing)) lookedAround += Math.abs(angleBetween(facing, lastLookFacing));
+        lastLookFacing = facing;
+        // First of all, the "You are here" arrow, just ahead and below eye level, once the
+        // visitor has looked round a little (the other bubbles come after it).
         ArScene.Item here = hereItem();
         float[] hereAt = {cameraPoint[0] + (float) Math.sin(facing) * HERE_AHEAD_M, cameraPoint[1] - HERE_BELOW_EYE_M,
             cameraPoint[2] - (float) Math.cos(facing) * HERE_AHEAD_M};
         if (here != null && visible(here) && !discoverAnchors.containsKey(here.id) && !inWigwam(hereAt, WIGWAM_CLEAR_M)) {
+            long waited = now - freeStartedAt;
+            boolean lookedRound = lookedAround >= Math.toRadians(HERE_LOOK_DEG) && waited >= HERE_MIN_WAIT_MS;
+            if (!lookedRound && waited < HERE_MAX_WAIT_MS) return;
             discoverAnchors.put(here.id, session.createAnchor(Pose.makeTranslation(hereAt[0], hereAt[1], hereAt[2])));
             discoverLift.put(here.id, 0f);
             discoverShownAt.put(here.id, now);
@@ -1435,7 +1480,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] cameraPoint = cameraPose.getTranslation();
         // Inside a wigwam, the place's bubbles, cards and signs wait outside; while
         // the bow is out they wait where they are (unseen, and none opens) until Done.
-        if (inWigwam(cameraPoint, 0f) || shootingAsset != null) return;
+        if (inWigwam(cameraPoint, 0f) || shootingAsset != null || sealPlaying()) return;
         long now = SystemClock.uptimeMillis();
         List<String> stopped = new ArrayList<>();
         for (ArScene.Item item : scene.items) {
@@ -1714,7 +1759,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** A recognized thing becomes a label, unless the same thing already has one within 1.2 m. */
     private void addSeenThing(SeenThing found) {
-        if (session == null) return;
+        // Nothing is labelled while the seal plays, or on the seal (its painting is the sea and a beach).
+        if (session == null || sealPlaying() || nearSeal(found.point)) return;
         for (SeenThing other : seenThings) {
             if (other.thing == found.thing && distance(other.anchor.getPose().getTranslation(), found.point) < 1.2f) return;
         }
