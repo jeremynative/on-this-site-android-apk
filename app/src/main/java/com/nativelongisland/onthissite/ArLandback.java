@@ -91,6 +91,9 @@ final class ArLandback {
     private static final String GOLD = "lb:gold";
     private static final String WHITE = "lb:white";
     private static final String BLACK = "lb:black";
+    // Plain cloth for the sleeves (a banner's round its crossbar, a golf flag's round its stick).
+    private static final String RED_CLOTH = "lb:redcloth";
+    private static final String BLACK_CLOTH = "lb:blackcloth";
 
     static String clothTexture(Design d) {
         return "lb:" + d.id;
@@ -300,8 +303,8 @@ final class ArLandback {
         Matrix.scaleM(model, 0, scale, scale, scale);
         float[] foot = {model[12], model[13], model[14]};
         float[] up = {model[4] / scale, model[5] / scale, model[6] / scale};
-        ArGl.Mesh[] parts = hardware(d);
-        String[] keys = {WOOD, ROPE, METAL, GOLD, WHITE, BLACK};
+        ArGl.Mesh[] parts = hardware(d, c);
+        String[] keys = {WOOD, ROPE, METAL, GOLD, WHITE, BLACK, RED_CLOTH, BLACK_CLOTH};
         for (int i = 0; i < parts.length; i++) {
             if (parts[i] == null || !ready.has(keys[i])) continue;
             ArGl.MeshDraw draw = ArGl.MeshDraw.textured(parts[i], model, keys[i]);
@@ -314,6 +317,10 @@ final class ArLandback {
                 // Painted fibreglass.
                 draw.gloss = 0.4f;
                 draw.shine = 30f;
+            } else if (keys[i].equals(RED_CLOTH) || keys[i].equals(BLACK_CLOTH)) {
+                // Lit like the flag's own cloth.
+                draw.ambient = 0.62f;
+                draw.gloss = 0.05f;
             }
             draw.shadow(foot, up, ArGl.SUN, 3.5f * scale, 0.32f);
             meshes.add(draw);
@@ -335,10 +342,17 @@ final class ArLandback {
     }
 
     /**
-     * Its wooden poles and crossbar, ropes and lashings, metal pole and gold ball, and a golf
-     * flagstick's white and black (by texture: wood, rope, metal, gold, white, black).
+     * Its poles and crossbar and how the cloth is fastened to them, as real flags are (Jeremy,
+     * 2026-11-30: the old stacks of thick rings looked like a game console's, not like anything
+     * real): cord wrapped round a pole in tight coils through a brass grommet in the cloth's
+     * corner and knotted, its ends hanging; on the metal flagpole, snap hooks clipping the
+     * grommets to a halyard that runs from a pulley under the ball down to a cleat, its spare
+     * coiled below; a banner's top sewn round its crossbar as a sleeve, the crossbar lashed to
+     * the pole; a golf flag's sleeve round its stick. Corners come from the cloth's resting grid,
+     * where it is tied and never moves. By texture: wood, rope, metal, gold (brass), white,
+     * black, red cloth, black cloth.
      */
-    private static synchronized ArGl.Mesh[] hardware(Design d) {
+    private static synchronized ArGl.Mesh[] hardware(Design d, Cloth c) {
         ArGl.Mesh[] built = HARDWARE.get(d.id);
         if (built != null) return built;
         Builder wood = new Builder();
@@ -347,36 +361,92 @@ final class ArLandback {
         Builder gold = new Builder();
         Builder white = new Builder();
         Builder black = new Builder();
+        Builder redCloth = new Builder();
+        Builder blackCloth = new Builder();
         float top = d.top;
+        float[] up = {0f, 1f, 0f};
+        float[] topCorner = point(c, 0, 0);
+        float[] bottomCorner = point(c, c.rows - 1, 0);
         switch (d.rig) {
             case CROSSBAR: {
                 float half = d.wide / 2f;
+                float[] bar0 = {-half - 0.12f, top + 0.02f, 0.1f};
+                float[] bar1 = {half + 0.12f, top, 0.1f};
                 cylinder(wood, new float[] {0f, -0.05f, -0.03f}, new float[] {0.02f, top + 0.5f, -0.03f}, 0.045f, 0.038f);
-                cylinder(wood, new float[] {-half - 0.12f, top + 0.02f, 0.1f}, new float[] {half + 0.12f, top, 0.1f}, 0.028f, 0.026f);
-                lash(rope, new float[] {0.01f, top + 0.01f, 0.02f}, new float[] {0f, 1f, 0f}, 0.05f);
-                cylinder(rope, new float[] {-half - 0.08f, top, 0.1f}, new float[] {0f, top + 0.45f, -0.02f}, 0.007f, 0.007f);
-                cylinder(rope, new float[] {half + 0.08f, top, 0.1f}, new float[] {0f, top + 0.45f, -0.02f}, 0.007f, 0.007f);
+                cylinder(wood, bar0, bar1, 0.028f, 0.026f);
+                // The crossbar lashed to the pole: coils round both.
+                tie(rope, new float[] {0.012f, top + 0.01f, -0.03f}, up, 0.041f, new float[] {0.012f, top + 0.01f, 0.1f}, 0.03f, 4f, 0.0035f, 0.07f);
+                // A cord from each end of the crossbar (knotted round it, its ends hanging long) up
+                // to the pole's top, wrapped round it.
+                float[] poleTop = {0.019f, top + 0.45f, -0.03f};
                 for (float s : new float[] {-1f, 1f}) {
-                    cylinder(rope, new float[] {s * (half + 0.1f), top - 0.01f, 0.1f}, new float[] {s * (half + 0.11f), top - 0.35f, 0.11f}, 0.005f, 0.004f);
+                    float[] end = alongLine(bar0, bar1, s * (half + 0.08f));
+                    tie(rope, end, new float[] {1f, 0f, 0f}, 0.027f, null, 0f, 2f, 0.0035f, 0.3f);
+                    tube(rope, new float[][] {{end[0], end[1] + 0.03f, end[2] - 0.01f}, {poleTop[0] + s * 0.035f, poleTop[1], poleTop[2] + 0.02f}}, 0.0035f);
+                }
+                tie(rope, poleTop, up, 0.039f, null, 0f, 2.5f, 0.0035f, 0.06f);
+                // The banner's top sewn round the crossbar: a sleeve taking in the bar and the cloth's top.
+                float[] left = point(c, 0, 0);
+                float[] right = point(c, 0, c.columns - 1);
+                float[] a = alongLine(bar0, bar1, left[0]);
+                float[] b = alongLine(bar0, bar1, right[0]);
+                float[] mid = point(c, 0, c.columns / 2);
+                float[] barMid = alongLine(bar0, bar1, mid[0]);
+                float gap = distance(mid, barMid);
+                float[] shift = scale(normalize(sub(mid, barMid)), (gap - 0.028f) / 2f);
+                float radius = (gap + 0.028f) / 2f + 0.007f;
+                cylinder(redCloth, add(a, shift), add(b, shift), radius, radius);
+                break;
+            }
+            case POLE_WOOD: {
+                float[] foot = {0f, -0.05f, 0f};
+                float[] head = {0.01f, top + 0.15f, 0f};
+                cylinder(wood, foot, head, 0.05f, 0.04f);
+                for (int row : new int[] {0, c.rows - 1}) {
+                    // The cord runs through the grommet's middle.
+                    float[] g = grommet(gold, c, row);
+                    float f = (g[1] - foot[1]) / (head[1] - foot[1]);
+                    float[] centre = {foot[0] + (head[0] - foot[0]) * f, g[1], 0f};
+                    tie(rope, centre, sub(head, foot), 0.05f - 0.01f * f, g, -0.003f, 3f, 0.003f, 0.06f);
                 }
                 break;
             }
-            case POLE_WOOD:
-                cylinder(wood, new float[] {0f, -0.05f, 0f}, new float[] {0.01f, top + 0.15f, 0f}, 0.05f, 0.04f);
-                lash(rope, new float[] {0f, top - 0.02f, 0f}, new float[] {0f, 1f, 0f}, 0.055f);
-                lash(rope, new float[] {0f, top - d.high + 0.02f, 0f}, new float[] {0f, 1f, 0f}, 0.055f);
-                break;
-            case POLE_METAL:
+            case POLE_METAL: {
                 cylinder(metal, new float[] {0f, -0.05f, 0f}, new float[] {0f, top + 0.1f, 0f}, 0.035f, 0.035f);
                 sphere(gold, new float[] {0f, top + 0.17f, 0f}, 0.07f);
-                lash(rope, new float[] {0f, top - 0.02f, 0f}, new float[] {0f, 1f, 0f}, 0.04f);
-                lash(rope, new float[] {0f, top - d.high + 0.02f, 0f}, new float[] {0f, 1f, 0f}, 0.04f);
+                // The truck under the ball, its pulley the halyard runs over.
+                cylinder(metal, new float[] {0f, top + 0.025f, 0f}, new float[] {0f, top + 0.085f, 0f}, 0.047f, 0.047f);
+                disc(metal, new float[] {0f, top + 0.085f, 0f}, 0.047f);
+                float hx = 0.041f;
+                float cleat = 1.15f;
+                // The halyard: the line the flag is clipped to, and its return behind it.
+                for (float z : new float[] {0.006f, -0.006f}) {
+                    tube(rope, new float[][] {{hx, top + 0.055f, z}, {hx, cleat + 0.035f, z}}, 0.0025f);
+                }
+                // Each corner's brass grommet, a snap hook through it clipped to the halyard.
+                for (int row : new int[] {0, c.rows - 1}) {
+                    float[] g = grommet(gold, c, row);
+                    snapHook(metal, g, new float[] {hx, g[1] + 0.032f, 0.006f}, clothNormal(c, row));
+                }
+                // The cleat on the pole, the halyard made fast round its horns, the spare coiled
+                // and hung from it.
+                cylinder(metal, new float[] {0.03f, cleat, 0f}, new float[] {0.052f, cleat, 0f}, 0.006f, 0.006f);
+                cylinder(metal, new float[] {0.052f, cleat, 0f}, new float[] {0.052f, cleat, 0.065f}, 0.008f, 0.004f);
+                cylinder(metal, new float[] {0.052f, cleat, 0f}, new float[] {0.052f, cleat, -0.065f}, 0.008f, 0.004f);
+                tie(rope, new float[] {0.052f, cleat, 0f}, new float[] {0f, 0f, 1f}, 0.008f, null, 0f, 3f, 0.0025f, 0f);
+                coil(rope, new float[] {0.052f, cleat, 0.048f}, 0.055f, 3, 0.0025f);
                 break;
+            }
             case BRANCH: {
-                cylinder(wood, new float[] {0f, -0.05f, 0f}, new float[] {0.06f, top * 0.55f, 0f}, 0.042f, 0.038f);
-                cylinder(wood, new float[] {0.06f, top * 0.55f, 0f}, new float[] {0.12f, top + 0.1f, 0f}, 0.038f, 0.03f);
-                for (float y : new float[] {top - 0.03f, top - d.high + 0.03f}) {
-                    lash(rope, new float[] {0.12f * y / top, y, 0f}, new float[] {0.04f, 1f, 0f}, 0.045f);
+                float[] foot = {0f, -0.05f, 0f};
+                float[] knee = {0.06f, top * 0.55f, 0f};
+                float[] head = {0.12f, top + 0.1f, 0f};
+                cylinder(wood, foot, knee, 0.042f, 0.038f);
+                cylinder(wood, knee, head, 0.038f, 0.03f);
+                for (float[] corner : new float[][] {topCorner, bottomCorner}) {
+                    float f = (corner[1] - knee[1]) / (head[1] - knee[1]);
+                    float[] centre = {knee[0] + (head[0] - knee[0]) * f, corner[1], 0f};
+                    tie(rope, centre, sub(head, knee), 0.038f - 0.008f * f, corner, 0.008f, 3f, 0.003f, 0.06f);
                 }
                 break;
             }
@@ -396,22 +466,244 @@ final class ArLandback {
                 sphere(white, new float[] {0f, top, 0f}, r * 1.05f);
                 torus(white, new float[] {0f, 0.004f, 0f}, new float[] {0f, 1f, 0f}, 0.056f, 0.006f);
                 disc(black, new float[] {0f, 0.002f, 0f}, 0.054f);
+                // The flag's sleeve round the stick, its top closed.
+                Builder sleeve = d.id.equals("golf-black") ? blackCloth : redCloth;
+                float sleeveTop = topCorner[1] + 0.006f;
+                cylinder(sleeve, new float[] {0f, bottomCorner[1] - 0.006f, 0f}, new float[] {0f, sleeveTop, 0f}, 0.0135f, 0.0135f);
+                disc(sleeve, new float[] {0f, sleeveTop, 0f}, 0.0135f);
                 break;
             }
             default: { // TWO_POLES
                 float half = d.wide / 2f;
                 for (float s : new float[] {-1f, 1f}) {
-                    cylinder(wood, new float[] {s * (half + 0.1f), -0.05f, 0f}, new float[] {s * (half + 0.12f), top + 0.35f, 0f}, 0.045f, 0.038f);
-                    for (float y : new float[] {top - 0.02f, top - d.high + 0.02f}) {
-                        cylinder(rope, new float[] {s * (half + 0.1f), y, 0f}, new float[] {s * half, y, 0f}, 0.007f, 0.007f);
-                        lash(rope, new float[] {s * (half + 0.11f), y, 0f}, new float[] {0f, 1f, 0f}, 0.05f);
+                    float[] foot = {s * (half + 0.1f), -0.05f, 0f};
+                    float[] head = {s * (half + 0.12f), top + 0.35f, 0f};
+                    cylinder(wood, foot, head, 0.045f, 0.038f);
+                    int column = s < 0 ? 0 : c.columns - 1;
+                    for (int row : new int[] {0, c.rows - 1}) {
+                        float[] corner = point(c, row, column);
+                        float f = (corner[1] - foot[1]) / (head[1] - foot[1]);
+                        float[] centre = {foot[0] + (head[0] - foot[0]) * f, corner[1], 0f};
+                        float[] g = cornerGrommet(gold, c, row, column);
+                        tie(rope, centre, sub(head, foot), 0.045f - 0.007f * f, g, -0.0035f, 2f, 0.0035f, 0.06f);
                     }
                 }
             }
         }
-        built = new ArGl.Mesh[] {wood.build(), rope.build(), metal.build(), gold.build(), white.build(), black.build()};
+        built = new ArGl.Mesh[] {wood.build(), rope.build(), metal.build(), gold.build(), white.build(), black.build(),
+            redCloth.build(), blackCloth.build()};
         HARDWARE.put(d.id, built);
         return built;
+    }
+
+    /** A point of the cloth's resting grid (its mean shape: where it is tied it never moves). */
+    private static float[] point(Cloth c, int row, int column) {
+        int q = (row * c.columns + column) * 3;
+        return new float[] {c.mean[q], c.mean[q + 1], c.mean[q + 2]};
+    }
+
+    /** The cloth's facing at a hoist corner (row 0 or the last), from its resting grid. */
+    private static float[] clothNormal(Cloth c, int row) {
+        int next = row == 0 ? 1 : row - 1;
+        float[] p = point(c, row, 0);
+        float[] across = sub(point(c, row, 1), p);
+        float[] down = sub(point(c, next, 0), p);
+        float[] n = normalize(cross(across, down));
+        return n[2] < 0f ? scale(n, -1f) : n;
+    }
+
+    /**
+     * A brass grommet in the cloth just inside a hoist corner (row 0 or the last), on the hoist
+     * edge where the cloth is held still; its centre is returned.
+     */
+    private static float[] grommet(Builder gold, Cloth c, int row) {
+        float[] corner = point(c, row, 0);
+        float[] inward = normalize(sub(point(c, row == 0 ? 1 : c.rows - 2, 0), corner));
+        float[] across = normalize(sub(point(c, row, 1), corner));
+        float[] at = add(corner, add(scale(inward, 0.014f), scale(across, 0.006f)));
+        torus(gold, at, clothNormal(c, row), 0.0065f, 0.0022f);
+        return at;
+    }
+
+    /** A grommet just inside any corner of the cloth (its pinned corners hold still). */
+    private static float[] cornerGrommet(Builder gold, Cloth c, int row, int column) {
+        float[] corner = point(c, row, column);
+        float[] inRow = normalize(sub(point(c, row == 0 ? 1 : c.rows - 2, column), corner));
+        float[] inColumn = normalize(sub(point(c, row, column == 0 ? 1 : c.columns - 2), corner));
+        float[] at = add(corner, add(scale(inRow, 0.02f), scale(inColumn, 0.02f)));
+        float[] n = normalize(cross(inRow, inColumn));
+        torus(gold, at, n, 0.0075f, 0.0024f);
+        return at;
+    }
+
+    /**
+     * Cord tied round a pole (centre on its axis at the tie's height, axis along it, radius
+     * poleR): coils side by side wrapped turns times round it, taking in the cloth's corner (or a
+     * crossbar) when given, out past it by beyond; a knot where the wrap ends, on that side (or
+     * below a level pole, else towards the visitor), and its two ends hanging, tail long.
+     */
+    private static void tie(Builder rope, float[] centre, float[] axis, float poleR, float[] corner, float beyond,
+                            float turns, float cord, float tail) {
+        float[] along = normalize(axis);
+        float[] toward;
+        float reach = 0f;
+        if (corner != null) {
+            float[] d = sub(corner, centre);
+            d = sub(d, scale(along, dot(d, along)));
+            reach = length(d);
+            toward = reach > 1e-4f ? scale(d, 1f / reach) : perpendicular(along);
+        } else {
+            float[] down = sub(new float[] {0f, -1f, 0f}, scale(along, -along[1]));
+            toward = length(down) > 0.3f ? normalize(down) : perpendicular(along);
+        }
+        float[] side = cross(along, toward);
+        float front = Math.max(poleR, reach + beyond);
+        float middle = (front - poleR) / 2f;
+        float wide = (front + poleR) / 2f + cord;
+        float narrow = poleR + cord;
+        float pitch = cord * 2.15f;
+        int steps = Math.max(24, (int) (turns * 40));
+        float[][] path = new float[steps + 1][];
+        for (int i = 0; i <= steps; i++) {
+            float f = i / (float) steps;
+            double angle = 2 * Math.PI * turns * f;
+            float u = middle + wide * (float) Math.cos(angle);
+            float v = narrow * (float) Math.sin(angle);
+            float h = pitch * turns * (f - 0.5f);
+            path[i] = add(centre, add(add(scale(toward, u), scale(side, v)), scale(along, h)));
+        }
+        tube(rope, path, cord);
+        float[] knot = path[steps];
+        sphere(rope, knot, cord * 2.3f);
+        if (tail <= 0f) return;
+        float[] down = {0f, -1f, 0f};
+        for (float s : new float[] {-1f, 1f}) {
+            float length = tail * (s < 0f ? 0.8f : 1f);
+            float[][] end = new float[9][];
+            for (int j = 0; j < end.length; j++) {
+                float f = j / (float) (end.length - 1);
+                float[] out = scale(toward, cord * 2f + 0.012f * (float) Math.sin(f * Math.PI / 2));
+                end[j] = add(knot, add(add(out, scale(down, length * f)), scale(side, s * 0.005f * f)));
+            }
+            tube(rope, end, cord * 0.9f);
+        }
+    }
+
+    /** A steel snap hook: an oval link through the grommet at from, clipped to the halyard at to. */
+    private static void snapHook(Builder metal, float[] from, float[] to, float[] facing) {
+        float[] mid = scale(add(from, to), 0.5f);
+        float[] dir = sub(to, from);
+        float half = length(dir) / 2f + 0.004f;
+        dir = normalize(dir);
+        float[] across = normalize(sub(facing, scale(dir, dot(facing, dir))));
+        float[][] loop = new float[33][];
+        for (int i = 0; i <= 32; i++) {
+            double a = 2 * Math.PI * i / 32;
+            loop[i] = add(mid, add(scale(dir, half * (float) Math.cos(a)), scale(across, 0.006f * (float) Math.sin(a))));
+        }
+        tube(metal, loop, 0.0018f);
+    }
+
+    /**
+     * Spare rope coiled and hung over the cleat's front horn (at): loops of radius r hanging from
+     * it, a little apart, in front of the pole.
+     */
+    private static void coil(Builder rope, float[] at, float r, int loops, float cord) {
+        for (int k = 0; k < loops; k++) {
+            float[][] loop = new float[41][];
+            float spread = 1f + 0.07f * (k - (loops - 1) / 2f);
+            for (int i = 0; i <= 40; i++) {
+                double a = 2 * Math.PI * i / 40;
+                float x = r * spread * (float) Math.sin(a);
+                float y = -r * spread * (1f - (float) Math.cos(a));
+                loop[i] = new float[] {at[0] + x, at[1] + y, at[2] + k * cord * 2.2f};
+            }
+            tube(rope, loop, cord);
+        }
+    }
+
+    /**
+     * A round tube along a path (rope or a steel link), radius r: its sides carried along the
+     * path without twisting, the rope's twist (its texture) laid along it.
+     */
+    private static void tube(Builder b, float[][] path, float r) {
+        int sides = 8;
+        int first = b.count();
+        float run = 0f;
+        float[] normal = null;
+        for (int i = 0; i < path.length; i++) {
+            float[] a = path[Math.max(0, i - 1)];
+            float[] z = path[Math.min(path.length - 1, i + 1)];
+            float[] t = normalize(z[0] - a[0], z[1] - a[1], z[2] - a[2]);
+            if (normal == null) {
+                normal = perpendicular(t);
+            } else {
+                normal = normalize(sub(normal, scale(t, dot(normal, t))));
+            }
+            float[] bin = cross(normal, t);
+            if (i > 0) run += distance(path[i], path[i - 1]);
+            for (int k = 0; k <= sides; k++) {
+                double angle = 2 * Math.PI * k / sides;
+                float cx = (float) Math.cos(angle);
+                float cz = (float) Math.sin(angle);
+                float nx = normal[0] * cx + bin[0] * cz;
+                float ny = normal[1] * cx + bin[1] * cz;
+                float nz = normal[2] * cx + bin[2] * cz;
+                b.vertex(path[i][0] + nx * r, path[i][1] + ny * r, path[i][2] + nz * r, nx, ny, nz, k / (float) sides, run / (48f * r));
+            }
+        }
+        for (int i = 0; i < path.length - 1; i++) {
+            for (int k = 0; k < sides; k++) {
+                int s = first + i * (sides + 1) + k;
+                int t = s + sides + 1;
+                b.triangle(s, t, s + 1);
+                b.triangle(t, t + 1, s + 1);
+            }
+        }
+    }
+
+    /** The point on a line from a to b at x (it runs mostly along X). */
+    private static float[] alongLine(float[] a, float[] b, float x) {
+        float f = (x - a[0]) / (b[0] - a[0]);
+        return new float[] {x, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f};
+    }
+
+    private static float[] perpendicular(float[] t) {
+        float[] reference = Math.abs(t[2]) < 0.9f ? new float[] {0f, 0f, 1f} : new float[] {1f, 0f, 0f};
+        float[] p = sub(reference, scale(t, dot(reference, t)));
+        return normalize(p);
+    }
+
+    private static float[] add(float[] a, float[] b) {
+        return new float[] {a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+    }
+
+    private static float[] sub(float[] a, float[] b) {
+        return new float[] {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    }
+
+    private static float[] scale(float[] a, float s) {
+        return new float[] {a[0] * s, a[1] * s, a[2] * s};
+    }
+
+    private static float dot(float[] a, float[] b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    private static float[] cross(float[] a, float[] b) {
+        return new float[] {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    private static float length(float[] a) {
+        return (float) Math.sqrt(dot(a, a));
+    }
+
+    private static float distance(float[] a, float[] b) {
+        return length(sub(a, b));
+    }
+
+    private static float[] normalize(float[] a) {
+        return normalize(a[0], a[1], a[2]);
     }
 
     // ---- Shapes ----
@@ -484,15 +776,6 @@ final class ArLandback {
             int a = first + i * 2;
             b.triangle(a, a + 1, a + 2);
             b.triangle(a + 1, a + 3, a + 2);
-        }
-    }
-
-    /** Cord wound round a pole: four rings about axis at point, round radius r. */
-    private static void lash(Builder b, float[] at, float[] axis, float r) {
-        float[] a = normalize(axis[0], axis[1], axis[2]);
-        for (int k = 0; k < 4; k++) {
-            float off = (k - 1.5f) * r * 0.4f;
-            torus(b, new float[] {at[0] + a[0] * off, at[1] + a[1] * off, at[2] + a[2] * off}, a, r * 1.15f, r * 0.18f);
         }
     }
 
@@ -571,7 +854,7 @@ final class ArLandback {
     // ---- Textures ----
 
     static String[] textures(Design d) {
-        return new String[] {clothTexture(d), WOOD, ROPE, METAL, GOLD, WHITE, BLACK};
+        return new String[] {clothTexture(d), WOOD, ROPE, METAL, GOLD, WHITE, BLACK, RED_CLOTH, BLACK_CLOTH};
     }
 
     /** The poles' bark and the ropes tile along them; the cloth and metals are drawn once. */
@@ -594,6 +877,10 @@ final class ArLandback {
                 return plain(Color.rgb(242, 242, 238), Color.rgb(200, 200, 196));
             case BLACK:
                 return plain(Color.rgb(48, 48, 52), Color.rgb(16, 16, 18));
+            case RED_CLOTH:
+                return plain(Color.rgb(206, 26, 36), Color.rgb(170, 18, 28));
+            case BLACK_CLOTH:
+                return plain(Color.rgb(40, 38, 40), Color.rgb(22, 20, 22));
             default:
                 BitmapFactory.Options options = new BitmapFactory.Options();
                 options.inScaled = false;
