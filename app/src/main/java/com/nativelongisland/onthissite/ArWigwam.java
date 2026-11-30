@@ -22,10 +22,11 @@ import java.util.Random;
 
 /**
  * A wigwam a visitor can plant and walk into: a dome of bark slabs over a frame
- * of bent poles lashed together, a smoke hole with a sheet of bark over part of
- * it, a low doorway (a grown person stoops) hung with a hide door that swings
- * aside as the visitor pushes through, and a plume of smoke rising from the
- * hole and drifting off, seen from far away. Inside, reed mats hang round the
+ * of bent poles lashed together, an open smoke hole at the top (the sky shows
+ * through it from inside), a low doorway (a grown person stoops) hung with a
+ * hide door that swings aside as the visitor pushes through, glowing with the
+ * firelight from outside, and a plume of smoke rising from the hole and
+ * drifting off, seen from far away. Inside, reed mats hang round the
  * walls on a lattice of poles; a fire burns in a ring of river stones and lights
  * the room; furs are piled on a bench along the wall, hanging over its edge;
  * a pole rack holds coiled and wicker baskets and gourds, with firewood under
@@ -47,14 +48,14 @@ final class ArWigwam {
     private ArWigwam() {}
 
     // At scale 1 (metres): about 4.2 by 3.8 m and 2.45 m high, with a door a
-    // grown person can walk through and a smoke hole 60 cm across.
+    // grown person can walk through and an open smoke hole 90 cm across (the sky shows through it).
     static final float RX = 2.1f;
     static final float RZ = 1.9f;
     static final float HEIGHT = 2.45f;
     static final float DOOR_HALF = 0.4f;
     // Low enough that a grown person stoops to go in.
     static final float DOOR_TOP = 1.42f;
-    static final float HOLE = 0.3f;
+    static final float HOLE = 0.45f;
     // Steeper than a half ellipse, as bent poles stand.
     private static final float SHAPE = 2f / 2.2f;
     // The fire, under the smoke hole.
@@ -100,7 +101,6 @@ final class ArWigwam {
         List<Part> list = new ArrayList<>();
         Builder bark = new Builder();
         outerShell(bark);
-        smokeCover(bark);
         list.add(new Part("wig:bark", bark.build(), false, 0.03f, 6f));
         Builder poles = new Builder();
         outerPoles(poles);
@@ -311,7 +311,8 @@ final class ArWigwam {
             "wig:bark", "wig:pole", "wig:inner", "wig:floor", "wig:stone", "wig:char", "wig:wood", "wig:endgrain",
             "wig:mat", "wig:fur", "wig:corn", "wig:husk", "wig:clay", "wig:mush", "wig:basket", "wig:coil", "wig:beans",
             "wig:squash", "wig:gourd", "wig:shell", "wig:herb", "wig:feather", "wig:fibre", "wig:net", "wig:cord", "wig:door",
-            "wig:flame0", "wig:flame1", "wig:flame2", "wig:flame3", "wig:ember", "wig:ash", "wig:smoke", "wig:contact"));
+            "wig:flame0", "wig:flame1", "wig:flame2", "wig:flame3", "wig:ember", "wig:ash", "wig:smoke", "wig:contact",
+            "wig:doorglow", "wig:doorspill"));
         for (Label label : LABELS) keys.add("wig:label:" + label.key);
         return keys.toArray(new String[0]);
     }
@@ -321,7 +322,8 @@ final class ArWigwam {
         return !(key.startsWith("wig:flame") || key.startsWith("wig:label:") || key.equals("wig:ember")
             || key.equals("wig:ash") || key.equals("wig:smoke") || key.equals("wig:fur") || key.equals("wig:husk")
             || key.equals("wig:contact") || key.equals("wig:door") || key.equals("wig:feather") || key.equals("wig:fibre")
-            || key.equals("wig:endgrain") || key.equals("wig:mush") || key.equals("wig:beans"));
+            || key.equals("wig:endgrain") || key.equals("wig:mush") || key.equals("wig:beans") || key.equals("wig:doorglow")
+            || key.equals("wig:doorspill"));
     }
 
     // ---- Where things stand inside (the fire is at FIRE) ----
@@ -471,6 +473,9 @@ final class ArWigwam {
     static void addQuads(float[] base, float scale, float time, float[] eye, float[] right, float[] up, boolean labels,
                          ArModels.Ready ready, List<Quad> quads) {
         float[] model = model(base, scale);
+        // Inside, the smoke is faint (it is above you, going out of the hole); outside the plume
+        // rising from the hole shows, and the doorway glows with the firelight, inviting you in.
+        boolean in = inside(base, scale, eye, 0f);
         // Where the walls meet the ground: dark close in, fading out.
         float[] foot = model.clone();
         Matrix.translateM(foot, 0, 0f, 0.009f, -RZ);
@@ -499,11 +504,11 @@ final class ArWigwam {
                 0.45f + age * (HEIGHT - 0.6f), FIRE[2] + 0.04f * (float) Math.cos(time * 0.6f + i));
             float size = (0.3f + 0.6f * age) * scale;
             quads.add(new Quad(facing(point, right, up, size, size, i * 1.3f + time * 0.1f), point, "wig:smoke",
-                0.11f * (float) Math.sin(Math.PI * age), 0f));
+                (in ? 0.07f : 0.11f) * (float) Math.sin(Math.PI * age), 0f));
         }
         // The plume: out of the hole, bending downwind and spreading as it rises,
         // thinning as it goes; seen from far off.
-        int puffs = 26;
+        int puffs = in ? 20 : 34;
         float period = 16f;
         for (int i = 0; i < puffs; i++) {
             float age = ((time / period) + i / (float) puffs) % 1f;
@@ -511,12 +516,13 @@ final class ArWigwam {
             float x = FIRE[0] + 2.6f * age * age + sway;
             float y = HEIGHT - 0.05f + age * 6f;
             float z = FIRE[2] + 0.8f * age * age + sway * 0.5f;
-            float size = (0.55f + 3.4f * age) * scale;
-            float alpha = 0.27f * Math.min(1f, age / 0.06f) * (float) Math.pow(1f - age, 1.5f);
+            float size = (0.7f + 3.4f * age) * scale;
+            float alpha = (in ? 0.1f : 0.55f) * Math.min(1f, age / 0.05f) * (float) Math.pow(1f - age, 1.3f);
             float[] point = local(model, x, y, z);
             quads.add(new Quad(facing(point, right, up, size, size, i * 0.9f + (i % 2 == 0 ? 1f : -1f) * time * 0.12f),
                 point, "wig:smoke", alpha, 0f));
         }
+        if (!in) doorLight(model, time, pulse, quads);
         if (!labels) return;
         for (Label label : LABELS) {
             String key = "wig:label:" + label.key;
@@ -527,6 +533,26 @@ final class ArWigwam {
             quad.id = LABEL_ID + label.key;
             quads.add(quad);
         }
+    }
+
+    /**
+     * The firelight coming out of the doorway, seen from outside: a warm glow over the door
+     * (strongest low down, where the fire is seen), and light spilling out over the ground in
+     * front, widening and fading over two metres. Both flicker with the fire, a little more
+     * than real firelight would, to invite the visitor in.
+     */
+    private static void doorLight(float[] model, float time, float pulse, List<Quad> quads) {
+        float flicker = 0.8f + 0.2f * pulse + 0.05f * (float) Math.sin(time * 7.7f);
+        float plane = doorPlane();
+        float[] glow = model.clone();
+        Matrix.translateM(glow, 0, 0f, DOOR_TOP * 0.5f, plane + 0.05f);
+        Matrix.scaleM(glow, 0, DOOR_HALF * 3.6f, DOOR_TOP * 1.3f, 1f);
+        quads.add(new Quad(glow, local(model, 0f, DOOR_TOP * 0.5f, plane + 0.05f), "wig:doorglow", 0.85f * flicker, 1f));
+        float[] spill = model.clone();
+        Matrix.translateM(spill, 0, 0f, SINK + 0.012f, plane + 1.0f);
+        Matrix.rotateM(spill, 0, -90f, 1f, 0f, 0f);
+        Matrix.scaleM(spill, 0, 1.8f, 2.0f, 1f);
+        quads.add(new Quad(spill, local(model, 0f, SINK, plane + 1.0f), "wig:doorspill", 0.8f * flicker, 1f));
     }
 
     // How far past the walls their dark foot reaches (metres).
@@ -690,18 +716,6 @@ final class ArWigwam {
                 c = end;
             }
         }
-    }
-
-    /** A sheet of bark over part of the smoke hole, on the side away from the door. */
-    private static void smokeCover(Builder b) {
-        float[] m = translate(-0.22f, HEIGHT + 0.06f, -RZ - 0.06f);
-        Matrix.rotateM(m, 0, 14f, 0f, 0f, 1f);
-        float w = 0.48f;
-        float d = 0.42f;
-        float[][] corners = {{-w, 0f, d}, {w, 0.05f, d}, {w, 0.05f, -d}, {-w, 0f, -d}};
-        float[][] world = new float[4][];
-        for (int i = 0; i < 4; i++) world[i] = transform(m, corners[i]);
-        quad(b, world[0], world[1], world[2], world[3], 0.1f, 0.01f, 0.45f, 0.01f, 0.45f, 0.24f, 0.1f, 0.24f);
     }
 
     /**
@@ -1545,6 +1559,10 @@ final class ArWigwam {
                 return ember();
             case "wig:ash":
                 return ash();
+            case "wig:doorglow":
+                return doorGlow();
+            case "wig:doorspill":
+                return doorSpill();
             default:
                 return smoke();
         }
@@ -2555,6 +2573,38 @@ final class ArWigwam {
             canvas.drawCircle(size / 2f + r * (float) Math.cos(a), size / 2f + r * (float) Math.sin(a), 1.5f + random.nextFloat() * 3f, p);
         }
         return bitmap;
+    }
+
+    /** The doorway's firelight (256): a warm glow, brightest low in the middle where the fire shows, fading to nothing. */
+    private static Bitmap doorGlow() {
+        int size = 256;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint p = paint();
+        p.setShader(new RadialGradient(size / 2f, size * 0.62f, size * 0.5f,
+            new int[] {Color.argb(235, 255, 214, 140), Color.argb(170, 255, 150, 60), Color.argb(60, 240, 110, 40), Color.argb(0, 200, 80, 30)},
+            new float[] {0f, 0.32f, 0.68f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, size, size, p);
+        return bitmap;
+    }
+
+    /** Firelight spilling out of the door onto the ground (128 x 256): from the door (top) widening and fading away. */
+    private static Bitmap doorSpill() {
+        int w = 128, h = 256;
+        int[] pixels = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            float along = y / (float) (h - 1);
+            float strength = (float) Math.pow(1f - along, 1.7f);
+            float half = 0.32f + 0.45f * along;
+            for (int x = 0; x < w; x++) {
+                float across = Math.abs((x + 0.5f) / w - 0.5f) * 2f;
+                float edge = Math.max(0f, Math.min(1f, (half - across) / 0.22f + 0.5f));
+                edge = edge * edge * (3f - 2f * edge);
+                int a = Math.round(215 * strength * edge);
+                pixels[y * w + x] = Color.argb(a, 255, 172, 84);
+            }
+        }
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888);
     }
 
     /** Ash round the hearth (256): pale grey, thickest in the middle, flecked with charcoal. */
