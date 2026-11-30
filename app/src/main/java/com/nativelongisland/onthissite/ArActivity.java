@@ -1672,23 +1672,39 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * Where the asset would go if placed now: a detected wall, floor or table, or
      * any surface the depth sensor sees there; null when none is under the point.
      * The flag and banners only stand on something facing up; stickers and
-     * arrows go on anything.
+     * arrows go on anything. What stands up (a flag, a banner, the wigwam, a
+     * monument) takes a detected floor just beyond a depth or feature point
+     * (within how far depth can be out there): a floor plane is fitted to many
+     * points, while one depth reading a few steps off can sit past the real
+     * floor, and a thing planted there seems to back away as the visitor walks up.
      */
     private Aim aim(Frame frame, float x, float y, ArPlace.Asset asset, float[] cameraPoint) {
+        boolean standsUp = asset.standsUp();
+        Aim first = null;
+        float firstAway = 0f;
         for (HitResult hit : frame.hitTest(x, y)) {
             Trackable trackable = hit.getTrackable();
             Pose hitPose = hit.getHitPose();
-            boolean surface = trackable instanceof Plane
-                ? ((Plane) trackable).isPoseInPolygon(hitPose) && ((Plane) trackable).getSubsumedBy() == null
-                : trackable instanceof DepthPoint
-                    || trackable instanceof Point && ((Point) trackable).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL;
+            boolean plane = trackable instanceof Plane
+                && ((Plane) trackable).isPoseInPolygon(hitPose) && ((Plane) trackable).getSubsumedBy() == null;
+            boolean surface = plane || trackable instanceof DepthPoint
+                || trackable instanceof Point && ((Point) trackable).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL;
             if (!surface) continue;
             float[] normal = hitPose.getYAxis();
-            if (asset.standsUp() && normal[1] < 0.8f) continue;
+            if (standsUp && normal[1] < 0.8f) continue;
             float[] point = hitPose.getTranslation();
-            return new Aim(new Pose(point, ArPlacement.placedRotation(normal, point, cameraPoint, asset.standsUp())), trackable);
+            Aim here = new Aim(new Pose(point, ArPlacement.placedRotation(normal, point, cameraPoint, standsUp)), trackable);
+            if (!standsUp || plane && first == null) return here;
+            float away = distance(point, cameraPoint);
+            if (first == null) {
+                first = here;
+                firstAway = away;
+                continue;
+            }
+            if (away - firstAway > 0.03f * firstAway * firstAway + 0.03f) break;
+            if (plane) return here;
         }
-        return null;
+        return first;
     }
 
     /**
@@ -1732,6 +1748,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArPlace.Placed thing = new ArPlace.Placed(asset, anchor);
         thing.inAir = aim == null;
         thing.scale = placingScale;
+        if (asset.standsUp()) {
+            // What stands on the ground is settled onto the floor as it is seen better
+            // (settleGround): the line it was aimed along, unless it is on a detected
+            // floor already; one held ahead with no ground found waits for a floor under it.
+            float[] at = anchor.getPose().getTranslation();
+            thing.measuredFrom = distance(at, cameraPoint);
+            if (aim != null && aim.trackable instanceof Plane) {
+                thing.settled = true;
+            } else if (aim != null) {
+                thing.lineFrom = cameraPoint.clone();
+                thing.lineWay = normalize3(at[0] - cameraPoint[0], at[1] - cameraPoint[1], at[2] - cameraPoint[2]);
+                thing.unsure = !(aim.trackable instanceof DepthPoint);
+            } else {
+                thing.unsure = true;
+            }
+        }
         placed.add(thing);
         selectedPlace = thing;
         placingAsset = null;
@@ -1767,6 +1799,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             float[] base = new float[16];
             pose.toMatrix(base, 0);
+            if (thing.slideFrom != null) {
+                // Sliding onto the floor, as it was seen better.
+                float t = (placeSeconds() - thing.slideAt) / SLIDE_S;
+                if (t >= 0f && t < 1f) {
+                    float ease = t * t * (3f - 2f * t);
+                    for (int i = 0; i < 3; i++) base[12 + i] = thing.slideFrom[i] + (base[12 + i] - thing.slideFrom[i]) * ease;
+                } else {
+                    thing.slideFrom = null;
+                }
+            }
             Matrix.rotateM(base, 0, (float) Math.toDegrees(thing.turn), 0f, 1f, 0f);
             addPlacedDraws(thing.id, thing.asset, base, thing.scale, thing.inAir, distance(pose.getTranslation(), cameraPoint), 1f,
                 thing == selectedPlace, cameraPoint, draws, meshes);
@@ -5018,17 +5060,165 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * onto it as it is seen better. A few arrows are looked at each time: one waiting
      * for more looks, and the next in turn.
      */
+    private int settleNextGround;
+
+    /**
+     * A flag, banner, wigwam or monument planted on the ground, settled onto the real
+     * floor as it is seen better, the way arrows settle into walls: once the visitor
+     * is a fifth closer than when it was last measured (or, while it is still a guess,
+     * every moment). A detected floor under it is trusted most: it moves along the
+     * line it was aimed along to where that line meets the floor (straight down onto
+     * it if it was only held ahead), and is then left be. Without one, the line is
+     * followed into the ground as depth sees it from here, as arrows are. Three looks
+     * must agree; it slides there and turns no way.
+     */
+    private void settleGround(Frame frame, float[] viewProjection, float[] eye, ArPlace.Placed thing) {
+        Pose pose = thing.anchor.getPose();
+        float[] point = pose.getTranslation();
+        float away = distance(point, eye);
+        float slack = 0.03f + 0.015f * away;
+        float[] meets = null;
+        Trackable on = null;
+        // A detected floor is trusted from any distance; depth only once nearer.
+        Plane floor = floorFor(thing, point);
+        boolean floorFound = floor != null;
+        if (!floorFound) {
+            long now = SystemClock.uptimeMillis();
+            boolean closer = away < SETTLE_WITHIN_M && away < thing.measuredFrom * SETTLE_CLOSER;
+            boolean guess = thing.unsure && (thing.settleTo != null || now - thing.lookedAt >= SETTLE_GUESS_EVERY_MS);
+            if (thing.lineWay == null || !(closer || guess)) {
+                forgetLooks(thing);
+                return;
+            }
+            if (thing.settleTo == null) thing.lookedAt = now;
+        } else {
+            float height = floor.getCenterPose().ty();
+            meets = thing.lineWay == null ? new float[] {point[0], height, point[2]}
+                : onLine(thing, (height - thing.lineFrom[1]) / thing.lineWay[1]);
+            on = floor;
+        }
+        if (meets == null && thing.lineWay != null) {
+            // No floor detected there: where the line goes into the ground, as depth sees it from here.
+            float at = dot3(new float[] {point[0] - thing.lineFrom[0], point[1] - thing.lineFrom[1], point[2] - thing.lineFrom[2]}, thing.lineWay);
+            float gap = gapAt(frame, viewProjection, eye, onLine(thing, at));
+            if (Float.isNaN(gap)) {
+                forgetLooks(thing);
+                return;
+            }
+            if (Math.abs(gap) < slack) {
+                touching(thing, away);
+                return;
+            }
+            float reach = Math.min(SETTLE_REACH_MAX_M, SETTLE_REACH_M + SETTLE_REACH * at);
+            float found = gap > 0f
+                ? firstCrossing(frame, viewProjection, eye, thing, at, at + reach)
+                : firstCrossing(frame, viewProjection, eye, thing, Math.max(0.3f, at - reach), at);
+            if (Float.isNaN(found)) {
+                forgetLooks(thing);
+                return;
+            }
+            meets = onLine(thing, found);
+            float[] there = toScreen(viewProjection, meets);
+            Aim check = there == null ? null : nearestSurface(frame, there[0], there[1]);
+            if (check == null || check.pose.getYAxis()[1] < 0.8f
+                || Math.abs(distance(check.pose.getTranslation(), eye) - distance(meets, eye)) > slack) {
+                forgetLooks(thing);
+                return;
+            }
+            on = check.trackable;
+        }
+        if (meets == null || on == null) {
+            forgetLooks(thing);
+            return;
+        }
+        if (distance(meets, point) < slack) {
+            touching(thing, away);
+            if (floorFound) thing.settled = true;
+            return;
+        }
+        if (thing.settleTo == null || distance(thing.settleTo, meets) > slack) {
+            thing.settleTo = meets;
+            thing.looks = 1;
+            return;
+        }
+        if (++thing.looks < SETTLE_LOOKS) return;
+        Anchor anchor;
+        try {
+            anchor = on.createAnchor(new Pose(meets, pose.getRotationQuaternion()));
+        } catch (RuntimeException error) {
+            return;
+        }
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "%s %s slid %.2f m onto the %s, seen from %.1f m (last %.1f m)",
+            thing.asset.id, thing.id, distance(meets, point), floorFound ? "floor" : "ground", away, thing.measuredFrom));
+        thing.slideFrom = point;
+        thing.slideAt = placeSeconds();
+        Anchor old = thing.anchor;
+        thing.anchor = anchor;
+        old.detach();
+        thing.measuredFrom = away;
+        thing.unsure = false;
+        thing.inAir = false;
+        thing.slides++;
+        if (floorFound || thing.slides >= SETTLE_SLIDES_MAX || away < SETTLE_SURE_M) thing.settled = true;
+        forgetLooks(thing);
+    }
+
+    /**
+     * The detected floor (an upward plane) a planted thing belongs on: the first
+     * one the line it was aimed along comes down onto, where it meets it inside the
+     * plane's outline; or, for one only held ahead (no line), the one under it
+     * nearest its height. Null when none.
+     */
+    private Plane floorFor(ArPlace.Placed thing, float[] point) {
+        Session current = session;
+        if (current == null) return null;
+        if (thing.lineWay != null && thing.lineWay[1] > -0.1f) return null;
+        Plane best = null;
+        float bestScore = Float.MAX_VALUE;
+        for (Plane plane : current.getAllTrackables(Plane.class)) {
+            if (plane.getType() != Plane.Type.HORIZONTAL_UPWARD_FACING || plane.getTrackingState() != TrackingState.TRACKING
+                || plane.getSubsumedBy() != null) continue;
+            float height = plane.getCenterPose().ty();
+            float score;
+            float[] at;
+            if (thing.lineWay != null) {
+                score = (height - thing.lineFrom[1]) / thing.lineWay[1];
+                if (score < 0.2f) continue;
+                at = onLine(thing, score);
+            } else {
+                score = Math.abs(height - point[1]);
+                at = new float[] {point[0], height, point[2]};
+            }
+            if (score < bestScore && plane.isPoseInPolygon(Pose.makeTranslation(at[0], at[1], at[2]))) {
+                best = plane;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
     private void settleArrows(Frame frame, float[] viewProjection, float[] eye) {
         long now = SystemClock.uptimeMillis();
         if (now - lastSettleAt < SETTLE_EVERY_MS) return;
         lastSettleAt = now;
         List<ArPlace.Placed> arrows = new ArrayList<>();
         ArPlace.Placed waiting = null;
+        List<ArPlace.Placed> grounded = new ArrayList<>();
         for (ArPlace.Placed thing : placed) {
-            if (!thing.shot || thing.removed || thing.settled || thing.from != null || thing.lineWay == null
-                || thing.anchor.getTrackingState() != TrackingState.TRACKING) continue;
+            if (thing.removed || thing.settled || thing.anchor.getTrackingState() != TrackingState.TRACKING) continue;
+            if (!thing.shot) {
+                if (thing.asset.standsUp() && !Float.isNaN(thing.measuredFrom)) grounded.add(thing);
+                continue;
+            }
+            if (thing.from != null || thing.lineWay == null) continue;
             arrows.add(thing);
             if (waiting == null && thing.settleTo != null) waiting = thing;
+        }
+        // One thing standing on the ground a look (a waiting one first).
+        if (!grounded.isEmpty()) {
+            ArPlace.Placed ground = grounded.get(settleNextGround++ % grounded.size());
+            for (ArPlace.Placed thing : grounded) if (thing.settleTo != null) ground = thing;
+            settleGround(frame, viewProjection, eye, ground);
         }
         if (arrows.isEmpty()) return;
         if (waiting != null) settleArrow(frame, viewProjection, eye, waiting);
