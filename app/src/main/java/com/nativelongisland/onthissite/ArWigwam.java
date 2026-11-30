@@ -32,14 +32,19 @@ import java.util.Random;
  * a pole rack holds coiled and wicker baskets and gourds, with firewood under
  * it; there are a hickory stump seat, braided corn and feather plumes and
  * fibre bundles hanging from the frame, a netted bag, a coil of cord, a paddle,
- * a pot of corn mush by the fire, squash, beans, shellfish in a bowl, a mortar
- * and pestle, and herbs.
+ * a kettle of corn mush hung over the fire from a pole laid across two forked
+ * sticks, bubbling and steaming; squash, beans, shellfish in a bowl, a mortar
+ * and pestle, and herbs; and wampum work on a board at the bench's near end: a
+ * bracelet half woven, loose beads in a dish, deer sinew and a quahog shell.
  *
  * Words from the Knowledgebase float over the things they name, with their
  * sources: from "Algonquian Languages of Long Island" (Harrington's 1903 list
- * and the Shinnecock Elders' 2014 catalogue) and from "Native Plants"
- * (Jefferson's 1791 Unquachog vocabulary), which that article points to for
- * plant words. They hide with Hide all; the wigwam stays.
+ * and the Shinnecock Elders' 2014 catalogue), from "Native Plants" (Jefferson's
+ * 1791 Unquachog vocabulary), which that article points to for plant words, and
+ * modern Unkechaug spellings from Fielding and Wallace's dictionary (2021), as
+ * the "Wampum" and "Quahog" articles give them. A tapped word opens its card:
+ * how the thing was used, the word's other recorded forms, and the sources.
+ * They hide with Hide all; the wigwam stays.
  *
  * Everything is built and drawn here in code, so nothing is downloaded. Its
  * frame: the door at the origin facing +Z (the visitor), the wigwam behind it.
@@ -139,14 +144,12 @@ final class ArWigwam {
         corn(corn, husks);
         list.add(new Part("wig:corn", corn.build(), true, 0.15f, 24f));
         list.add(new Part("wig:husk", husks.build(), true, 0.02f, 6f));
-        Builder pot = new Builder();
-        pot(pot);
-        list.add(new Part("wig:clay", pot.build(), true, 0.05f, 10f));
+        Builder kettle = new Builder();
+        kettle(kettle);
+        list.add(new Part("wig:iron", kettle.build(), true, 0.3f, 24f));
         Builder mush = new Builder();
-        float[] potTop = potFrame();
-        Matrix.translateM(potTop, 0, 0f, 0.3f, 0f);
-        disc(mush, potTop, 0.106f, 0.106f, 18, 0f);
-        list.add(new Part("wig:mush", mush.build(), true, 0.25f, 30f));
+        disc(mush, translate(FIRE[0], STEW, FIRE[2]), KETTLE_RADIUS - 0.009f, KETTLE_RADIUS - 0.009f, 24, 0f);
+        list.add(new Part("wig:mush", mush.build(), true, 0.18f, 30f));
         Builder wicker = new Builder();
         Builder coiled = new Builder();
         baskets(wicker, coiled);
@@ -179,6 +182,17 @@ final class ArWigwam {
         Builder cord = new Builder();
         cordCoil(cord);
         list.add(new Part("wig:cord", cord.build(), true, 0.04f, 8f));
+        Builder white = new Builder();
+        Builder purple = new Builder();
+        Builder sinew = new Builder();
+        wampum(white, purple, sinew);
+        sinew(sinew);
+        list.add(new Part("wig:whitebead", white.build(), true, 0.35f, 40f));
+        list.add(new Part("wig:purplebead", purple.build(), true, 0.35f, 40f));
+        list.add(new Part("wig:sinew", sinew.build(), true, 0.2f, 16f));
+        Builder quahog = new Builder();
+        quahog(quahog);
+        list.add(new Part("wig:quahog", quahog.build(), true, 0.3f, 30f));
         parts = list;
         return parts;
     }
@@ -310,10 +324,10 @@ final class ArWigwam {
     static String[] textures() {
         List<String> keys = new ArrayList<>(Arrays.asList(
             "wig:bark", "wig:pole", "wig:inner", "wig:floor", "wig:stone", "wig:char", "wig:wood", "wig:endgrain",
-            "wig:mat", "wig:fur", "wig:corn", "wig:husk", "wig:clay", "wig:mush", "wig:basket", "wig:coil", "wig:beans",
+            "wig:mat", "wig:fur", "wig:corn", "wig:husk", "wig:iron", "wig:mush", "wig:basket", "wig:coil", "wig:beans",
             "wig:squash", "wig:gourd", "wig:shell", "wig:herb", "wig:feather", "wig:fibre", "wig:net", "wig:cord", "wig:door",
             "wig:flame0", "wig:flame1", "wig:flame2", "wig:flame3", "wig:ember", "wig:ash", "wig:smoke", "wig:contact",
-            "wig:doorglow", "wig:doorspill"));
+            "wig:doorglow", "wig:doorspill", "wig:whitebead", "wig:purplebead", "wig:sinew", "wig:quahog", "wig:bubble"));
         for (Label label : LABELS) keys.add("wig:label:" + label.key);
         return keys.toArray(new String[0]);
     }
@@ -324,7 +338,7 @@ final class ArWigwam {
             || key.equals("wig:ash") || key.equals("wig:smoke") || key.equals("wig:fur") || key.equals("wig:husk")
             || key.equals("wig:contact") || key.equals("wig:door") || key.equals("wig:feather") || key.equals("wig:fibre")
             || key.equals("wig:endgrain") || key.equals("wig:mush") || key.equals("wig:beans") || key.equals("wig:doorglow")
-            || key.equals("wig:doorspill"));
+            || key.equals("wig:doorspill") || key.equals("wig:quahog") || key.equals("wig:bubble"));
     }
 
     // ---- Where things stand inside (the fire is at FIRE) ----
@@ -343,7 +357,25 @@ final class ArWigwam {
     private static final float[] SHELVES = {0.52f, 1.02f};
     private static final float RACK_TOP = 1.3f;
     private static final float[] STUMP = {0.78f, 0f, -1.48f};
-    private static final float[] POT = {0.25f, 0f, -1.78f};
+    // The kettle hangs over the fire by its bail from a pole laid in the forks of two sticks
+    // standing outside the hearth's stones, its bottom where the flames lick it; the mush's
+    // surface (STEW) is where it bubbles and steams.
+    private static final float CRANE_X = 0.74f;
+    private static final float CRANE_Y = 0.77f;
+    private static final float KETTLE_BOTTOM = 0.36f;
+    private static final float KETTLE_HEIGHT = 0.24f;
+    private static final float KETTLE_RADIUS = 0.15f;
+    private static final float STEW = KETTLE_BOTTOM + 0.2f;
+    // The wampum work: a board laid over the furs at the bench's near end (its top's middle,
+    // and half its width and length). On it: the bracelet's first row by its tied end, a dish
+    // of loose beads, a hank of sinew and a quahog shell.
+    private static final float[] WORK = {-1.4f, 0.435f, -1.42f};
+    private static final float WORK_HALF_X = 0.15f;
+    private static final float WORK_HALF_Z = 0.29f;
+    private static final float BRACELET_Z = -1.19f;
+    private static final float[] DISH = {-1.32f, 0f, -1.47f};
+    private static final float[] SINEW = {-1.49f, 0f, -1.46f};
+    private static final float[] SHELL = {-1.4f, 0f, -1.62f};
     private static final float[] BOWL = {-0.68f, 0f, -1.3f};
     private static final float[] BEANS = {1.45f, 0f, -1.6f};
     private static final float[][] SQUASH = {{1.38f, 0f, -2.32f}, {1.6f, 0f, -2.02f}, {1.15f, 0f, -2.55f}};
@@ -356,32 +388,42 @@ final class ArWigwam {
 
     // ---- The words ----
 
-    /** Where a word is recorded: its language, the label's line, what the opened card says, and its sources. */
+    /** Where a word is recorded: its language, the label's line, and what the opened card says about the record. */
     enum Record {
-        HARRINGTON("Shinnecock and Poosepatuck", "Shinnecock and Poosepatuck · Harrington, 1903",
-            ArObjects.HARRINGTON_ABOUT, ArObjects.HARRINGTON_CREDIT + "; " + ArObjects.LANGUAGE_SOURCES),
-        ELDERS("Shinnecock", "Shinnecock · Elders' catalogue, 2014", ArObjects.ELDERS_ABOUT,
-            ArObjects.eldersCredit(9) + "; " + ArObjects.LANGUAGE_SOURCES),
+        HARRINGTON("Shinnecock and Poosepatuck", "Shinnecock and Poosepatuck · Harrington, 1903", ArObjects.HARRINGTON_ABOUT),
+        ELDERS("Shinnecock", "Shinnecock · Elders' catalogue, 2014", ArObjects.ELDERS_ABOUT),
         JEFFERSON("Unquachog", "Unquachog · Jefferson, 1791",
             "About this word\n"
                 + "It is from Thomas Jefferson's Unquachog (Poospatuck) vocabulary, collected at Brookhaven on June 13, 1791, "
                 + "reprinted in Bonvillain and Stone, Languages and Lore of the Long Island Indians (pp. 17-18). Its spellings are "
-                + "historical transcriptions: recorded forms, not modern standardized spellings.",
-            "Thomas Jefferson, Unquachog (Poospatuck) vocabulary, Brookhaven, June 13, 1791, in Bonvillain and Stone, Languages "
-                + "and Lore of the Long Island Indians, pp. 17-18; On This Site, \"Native Plants\"");
+                + "historical transcriptions: recorded forms, not modern standardized spellings."),
+        UNKECHAUG("Unkechaug", "Unkechaug · Fielding and Wallace, 2021",
+            "About this word\n"
+                + "It is the modern Unkechaug spelling, from Stephanie Fielding and Chief Harry Wallace's Modern Unkechaug Grammar "
+                + "and Dictionary (2021 edition), which also gives the spellings Thomas Jefferson recorded at Poospatuck in 1791.");
 
         final String language;
         final String line;
         final String about;
-        final String credit;
 
-        Record(String language, String line, String about, String credit) {
+        Record(String language, String line, String about) {
             this.language = language;
             this.line = line;
             this.about = about;
-            this.credit = credit;
         }
     }
+
+    // Sources the words' cards cite, as their Knowledgebase articles give them.
+    private static final String CITE_HARRINGTON = ArObjects.HARRINGTON_CREDIT;
+    private static final String CITE_JEFFERSON = "Thomas Jefferson, Unquachog (Poospatuck) vocabulary, Brookhaven, June 13, 1791, in "
+        + "Bonvillain and Stone, Languages and Lore of the Long Island Indians, pp. 17-18";
+    private static final String CITE_ELDERS = "Shinnecock Environmental Department, Natural Resources Identified by Shinnecock Elders, "
+        + "April 4, 2014, PDF ";
+    private static final String CITE_DICTIONARY = "Stephanie Fielding with Chief Harry Wallace, Modern Unkechaug Grammar and "
+        + "Dictionary (2021 edition), p. ";
+    private static final String CITE_HUNTER = "Lois Marie Hunter, The Shinnecock Indians (1950)";
+    private static final String CITE_STRONG = "John A. Strong, The Algonquian Peoples of Long Island from Earliest Times to 1700 "
+        + "(1997), ";
 
     /** A word over a thing: what it is, the word, where it is recorded, and where it floats (the wigwam's frame). */
     static final class Label {
@@ -393,6 +435,11 @@ final class ArWigwam {
         final float[] at;
         // Its width (metres at scale 1).
         final float width;
+        // What its opened card tells besides the word: how the thing was used, the word's
+        // recorded forms, and every source for both.
+        String use = "";
+        String forms = "";
+        String sources = "";
 
         Label(String key, String english, String word, Record record, float[] at) {
             this(key, english, word, record, at, 0.27f);
@@ -407,22 +454,131 @@ final class ArWigwam {
             this.at = at;
             this.width = width;
         }
+
+        Label tells(String use, String forms, String sources) {
+            this.use = use;
+            this.forms = forms;
+            this.sources = sources;
+            return this;
+        }
     }
 
-    // Every word sits inside the wigwam (the house's over its door), clear of the walls.
+    // Every word sits inside the wigwam (the house's over its door), clear of the walls. What
+    // each card says is drawn from the Knowledgebase articles its sources name; nothing is new.
     static final Label[] LABELS = {
-        new Label("house", "house", "wíkam", Record.HARRINGTON, new float[] {0f, 1.78f, 0.28f}, 0.55f),
-        new Label("corn", "Indian corn", "sowhámmen", Record.JEFFERSON, new float[] {-0.92f, 1.92f, -1.9f}),
-        new Label("mush", "corn mush", "suppán", Record.HARRINGTON, new float[] {POT[0], 0.66f, POT[2]}),
-        new Label("deer", "deer", "Autuk", Record.ELDERS, new float[] {-1.2f, 0.92f, -1.88f}),
-        new Label("hickory", "hickory", "wusquíat", Record.JEFFERSON, new float[] {STUMP[0], 0.78f, STUMP[2]}),
-        new Label("squash", "squash", "áscoot", Record.JEFFERSON, new float[] {1.32f, 0.5f, -2.25f}),
-        new Label("beans", "beans", "mais-cusseet", Record.JEFFERSON, new float[] {BEANS[0] - 0.05f, 0.52f, BEANS[2]}),
-        new Label("gourd", "gourd", "whorámmok", Record.JEFFERSON, new float[] {GOURD[0], 1.5f, RACK_FRONT + 0.08f}),
-        new Label("shellfish", "shellfish", "sétcawa", Record.HARRINGTON, new float[] {BOWL[0], 0.42f, BOWL[2]}),
+        new Label("house", "house", "wíkam", Record.HARRINGTON, new float[] {0f, 1.78f, 0.28f}, 0.55f).tells(
+            "A wigwam was a family's home, with the fire in the middle and the smoke hole above it. Shinnecock Elders remembered "
+                + "phragmites, cattails and bluestem grasses used for dwelling coverings and mats, and deer hides hung as door "
+                + "coverings. In a June 10, 1658 agreement with Lion Gardiner, Wyandanch kept the summer harvest of flags and "
+                + "bulrushes for mats. Lois Marie Hunter wrote that Wickham Cuffee, a Shinnecock elder, remembered the last wigwam "
+                + "used as a home and helped explain how it was built; in 1902 he made a model for M. R. Harrington.",
+            "Harrington wrote wíkam for house in his 1903 Shinnecock and Poosepatuck list. At Poospatuck in 1791 Thomas Jefferson "
+                + "wrote weécho; the modern Unkechaug spelling is wicuw, house or dwelling place.",
+            CITE_HARRINGTON + "; On This Site, \"Wickham Cuffee\", \"Wyandanch\" and \"Phragmites and reed work\"; " + CITE_HUNTER
+                + "; Gaynell Stone, ed., The Shinnecock Indians: A Culture History (1983); " + CITE_ELDERS + "pp. 8-9; "
+                + CITE_DICTIONARY + "193"),
+        new Label("corn", "Indian corn", "sowhámmen", Record.JEFFERSON, new float[] {-0.92f, 1.92f, -1.9f}).tells(
+            "Corn, beans and squash reached Long Island less than a thousand years ago, perhaps along trade networks from the "
+                + "Midwest. In spring women planted them together in mounds, in small gardens near the bays where families "
+                + "gathered; in fall the corn was harvested, dried and stored for winter, like the braids hanging here. Long "
+                + "Island's Algonquian peoples tell that corn came from a crow, who dropped the seeds over the village, and Samson "
+                + "Occom recorded a Montaukett tradition of Cauwonnuntoh, the god of the west, who brought corn, beans and squash. "
+                + "Lois Marie Hunter described nausaump, a corn food made for winter keeping.",
+            "Jefferson wrote sowhámmen for Indian corn at Poospatuck in 1791. The modern Unkechaug word for corn is wiwáhcum.",
+            CITE_JEFFERSON + "; On This Site, \"Food\", \"Spring\", \"Fall / Autumn\", \"Ecology and Flexible Sedentism\" and "
+                + "\"Crow (concónchus)\"; " + CITE_HUNTER + "; " + CITE_STRONG + "pp. 94-96; " + CITE_DICTIONARY + "198"),
+        new Label("mush", "corn mush", "suppán", Record.HARRINGTON, new float[] {FIRE[0], 1.08f, FIRE[2]}).tells(
+            "Corn mush, or samp, was everyday food; here it simmers in a kettle over the fire. Shinnecock Elders remembered "
+                + "blueberries added to samp with corn, and berries dried to keep. Lois Marie Hunter described nausaump, a corn "
+                + "food prepared for winter keeping. When Shinnecock's Nunnowa, or Indian Thanksgiving, dinners were revived in "
+                + "the 1970s, succotash or samp was still served.",
+            "Harrington wrote suppán for corn mush in 1903. Jefferson wrote samp under \"hominy\" at Poospatuck in 1791, and the "
+                + "modern Unkechaug spelling is sôp, cornmeal mush or corn soup.",
+            CITE_HARRINGTON + "; On This Site, \"Food\", \"Highbush and lowbush blueberries\" and \"Nunnowa\"; " + CITE_ELDERS
+                + "pp. 19-20; " + CITE_HUNTER + "; Beverly Jensen, Shinnecock Indian Nation (2015), p. 8; " + CITE_DICTIONARY + "174"),
+        new Label("deer", "deer", "Autuk", Record.ELDERS, new float[] {-1.2f, 0.92f, -1.88f}).tells(
+            "Deer gave meat, and much more. Shinnecock Elders described hides for clothing, blankets, door coverings and "
+                + "moccasins; sinew for sewing; bone and antler for tools and jewelry; and antler for calls, games and carving. "
+                + "Fall and winter were important hunting seasons. The Long Island Museum documents regalia made around 1995 for "
+                + "Setalcott Chief Blue Medicine, Theodore \"Ted\" Green (1927-2007), of deer hide, glass beads, shell, sinew and "
+                + "thread.",
+            "The Shinnecock Elders' 2014 catalogue records Autuk for deer. At Poospatuck in 1791 Jefferson wrote hatk, which the "
+                + "modern Unkechaug dictionary spells ayôp, a buck.",
+            CITE_ELDERS + "pp. 9-10; On This Site, \"Deer (autuk)\" and \"Fall / Autumn\"; Long Island Museum, collection caption "
+                + "for Chief Blue Medicine's regalia; " + CITE_DICTIONARY + "77"),
+        new Label("hickory", "hickory", "wusquíat", Record.JEFFERSON, new float[] {STUMP[0], 0.78f, STUMP[2]}).tells(
+            "Fall was the season of harvest and storage: corn, beans, squash, nuts and other foods were gathered and put by for "
+                + "the colder months, dried, smoked or stored in pits. Here a hickory stump is the seat by the fire.",
+            "Jefferson wrote wusquíat for hickory at Poospatuck in 1791. His list names other trees too: húchemus (oak or acorn), "
+                + "cw (pine) and péewye (tree).",
+            CITE_JEFFERSON + "; On This Site, \"Native Plants\" and \"Fall / Autumn\""),
+        new Label("squash", "squash", "áscoot", Record.JEFFERSON, new float[] {1.32f, 0.5f, -2.25f}).tells(
+            "Squash was planted with corn and beans in mounds, then harvested and stored in the fall. Montaukett spiritual leader "
+                + "Winnona Redbird Jackson named turkey, corn and acorn squash as foods of Nanawau, a fall harvest festival that "
+                + "came before European arrival.",
+            "Jefferson wrote áscoot for squash at Poospatuck in 1791; the modern Unkechaug spelling is áskot.",
+            CITE_JEFFERSON + "; On This Site, \"Spring\", \"Fall / Autumn\" and \"Turkey\"; Stuart Vincent, \"Turkey but No "
+                + "Pilgrims,\" Newsday (1994); " + CITE_DICTIONARY + "81"),
+        new Label("beans", "beans", "mais-cusseet", Record.JEFFERSON, new float[] {BEANS[0] - 0.05f, 0.52f, BEANS[2]}).tells(
+            "Beans were planted with corn and squash in mounds. Lois Marie Hunter described succotash made with green corn and "
+                + "shell beans. A Narragansett told Roger Williams that the crow brought corn and beans from the garden of "
+                + "Cautantouwit, far to the southwest; crows were driven from the cornfields but not harmed.",
+            "Jefferson wrote mais-cusseet for beans at Poospatuck in 1791; the modern Unkechaug spelling is masqusit, bean.",
+            CITE_JEFFERSON + "; On This Site, \"Spring\", \"Food\" and \"Crow (concónchus)\"; " + CITE_HUNTER + "; " + CITE_STRONG
+                + "pp. 94-96; " + CITE_DICTIONARY + "104"),
+        new Label("gourd", "gourd", "whorámmok", Record.JEFFERSON, new float[] {GOURD[0], 1.5f, RACK_FRONT + 0.08f}).tells(
+            "Gourds were grown long before corn: in the Woodland Period people in the Northeast cultivated gourd (Cucurbita pepo), "
+                + "sunflower and other seed plants long before corn, beans and squash arrived. Women also tended plants such as "
+                + "groundnuts, called sagaponack locally.",
+            "Jefferson wrote whorámmok for gourd at Poospatuck in 1791. His word for watermelon, waapti-whorámmok, contains it.",
+            CITE_JEFFERSON + "; On This Site, \"Native Plants\", \"Woodland Period (c. 1000 BCE-1640 CE)\" and \"Food\"; Gaynell "
+                + "Stone, Transcript of Lecture on The Material History of the Montaukett (1998); John Strong, Transcript of "
+                + "Indians of Eastern Long Island Lecture (2002)"),
+        new Label("shellfish", "shellfish", "sétcawa", Record.HARRINGTON, new float[] {BOWL[0], 0.42f, BOWL[2]}).tells(
+            "Shellfish have fed Long Island families since the Archaic period, thousands of years ago. Shinnecock Elders described "
+                + "hard clams eaten raw or steamed open, the main shellfish of a clambake, the big ones made into chowder; oysters, "
+                + "whose crushed shells went into the fields; and steamers gathered with clam rakes. Shell middens, layers of "
+                + "shell, bone and charcoal, keep the record of those meals: they are cultural places, not for digging or "
+                + "collecting.",
+            "Harrington wrote sétcawa, shellfish, in his 1903 list. Single shellfish have their own words: the Elders' Chunckoo "
+                + "for oyster, and Jefferson's poquahoc for the quahog, poqáh in modern Unkechaug.",
+            CITE_HARRINGTON + "; On This Site, \"Quahog (poquahoc)\", \"Oyster (chunkoo)\", \"Food\" and \"Shell Midden\"; "
+                + CITE_ELDERS + "pp. 4, 6-7"),
+        new Label("wampum", "wampum", "wôpum", Record.UNKECHAUG, new float[] {WORK[0], 0.64f, -1.25f}).tells(
+            "Wampum beads are cut, drilled, polished and strung from shell: purple from the quahog's inner edge, white from whelk. "
+                + "Here a bracelet is half woven, with loose beads, deer sinew and a quahog shell beside it. Long before Europeans "
+                + "came, wampum carried spiritual power, status and ceremony; it paid tribute, and belts and strings held memory in "
+                + "diplomatic meetings. In the 1620s it also became a currency of the fur trade, and in 1633 Massachusetts governor "
+                + "John Winthrop called Long Island the best place to get it. Unkechaug artists still make wampum at Poospatuck. "
+                + "In 2005 Lydia Wallace-Chavez (Unkechaug/Kainai Blackfoot) made a belt of quahog and whelk, now in the National "
+                + "Museum of the American Indian, based on the Warrior's belt the Unkechaug presented to Governor Edmund Andros on "
+                + "April 17, 1676.",
+            "Wôpum is the modern Unkechaug spelling: pieces of quahog shell turned into beads. Thomas Jefferson wrote whámpump at "
+                + "Poospatuck in 1791. Shinnecock language contributor Tina Tarrant translates the name of Ayeuonganit Wampum "
+                + "Ayimoo-up, at Parrish Pond, as \"in this place wampum was made.\"",
+            "On This Site, \"Wampum\", \"Quahog (poquahoc)\" and \"Ayeuonganit Wampum Ayimoo-up\"; " + CITE_DICTIONARY + "201; "
+                + "Mark Meuwese, The Dutch Connection, p. 298; Faren R. Siminoff, Crossing the Sound (2004), p. 4; David Bunn "
+                + "Martine, Long Island History Timeline, p. 1; Lynn Ceci, Economic Development and Cultural Change 28, no. 4 "
+                + "(1980), pp. 839-847; " + CITE_ELDERS + "pp. 6-7; National Museum of the American Indian, wampum belt by Lydia "
+                + "Wallace-Chavez, 2005, 27/398"),
+        new Label("quahog", "quahog", "poqáh", Record.UNKECHAUG, new float[] {SHELL[0], 0.58f, SHELL[2]}).tells(
+            "The quahog, or hard clam, lives in the sand and mud of Long Island's bays. Shinnecock Elders say their people have "
+                + "harvested it since time immemorial: eaten raw or steamed open, the main shellfish of a clambake, the big ones "
+                + "made into chowder, and the shells used in farming. Turn a shell over and find the purple band along its inside "
+                + "edge: that is the color wampum makers look for. John A. Strong photographed Mataukus Tarrant polishing wampum "
+                + "beads in the Unkechaug wampum workshop at Poospatuck.",
+            "Poqáh, round clam, is the modern Unkechaug spelling of the word Thomas Jefferson wrote as poquahoc at Poospatuck in "
+                + "1791. The English word quahog comes from the related Narragansett poquaûhock.",
+            "On This Site, \"Quahog (poquahoc)\" and \"Wampum\"; " + CITE_DICTIONARY + "149; " + CITE_ELDERS + "pp. 6-7; "
+                + "Thomas Jefferson, Unquachog vocabulary, Poospatuck, June 1791, in John A. Strong, The Unkechaug Indians of "
+                + "Eastern Long Island (2011), pp. 282-283; John A. Strong, The Unkechaug Indians of Eastern Long Island (2011), "
+                + "pp. 34-35; Merriam-Webster, \"quahog\""),
     };
 
-    /** The card a word's label opens, like the other floating words': where it is from, and Long Island's languages. */
+    /**
+     * The card a word's label opens, like the other floating words': how the thing was used,
+     * the word's recorded forms, where it is from, and Long Island's languages.
+     */
     static ArScene.Item item(String key) {
         for (Label label : LABELS) {
             if (!label.key.equals(key)) continue;
@@ -433,8 +589,9 @@ final class ArWigwam {
             item.title = label.english.substring(0, 1).toUpperCase(java.util.Locale.US) + label.english.substring(1);
             item.brief = label.word;
             item.word = label.word + " (" + label.record.language + ")";
-            item.more = label.record.about + "\n\n" + ArObjects.LANGUAGE_NOTES;
-            item.credit = label.record.credit;
+            item.more = "How it was used\n" + label.use + "\n\nThe word\n" + label.forms + "\n\n" + label.record.about
+                + "\n\n" + ArObjects.LANGUAGE_NOTES;
+            item.credit = label.sources + "; " + ArObjects.LANGUAGE_SOURCES;
             return item;
         }
         return null;
@@ -505,11 +662,12 @@ final class ArWigwam {
         for (int i = 0; i < 7; i++) {
             float age = ((time / 7f) + i / 7f) % 1f;
             float[] point = local(model, FIRE[0] + 0.06f * (float) Math.sin(time * 0.8f + i * 1.6f) * age,
-                0.45f + age * (HEIGHT - 0.6f), FIRE[2] + 0.04f * (float) Math.cos(time * 0.6f + i));
+                CRANE_Y + 0.05f + age * (HEIGHT - CRANE_Y - 0.2f), FIRE[2] + 0.04f * (float) Math.cos(time * 0.6f + i));
             float size = (0.3f + 0.6f * age) * scale;
             quads.add(new Quad(facing(point, right, up, size, size, i * 1.3f + time * 0.1f), point, "wig:smoke",
                 (in ? 0.07f : 0.11f) * (float) Math.sin(Math.PI * age), 0f));
         }
+        stew(model, time, right, up, scale, quads);
         // The plume: out of the hole, bending downwind and spreading as it rises,
         // thinning as it goes; seen from far off.
         int puffs = in ? 20 : 34;
@@ -568,6 +726,45 @@ final class ArWigwam {
         Matrix.rotateM(spill, 0, -90f, 1f, 0f, 0f);
         Matrix.scaleM(spill, 0, 1.8f, 2.0f, 1f);
         quads.add(new Quad(spill, local(model, 0f, SINK, plane + 1.0f), "wig:doorspill", 0.8f * flicker, 1f));
+    }
+
+    /**
+     * The mush in the kettle bubbling: bubbles swell on its surface and pop, each in a new
+     * place every time, and steam curls up off it and thins away.
+     */
+    private static void stew(float[] model, float time, float[] right, float[] up, float scale, List<Quad> quads) {
+        for (int i = 0; i < 9; i++) {
+            float period = 1.1f + 0.6f * hash(i, 0);
+            float clock = time / period + hash(i, 1);
+            int round = (int) Math.floor(clock);
+            float age = clock - round;
+            float angle = 6.2832f * hash(i, round + 7);
+            float reach = (KETTLE_RADIUS - 0.04f) * (float) Math.sqrt(hash(i, round + 13));
+            float size = 0.008f + 0.012f * hash(i, round + 21);
+            // Swelling, then a quick pop: the ring widens as it goes.
+            float radius = age < 0.82f ? size * (0.25f + 0.75f * age / 0.82f) : size * (1f + 2f * (age - 0.82f));
+            float alpha = age < 0.82f ? 0.9f : 0.9f * (1f - (age - 0.82f) / 0.18f);
+            quads.add(flat(model, FIRE[0] + reach * (float) Math.cos(angle), STEW + 0.004f + radius * 0.2f,
+                FIRE[2] + reach * (float) Math.sin(angle), radius, "wig:bubble", alpha, 0f));
+        }
+        for (int i = 0; i < 6; i++) {
+            float age = ((time / 3.4f) + i / 6f) % 1f;
+            float sway = 0.3f + age;
+            float[] point = local(model, FIRE[0] + 0.05f * (float) Math.sin(time * 0.9f + i * 2.3f) * sway,
+                STEW + 0.04f + age * 0.42f, FIRE[2] + 0.05f * (float) Math.cos(time * 0.7f + i * 1.7f) * sway);
+            float size = (0.07f + 0.2f * age) * scale;
+            quads.add(new Quad(facing(point, right, up, size, size, i * 1.7f + time * 0.15f), point, "wig:smoke",
+                0.2f * (float) Math.sin(Math.PI * age), 0f));
+        }
+    }
+
+    /** A steady number from 0 up to 1 for a and b. */
+    private static float hash(int a, int b) {
+        int h = a * 73856093 ^ b * 19349663;
+        h ^= h >>> 13;
+        h *= 0x5bd1e995;
+        h ^= h >>> 15;
+        return (h & 0xffffff) / (float) 0x1000000;
     }
 
     // How far past the walls their dark foot reaches (metres).
@@ -920,7 +1117,8 @@ final class ArWigwam {
     /**
      * The bench's posts, rails and slats along the left wall; the rack's posts
      * and shelves against the back wall with firewood stacked under it; the
-     * stump's side; the corn's pole; cords for things hung up: all bark-covered poles.
+     * stump's side; the corn's pole; the kettle's crane; cords for things hung up: all
+     * bark-covered poles.
      */
     private static void furnitureWood(Builder b) {
         // The bench.
@@ -960,9 +1158,25 @@ final class ArWigwam {
         lathe(b, stump, new float[][] {{0f, 0f}, {0f, 0.195f}, {0.06f, 0.18f}, {0.42f, 0.17f}}, 16, 0f, 3f, 2f);
         // The corn's pole, tied between the frame's poles.
         log(b, new float[] {CORN_X, CORN_Y, CORN_BUNCHES[0] - 0.24f}, new float[] {CORN_X, CORN_Y, CORN_BUNCHES[2] + 0.24f}, 0.022f, 0.4f);
+        // The kettle's crane: a forked stick each side of the hearth, outside its stones, and a
+        // pole laid across in their forks.
+        float crotch = CRANE_Y - 0.032f;
+        for (float side : new float[] {-1f, 1f}) {
+            float x = FIRE[0] + side * CRANE_X;
+            log(b, new float[] {x, 0f, FIRE[2]}, new float[] {x + side * 0.01f, crotch + 0.004f, FIRE[2]}, 0.03f, side);
+            for (float prong : new float[] {-1f, 1f}) {
+                log(b, new float[] {x + side * 0.01f, crotch - 0.012f, FIRE[2]},
+                    new float[] {x + side * 0.02f, CRANE_Y + 0.11f, FIRE[2] + prong * 0.1f}, 0.017f, prong + side);
+            }
+        }
+        log(b, new float[] {FIRE[0] - CRANE_X - 0.16f, CRANE_Y, FIRE[2] + 0.004f},
+            new float[] {FIRE[0] + CRANE_X + 0.14f, CRANE_Y + 0.008f, FIRE[2] - 0.004f}, 0.03f, 0.7f);
     }
 
-    /** The mortar (a hollowed log), its pestle leaning on it, the shellfish's wooden bowl, and a paddle against the wall. */
+    /**
+     * The mortar (a hollowed log), its pestle leaning on it, the shellfish's wooden bowl, a
+     * paddle against the wall, and the wampum maker's board and dish of beads on the bench.
+     */
     private static void carvedWood(Builder b) {
         float[] mortar = translate(MORTAR[0], 0f, MORTAR[2]);
         lathe(b, mortar, new float[][] {
@@ -971,6 +1185,11 @@ final class ArWigwam {
             new float[][] {{0f, 0.055f}, {0.16f, 0.06f}, {0.26f, 0.036f}, {-0.2f, 0.032f}, {-0.08f, 0.045f}, {0f, 0.042f}});
         lathe(b, translate(BOWL[0], 0f, BOWL[2]), new float[][] {
             {0f, 0f}, {0f, 0.07f}, {0.04f, 0.13f}, {0.085f, 0.17f}, {0.095f, 0.172f}, {0.095f, 0.158f}, {0.05f, 0.125f}, {0.03f, 0f}}, 18, 0f, 1f, 2f);
+        // The wampum maker's board over the furs, and the dish of loose beads on it.
+        box(b, WORK[0] - WORK_HALF_X, WORK[1] - 0.03f, WORK[2] - WORK_HALF_Z, WORK[0] + WORK_HALF_X, WORK[1], WORK[2] + WORK_HALF_Z, 1.6f);
+        lathe(b, translate(DISH[0], WORK[1], DISH[2]), new float[][] {
+            {0f, 0f}, {0f, 0.046f}, {0.012f, 0.058f}, {0.026f, 0.064f}, {0.029f, 0.06f}, {0.017f, 0.052f}, {0.008f, 0.04f}, {0.008f, 0f}},
+            18, 0f, 1f, 2f);
         // A paddle leaning by the door, its blade on the floor.
         float[] foot = {-1.08f, 0f, -0.55f};
         float[] top = {-0.92f, 1.48f, -0.72f};
@@ -1130,17 +1349,33 @@ final class ArWigwam {
         }
     }
 
-    private static float[] potFrame() {
-        float[] m = translate(POT[0], -0.035f, POT[2]);
-        Matrix.rotateM(m, 0, 7f, 1f, 0f, 0.4f);
-        return m;
-    }
-
-    /** A cord-marked clay pot with a pointed base, set into the coals at the fire's edge. */
-    private static void pot(Builder b) {
-        lathe(b, potFrame(), new float[][] {
-            {0f, 0f}, {0.03f, 0.06f}, {0.08f, 0.11f}, {0.15f, 0.14f}, {0.22f, 0.136f}, {0.28f, 0.116f}, {0.31f, 0.113f},
-            {0.34f, 0.126f}, {0.36f, 0.129f}, {0.36f, 0.119f}, {0.33f, 0.111f}, {0.3f, 0.104f}}, 20, 0f, 1f, 1f / 0.42f);
+    /**
+     * An iron kettle hanging over the fire by its bail from the crane's pole: a rounded
+     * bottom, straight sides, a rolled rim, two ears, and the bail over the pole.
+     */
+    private static void kettle(Builder b) {
+        float r = KETTLE_RADIUS;
+        float h = KETTLE_HEIGHT;
+        lathe(b, translate(FIRE[0], KETTLE_BOTTOM, FIRE[2]), new float[][] {
+            {0f, 0f}, {0.004f, r * 0.62f}, {0.03f, r * 0.9f}, {0.08f, r}, {h - 0.03f, r * 0.985f}, {h - 0.008f, r * 1.02f},
+            {h, r * 1.035f}, {h + 0.004f, r}, {h, r * 0.955f}, {h - 0.05f, r * 0.94f}}, 24, 0f, 2f, 2f);
+        float lug = KETTLE_BOTTOM + h - 0.025f;
+        for (float side : new float[] {-1f, 1f}) {
+            float z0 = FIRE[2] + side * (r - 0.004f);
+            float z1 = FIRE[2] + side * (r + 0.02f);
+            box(b, FIRE[0] - 0.013f, lug - 0.016f, Math.min(z0, z1), FIRE[0] + 0.013f, lug + 0.012f, Math.max(z0, z1), 8f);
+        }
+        // The bail: up from the ears and round over the pole.
+        List<float[]> bail = new ArrayList<>();
+        float top = CRANE_Y + 0.034f;
+        float reach = r + 0.012f;
+        for (int i = 0; i <= 28; i++) {
+            double a = Math.PI * i / 28;
+            float z = reach * (float) Math.cos(a);
+            float y = lug + (top - lug) * (float) Math.pow(Math.sin(a), 0.55);
+            bail.add(new float[] {FIRE[0], y, FIRE[2] + z});
+        }
+        tube(b, bail, 0.0045f, 5, 2f);
     }
 
     /**
@@ -1281,6 +1516,147 @@ final class ArWigwam {
                     float ny = (float) Math.cos(polar);
                     float nz = (float) (Math.sin(polar) * Math.sin(around));
                     b.vertex(m, nx, ny, nz, nx, ny, nz, s / (float) segments, r / (float) rings);
+                }
+            }
+            for (int r = 0; r < rings; r++) {
+                for (int s = 0; s < segments; s++) {
+                    int a = first + r * (segments + 1) + s;
+                    int c = a + segments + 1;
+                    b.triangle(a, c, a + 1);
+                    b.triangle(c, c + 1, a + 1);
+                }
+            }
+        }
+    }
+
+    /**
+     * Wampum work on the board: a bracelet half woven, seven beads wide (purple, with a white
+     * edge and open white diamonds, a bead in each one's middle), its warps gathered and tied at one end and loose past the last
+     * row; loose beads heaped in the dish and a few scattered on the board. The beads are half
+     * again their size, to be seen.
+     */
+    private static void wampum(Builder white, Builder purple, Builder threads) {
+        float length = 0.0096f;
+        float radius = 0.0029f;
+        int across = 7;
+        int rows = 18;
+        float pitch = radius * 2f + 0.0006f;
+        float x0 = WORK[0] - across * length / 2f;
+        float y = WORK[1] + radius;
+        for (int r = 0; r < rows; r++) {
+            float z = BRACELET_Z - r * pitch;
+            for (int c = 0; c < across; c++) {
+                int diamond = Math.abs(c - 3) + Math.abs(r % 8 - 4);
+                boolean light = c == 0 || c == across - 1 || diamond == 2 || diamond == 0;
+                bead(light ? white : purple, new float[] {x0 + c * length + 0.0003f, y, z}, new float[] {1f, 0f, 0f}, length - 0.0006f, radius);
+            }
+        }
+        // The warps: between the beads' ends through the woven rows, gathered to a knot and a
+        // short braid at the tied end, loose and spreading past the last row.
+        float end = BRACELET_Z - (rows - 1) * pitch - radius;
+        Random random = new Random(41);
+        for (int k = 0; k <= across; k++) {
+            float x = x0 + k * length;
+            List<float[]> path = new ArrayList<>();
+            path.add(new float[] {WORK[0], WORK[1] + 0.0025f, BRACELET_Z + 0.032f});
+            path.add(new float[] {x, y, BRACELET_Z + radius + 0.004f});
+            path.add(new float[] {x, y, end});
+            float spread = (k - across / 2f) * 0.0035f;
+            for (int i = 1; i <= 5; i++) {
+                float t = i / 5f;
+                path.add(new float[] {x + spread * t + 0.004f * (float) Math.sin(t * 5f + k), WORK[1] + 0.0012f,
+                    end - 0.12f * t - 0.015f * random.nextFloat()});
+            }
+            tube(threads, path, 0.0011f, 4, 40f);
+        }
+        List<float[]> braid = new ArrayList<>();
+        braid.add(new float[] {WORK[0], WORK[1] + 0.003f, BRACELET_Z + 0.03f});
+        braid.add(new float[] {WORK[0] + 0.004f, WORK[1] + 0.0025f, BRACELET_Z + 0.05f});
+        braid.add(new float[] {WORK[0] + 0.012f, WORK[1] + 0.0025f, BRACELET_Z + 0.068f});
+        tube(threads, braid, 0.0026f, 6, 40f);
+        // Loose beads heaped in the dish, and a few spilled on the board.
+        Random loose = new Random(43);
+        for (int i = 0; i < 30; i++) {
+            float angle = loose.nextFloat() * 6.2832f;
+            float out = 0.042f * (float) Math.sqrt(loose.nextFloat());
+            float lift = 0.008f + radius + 0.0045f * (i % 3) * (1f - out / 0.05f);
+            looseBead(loose.nextBoolean() ? white : purple, DISH[0] + out * (float) Math.cos(angle), WORK[1] + lift,
+                DISH[2] + out * (float) Math.sin(angle), loose, length, radius);
+        }
+        for (int i = 0; i < 9; i++) {
+            looseBead(i % 3 == 0 ? white : purple, DISH[0] - 0.02f + 0.07f * loose.nextFloat(), WORK[1] + radius,
+                end - 0.03f - 0.06f * loose.nextFloat(), loose, length, radius);
+        }
+    }
+
+    /** A wampum bead lying at (x, y, z), turned any way round. */
+    private static void looseBead(Builder b, float x, float y, float z, Random random, float length, float radius) {
+        double turn = random.nextFloat() * 2 * Math.PI;
+        float[] axis = {(float) Math.cos(turn), (random.nextFloat() - 0.5f) * 0.3f, (float) Math.sin(turn)};
+        float[] unit = normalize(axis[0], axis[1], axis[2]);
+        bead(b, new float[] {x - unit[0] * length / 2f, y, z - unit[2] * length / 2f}, unit, length, radius);
+    }
+
+    /** A tube bead from start along axis: a short cylinder with flat ends. */
+    private static void bead(Builder b, float[] start, float[] axis, float length, float radius) {
+        lathe(b, alongY(start, axis), new float[][] {{0f, 0f}, {0f, radius}, {length, radius}, {length, 0f}}, 7, 0f, 1f, 20f);
+    }
+
+    /** A hank of deer sinew on the board: three loose loops and two strands trailing off. */
+    private static void sinew(Builder b) {
+        float y = WORK[1] + 0.0018f;
+        for (int loop = 0; loop < 3; loop++) {
+            List<float[]> ring = new ArrayList<>();
+            float rx = 0.034f + 0.004f * loop;
+            float rz = 0.026f + 0.003f * loop;
+            for (int k = 0; k <= 30; k++) {
+                double a = 2 * Math.PI * k / 30 + loop * 0.7;
+                float wobble = 1f + 0.06f * (float) Math.sin(a * 3 + loop);
+                ring.add(new float[] {SINEW[0] + rx * wobble * (float) Math.cos(a), y + 0.0016f * loop,
+                    SINEW[2] + 0.005f * loop + rz * wobble * (float) Math.sin(a)});
+            }
+            tube(b, ring, 0.0016f, 4, 40f);
+        }
+        for (int strand = 0; strand < 2; strand++) {
+            List<float[]> trail = new ArrayList<>();
+            for (int k = 0; k <= 10; k++) {
+                float t = k / 10f;
+                trail.add(new float[] {SINEW[0] + 0.03f + 0.05f * t + 0.006f * (float) Math.sin(t * 7f + strand),
+                    y, SINEW[2] + 0.03f + strand * 0.012f + 0.08f * t});
+            }
+            tube(b, trail, 0.0014f, 4, 40f);
+        }
+    }
+
+    /**
+     * A quahog's half shell lying open on the board, its inside up: the purple band round its
+     * inner edge shows (the outside below, grey and ringed).
+     */
+    private static void quahog(Builder b) {
+        float thick = 0.004f;
+        float[] m = translate(SHELL[0], WORK[1] + thick, SHELL[2]);
+        Matrix.rotateM(m, 0, 35f, 0f, 1f, 0f);
+        float rx = 0.048f;
+        float rz = 0.042f;
+        float deep = 0.022f;
+        int rings = 6;
+        int segments = 22;
+        for (int side = 0; side < 2; side++) {
+            int first = b.count();
+            for (int r = 0; r <= rings; r++) {
+                float t = r / (float) rings;
+                for (int s = 0; s <= segments; s++) {
+                    double a = 2 * Math.PI * s / segments;
+                    // Rounder at the back, a little pointed toward the beak.
+                    float outline = 1f + 0.15f * (float) Math.cos(a);
+                    float x = rx * t * outline * (float) Math.cos(a);
+                    float z = rz * t * (float) Math.sin(a);
+                    float y = deep * t * t - (side == 0 ? thick * (1f - t * t) : 0f);
+                    float[] n = normalize(-2f * deep * x / (rx * rx), 1f, -2f * deep * z / (rz * rz));
+                    if (side == 0) n = new float[] {-n[0], -n[1], -n[2]};
+                    float u = (side == 0 ? 0.25f : 0.75f) + 0.24f * t * (float) Math.cos(a);
+                    float v = 0.5f + 0.48f * t * (float) Math.sin(a);
+                    b.vertex(m, x, y, z, n[0], n[1], n[2], u, v);
                 }
             }
             for (int r = 0; r < rings; r++) {
@@ -1553,8 +1929,18 @@ final class ArWigwam {
                 return cornTexture();
             case "wig:husk":
                 return husk();
-            case "wig:clay":
-                return clay();
+            case "wig:iron":
+                return iron();
+            case "wig:whitebead":
+                return bead(Color.rgb(234, 230, 216), Color.rgb(198, 192, 178), 61);
+            case "wig:purplebead":
+                return bead(Color.rgb(86, 50, 98), Color.rgb(156, 118, 168), 62);
+            case "wig:sinew":
+                return sinewTexture();
+            case "wig:quahog":
+                return quahogTexture();
+            case "wig:bubble":
+                return bubble();
             case "wig:mush":
                 return mush();
             case "wig:basket":
@@ -2338,36 +2724,114 @@ final class ArWigwam {
     }
 
     /**
-     * The pot's clay (512 round by 256 from its point up to the rim): grey-brown,
-     * covered in cord marks, with lines incised round the collar, and black with
-     * soot where it sits in the fire.
+     * The kettle's iron (256): near black, with rust blooming through and soot thick round its
+     * bottom (v runs from the bottom's middle up its side).
      */
-    private static Bitmap clay() {
-        int width = 512;
-        int height = 256;
+    private static Bitmap iron() {
+        int size = 256;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Random random = new Random(51);
+        canvas.drawColor(Color.rgb(54, 49, 46));
+        mottle(canvas, random, size, size, 40, 30, 36f);
+        Paint p = paint();
+        for (int i = 0; i < 70; i++) {
+            p.setColor(Color.argb(18 + random.nextInt(40), 128, 70, 38));
+            float x = random.nextFloat() * size;
+            float y = random.nextFloat() * size;
+            canvas.drawCircle(x, y, 3f + random.nextFloat() * 14f, p);
+        }
+        speckle(canvas, random, size, size, 900, 40, 0.8f);
+        p.setShader(new LinearGradient(0, 0, 0, size * 0.4f, Color.argb(225, 14, 12, 11), Color.argb(0, 14, 12, 11), Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, size, size * 0.4f, p);
+        p.setShader(null);
+        return bitmap;
+    }
+
+    /** A wampum bead's shell (32): its colour, with fine streaks of the shell's layers running round it. */
+    private static Bitmap bead(int color, int streak, int seed) {
+        int size = 32;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Random random = new Random(seed);
+        canvas.drawColor(color);
+        Paint p = paint();
+        p.setStrokeWidth(1f);
+        for (int i = 0; i < 10; i++) {
+            p.setColor(Color.argb(40 + random.nextInt(60), Color.red(streak), Color.green(streak), Color.blue(streak)));
+            float y = random.nextFloat() * size;
+            canvas.drawLine(0, y, size, y + (random.nextFloat() - 0.5f) * 4f, p);
+        }
+        speckle(canvas, random, size, size, 30, 30, 0.6f);
+        return bitmap;
+    }
+
+    /** Dried sinew (64 round by 128 along): pale amber, in long fibres. */
+    private static Bitmap sinewTexture() {
+        int width = 64;
+        int height = 128;
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        Random random = new Random(16);
-        canvas.drawColor(Color.rgb(118, 98, 78));
-        mottle(canvas, random, width, height, 30, 30, 40f);
+        Random random = new Random(53);
+        canvas.drawColor(Color.rgb(216, 194, 150));
         Paint p = paint();
-        p.setStrokeWidth(1.6f);
-        for (int x = -height; x < width; x += 4) {
-            p.setColor(Color.argb(50 + random.nextInt(30), 50, 40, 30));
-            canvas.drawLine(x, 0, x + height * 0.6f, height * 0.8f, p);
+        p.setStrokeWidth(1.2f);
+        for (int i = 0; i < 26; i++) {
+            float x = random.nextFloat() * width;
+            p.setColor(random.nextBoolean() ? Color.argb(50, 150, 118, 74) : Color.argb(60, 246, 232, 200));
+            canvas.drawLine(x, 0, x + (random.nextFloat() - 0.5f) * 6f, height, p);
         }
-        p.setStrokeWidth(2.2f);
-        p.setColor(Color.argb(150, 44, 34, 26));
-        for (float y : new float[] {height * 0.84f, height * 0.88f, height * 0.97f}) canvas.drawLine(0, y, width, y, p);
-        Path zig = new Path();
-        zig.moveTo(0, height * 0.94f);
-        for (int x = 0; x <= width; x += 16) zig.lineTo(x, (x / 16) % 2 == 0 ? height * 0.89f : height * 0.94f);
+        return bitmap;
+    }
+
+    /**
+     * A quahog's shell (256 by 128): its outside on the left, grey with growth rings round
+     * the middle; its inside on the right, chalk white with the purple band round the edge
+     * and a purple muscle scar.
+     */
+    private static Bitmap quahogTexture() {
+        Bitmap bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Random random = new Random(55);
+        Paint p = paint();
+        p.setColor(Color.rgb(170, 164, 152));
+        canvas.drawRect(0, 0, 128, 128, p);
         p.setStyle(Paint.Style.STROKE);
-        canvas.drawPath(zig, p);
+        for (float r = 4f; r < 66f; r += 2.6f + random.nextFloat() * 2f) {
+            p.setStrokeWidth(1f + random.nextFloat());
+            p.setColor(random.nextBoolean() ? Color.argb(70, 110, 104, 94) : Color.argb(60, 214, 208, 196));
+            canvas.drawCircle(64, 64, r, p);
+        }
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(0, 0, 0, height * 0.55f, Color.argb(235, 16, 12, 10), Color.argb(0, 16, 12, 10), Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, width, height * 0.55f, p);
+        p.setColor(Color.rgb(238, 234, 226));
+        canvas.drawRect(128, 0, 256, 128, p);
+        p.setShader(new RadialGradient(192, 64, 62, new int[] {Color.argb(0, 96, 52, 116), Color.argb(0, 96, 52, 116),
+            Color.argb(230, 96, 52, 116), Color.argb(255, 74, 36, 92)}, new float[] {0f, 0.62f, 0.82f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawRect(128, 0, 256, 128, p);
         p.setShader(null);
+        p.setColor(Color.argb(170, 104, 58, 124));
+        canvas.drawOval(new RectF(214, 28, 236, 50), p);
+        speckle(canvas, random, 256, 128, 160, 25, 0.7f);
+        return bitmap;
+    }
+
+    /** A bubble on the mush (64): a pale rim, a shadow under it and a glint, clear in the middle. */
+    private static Bitmap bubble() {
+        int size = 64;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint p = paint();
+        p.setShader(new RadialGradient(32, 32, 30, new int[] {Color.argb(40, 255, 244, 200), Color.argb(60, 255, 244, 200),
+            Color.argb(210, 255, 246, 214), Color.argb(0, 255, 246, 214)}, new float[] {0f, 0.6f, 0.86f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawCircle(32, 32, 30, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(3f);
+        p.setColor(Color.argb(90, 90, 70, 30));
+        canvas.drawArc(new RectF(6, 6, 58, 58), 30, 120, false, p);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(Color.argb(235, 255, 255, 255));
+        canvas.drawCircle(22, 20, 4.5f, p);
         return bitmap;
     }
 
@@ -2377,7 +2841,7 @@ final class ArWigwam {
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Random random = new Random(17);
-        canvas.drawColor(Color.rgb(222, 196, 120));
+        canvas.drawColor(Color.rgb(196, 166, 98));
         mottle(canvas, random, size, size, 14, 30, 20f);
         speckle(canvas, random, size, size, 260, 50, 0.9f);
         Paint p = paint();

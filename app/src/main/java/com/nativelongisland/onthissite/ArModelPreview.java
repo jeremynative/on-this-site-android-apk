@@ -294,6 +294,10 @@ final class ArModelPreview {
             views.add(new View("inside-right", new float[] {-0.5f, 1.45f, -1.4f}, new float[] {1.5f, 0.8f, -2.2f}, up, false, 5f));
             views.add(new View("inside-door", new float[] {0.1f, 1.4f, -3.0f}, new float[] {0f, 0.8f, -0.2f}, up, false, 5f));
             views.add(new View("inside-up", new float[] {0.35f, 1.3f, -1.35f}, new float[] {0f, 2.45f, -1.9f}, up, false, 7f));
+            views.add(new View("inside-kettle", new float[] {0.7f, 1.2f, -1.15f}, new float[] {0f, 0.55f, -1.9f}, up, false, 6f));
+            views.add(new View("inside-stew", new float[] {0.3f, 1.05f, -1.55f}, new float[] {0f, 0.56f, -1.9f}, up, false, 6.6f));
+            views.add(new View("inside-wampum", new float[] {-0.5f, 1.2f, -0.95f}, new float[] {-1.4f, 0.45f, -1.42f}, up, false, 5f));
+            views.add(new View("inside-wampum-close", new float[] {-1.05f, 0.8f, -1.2f}, new float[] {-1.41f, 0.44f, -1.38f}, up, false, 5f));
             return views;
         }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
