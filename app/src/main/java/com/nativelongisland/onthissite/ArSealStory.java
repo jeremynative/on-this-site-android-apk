@@ -49,7 +49,59 @@ import org.json.JSONObject;
  * circles, the horizon and the shore are (1024 px square).
  */
 final class ArSealStory {
-    static final String IMAGE_NAME = "southampton-seal";
+    // The seal comes in two prints: the older white ring with black words, and the newer red
+    // ring with white words outlined dark (Jeremy's photo, 2026-11-30; red_assets.py). Their
+    // paintings are the same and sit the same in their pictures, so one geometry (seal.json)
+    // fits both; each has its own photo and blank.
+    static final int WHITE = 0;
+    static final int RED = 1;
+    private static final String[] PHOTOS = {"seal-photo.jpg", "seal-photo-red.jpg"};
+    private static final String[] BLANKS = {"seal-blank.jpg", "seal-blank-red.jpg"};
+
+    /**
+     * A picture ARCore looks for: a print's whole seal, or a part of it (its left or right half,
+     * or the painting alone), so a seal still turns up when part of it is peeled, torn, scratched
+     * or painted over. x, y, w and h are the part's place in the 1024 px picture.
+     */
+    static final class Target {
+        final String name;
+        final int look;
+        final int x, y, w, h;
+
+        Target(String name, int look, int x, int y, int w, int h) {
+            this.name = name;
+            this.look = look;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+        }
+
+        int area() {
+            return w * h;
+        }
+    }
+
+    static final Target[] TARGETS = {
+        new Target("southampton-seal", WHITE, 0, 0, 1024, 1024),
+        new Target("southampton-seal-red", RED, 0, 0, 1024, 1024),
+        new Target("southampton-seal-white-left", WHITE, 0, 0, 560, 1024),
+        new Target("southampton-seal-red-left", RED, 0, 0, 560, 1024),
+        new Target("southampton-seal-white-right", WHITE, 464, 0, 560, 1024),
+        new Target("southampton-seal-red-right", RED, 464, 0, 560, 1024),
+        new Target("southampton-seal-white-painting", WHITE, 133, 161, 752, 752),
+        new Target("southampton-seal-red-painting", RED, 133, 161, 752, 752),
+    };
+
+    /** The target ARCore calls name, or null. */
+    static Target target(String name) {
+        for (Target target : TARGETS) if (target.name.equals(name)) return target;
+        return null;
+    }
+
+    // Where on the ring (px from the seal's middle, 1024 px picture) its colour is read to tell the
+    // prints apart: inside the words' band and just outside it, clear of the painting's edge.
+    static final float[] RING_SAMPLES = {440f, 487f};
     static final String TEXTURE = "seal:story";
     static final int SIZE = 1024;
     private static final String DIR = "ar/seal/";
@@ -68,8 +120,13 @@ final class ArSealStory {
     static final float SAIL0 = 30.4f, SAIL1 = 46.0f;
     static final float END = 48f;
 
-    private final Bitmap photo;
-    private final Bitmap blank;
+    private final Resources resources;
+    private final Bitmap[] photos = new Bitmap[2];
+    private final Bitmap[] blanks = new Bitmap[2];
+    // The print drawn now (setLook), and its photo and blank.
+    private int look = -1;
+    private Bitmap photo;
+    private Bitmap blank;
     private final Bitmap nativeFigure;
     private final Bitmap colonist;
     private final Bitmap rowboat;
@@ -100,8 +157,7 @@ final class ArSealStory {
     private final float fireX = 362f, fireY = 846f, danceRx = 70f, danceRy = 18f;
 
     ArSealStory(Resources resources) throws IOException {
-        photo = image(resources, "seal-photo.jpg");
-        blank = image(resources, "seal-blank.jpg");
+        this.resources = resources;
         nativeFigure = image(resources, "sprite-native.png");
         colonist = image(resources, "sprite-colonist.png");
         rowboat = image(resources, "sprite-rowboat.png");
@@ -130,22 +186,42 @@ final class ArSealStory {
         ring.addCircle(ix, iy, ir + 5f, Path.Direction.CCW);
         ring.setFillType(Path.FillType.EVEN_ODD);
         topText.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        topText.setColor(INK);
         bottomText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        bottomText.setColor(INK);
         bottomText.setFontFeatureSettings("tnum");
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setStrokeJoin(Paint.Join.ROUND);
         cast();
+        setLook(WHITE);
     }
 
-    /** The seal as photographed, for ARCore to find (a 1024 px square). */
-    static Bitmap reference(Resources resources) throws IOException {
-        return image(resources, "seal-photo.jpg");
+    /** A target's picture for ARCore: its print as photographed (a 1024 px square), or the part of it. */
+    static Bitmap reference(Resources resources, Target target) throws IOException {
+        Bitmap photo = image(resources, PHOTOS[target.look]);
+        if (target.w == SIZE && target.h == SIZE) return photo;
+        Bitmap part = Bitmap.createBitmap(photo, target.x, target.y, target.w, target.h);
+        photo.recycle();
+        return part;
     }
 
     private static final int INK = Color.rgb(28, 29, 23);
+    // The new words' fill and outline on each print (0: no outline), as its own are printed.
+    private static final int[] WORDS = {INK, Color.rgb(250, 248, 242)};
+    private static final int[] WORD_EDGES = {0, Color.rgb(34, 26, 28)};
+
+    /** Draws as the white or the red print (WHITE, RED) from the next frame on. */
+    void setLook(int which) throws IOException {
+        if (which == look) return;
+        if (photos[which] == null) {
+            photos[which] = image(resources, PHOTOS[which]);
+            blanks[which] = image(resources, BLANKS[which]);
+        }
+        look = which;
+        photo = photos[which];
+        blank = blanks[which];
+        topText.setColor(WORDS[which]);
+        bottomText.setColor(WORDS[which]);
+    }
 
     // ---- The people ----
 
@@ -337,6 +413,18 @@ final class ArSealStory {
         Path arc = new Path();
         if (top) arc.addArc(rect, -90f - sweep / 2f, sweep);
         else arc.addArc(rect, 90f + sweep / 2f, -sweep);
+        int edge = WORD_EDGES[look];
+        if (edge != 0) {
+            // The red print's words are outlined: the outline first, the letters over it.
+            int color = paint.getColor();
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(size * 0.1f);
+            paint.setColor(edge);
+            canvas.drawTextOnPath(words, arc, 0f, 0f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+        }
         canvas.drawTextOnPath(words, arc, 0f, 0f, paint);
     }
 
@@ -948,11 +1036,12 @@ final class ArSealStory {
     }
 
     /**
-     * QA: the story's frames at fps from 0 to END, as JPEGs at half size, into out
+     * QA: the story's frames at fps from 0 to END, drawn as the white or red print, as JPEGs at half size, into out
      * (seal-0000.jpg ...), to be strung into a preview video.
      */
-    static int renderQaFrames(Resources resources, java.io.File out, float fps, int year) throws IOException {
+    static int renderQaFrames(Resources resources, java.io.File out, float fps, int year, int look) throws IOException {
         ArSealStory story = new ArSealStory(resources);
+        story.setLook(look);
         Bitmap frame = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
         Bitmap half = Bitmap.createBitmap(SIZE / 2, SIZE / 2, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(frame);
