@@ -28,11 +28,16 @@ import java.util.Random;
  * 2026-11-30): a 7 ft (2.13 m) fibreglass flagstick in the cup and a 20 by 14 in flag sleeved on
  * at its top; red on a black and white banded stick, red on a white stick, black on a banded one.
  *
- * The cloth is real simulated cloth: Blender simulated each flag in its scene at rest, in a
- * breeze and in a strong gust (landback_sim.py), and its shapes (assets/ar/landback/<id>.bin,
- * see pack.py) are blended here on a cycle: at rest for a while, a gust rising until the flag is
- * blown out and LANDBACK reads for a few seconds, then back to rest. A flutter runs over it,
- * stronger in the gust. The cloth is double-sided: from behind, its words read the right way.
+ * The cloth is real simulated cloth, played back: Blender simulated each flag through a whole
+ * 20 s round of wind (flags_cycle.py; the cloth kept from passing through itself or its pole):
+ * a short rest, the wind rising, blowing for about ten seconds with a lull, falling, and at rest
+ * again. Its motion is stored as a mean shape and 48 motion components with their weights at
+ * every 24th of a second (pack_cycle.py, assets/ar/landback/<id>.bin). The cloth is
+ * double-sided: from behind, its words read the right way.
+ *
+ * (Until APK PR 310 the app blended four still shapes, rest, breeze and two gust moments, with a
+ * made-up flutter on top: on its way to rest the cloth shrank, turned inside out and passed
+ * through itself, and Jeremy saw it glitch; before PR 309 the flutter also shook.)
  *
  * Frame: the pole's foot at the origin, Y up, the visitor towards +Z; a flag flies to +X.
  */
@@ -102,64 +107,52 @@ final class ArLandback {
 
     // ---- The wind ----
 
-    // The app's clock (ArActivity.placeSeconds) starts again every 600 s: every rate here runs a
-    // whole number of times in 600 s, so nothing jumps when it does.
-    // One round of the wind (seconds): at rest, the gust rising, blown out, falling, at rest.
-    static final float ROUND = 15f;
-    private static final float RISE0 = 5f;
-    private static final float RISE1 = 6.5f;
-    private static final float FALL0 = 10f;
-    private static final float FALL1 = 12.5f;
-    // A breath of air at rest comes and goes every 7.5 s; the gust sways between its two moments
-    // 0.45 times a second; the flutter runs 0.9 times a second at rest and 3.3 in the gust.
-    private static final float BREATH_S = 7.5f;
-    private static final float SWAY_HZ = 0.45f;
-    private static final float SLOW_HZ = 0.9f;
-    private static final float FAST_HZ = 3.3f;
+    // One round of the wind (seconds), as simulated: at rest to 2 s, the wind rising to 5 s,
+    // blowing to 15 s with a lull round 10.5 s, falling to 18 s, at rest to 20 s. The app's clock
+    // (ArActivity.placeSeconds) starts again every 600 s, a whole number of rounds.
+    static final float LOOP = 20f;
 
     /** Each flag its own time in the wind, so two placed side by side don't move as one. */
     private static float phase(Design d) {
-        return (d.id.hashCode() & 0xffff) / 65535f * ROUND;
+        return (d.id.hashCode() & 0xffff) / 65535f * LOOP;
     }
 
-    /** How hard the wind blows at time t (seconds): 0 at rest to 1 in the gust. */
-    static float wind(Design d, float t) {
-        float c = ((t + phase(d)) % ROUND + ROUND) % ROUND;
-        float w;
-        if (c < RISE0) w = 0f;
-        else if (c < RISE1) w = smooth((c - RISE0) / (RISE1 - RISE0));
-        else if (c < FALL0) w = 1f;
-        else if (c < FALL1) w = 1f - smooth((c - FALL0) / (FALL1 - FALL0));
-        else w = 0f;
-        // Even at rest, a breath of air now and then.
-        float breath = 0.07f + 0.06f * (float) Math.sin(2 * Math.PI * t / BREATH_S + phase(d));
-        return Math.max(w, breath);
-    }
-
-    /** A time while the gust rises: step 0 just before it starts, 1 just after it has (for QA views). */
-    static float riseTime(Design d, float step) {
-        return RISE0 - 0.3f + step * (RISE1 - RISE0 + 0.6f) - phase(d) + ROUND * 4;
-    }
-
-    /** A time (seconds) when the flag is at rest, and one when it is blown out (for QA views). */
+    /** A time (seconds) when the flag is at rest, and one when the wind has it out (for QA views). */
     static float restTime(Design d) {
-        return 2.5f - phase(d) + ROUND * 4;
+        return 1f - phase(d) + LOOP * 4;
     }
 
     static float gustTime(Design d) {
-        return 8.2f - phase(d) + ROUND * 4;
+        return 12.5f - phase(d) + LOOP * 4;
+    }
+
+    /** A time while the wind rises (step 0 to 1: 2 to 5.5 s into the round), for QA views. */
+    static float riseTime(Design d, float step) {
+        return 2f + step * 3.5f - phase(d) + LOOP * 4;
+    }
+
+    /** A time while the wind falls and the flag comes to rest (step 0 to 1: 15 to 18.5 s), for QA views. */
+    static float fallTime(Design d, float step) {
+        return 15f + step * 3.5f - phase(d) + LOOP * 4;
     }
 
     // ---- The cloth ----
 
-    /** A flag's cloth: its grid, its simulated shapes and their normals, and the mesh redrawn each frame. */
+    /**
+     * A flag's cloth: its grid; its simulated round as a mean shape, motion components and each
+     * frame's weights; and the mesh redrawn each frame.
+     */
     private static final class Cloth {
         int columns;
         int rows;
-        float[][] shapes;
-        float[][] shapeNormals;
+        int frames;
+        float fps;
+        float loop;
+        float[] mean;
+        float[][] basis;
+        float[][] weights;
+        float[] at;
         float[] points;
-        float[] across;
         float[] data;
         ArGl.Mesh mesh;
         float lastTime = Float.NaN;
@@ -178,21 +171,30 @@ final class ArLandback {
         } catch (IOException error) {
             return null;
         }
-        if (data.getInt() != 0x464c544f) return null; // "OTLF"
-        data.getInt();
+        if (data.getInt() != 0x464c544f || data.getInt() != 2) return null; // "OTLF", version 2
         c = new Cloth();
         c.columns = data.getInt();
         c.rows = data.getInt();
-        int count = data.getInt();
+        c.frames = data.getInt();
+        c.fps = data.getInt();
+        int components = data.getInt();
+        c.loop = data.getFloat();
         int n = c.columns * c.rows;
-        c.shapes = new float[count][n * 3];
-        for (int s = 0; s < count; s++) {
-            for (int i = 0; i < n * 3; i++) c.shapes[s][i] = data.getShort() / 5000f;
+        c.mean = new float[n * 3];
+        for (int i = 0; i < n * 3; i++) c.mean[i] = data.getShort() / 5000f;
+        float[] scale = new float[components];
+        for (int k = 0; k < components; k++) scale[k] = data.getFloat();
+        c.basis = new float[components][n * 3];
+        for (int k = 0; k < components; k++) {
+            for (int i = 0; i < n * 3; i++) c.basis[k][i] = data.get() * scale[k];
         }
-        c.shapeNormals = new float[count][n * 3];
-        for (int s = 0; s < count; s++) normals(c, c.shapes[s], c.shapeNormals[s], 3, 0);
+        for (int k = 0; k < components; k++) scale[k] = data.getFloat();
+        c.weights = new float[c.frames][components];
+        for (int f = 0; f < c.frames; f++) {
+            for (int k = 0; k < components; k++) c.weights[f][k] = data.getShort() * scale[k];
+        }
+        c.at = new float[components];
         c.points = new float[n * 3];
-        c.across = new float[n * 3];
         c.data = new float[n * 8];
         for (int j = 0; j < c.rows; j++) {
             for (int i = 0; i < c.columns; i++) {
@@ -215,69 +217,43 @@ final class ArLandback {
                 triangles[t++] = (short) (a + 1);
             }
         }
-        shape(d, c, 0f, 0f);
+        shape(c, 0f);
         c.mesh = new ArGl.Mesh(c.data, triangles);
         CLOTHS.put(d.id, c);
         return c;
     }
 
     /**
-     * The cloth at wind w and time t: rest blending to breeze as the wind rises, breeze to the
-     * gust (the gust itself swaying between its two moments), a flutter running out along the
-     * cloth from where it is tied, and its normals.
-     *
-     * The flutter is a slow wave and a fast one, each at its own fixed rate, mixed by the wind.
-     * (Until apk-842 one wave's rate followed the wind: rate times the clock jumped wildly while
-     * the wind changed, and the flags shook between rest and gust; Jeremy saw it on the S25.)
-     * It pushes along the simulated shapes' own normals, blended like the shapes, which never
-     * flip the way the blended cloth's can.
+     * The cloth t seconds into its round: the weights at that moment, eased between the
+     * simulated frames (Catmull-Rom, round the loop), make its shape (the mean plus each motion
+     * component times its weight); then its normals.
      */
-    private static void shape(Design d, Cloth c, float w, float t) {
-        int n = c.columns * c.rows;
-        float[][] s = c.shapes;
-        float[][] sn = c.shapeNormals;
-        float sway = 0.5f + 0.5f * (float) Math.sin(2 * Math.PI * SWAY_HZ * t);
-        float lo = smooth(Math.min(1f, w / 0.5f));
-        float hi = smooth(Math.max(0f, (w - 0.5f) / 0.5f));
-        float[] p = c.points;
-        float[] across = c.across;
-        for (int k = 0; k < n * 3; k++) {
-            float calm = s[0][k] + (s[1][k] - s[0][k]) * lo;
-            float gust = s[2][k] + (s[3][k] - s[2][k]) * sway;
-            p[k] = calm + (gust - calm) * hi;
-            float calmNormal = sn[0][k] + (sn[1][k] - sn[0][k]) * lo;
-            float gustNormal = sn[2][k] + (sn[3][k] - sn[2][k]) * sway;
-            across[k] = calmNormal + (gustNormal - calmNormal) * hi;
+    private static void shape(Cloth c, float t) {
+        float f = ((t % c.loop + c.loop) % c.loop) * c.fps;
+        int i1 = (int) f;
+        float a = f - i1;
+        i1 %= c.frames;
+        int i0 = (i1 - 1 + c.frames) % c.frames;
+        int i2 = (i1 + 1) % c.frames;
+        int i3 = (i1 + 2) % c.frames;
+        float[][] w = c.weights;
+        for (int k = 0; k < c.at.length; k++) {
+            float p0 = w[i0][k];
+            float p1 = w[i1][k];
+            float p2 = w[i2][k];
+            float p3 = w[i3][k];
+            c.at[k] = 0.5f * (2f * p1 + (p2 - p0) * a + (2f * p0 - 5f * p1 + 4f * p2 - p3) * a * a
+                + (3f * p1 - p0 - 3f * p2 + p3) * a * a * a);
         }
-        // The flutter, growing away from where the cloth is tied.
-        float amp = 0.01f + 0.045f * w;
-        for (int j = 0; j < c.rows; j++) {
-            float v = j / (float) (c.rows - 1);
-            for (int i = 0; i < c.columns; i++) {
-                float u = i / (float) (c.columns - 1);
-                float free;
-                switch (d.rig) {
-                    case CROSSBAR:
-                        free = v;
-                        break;
-                    case TWO_POLES:
-                        free = (float) Math.sin(Math.PI * u) * (0.45f + 0.55f * (float) Math.sin(Math.PI * v));
-                        break;
-                    default:
-                        free = u;
-                }
-                double offset = 0.9f * (d.rig == Rig.CROSSBAR ? u : v);
-                double slow = Math.sin(2 * Math.PI * (1.6f * free - SLOW_HZ * t) + offset);
-                double fast = Math.sin(2 * Math.PI * (1.6f * free - FAST_HZ * t) + offset);
-                float wave = (float) (slow * (1f - w) + fast * w);
-                float push = amp * (float) Math.pow(free, 1.3) * wave;
-                int q = (j * c.columns + i) * 3;
-                p[q] += across[q] * push;
-                p[q + 1] += across[q + 1] * push;
-                p[q + 2] += across[q + 2] * push;
-            }
+        float[] p = c.points;
+        System.arraycopy(c.mean, 0, p, 0, p.length);
+        for (int k = 0; k < c.at.length; k++) {
+            float weight = c.at[k];
+            float[] b = c.basis[k];
+            for (int i = 0; i < p.length; i++) p[i] += weight * b[i];
         }
         normals(c, p, c.data, 8, 3);
+        int n = c.columns * c.rows;
         for (int k = 0; k < n; k++) {
             c.data[k * 8] = p[k * 3];
             c.data[k * 8 + 1] = p[k * 3 + 1];
@@ -343,7 +319,7 @@ final class ArLandback {
             meshes.add(draw);
         }
         if (t != c.lastTime) {
-            shape(d, c, wind(d, t), t);
+            shape(c, t + phase(d));
             c.mesh.vertices.position(0);
             c.mesh.vertices.put(c.data).position(0);
             c.lastTime = t;
@@ -590,11 +566,6 @@ final class ArLandback {
     private static float[] normalize(float x, float y, float z) {
         float length = (float) Math.sqrt(x * x + y * y + z * z);
         return length < 1e-9f ? new float[] {0f, 1f, 0f} : new float[] {x / length, y / length, z / length};
-    }
-
-    private static float smooth(float t) {
-        t = Math.max(0f, Math.min(1f, t));
-        return t * t * (3f - 2f * t);
     }
 
     // ---- Textures ----
