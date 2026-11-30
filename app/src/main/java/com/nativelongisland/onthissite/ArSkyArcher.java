@@ -39,7 +39,9 @@ final class ArSkyArcher {
     private static final String WOOD = "sky:wood";
     private static final String SAIL = "sky:sail";
     private static final String ARROW = "sky:arrow";
+    // Three cumulus clouds (sky:cloud0 to 2), one for each ship's run.
     private static final String CLOUD = "sky:cloud";
+    private static final int CLOUDS = 3;
     private static final String STREAK = "sky:streak";
     private static final String FLASH = "sky:flash";
     private static final String TRAIL = "sky:trail";
@@ -64,16 +66,27 @@ final class ArSkyArcher {
     private static final float FIRST = 1.5f;
     private static final float APART = 7f;
     // Dropping out of warp: from WARP_FROM to ARRIVE metres short of overhead in WARP seconds,
-    // then sailing in at SPEED; the arrow's flight; the ship's change into a cloud; and where
-    // (metres past overhead) the cloud has faded away.
+    // then sailing in at SPEED; the arrow's flight; and the ship's change into a cloud.
     private static final float WARP = 0.7f;
     private static final float WARP_FROM = 600f;
     private static final float ARRIVE = 90f;
     private static final float SPEED = 5.5f;
     private static final float FLIGHT = 1.2f;
     private static final float CHANGE = 1.4f;
-    private static final float GONE = 170f;
     private static final float OVER = WARP + ARRIVE / SPEED;
+    // The cloud: born round the ship, it rises over RISE seconds to a real cloud's height
+    // (CLOUD_HIGH metres, and a little more), growing to CLOUD_WIDE across, while it gathers
+    // speed (CLOUD_SPEED, over CLOUD_EASE seconds) on the ship's way, over the visitor and
+    // away; it fades out CLOUD_GONE metres past him, smaller and smaller in the distance.
+    private static final float RISE = 8f;
+    private static final float CLOUD_HIGH = 230f;
+    private static final float CLOUD_WIDE = 110f;
+    private static final float CLOUD_SPEED = 14f;
+    private static final float CLOUD_EASE = 4f;
+    private static final float CLOUD_GONE = 650f;
+    private static final float CLOUD_LIFE = (CLOUD_GONE + (CLOUD_SPEED - SPEED) * CLOUD_EASE) / CLOUD_SPEED + 1f;
+    // A run lasts longer than the fleet's round: up to this many rounds are under way at once.
+    private static final int ROUNDS = 3;
     // The bare string between a shot and the next arrow on it.
     private static final float RENOCK = 1.6f;
 
@@ -124,7 +137,7 @@ final class ArSkyArcher {
         }
         if (time < 0f) return;
         for (int slot = 0; slot < SHIPS; slot++) {
-            for (int back = 0; back < 2; back++) {
+            for (int back = 0; back < ROUNDS; back++) {
                 Run run = run(slot, time, back);
                 if (run == null) continue;
                 float[] ship = shipModel(base, run, time);
@@ -141,11 +154,11 @@ final class ArSkyArcher {
     /** The warp streaks and flashes, the arrows' trails, the strike's flash, and the clouds (world). */
     static void addQuads(float[] base, float scale, float time, float[] eye, float[] right, float[] up, ArModels.Ready ready,
                          List<ArWigwam.Quad> quads) {
-        if (time < 0f || !ready.has(CLOUD)) return;
+        if (time < 0f || !ready.has(CLOUD + 0)) return;
         float[] model = base.clone();
         Matrix.scaleM(model, 0, scale, scale, scale);
         for (int slot = 0; slot < SHIPS; slot++) {
-            for (int back = 0; back < 2; back++) {
+            for (int back = 0; back < ROUNDS; back++) {
                 Run run = run(slot, time, back);
                 if (run == null) continue;
                 float age = run.age;
@@ -196,35 +209,33 @@ final class ArSkyArcher {
                     float[] hit = local(base, run.position(along(age)));
                     quads.add(new ArWigwam.Quad(facing(hit, right, up, 6f * (0.4f + flash), 6f * (0.4f + flash)), hit, FLASH, 0.8f * flash, 1f));
                 }
-                if (sinceHit >= 0f) addCloud(base, run, time, sinceHit, right, up, quads);
+                if (sinceHit >= 0f) addCloud(base, run, sinceHit, eye, quads);
             }
         }
     }
 
-    /** The ship's cloud: puffs swelling where its hull and sails were, sailing on its way and fading far off. */
-    private static void addCloud(float[] base, Run run, float time, float sinceHit, float[] right, float[] up, List<ArWigwam.Quad> quads) {
-        float d = along(run.age);
-        if (d > GONE) return;
-        float fade = Math.min(1f, sinceHit / 0.6f) * Math.min(1f, (GONE - d) / 50f);
-        float grow = smooth(Math.min(1f, sinceHit / 1.8f));
-        float[] centre = run.position(d);
-        float c = (float) Math.cos(run.heading);
-        float s = (float) Math.sin(run.heading);
-        Random random = new Random(run.seed);
-        for (int i = 0; i < 11; i++) {
-            float lx = (random.nextFloat() - 0.5f) * 4f;
-            float ly = -1.5f + random.nextFloat() * 9f;
-            float lz = (random.nextFloat() - 0.5f) * 11f;
-            float size = 4.5f + 3.5f * random.nextFloat();
-            float phase = random.nextFloat() * 6.28f;
-            // A slow boil as it sails.
-            lx += 0.5f * (float) Math.sin(time * 0.35f + phase);
-            ly += 0.4f * (float) Math.sin(time * 0.27f + phase * 1.3f);
-            float[] p = {centre[0] + lx * c + lz * s, centre[1] + ly, centre[2] - lx * s + lz * c};
-            float[] at = local(base, p);
-            float wide = size * (0.25f + 0.75f * grow);
-            quads.add(new ArWigwam.Quad(facing(at, right, up, wide, wide * 0.8f), at, CLOUD, 0.95f * fade, 0f));
-        }
+    /**
+     * The ship's cloud: one soft cumulus, born round the ship as it shrinks away, rising to a
+     * real cloud's height and growing, then sailing on over the visitor and into the distance.
+     */
+    private static void addCloud(float[] base, Run run, float sinceHit, float[] eye, List<ArWigwam.Quad> quads) {
+        float d = cloudAlong(sinceHit);
+        if (d > CLOUD_GONE) return;
+        float rise = smooth(Math.min(1f, sinceHit / RISE));
+        float high = run.height + (run.cloudHigh - run.height) * rise;
+        float wide = 16f + (run.cloudWide - 16f) * rise;
+        float fade = Math.min(1f, sinceHit / 0.7f) * Math.min(1f, (CLOUD_GONE - d) / 80f);
+        float[] p = run.position(d);
+        p[1] = high;
+        float[] at = local(base, p);
+        float[] way = direction(base, run.way);
+        String texture = CLOUD + ((run.seed % CLOUDS) + CLOUDS) % CLOUDS;
+        quads.add(new ArWigwam.Quad(upright(at, eye, way, wide, wide * 0.55f), at, texture, 0.96f * fade, 0f));
+    }
+
+    /** How far along its way (metres from overhead) the cloud has sailed, sinceHit seconds after the strike. */
+    private static float cloudAlong(float sinceHit) {
+        return CLOUD_SPEED * sinceHit - (CLOUD_SPEED - SPEED) * CLOUD_EASE * (1f - (float) Math.exp(-sinceHit / CLOUD_EASE));
     }
 
     // ---- The timeline ----
@@ -237,6 +248,8 @@ final class ArSkyArcher {
         final float[] way;
         final float height;
         final float side;
+        final float cloudHigh;
+        final float cloudWide;
 
         Run(int slot, int round, float age) {
             this.seed = slot * 7919 + round * 104729 + 13;
@@ -246,6 +259,8 @@ final class ArSkyArcher {
             way = new float[] {(float) Math.sin(heading), 0f, (float) Math.cos(heading)};
             height = 15f + 5f * random.nextFloat();
             side = (random.nextFloat() - 0.5f) * 2.4f;
+            cloudHigh = CLOUD_HIGH + 60f * random.nextFloat();
+            cloudWide = CLOUD_WIDE + 40f * random.nextFloat();
         }
 
         /** Where it is (his frame), d metres along its way from straight over him. */
@@ -261,7 +276,7 @@ final class ArSkyArcher {
         int round = (int) Math.floor((time - start) / PERIOD) - back;
         if (round < 0) return null;
         float age = time - start - round * PERIOD;
-        if (age > OVER + GONE / SPEED) return null;
+        if (age > OVER + CLOUD_LIFE) return null;
         return new Run(slot, round, age);
     }
 
@@ -277,7 +292,7 @@ final class ArSkyArcher {
     /** Whether an arrow has just been loosed (the string is bare). */
     private static boolean justShot(float time) {
         for (int slot = 0; slot < SHIPS; slot++) {
-            for (int back = 0; back < 2; back++) {
+            for (int back = 0; back < ROUNDS; back++) {
                 Run run = run(slot, time, back);
                 if (run == null) continue;
                 float since = run.age - (OVER - FLIGHT);
@@ -588,6 +603,29 @@ final class ArSkyArcher {
             point[0], point[1], point[2], 1f};
     }
 
+    /**
+     * A picture at point turned to the eye but kept upright with the world (its up the sky's,
+     * as far as the eye's angle allows); seen from straight below, its up runs along way instead.
+     */
+    private static float[] upright(float[] point, float[] eye, float[] way, float wide, float high) {
+        float[] normal = normalize(eye[0] - point[0], eye[1] - point[1], eye[2] - point[2]);
+        float[] sky = {0f, 1f, 0f};
+        float lift = sky[0] * normal[0] + sky[1] * normal[1] + sky[2] * normal[2];
+        float[] up = {sky[0] - normal[0] * lift, sky[1] - normal[1] * lift, sky[2] - normal[2] * lift};
+        float upLength = (float) Math.sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
+        float along = way[0] * normal[0] + way[1] * normal[1] + way[2] * normal[2];
+        float[] fallback = {way[0] - normal[0] * along, way[1] - normal[1] * along, way[2] - normal[2] * along};
+        float blend = Math.min(1f, upLength / 0.35f);
+        up = normalize(up[0] * blend + fallback[0] * (1f - blend), up[1] * blend + fallback[1] * (1f - blend),
+            up[2] * blend + fallback[2] * (1f - blend));
+        float[] right = normalize(up[1] * normal[2] - up[2] * normal[1], up[2] * normal[0] - up[0] * normal[2], up[0] * normal[1] - up[1] * normal[0]);
+        return new float[] {
+            right[0] * wide, right[1] * wide, right[2] * wide, 0f,
+            up[0] * high, up[1] * high, up[2] * high, 0f,
+            normal[0], normal[1], normal[2], 0f,
+            point[0], point[1], point[2], 1f};
+    }
+
     /** A beam of light from tail to head, wide across and turned to the eye (its texture's u runs tail to head). */
     private static ArWigwam.Quad beam(float[] tail, float[] head, float wide, float[] eye, String texture, float alpha, float additive) {
         float[] mid = lerp(tail, head, 0.5f);
@@ -623,7 +661,7 @@ final class ArSkyArcher {
     // ---- Textures ----
 
     static String[] textures() {
-        return new String[] {TEXTURE, WOOD, SAIL, ARROW, CLOUD, STREAK, FLASH, TRAIL};
+        return new String[] {TEXTURE, WOOD, SAIL, ARROW, CLOUD + 0, CLOUD + 1, CLOUD + 2, STREAK, FLASH, TRAIL};
     }
 
     /** The ship's planks and canvas tile; the rest are drawn once. */
@@ -639,8 +677,12 @@ final class ArSkyArcher {
                 return canvas();
             case ARROW:
                 return arrowTexture();
-            case CLOUD:
-                return cloud();
+            case CLOUD + 0:
+                return cumulus(71);
+            case CLOUD + 1:
+                return cumulus(73);
+            case CLOUD + 2:
+                return cumulus(79);
             case STREAK:
                 return beamTexture(Color.rgb(190, 220, 255));
             case TRAIL:
@@ -755,24 +797,66 @@ final class ArSkyArcher {
         return bitmap;
     }
 
-    /** A cloud puff (256): soft and white, a little grey underneath, its edge melting away. */
-    private static Bitmap cloud() {
-        int size = 256;
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bitmap);
-        Random random = new Random(67);
-        Paint p = paint();
-        for (int i = 0; i < 26; i++) {
-            float x = size * (0.25f + 0.5f * random.nextFloat());
-            float y = size * (0.3f + 0.4f * random.nextFloat());
-            float r = size * (0.12f + 0.14f * random.nextFloat());
-            int shade = y > size * 0.55f ? 205 : 250;
-            p.setShader(new RadialGradient(x, y, r, new int[] {Color.argb(120, shade, shade, Math.min(255, shade + 4)),
-                Color.argb(0, shade, shade, shade)}, null, Shader.TileMode.CLAMP));
-            c.drawCircle(x, y, r, p);
+    /**
+     * A fair-weather cumulus (512 by 288): heaped, rounded tops, brightest where the sun is (above
+     * and to the left), softly shaded grey-blue towards its flat base; one solid cloud, its edge
+     * soft.
+     */
+    private static Bitmap cumulus(int seed) {
+        int w = 512;
+        int h = 288;
+        float base = h * 0.8f;
+        Random random = new Random(seed);
+        List<float[]> heaps = new ArrayList<>();
+        // The heaps: big in the middle and low at the ends, all resting on the base.
+        for (int i = 0; i < 34; i++) {
+            float x = w * (0.1f + 0.8f * random.nextFloat());
+            float middle = 1f - Math.abs(x - w / 2f) / (w / 2f);
+            float r = h * (0.08f + 0.2f * middle * middle + 0.06f * random.nextFloat());
+            float y = base - r * (0.55f + 0.35f * random.nextFloat()) - h * 0.28f * middle * middle * random.nextFloat();
+            heaps.add(new float[] {x, y, r});
         }
+        Bitmap shape = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(shape);
+        Paint p = paint();
+        // The shaded body first, then each heap's sunlit face over it.
+        for (float[] heap : heaps) {
+            p.setShader(new RadialGradient(heap[0], heap[1] + heap[2] * 0.25f, heap[2] * 1.05f,
+                new int[] {Color.rgb(214, 222, 234), Color.rgb(188, 198, 214)}, null, Shader.TileMode.CLAMP));
+            c.drawCircle(heap[0], heap[1], heap[2], p);
+        }
+        for (float[] heap : heaps) {
+            p.setShader(new RadialGradient(heap[0] - heap[2] * 0.3f, heap[1] - heap[2] * 0.35f, heap[2] * 0.95f,
+                new int[] {Color.argb(255, 255, 255, 255), Color.argb(235, 246, 248, 252), Color.argb(0, 232, 238, 246)},
+                new float[] {0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(heap[0], heap[1], heap[2] * 0.92f, p);
+        }
+        // The base: flat, and greyer towards it.
+        p.setShader(new LinearGradient(0, base - h * 0.25f, 0, base, Color.argb(0, 160, 172, 192), Color.argb(130, 150, 164, 186),
+            Shader.TileMode.CLAMP));
+        p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
+        c.drawRect(0, 0, w, base, p);
+        p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
         p.setShader(null);
-        return bitmap;
+        c.drawRect(0, base, w, h, p);
+        p.setXfermode(null);
+        // A soft edge: the whole cloud, blurred a little round its outline.
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas oc = new Canvas(out);
+        Paint soft = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        soft.setMaskFilter(new android.graphics.BlurMaskFilter(5f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        int[] offset = new int[2];
+        Bitmap alpha = shape.extractAlpha(soft, offset);
+        Paint fill = new Paint(Paint.FILTER_BITMAP_FLAG);
+        fill.setShader(new android.graphics.BitmapShader(shape, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        android.graphics.Matrix shift = new android.graphics.Matrix();
+        shift.setTranslate(-offset[0], -offset[1]);
+        fill.getShader().setLocalMatrix(shift);
+        oc.translate(offset[0], offset[1]);
+        oc.drawBitmap(alpha, 0f, 0f, fill);
+        alpha.recycle();
+        shape.recycle();
+        return out;
     }
 
     /** A beam of light (256 by 32): its colour, brightest at the head (right), fading to nothing at the tail. */

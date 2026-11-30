@@ -315,8 +315,10 @@ final class ArModelPreview {
             views.add(new View("sky-sailing", eye, new float[] {0f, 15f, -40f}, up, false, 1.5f + 10f));
             views.add(new View("sky-shot", eye, new float[] {0f, 12f, -4f}, up, false, 1.5f + 16.9f));
             views.add(new View("sky-strike", eye, new float[] {0f, 14f, -2f}, up, false, 1.5f + 17.25f));
-            views.add(new View("sky-cloud", eye, new float[] {0f, 16f, 4f}, up, false, 1.5f + 19.5f));
-            views.add(new View("sky-away", eye, new float[] {0f, 14f, 60f}, up, false, 1.5f + 30f));
+            views.add(new View("sky-cloud", eye, new float[] {0f, 16f, -2f}, up, false, 1.5f + 18.6f));
+            views.add(new View("sky-cloud-rising", eye, new float[] {0f, 80f, 30f}, up, false, 1.5f + 22f));
+            views.add(new View("sky-cloud-high", eye, new float[] {0f, 230f, 160f}, up, false, 1.5f + 30f));
+            views.add(new View("sky-away", eye, new float[] {0f, 150f, 600f}, up, false, 1.5f + 55f));
             views.add(new View("sky-fleet", eye, new float[] {0f, 12f, -50f}, up, false, 30f));
             return views;
         }
