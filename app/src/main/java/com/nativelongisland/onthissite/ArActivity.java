@@ -1653,10 +1653,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // As soon as the last look is done, at most once a second.
     private static final long LOOK_EVERY_MS = 1000;
 
-    /** A thing the camera recognized, labeled where the middle of the view met it. */
+    /** A thing the camera recognized (null: a look that found nothing), labeled where the middle of the view met it. */
     private static final class SeenThing {
         final ArObjects.Thing thing;
         final float[] point;
+        // Where the phone was when it looked.
+        float[] eye;
         Anchor anchor;
         ArScene.Item item;
         // Pinched: how much bigger than 30 cm, and turned how far (radians).
@@ -1682,7 +1684,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      */
     private void lookForThings(Frame frame, Pose cameraPose) {
         SeenThing found;
-        while ((found = seenPending.poll()) != null) addSeenThing(found);
+        while ((found = seenPending.poll()) != null) confirmSeen(found);
         if (objects == null || !objects.ready() || bubblesOff() || placingAsset != null || video != null) return;
         if (infoPanel.getVisibility() == View.VISIBLE) return;
         long now = SystemClock.uptimeMillis();
@@ -1710,9 +1712,53 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         } catch (Exception error) {
             return;
         }
+        float[] eye = cameraPose.getTranslation();
         objects.describeCenter(nv21, width, height, cameraImageRotation(), (description, thing) -> {
-            if (thing != null) seenPending.add(new SeenThing(thing, point));
+            SeenThing seen = new SeenThing(thing, point);
+            seen.eye = eye;
+            seenPending.add(seen);
         });
+    }
+
+    // A thing is labeled only when two looks in a row, at most 8 s apart, see the same thing at
+    // the same spot (within 60 cm, or 8 degrees of view): one look can mistake an upright
+    // rectangle for a door.
+    private static final int SEEN_LOOKS = 2;
+    private static final long SEEN_AGREE_MS = 8000;
+    private SeenThing seenCandidate;
+    private int seenAgreed;
+    private long seenCandidateAt;
+
+    /** A look's result: it starts, adds to or breaks the run of looks that must agree before a label is made. */
+    private void confirmSeen(SeenThing found) {
+        long now = SystemClock.uptimeMillis();
+        if (found.thing == null) {
+            seenCandidate = null;
+            seenAgreed = 0;
+            return;
+        }
+        SeenThing last = seenCandidate;
+        boolean same = last != null && last.thing == found.thing && now - seenCandidateAt < SEEN_AGREE_MS
+            && (distance(last.point, found.point) < 0.6f || viewAngle(found.eye, last.point, found.point) < Math.toRadians(8));
+        seenAgreed = same ? seenAgreed + 1 : 1;
+        seenCandidate = found;
+        seenCandidateAt = now;
+        if (seenAgreed >= SEEN_LOOKS) {
+            addSeenThing(found);
+            seenCandidate = null;
+            seenAgreed = 0;
+        }
+    }
+
+    /** The angle (radians) between two points as seen from eye. */
+    private static double viewAngle(float[] eye, float[] a, float[] b) {
+        if (eye == null) return Math.PI;
+        float[] u = {a[0] - eye[0], a[1] - eye[1], a[2] - eye[2]};
+        float[] v = {b[0] - eye[0], b[1] - eye[1], b[2] - eye[2]};
+        double lu = Math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]), lv = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if (lu < 1e-4 || lv < 1e-4) return 0;
+        double c = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (lu * lv);
+        return Math.acos(Math.max(-1, Math.min(1, c)));
     }
 
     /** Where the middle of the view meets a surface (or 1.5 m ahead in the air), a little toward the visitor. */
@@ -1757,12 +1803,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return cameraImageRotation;
     }
 
-    /** A recognized thing becomes a label, unless the same thing already has one within 1.2 m. */
+    /**
+     * A recognized thing becomes a label, unless it would crowd one already there: any label
+     * within 1.5 m or about 14 degrees of view of it (far surfaces, like the sea, are measured
+     * a few metres differently each look), or the same word within 5 m.
+     */
     private void addSeenThing(SeenThing found) {
         // Nothing is labelled while the seal plays, or on the seal (its painting is the sea and a beach).
         if (session == null || sealPlaying() || nearSeal(found.point)) return;
         for (SeenThing other : seenThings) {
-            if (other.thing == found.thing && distance(other.anchor.getPose().getTranslation(), found.point) < 1.2f) return;
+            float[] at = other.anchor.getPose().getTranslation();
+            float apart = distance(at, found.point);
+            if (apart < 1.5f || (other.thing == found.thing && apart < 5f)) return;
+            if (viewAngle(found.eye, at, found.point) < Math.toRadians(14)) return;
         }
         // At most ten at once: the oldest makes way.
         if (seenThings.size() >= 10) seenThings.remove(0).anchor.detach();
