@@ -167,7 +167,7 @@ final class ArPlace {
     static final float ARROW_SCALE = 0.8f / 1.25f;
 
     /** What a placeable thing is: a flat sticker, or a 3D flag, land banner, arrow, wigwam or monument. */
-    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD }
+    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD, ARCHER }
 
     /** One placeable thing in the drawer: a sticker in one look, the flag on one colour of pole, a land banner or an arrow. */
     static final class Asset {
@@ -208,7 +208,7 @@ final class ArPlace {
          */
         float defaultScale() {
             if (kind == Kind.ARROW) return ARROW_SCALE;
-            return kind == Kind.WIGWAM ? 1f : kind == Kind.MONUMENT ? ArMonument.DEFAULT_SCALE
+            return kind == Kind.WIGWAM ? 1f : kind == Kind.MONUMENT ? ArMonument.DEFAULT_SCALE : kind == Kind.ARCHER ? ArSkyArcher.DEFAULT_SCALE
                 : kind == Kind.BILLBOARD ? ArBillboard.DEFAULT_SCALE : model() ? 0.8f : 1f;
         }
 
@@ -219,7 +219,8 @@ final class ArPlace {
 
         /** Planted upright on the ground (the flag and the banners) rather than stuck to whatever was aimed at. */
         boolean standsUp() {
-            return kind == Kind.FLAG || kind == Kind.BANNER || kind == Kind.WIGWAM || kind == Kind.MONUMENT || kind == Kind.BILLBOARD;
+            return kind == Kind.FLAG || kind == Kind.BANNER || kind == Kind.WIGWAM || kind == Kind.MONUMENT || kind == Kind.BILLBOARD
+                || kind == Kind.ARCHER;
         }
 
         /** What it is called in hints: "flag", "banner", "arrow", or "it". */
@@ -236,6 +237,8 @@ final class ArPlace {
                 case MONUMENT:
                 case BILLBOARD:
                     return "monument";
+                case ARCHER:
+                    return "statue";
                 default:
                     return "it";
             }
@@ -253,6 +256,8 @@ final class ArPlace {
                     return ArWigwam.textures();
                 case MONUMENT:
                     return ArMonument.textures();
+                case ARCHER:
+                    return ArSkyArcher.textures();
                 case BILLBOARD:
                     return ArBillboard.textures();
                 case ARROW:
@@ -298,6 +303,7 @@ final class ArPlace {
         }
         assets.add(new Asset("wigwam", "Wigwam (3D, walk inside)", "Wigwam", Kind.WIGWAM, false, 0f, null, "bark"));
         assets.add(new Asset("monument:marsh", "Monuments (3D)", "Princess Nowedonah", Kind.MONUMENT, false, 0f, null, "marsh"));
+        assets.add(new Asset("monument:sky-archer", "Monuments (3D)", "Archer and the sky ships", Kind.ARCHER, false, 0f, null, "bronze"));
         assets.add(new Asset("monument:shinnecock-nation", "Monuments (3D)", "Shinnecock Monument", Kind.BILLBOARD, false, 0f, null, "sign"));
         return assets.toArray(new Asset[0]);
     }
@@ -328,6 +334,8 @@ final class ArPlace {
         // A wigwam's door: each flap's swing and parting, and their speeds (ArWigwam.stepDoor), and when it last moved.
         final float[] door = new float[8];
         float doorAt = -1f;
+        // When an archer's show began (AR seconds), set the first time it is drawn.
+        float startedAt = -1f;
         float scale = 1f;
         // Turned by hand about the anchor's +Y (radians).
         float turn;
@@ -391,6 +399,8 @@ final class ArPlace {
                 return ArWigwam.texture(key);
             case MONUMENT:
                 return ArMonument.texture(key, resources);
+            case ARCHER:
+                return ArSkyArcher.texture(key, resources);
             case BILLBOARD:
                 return ArBillboard.texture(key, resources);
             case ARROW:
@@ -1013,6 +1023,7 @@ final class ArPlace {
         if (asset.kind == Kind.BANNER) return ArBanner.tile(asset.phrase);
         if (asset.kind == Kind.WIGWAM) return ArWigwam.tile();
         if (asset.kind == Kind.MONUMENT) return ArMonument.tile(resources);
+        if (asset.kind == Kind.ARCHER) return ArSkyArcher.tile(resources);
         if (asset.kind == Kind.BILLBOARD) return ArBillboard.tile(resources);
         if (asset.kind == Kind.ARROW) return ArArrow.tile(asset.arrow());
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
