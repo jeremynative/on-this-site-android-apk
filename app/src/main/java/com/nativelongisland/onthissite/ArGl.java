@@ -157,11 +157,18 @@ final class ArGl {
             + "uniform float u_Ambient;\n"
             + "uniform float u_ShadowAlpha;\n"
             + "uniform float u_SoftShadow;\n"
+            + "uniform vec3 u_Strip;\n"
             + "uniform vec4 u_Color;\n"
             + "void main() {\n"
             + "  vec4 cloth = u_UseTexture > 0.5 ? texture2D(u_Texture, v_TexCoord) : vec4(1.0);\n"
             + "  if (u_SoftShadow > 0.5) {\n"
-            + "    float soft = u_ShadowAlpha * v_Fade * cloth.a;\n"
+            + "    float d = v_TexCoord.y * u_Strip.x;\n"
+            + "    float across = abs(v_TexCoord.x - 0.5) * 2.0 * u_Strip.y;\n"
+            + "    float core = u_Strip.z + 0.01 * d;\n"
+            + "    float blur = 0.0015 + 0.06 * d;\n"
+            + "    float apart = length(vec2(across, max(core - d, 0.0)));\n"
+            + "    float strength = (1.0 - v_TexCoord.y) * min(1.0, (core + 0.002) / (core + 0.45 * blur));\n"
+            + "    float soft = u_ShadowAlpha * strength * (1.0 - smoothstep(core - blur, core + blur, apart));\n"
             + "    if (soft < 0.003) discard;\n"
             + "    gl_FragColor = vec4(0.0, 0.0, 0.0, soft);\n"
             + "    return;\n"
@@ -391,11 +398,13 @@ final class ArGl {
         float[] shadowDirection = SUN;
         float shadowFade;
         float shadowAlpha = 0.42f;
-        // A soft shadow is drawn only as a shadow (shadowOnly), already lying on its
-        // surface, its picture's alpha shading it (edges blurred, fading out), and it
-        // leaves the depth alone so overlapping soft shadows blend.
+        // A soft shadow is drawn only as a shadow (shadowOnly): a strip already lying
+        // on its surface (SHADOW_STRIP), shaded exactly in the shader from strip (its
+        // length, half its width and the shaft's radius, in metres), and it leaves the
+        // depth alone so overlapping soft shadows blend.
         boolean shadowOnly;
         boolean softShadow;
+        float[] strip;
 
         static MeshDraw solid(Mesh mesh, float[] model, float[] color) {
             MeshDraw draw = new MeshDraw();
@@ -500,6 +509,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_FadeLength"), draw.shadowFade);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_ShadowAlpha"), draw.shadowAlpha);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_SoftShadow"), draw.softShadow ? 1f : 0f);
+        if (draw.strip != null) GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_Strip"), 1, draw.strip, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_UseTexture"), texture != 0 ? 1f : 0f);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);

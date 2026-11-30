@@ -661,7 +661,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // The Place drawer's shared pieces; each sticker's and flag's artwork is
         // drawn the first time it is used (placeArtwork).
         gl.queueTexture("place:shadow", ArPlace.shadowBlob());
-        gl.queueTexture(ArModels.SHADOW_TEXTURE, ArModels.shadowTexture());
         gl.queueTexture("place:ring", ArPlace.ring());
         gl.queueTexture("place:outline", ArPlace.outline());
         gl.queueTexture("ui:dismiss", ArCards.dismissBadge());

@@ -52,7 +52,6 @@ final class ArModelPreview {
             ArGl gl = new ArGl();
             gl.init();
             GLES20.glViewport(0, 0, WIDTH, HEIGHT);
-            gl.queueTexture(ArModels.SHADOW_TEXTURE, ArModels.shadowTexture());
             for (ArPlace.Asset asset : assets) {
                 if (!asset.model()) continue;
                 for (String key : asset.textures()) {
