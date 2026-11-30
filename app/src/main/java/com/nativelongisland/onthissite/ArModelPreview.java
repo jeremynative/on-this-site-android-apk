@@ -320,6 +320,8 @@ final class ArModelPreview {
             views.add(new View("sky-cloud-high", eye, new float[] {0f, 230f, 160f}, up, false, 1.5f + 30f));
             views.add(new View("sky-away", eye, new float[] {0f, 150f, 600f}, up, false, 1.5f + 55f));
             views.add(new View("sky-fleet", eye, new float[] {0f, 12f, -50f}, up, false, 30f));
+            views.add(new View("sky-fleet-masked", eye, new float[] {0f, 12f, -50f}, up, false, 30f));
+            views.add(new View("sky-cloud-high-masked", eye, new float[] {0f, 230f, 160f}, up, false, 1.5f + 30f));
             return views;
         }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
@@ -378,6 +380,25 @@ final class ArModelPreview {
         return views;
     }
 
+    private static final int FAKE_W = 160;
+    private static final int FAKE_H = 120;
+
+    /** A made-up sky mask: open sky above a ragged tree line, a round tree on the left and a pole on the right. */
+    private static java.nio.ByteBuffer fakeSky() {
+        java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocateDirect(FAKE_W * FAKE_H);
+        for (int y = 0; y < FAKE_H; y++) {
+            for (int x = 0; x < FAKE_W; x++) {
+                float u = x / (float) FAKE_W;
+                float v = y / (float) FAKE_H;
+                float line = 0.62f + 0.04f * (float) Math.sin(u * 40f) + 0.03f * (float) Math.sin(u * 13f + 1f);
+                boolean tree = Math.hypot((u - 0.3f) * 1.33f, v - 0.42f) < 0.2f;
+                boolean pole = Math.abs(u - 0.78f) < 0.012f && v > 0.15f;
+                bytes.put(y * FAKE_W + x, v > line || tree || pole ? (byte) 0 : (byte) 255);
+            }
+        }
+        return bytes;
+    }
+
     // Where the visitor stood when placing it, which turns it as AR does.
     private static final float[] PLACER = {0f, 1.5f, 3.6f};
 
@@ -420,6 +441,14 @@ final class ArModelPreview {
         } else {
             ArModels.add(asset, base, 1f, view.inAir, gl::hasTexture, meshes);
         }
+        // "-masked" views stand a made-up tree line and a tree in front of the sky (ArSkyArcher's
+        // ships and clouds should show only in the sky round them).
+        if (view.name.endsWith("-masked")) {
+            gl.uploadSkyMask(fakeSky(), FAKE_W, FAKE_H);
+            gl.setSkyMask(true, new float[] {1f, 0f, 0f, 0f, 1f, 0f}, WIDTH, HEIGHT);
+        } else {
+            gl.setSkyMask(false, null, WIDTH, HEIGHT);
+        }
         GLES20.glClearColor(0.74f, 0.73f, 0.7f, 1f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
@@ -444,7 +473,7 @@ final class ArModelPreview {
             gl.beginQuads();
             for (ArWigwam.Quad quad : quads) {
                 if (quad.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-                gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive);
+                gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive, quad.skyOnly);
                 if (quad.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();

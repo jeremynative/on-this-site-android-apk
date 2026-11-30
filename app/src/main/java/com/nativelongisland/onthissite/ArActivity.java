@@ -925,6 +925,86 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
+    // The seal's pictures, kept so turning the scene labels on and off doesn't add them again.
+    private com.google.ar.core.AugmentedImageDatabase sealImages;
+    // Whether an archer is out (so the scene labels are wanted), and whether they are on.
+    private volatile boolean skyLabelsWanted;
+    private volatile boolean skyLabelsOn;
+    // The sky mask's bytes (one a label pixel), and when the camera last saw a good deal of sky:
+    // outdoors the mask is used; indoors, never having seen sky, the ships show everywhere.
+    private java.nio.ByteBuffer skyBytes;
+    private long skySeenAt;
+    private final float[] skyMap = new float[6];
+    // How long a stretch without sky still counts as outdoors (looking into trees).
+    private static final long SKY_REMEMBERED_MS = 60000;
+
+    /** Whether an archer is placed or being placed: his ships and clouds keep to the camera's sky. */
+    private boolean archerOut() {
+        ArPlace.Asset aiming = placingAsset;
+        if (aiming != null && aiming.kind == ArPlace.Kind.ARCHER) return true;
+        synchronized (lock) {
+            for (ArPlace.Placed thing : placed) if (thing.asset.kind == ArPlace.Kind.ARCHER) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Each frame: turns the scene labels on or off as an archer comes and goes, and, while they
+     * are on, reads which of the camera's pixels are sky into the sky mask (alpha 255 for sky),
+     * mapped onto the screen. Outdoors only: until the camera has seen a good deal of sky (over 3%
+     * of the picture) in the last minute, the ships and clouds show everywhere.
+     */
+    private void updateSkyMask(Frame frame) {
+        boolean wanted = archerOut();
+        if (wanted != skyLabelsWanted) {
+            skyLabelsWanted = wanted;
+            runOnUiThread(() -> {
+                if (session == null) return;
+                try {
+                    configureSession();
+                } catch (Exception error) {
+                    android.util.Log.w("OnThisSiteAR", "Scene labels couldn't change: " + error);
+                }
+            });
+        }
+        if (!skyLabelsOn) {
+            gl.setSkyMask(false, skyMap, viewportWidth, viewportHeight);
+            return;
+        }
+        try (android.media.Image labels = frame.acquireSemanticImage()) {
+            int width = labels.getWidth();
+            int height = labels.getHeight();
+            android.media.Image.Plane plane = labels.getPlanes()[0];
+            java.nio.ByteBuffer source = plane.getBuffer();
+            int stride = plane.getRowStride();
+            if (skyBytes == null || skyBytes.capacity() != width * height) {
+                skyBytes = java.nio.ByteBuffer.allocateDirect(width * height);
+            }
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    // ARCore's label for sky is 1 (SemanticLabel.SKY).
+                    skyBytes.put(y * width + x, source.get(y * stride + x) == 1 ? (byte) 255 : (byte) 0);
+                }
+            }
+            gl.uploadSkyMask(skyBytes, width, height);
+            if (frame.getSemanticLabelFraction(com.google.ar.core.SemanticLabel.SKY) > 0.03f) skySeenAt = SystemClock.uptimeMillis();
+        } catch (Exception error) {
+            // No new labels this frame: the last ones stand.
+        }
+        float[] view = {0f, 0f, 1f, 0f, 0f, 1f};
+        float[] image = new float[6];
+        frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW_NORMALIZED, view,
+            com.google.ar.core.Coordinates2d.IMAGE_NORMALIZED, image);
+        skyMap[0] = image[2] - image[0];
+        skyMap[1] = image[4] - image[0];
+        skyMap[2] = image[0];
+        skyMap[3] = image[3] - image[1];
+        skyMap[4] = image[5] - image[1];
+        skyMap[5] = image[1];
+        boolean outdoors = skySeenAt != 0 && SystemClock.uptimeMillis() - skySeenAt < SKY_REMEMBERED_MS;
+        gl.setSkyMask(outdoors, skyMap, viewportWidth, viewportHeight);
+    }
+
     private void configureSession() {
         Config config = new Config(session);
         config.setPlaneFindingMode(Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL);
@@ -936,12 +1016,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             // detected as planes yet.
             config.setDepthMode(Config.DepthMode.AUTOMATIC);
         }
+        // The camera's scene labels (sky, trees, buildings...), while an archer is out: his ships
+        // and clouds keep to the sky (updateSkyMask), where the phone supports them.
+        skyLabelsOn = skyLabelsWanted && session.isSemanticModeSupported(Config.SemanticMode.ENABLED);
+        if (skyLabelsOn) config.setSemanticMode(Config.SemanticMode.ENABLED);
+        if (skyLabelsWanted) android.util.Log.i("OnThisSiteAR", "Scene labels for the sky: " + (skyLabelsOn ? "on" : "not supported"));
         // Photos placed for everyone are found (and, for an admin, saved) as Cloud Anchors.
         if (!scene.placedPhotos.isEmpty() || scene.isAdmin()) config.setCloudAnchorMode(Config.CloudAnchorMode.ENABLED);
         // The Village of Southampton seal, wherever it is downtown, is looked for (ArSealStory):
         // both prints, whole and in parts, each added on its own so one ARCore can't use still
         // leaves the rest.
-        try {
+        if (sealImages != null) {
+            config.setAugmentedImageDatabase(sealImages);
+        } else try {
             com.google.ar.core.AugmentedImageDatabase images = new com.google.ar.core.AugmentedImageDatabase(session);
             int added = 0;
             for (ArSealStory.Target target : ArSealStory.TARGETS) {
@@ -955,7 +1042,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
             }
             android.util.Log.i("OnThisSiteAR", "Looking for the seal with " + added + " pictures");
-            if (added > 0) config.setAugmentedImageDatabase(images);
+            if (added > 0) {
+                config.setAugmentedImageDatabase(images);
+                sealImages = images;
+            }
         } catch (Exception error) {
             android.util.Log.w("OnThisSiteAR", "The seal can't be looked for: " + error);
         }
@@ -1001,6 +1091,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Full AR: this frame again for the video, with the credit along the bottom. */
     private void drawVideoFrame() {
+        // The video's picture is framed differently from the screen: no sky mask in it.
+        gl.setSkyMask(false, skyMap, viewportWidth, viewportHeight);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         if (videoFrameSource == null) return;
         gl.drawBackground(videoFrameSource);
@@ -1052,6 +1144,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         Camera camera = frame.getCamera();
         gl.drawBackground(frame);
+        updateSkyMask(frame);
         videoFrameSource = frame;
         videoDraws = Collections.emptyList();
         videoMeshes = Collections.emptyList();
@@ -1110,7 +1203,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             for (Draw draw : draws) {
                 if (photo && isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-                gl.drawQuad(viewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive);
+                gl.drawQuad(viewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, draw.skyOnly);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();
@@ -2439,6 +2532,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         for (ArWigwam.Quad quad : quads) {
             Draw draw = Draw.of(null, quad.model, quad.texture, quad.alpha, distance(quad.point, cameraPoint));
             draw.additive = quad.additive;
+            draw.skyOnly = quad.skyOnly;
             draws.add(draw);
         }
         float[] model = base.clone();
@@ -6341,6 +6435,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float additive;
         // Drawn without testing depth (a wigwam's door glow, over its swaying flaps).
         boolean over;
+        // Shown only where the camera sees sky (the archer's ships' streaks and flashes, the clouds).
+        boolean skyOnly;
         float[] model;
         float alpha;
         float distance;

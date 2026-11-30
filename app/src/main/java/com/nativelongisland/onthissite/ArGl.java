@@ -46,8 +46,17 @@ final class ArGl {
             + "uniform float u_Alpha;\n"
             + "uniform float u_Premultiplied;\n"
             + "uniform float u_Additive;\n"
-            + "void main() { vec4 c = texture2D(u_Texture, v_TexCoord);"
-            + " gl_FragColor = vec4(c.rgb * mix(1.0, u_Alpha, u_Premultiplied), c.a * u_Alpha * (1.0 - u_Additive)); }\n";
+            + "uniform sampler2D u_SkyMask;\n"
+            + "uniform float u_SkyOnly;\n"
+            + "uniform vec4 u_SkyMapX;\n"
+            + "uniform vec4 u_SkyMapY;\n"
+            + "float skyHere() {\n"
+            + "  if (u_SkyOnly < 0.5) return 1.0;\n"
+            + "  vec2 v = vec2(gl_FragCoord.x * u_SkyMapX.w, 1.0 - gl_FragCoord.y * u_SkyMapY.w);\n"
+            + "  return texture2D(u_SkyMask, vec2(dot(u_SkyMapX.xyz, vec3(v, 1.0)), dot(u_SkyMapY.xyz, vec3(v, 1.0)))).a;\n"
+            + "}\n"
+            + "void main() { vec4 c = texture2D(u_Texture, v_TexCoord); float sky = skyHere();"
+            + " gl_FragColor = vec4(c.rgb * mix(1.0, u_Alpha * sky, u_Premultiplied), c.a * u_Alpha * sky * (1.0 - u_Additive)); }\n";
 
     // Placed 3D things (flags, banners, arrows): lit from above, both sides shaded
     // alike. With u_Wave above 0 the mesh is a unit cloth blowing from its pole
@@ -159,6 +168,15 @@ final class ArGl {
             + "uniform float u_SoftShadow;\n"
             + "uniform vec3 u_Strip;\n"
             + "uniform vec4 u_Color;\n"
+            + "uniform sampler2D u_SkyMask;\n"
+            + "uniform float u_SkyOnly;\n"
+            + "uniform vec4 u_SkyMapX;\n"
+            + "uniform vec4 u_SkyMapY;\n"
+            + "float skyHere() {\n"
+            + "  if (u_SkyOnly < 0.5) return 1.0;\n"
+            + "  vec2 v = vec2(gl_FragCoord.x * u_SkyMapX.w, 1.0 - gl_FragCoord.y * u_SkyMapY.w);\n"
+            + "  return texture2D(u_SkyMask, vec2(dot(u_SkyMapX.xyz, vec3(v, 1.0)), dot(u_SkyMapY.xyz, vec3(v, 1.0)))).a;\n"
+            + "}\n"
             + "void main() {\n"
             + "  vec4 cloth = u_UseTexture > 0.5 ? texture2D(u_Texture, v_TexCoord) : vec4(1.0);\n"
             + "  if (u_SoftShadow > 0.5) {\n"
@@ -198,7 +216,9 @@ final class ArGl {
             + "    float shine = pow(max(dot(normal, normalize(sun + eye)), 0.0), u_Shine);\n"
             + "    colour += u_Gloss * shine * base.a * mix(vec3(1.0), base.rgb * 1.6, u_Metal);\n"
             + "  }\n"
-            + "  gl_FragColor = vec4(colour, base.a);\n"
+            + "  float sky = skyHere();\n"
+            + "  if (sky < 0.04) discard;\n"
+            + "  gl_FragColor = vec4(colour, base.a * sky);\n"
             + "}\n";
 
     /** A placed 3D thing's triangles: interleaved position, normal and texture coordinates. */
@@ -322,7 +342,13 @@ final class ArGl {
 
     /** additive (0 to 1): how far it adds its light to what is behind instead of covering it, as fire glows. */
     void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive) {
+        drawQuad(viewProjection, model, texture, alpha, premultiplied, additive, false);
+    }
+
+    /** skyOnly: shown only where the camera sees sky (setSkyMask), so trees and buildings stand in front of it. */
+    void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly) {
         if (texture == 0 || alpha <= 0.01f) return;
+        bindSky(quadProgram, skyOnly);
         GLES20.glBlendFunc(premultiplied ? GLES20.GL_ONE : GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, model, 0);
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(quadProgram, "u_Mvp"), 1, false, mvp, 0);
@@ -405,6 +431,9 @@ final class ArGl {
         boolean shadowOnly;
         boolean softShadow;
         float[] strip;
+        // Shown only where the camera sees sky (the archer's ships): cut away where a tree,
+        // building or person stands in front of the sky (ArGl.setSkyMask).
+        boolean skyOnly;
         // Drawn on a face it is (nearly) flush with, a picture on a sign: pulled a few
         // depth steps towards the eye, so from far off the two can't flicker through
         // each other in stripes (z-fighting) however small the gap between them.
@@ -460,6 +489,7 @@ final class ArGl {
 
     /** eye is the camera's position (world), for highlights. */
     void drawMesh(float[] viewProjection, MeshDraw draw, int texture, float time, float[] eye) {
+        bindSky(meshProgram, draw.skyOnly);
         if (meshProgram == 0 || draw.shadowOnly) return;
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_SoftShadow"), 0f);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, draw.model, 0);
@@ -512,6 +542,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Calm"), draw.calm ? 1f : 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Time"), time);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 1f);
+        bindSky(meshProgram, false);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_Foot"), 1, draw.shadowFoot, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_PlaneNormal"), 1, draw.shadowNormal, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_ShadowDir"), 1, draw.shadowDirection, 0);
@@ -592,6 +623,69 @@ final class ArGl {
      * Canvas): its pixels are written into the same texture each time, with no
      * mipmaps (it is seen about life size), so nothing is reallocated.
      */
+    // The sky mask: which of the camera's pixels are sky (ARCore's scene labels, as alpha), and
+    // how a point on the screen maps into it: mask x and y from the view's (0 to 1, from the top
+    // left) as rows (a, b, c) of x * a + y * b + c, and the view's size. No texture: everything shows.
+    private int skyMask;
+    private int skyMaskWidth;
+    private int skyMaskHeight;
+    private boolean skyMaskOn;
+    private final float[] skyMapX = {1f, 0f, 0f, 1f};
+    private final float[] skyMapY = {0f, 1f, 0f, 1f};
+
+    /** The camera's sky (alpha 255 where it is sky), width by height bytes, from the top left. */
+    void uploadSkyMask(java.nio.ByteBuffer alpha, int width, int height) {
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
+        alpha.position(0);
+        if (skyMask != 0 && width == skyMaskWidth && height == skyMaskHeight) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, skyMask);
+            GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_ALPHA, GLES20.GL_UNSIGNED_BYTE, alpha);
+        } else {
+            if (skyMask != 0) GLES20.glDeleteTextures(1, new int[] {skyMask}, 0);
+            int[] ids = new int[1];
+            GLES20.glGenTextures(1, ids, 0);
+            skyMask = ids[0];
+            skyMaskWidth = width;
+            skyMaskHeight = height;
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, skyMask);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_ALPHA, width, height, 0, GLES20.GL_ALPHA, GLES20.GL_UNSIGNED_BYTE, alpha);
+        }
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4);
+    }
+
+    /**
+     * Turns the sky mask on (with map: the view-to-mask rows ax, bx, cx, ay, by, cy, and the
+     * view's size in pixels) or off (on false: sky-only things show everywhere).
+     */
+    void setSkyMask(boolean on, float[] map, int viewWidth, int viewHeight) {
+        skyMaskOn = on && skyMask != 0;
+        if (!skyMaskOn) return;
+        skyMapX[0] = map[0];
+        skyMapX[1] = map[1];
+        skyMapX[2] = map[2];
+        skyMapX[3] = 1f / Math.max(1, viewWidth);
+        skyMapY[0] = map[3];
+        skyMapY[1] = map[4];
+        skyMapY[2] = map[5];
+        skyMapY[3] = 1f / Math.max(1, viewHeight);
+    }
+
+    private void bindSky(int program, boolean skyOnly) {
+        boolean on = skyOnly && skyMaskOn;
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_SkyOnly"), on ? 1f : 0f);
+        if (!on) return;
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, skyMask);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_SkyMask"), 1);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_SkyMapX"), 1, skyMapX, 0);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_SkyMapY"), 1, skyMapY, 0);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+    }
+
     void updateTexture(String key, Bitmap bitmap) {
         int[] entry = textures.get(key);
         if (entry != null && entry[1] == bitmap.getWidth() && entry[2] == bitmap.getHeight()) {

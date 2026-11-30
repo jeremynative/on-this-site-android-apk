@@ -617,6 +617,8 @@ final class ArWigwam {
         // Drawn over the wigwam without testing depth (the door's glow: the hide flaps sway in and
         // out through it, and would cut dark shapes in it).
         boolean over;
+        // Shown only in the camera's sky (the archer's ships' streaks and flashes, the clouds).
+        boolean skyOnly;
 
         Quad(float[] model, float[] point, String texture, float alpha, float additive) {
             this.model = model;
