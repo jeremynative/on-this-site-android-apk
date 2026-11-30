@@ -587,6 +587,30 @@ final class ArGl {
         }
     }
 
+    /**
+     * GL thread only: a picture that changes every frame (an animation drawn on a
+     * Canvas): its pixels are written into the same texture each time, with no
+     * mipmaps (it is seen about life size), so nothing is reallocated.
+     */
+    void updateTexture(String key, Bitmap bitmap) {
+        int[] entry = textures.get(key);
+        if (entry != null && entry[1] == bitmap.getWidth() && entry[2] == bitmap.getHeight()) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, entry[0]);
+            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bitmap);
+            return;
+        }
+        if (entry != null) GLES20.glDeleteTextures(1, entry, 0);
+        int[] ids = new int[1];
+        GLES20.glGenTextures(1, ids, 0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0]);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0);
+        textures.put(key, new int[] {ids[0], bitmap.getWidth(), bitmap.getHeight()});
+    }
+
     int texture(String key) {
         int[] entry = textures.get(key);
         return entry == null ? 0 : entry[0];

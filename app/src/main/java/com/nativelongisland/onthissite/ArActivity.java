@@ -424,7 +424,138 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             readQaPlace();
             openQaDrawer();
             renderQaModels();
+            renderQaSeal();
         }
+    }
+
+    // ---- The Southampton seal (ArSealStory) ----
+
+    // The seal once ARCore has found it, how far its story has played (seconds, counted only while
+    // it is in view), and the camera time it was last seen.
+    private com.google.ar.core.AugmentedImage sealImage;
+    private float sealTime;
+    private long sealSeenAt;
+    // The story is drawn on its own thread into one bitmap while the GL thread uploads the other.
+    private android.os.HandlerThread sealThread;
+    private android.os.Handler sealHandler;
+    private ArSealStory sealStory;
+    private final Object sealLock = new Object();
+    private Bitmap sealBack;
+    private Bitmap sealFront;
+    private android.graphics.Canvas sealBackCanvas;
+    private android.graphics.Canvas sealFrontCanvas;
+    private boolean sealFresh;
+    private volatile boolean sealVisible;
+    private volatile float sealClock;
+    private final float[] sealTurn = {1f, 0f, 0f, 0f, 0f, 0f, -1f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f};
+
+    /**
+     * The seal: when ARCore sees it (fully tracked, in view), the story's newest frame is laid
+     * over it exactly, a millimetre off the print. The story only moves on while it is in view,
+     * and starts as the seal itself, so at first nothing seems to change.
+     */
+    private void collectSeal(Frame frame, List<Draw> draws, float[] cameraPoint) {
+        for (com.google.ar.core.AugmentedImage image : frame.getUpdatedTrackables(com.google.ar.core.AugmentedImage.class)) {
+            if (ArSealStory.IMAGE_NAME.equals(image.getName()) && image.getTrackingState() != TrackingState.STOPPED) {
+                if (sealImage == null) android.util.Log.i("OnThisSiteAR", "Found the Southampton seal");
+                sealImage = image;
+            }
+        }
+        com.google.ar.core.AugmentedImage image = sealImage;
+        boolean seen = image != null && image.getTrackingState() == TrackingState.TRACKING
+            && image.getTrackingMethod() == com.google.ar.core.AugmentedImage.TrackingMethod.FULL_TRACKING;
+        long now = frame.getTimestamp();
+        if (seen && sealSeenAt != 0) sealTime += Math.min(0.1f, (now - sealSeenAt) / 1e9f);
+        sealSeenAt = seen ? now : 0;
+        sealClock = sealTime;
+        sealVisible = seen;
+        if (!seen) return;
+        startSealRenderer();
+        synchronized (sealLock) {
+            if (sealFresh && sealFront != null) {
+                gl.updateTexture(ArSealStory.TEXTURE, sealFront);
+                sealFresh = false;
+            }
+        }
+        if (gl.texture(ArSealStory.TEXTURE) == 0) return;
+        float[] centre = new float[16];
+        image.getCenterPose().toMatrix(centre, 0);
+        // The quad's up is the picture's top (the image's -Z) and its face the image's +Y.
+        float[] model = new float[16];
+        Matrix.multiplyMM(model, 0, centre, 0, sealTurn, 0);
+        Matrix.translateM(model, 0, 0f, 0f, 0.001f);
+        Matrix.scaleM(model, 0, image.getExtentX(), image.getExtentZ(), 1f);
+        float[] middle = image.getCenterPose().getTranslation();
+        draws.add(Draw.of(null, model, ArSealStory.TEXTURE, 1f, distance(middle, cameraPoint)));
+    }
+
+    /** Starts drawing the story (about 30 frames a second) on its own thread, once the seal is first seen. */
+    private void startSealRenderer() {
+        if (sealHandler != null) return;
+        sealThread = new android.os.HandlerThread("seal-story");
+        sealThread.start();
+        android.os.Handler handler = new android.os.Handler(sealThread.getLooper());
+        sealHandler = handler;
+        int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (sealHandler != handler) return;
+                if (sealStory == null) {
+                    try {
+                        sealStory = new ArSealStory(getResources());
+                        sealBack = Bitmap.createBitmap(ArSealStory.SIZE, ArSealStory.SIZE, Bitmap.Config.ARGB_8888);
+                        sealFront = Bitmap.createBitmap(ArSealStory.SIZE, ArSealStory.SIZE, Bitmap.Config.ARGB_8888);
+                        sealBackCanvas = new android.graphics.Canvas(sealBack);
+                        sealFrontCanvas = new android.graphics.Canvas(sealFront);
+                    } catch (Exception error) {
+                        android.util.Log.w("OnThisSiteAR", "The seal's story couldn't load: " + error);
+                        return;
+                    }
+                }
+                if (sealVisible) {
+                    sealStory.draw(sealBackCanvas, sealClock, year);
+                    synchronized (sealLock) {
+                        Bitmap bitmap = sealBack;
+                        sealBack = sealFront;
+                        sealFront = bitmap;
+                        android.graphics.Canvas canvas = sealBackCanvas;
+                        sealBackCanvas = sealFrontCanvas;
+                        sealFrontCanvas = canvas;
+                        sealFresh = true;
+                    }
+                }
+                handler.postDelayed(this, 33);
+            }
+        });
+    }
+
+    private void stopSealRenderer() {
+        android.os.HandlerThread thread = sealThread;
+        sealHandler = null;
+        sealThread = null;
+        if (thread != null) thread.quitSafely();
+    }
+
+    /**
+     * QA builds: with files/qa-seal-story, the Southampton seal story's frames (ArSealStory),
+     * six a second from start to end, saved as qa-seal/seal-NNNN.jpg to be strung into a video.
+     */
+    private void renderQaSeal() {
+        java.io.File flag = new java.io.File(getFilesDir(), "qa-seal-story");
+        if (!flag.exists()) return;
+        new Thread(() -> {
+            try {
+                java.io.File out = new java.io.File(getFilesDir(), "qa-seal");
+                if (!out.isDirectory() && !out.mkdirs()) return;
+                for (java.io.File old : out.listFiles()) old.delete();
+                long start = SystemClock.uptimeMillis();
+                int saved = ArSealStory.renderQaFrames(getResources(), out, 6f, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR));
+                android.util.Log.i("OnThisSiteAR", "QA seal frames: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms");
+            } catch (Exception error) {
+                android.util.Log.w("OnThisSiteAR", "QA seal failed: " + error, error);
+            }
+        }, "qa-seal").start();
     }
 
     /**
@@ -603,6 +734,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             session.pause();
         }
         stopAudio();
+        stopSealRenderer();
     }
 
     @Override
@@ -616,6 +748,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (objects != null) objects.close();
         objects = null;
         loader.shutdownNow();
+        stopSealRenderer();
         stopAudio();
     }
 
@@ -644,6 +777,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         // Photos placed for everyone are found (and, for an admin, saved) as Cloud Anchors.
         if (!scene.placedPhotos.isEmpty() || scene.isAdmin()) config.setCloudAnchorMode(Config.CloudAnchorMode.ENABLED);
+        // The Village of Southampton seal, wherever it is downtown, is looked for (ArSealStory).
+        try {
+            com.google.ar.core.AugmentedImageDatabase images = new com.google.ar.core.AugmentedImageDatabase(session);
+            images.addImage(ArSealStory.IMAGE_NAME, ArSealStory.reference(getResources()));
+            config.setAugmentedImageDatabase(images);
+        } catch (Exception error) {
+            android.util.Log.w("OnThisSiteAR", "The seal can't be looked for: " + error);
+        }
         session.configure(config);
     }
 
@@ -773,6 +914,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             settleArrows(frame, viewProjection, cameraPoint);
             collectPlaced(frame, draws, meshes, cameraPoint);
             collectPhotos(current, draws, cameraPose);
+            collectSeal(frame, draws, cameraPoint);
 
             float[] tap;
             while ((tap = taps.poll()) != null) handleTap(frame, tap[0], tap[1], draws, viewProjection, cameraPose);
@@ -1432,7 +1574,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Placed stickers and the "You are here" pin blend premultiplied, so a glow lights what is behind it instead of darkening it. */
     private static boolean blendsPremultiplied(Draw draw) {
-        return draw.texture != null && (draw.texture.startsWith("place:") || draw.texture.startsWith("here:") || draw.texture.startsWith("wig:"));
+        return draw.texture != null && (draw.texture.startsWith("place:") || draw.texture.startsWith("here:") || draw.texture.startsWith("wig:")
+            || draw.texture.startsWith("seal:"));
     }
 
     /** Puts a bubble, card, pin or sign away for the rest of this visit. */
