@@ -305,9 +305,11 @@ final class ArModelPreview {
             // (double-sided: LANDBACK reads); and from the side.
             ArLandback.Design flag = asset.landback();
             boolean wide = flag.rig == ArLandback.Rig.TWO_POLES;
+            // A golf flag from nearer, the whole flagstick in view (its size against its pole).
+            boolean golf = flag.rig == ArLandback.Rig.GOLF;
             float mid = flag.rig == ArLandback.Rig.CROSSBAR || wide ? 0f : flag.wide / 2f;
-            float[] centre = {mid, flag.top - flag.high / 2f, 0f};
-            float far = wide ? 6.2f : 5.4f;
+            float[] centre = {mid, golf ? 1.15f : flag.top - flag.high / 2f, 0f};
+            float far = wide ? 6.2f : golf ? 3.6f : 5.4f;
             views.add(new View("rest", new float[] {mid + 0.6f, 1.6f, far}, centre, up, false, ArLandback.restTime(flag)));
             views.add(new View("gust", new float[] {mid + 0.6f, 1.6f, far}, centre, up, false, ArLandback.gustTime(flag)));
             views.add(new View("gust-behind", new float[] {mid - 0.6f, 1.6f, -far}, centre, up, false, ArLandback.gustTime(flag) + 0.3f));

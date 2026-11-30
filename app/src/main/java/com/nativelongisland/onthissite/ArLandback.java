@@ -24,7 +24,9 @@ import java.util.Random;
  * research-workflow/ar-landback-flag-20261130): a war banner on a crossbar (clean or lightly
  * worn), a wide war banner, a flag on a cedar pole, one tied to a branch, a banner tied between
  * two poles, and a lightly worn flag on a metal pole. The lettering is our own hand-brushed
- * LANDBACK, in the spirit of the hand-painted movement banners.
+ * LANDBACK, in the spirit of the hand-painted movement banners. Three golf-hole flags too (Jeremy,
+ * 2026-11-30): a 7 ft (2.13 m) fibreglass flagstick in the cup and a 20 by 14 in flag sleeved on
+ * at its top; red on a black and white banded stick, red on a white stick, black on a banded one.
  *
  * The cloth is real simulated cloth: Blender simulated each flag in its scene at rest, in a
  * breeze and in a strong gust (landback_sim.py), and its shapes (assets/ar/landback/<id>.bin,
@@ -37,7 +39,7 @@ import java.util.Random;
 final class ArLandback {
     private ArLandback() {}
 
-    enum Rig { CROSSBAR, POLE_WOOD, POLE_METAL, BRANCH, TWO_POLES }
+    enum Rig { CROSSBAR, POLE_WOOD, POLE_METAL, BRANCH, TWO_POLES, GOLF }
 
     /** One flag: its id, its name in the drawer, how it is hung, and its sizes (metres, at scale 1). */
     static final class Design {
@@ -67,6 +69,9 @@ final class ArLandback {
         new Design("branch", "Tied to a branch", Rig.BRANCH, 1.3f, 2.9f, 0.85f),
         new Design("two-poles", "Between two poles", Rig.TWO_POLES, 2.6f, 2.5f, 1.0f),
         new Design("metal-pole-worn", "Metal flagpole, worn", Rig.POLE_METAL, 1.6f, 3.6f, 1.0f),
+        new Design("golf-striped", "Golf flag, striped stick", Rig.GOLF, 0.51f, 2.13f, 0.36f),
+        new Design("golf-white", "Golf flag, white stick", Rig.GOLF, 0.51f, 2.13f, 0.36f),
+        new Design("golf-black", "Golf flag, black", Rig.GOLF, 0.51f, 2.13f, 0.36f),
     };
 
     static Design design(String id) {
@@ -79,6 +84,8 @@ final class ArLandback {
     private static final String ROPE = "lb:rope";
     private static final String METAL = "lb:metal";
     private static final String GOLD = "lb:gold";
+    private static final String WHITE = "lb:white";
+    private static final String BLACK = "lb:black";
 
     static String clothTexture(Design d) {
         return "lb:" + d.id;
@@ -288,7 +295,7 @@ final class ArLandback {
         float[] foot = {model[12], model[13], model[14]};
         float[] up = {model[4] / scale, model[5] / scale, model[6] / scale};
         ArGl.Mesh[] parts = hardware(d);
-        String[] keys = {WOOD, ROPE, METAL, GOLD};
+        String[] keys = {WOOD, ROPE, METAL, GOLD, WHITE, BLACK};
         for (int i = 0; i < parts.length; i++) {
             if (parts[i] == null || !ready.has(keys[i])) continue;
             ArGl.MeshDraw draw = ArGl.MeshDraw.textured(parts[i], model, keys[i]);
@@ -297,6 +304,10 @@ final class ArLandback {
                 draw.gloss = 0.6f;
                 draw.shine = 60f;
                 draw.metal = 0.8f;
+            } else if (keys[i].equals(WHITE) || keys[i].equals(BLACK)) {
+                // Painted fibreglass.
+                draw.gloss = 0.4f;
+                draw.shine = 30f;
             }
             draw.shadow(foot, up, ArGl.SUN, 3.5f * scale, 0.32f);
             meshes.add(draw);
@@ -317,7 +328,10 @@ final class ArLandback {
         meshes.add(flag);
     }
 
-    /** Its wooden poles and crossbar, ropes and lashings, metal pole and gold ball (by texture: wood, rope, metal, gold). */
+    /**
+     * Its wooden poles and crossbar, ropes and lashings, metal pole and gold ball, and a golf
+     * flagstick's white and black (by texture: wood, rope, metal, gold, white, black).
+     */
     private static synchronized ArGl.Mesh[] hardware(Design d) {
         ArGl.Mesh[] built = HARDWARE.get(d.id);
         if (built != null) return built;
@@ -325,6 +339,8 @@ final class ArLandback {
         Builder rope = new Builder();
         Builder metal = new Builder();
         Builder gold = new Builder();
+        Builder white = new Builder();
+        Builder black = new Builder();
         float top = d.top;
         switch (d.rig) {
             case CROSSBAR: {
@@ -358,6 +374,24 @@ final class ArLandback {
                 }
                 break;
             }
+            case GOLF: {
+                // A fibreglass flagstick 19 mm across in fourteen bands, black and white (the
+                // white stick: one black band near its foot), with a rounded tip; at its foot the
+                // cup's white rim round the dark hole (108 mm across). It stands on the ground (not
+                // into it, like the other poles): below the hole's disc it would show from low down.
+                float r = 0.0095f;
+                float band = top / 14f;
+                boolean plainWhite = d.id.equals("golf-white");
+                for (int k = 0; k < 14; k++) {
+                    boolean dark = plainWhite ? k == 1 : k % 2 == 0;
+                    cylinder(dark ? black : white, new float[] {0f, k * band, 0f},
+                        new float[] {0f, (k + 1) * band, 0f}, r, r);
+                }
+                sphere(white, new float[] {0f, top, 0f}, r * 1.05f);
+                torus(white, new float[] {0f, 0.004f, 0f}, new float[] {0f, 1f, 0f}, 0.056f, 0.006f);
+                disc(black, new float[] {0f, 0.002f, 0f}, 0.054f);
+                break;
+            }
             default: { // TWO_POLES
                 float half = d.wide / 2f;
                 for (float s : new float[] {-1f, 1f}) {
@@ -369,7 +403,7 @@ final class ArLandback {
                 }
             }
         }
-        built = new ArGl.Mesh[] {wood.build(), rope.build(), metal.build(), gold.build()};
+        built = new ArGl.Mesh[] {wood.build(), rope.build(), metal.build(), gold.build(), white.build(), black.build()};
         HARDWARE.put(d.id, built);
         return built;
     }
@@ -452,37 +486,51 @@ final class ArLandback {
         float[] a = normalize(axis[0], axis[1], axis[2]);
         for (int k = 0; k < 4; k++) {
             float off = (k - 1.5f) * r * 0.4f;
-            float[] centre = {at[0] + a[0] * off, at[1] + a[1] * off, at[2] + a[2] * off};
-            float[] m = alongY(centre, a);
-            int ring = 16;
-            int tube = 6;
-            float minor = r * 0.18f;
-            float major = r * 1.15f;
-            int first = b.count();
-            float[] p = new float[4];
-            float[] n = new float[4];
-            for (int i = 0; i <= ring; i++) {
-                double u = 2 * Math.PI * i / ring;
-                for (int j = 0; j <= tube; j++) {
-                    double v = 2 * Math.PI * j / tube;
-                    float rx = (float) ((major + minor * Math.cos(v)) * Math.cos(u));
-                    float rz = (float) ((major + minor * Math.cos(v)) * Math.sin(u));
-                    float ry = (float) (minor * Math.sin(v));
-                    Matrix.multiplyMV(p, 0, m, 0, new float[] {rx, ry, rz, 1f}, 0);
-                    Matrix.multiplyMV(n, 0, m, 0, new float[] {(float) (Math.cos(v) * Math.cos(u)), (float) Math.sin(v),
-                        (float) (Math.cos(v) * Math.sin(u)), 0f}, 0);
-                    b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], i / (float) ring, j / (float) tube);
-                }
-            }
-            for (int i = 0; i < ring; i++) {
-                for (int j = 0; j < tube; j++) {
-                    int s = first + i * (tube + 1) + j;
-                    int t = s + tube + 1;
-                    b.triangle(s, t, s + 1);
-                    b.triangle(t, t + 1, s + 1);
-                }
+            torus(b, new float[] {at[0] + a[0] * off, at[1] + a[1] * off, at[2] + a[2] * off}, a, r * 1.15f, r * 0.18f);
+        }
+    }
+
+    /** A ring about axis at centre: radius major, its tube radius minor. */
+    private static void torus(Builder b, float[] centre, float[] axis, float major, float minor) {
+        float[] m = alongY(centre, normalize(axis[0], axis[1], axis[2]));
+        int ring = 24;
+        int tube = 6;
+        int first = b.count();
+        float[] p = new float[4];
+        float[] n = new float[4];
+        for (int i = 0; i <= ring; i++) {
+            double u = 2 * Math.PI * i / ring;
+            for (int j = 0; j <= tube; j++) {
+                double v = 2 * Math.PI * j / tube;
+                float rx = (float) ((major + minor * Math.cos(v)) * Math.cos(u));
+                float rz = (float) ((major + minor * Math.cos(v)) * Math.sin(u));
+                float ry = (float) (minor * Math.sin(v));
+                Matrix.multiplyMV(p, 0, m, 0, new float[] {rx, ry, rz, 1f}, 0);
+                Matrix.multiplyMV(n, 0, m, 0, new float[] {(float) (Math.cos(v) * Math.cos(u)), (float) Math.sin(v),
+                    (float) (Math.cos(v) * Math.sin(u)), 0f}, 0);
+                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], i / (float) ring, j / (float) tube);
             }
         }
+        for (int i = 0; i < ring; i++) {
+            for (int j = 0; j < tube; j++) {
+                int s = first + i * (tube + 1) + j;
+                int t = s + tube + 1;
+                b.triangle(s, t, s + 1);
+                b.triangle(t, t + 1, s + 1);
+            }
+        }
+    }
+
+    /** A flat round disc lying level at point, facing up. */
+    private static void disc(Builder b, float[] at, float r) {
+        int segments = 24;
+        int centre = b.count();
+        b.vertex(at[0], at[1], at[2], 0f, 1f, 0f, 0.5f, 0.5f);
+        for (int i = 0; i <= segments; i++) {
+            double a = 2 * Math.PI * i / segments;
+            b.vertex(at[0] + (float) Math.cos(a) * r, at[1], at[2] + (float) Math.sin(a) * r, 0f, 1f, 0f, 0.5f, 0.5f);
+        }
+        for (int i = 0; i < segments; i++) b.triangle(centre, centre + 2 + i, centre + 1 + i);
     }
 
     private static void sphere(Builder b, float[] at, float r) {
@@ -522,7 +570,7 @@ final class ArLandback {
     // ---- Textures ----
 
     static String[] textures(Design d) {
-        return new String[] {clothTexture(d), WOOD, ROPE, METAL, GOLD};
+        return new String[] {clothTexture(d), WOOD, ROPE, METAL, GOLD, WHITE, BLACK};
     }
 
     /** The poles' bark and the ropes tile along them; the cloth and metals are drawn once. */
@@ -541,6 +589,10 @@ final class ArLandback {
                 return plain(Color.rgb(196, 198, 202), Color.rgb(150, 152, 156));
             case GOLD:
                 return plain(Color.rgb(226, 182, 74), Color.rgb(170, 128, 40));
+            case WHITE:
+                return plain(Color.rgb(242, 242, 238), Color.rgb(200, 200, 196));
+            case BLACK:
+                return plain(Color.rgb(48, 48, 52), Color.rgb(16, 16, 18));
             default:
                 BitmapFactory.Options options = new BitmapFactory.Options();
                 options.inScaled = false;
