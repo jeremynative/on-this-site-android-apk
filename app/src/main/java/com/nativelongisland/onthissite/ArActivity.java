@@ -930,11 +930,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // Whether an archer is out (so the scene labels are wanted), and whether they are on.
     private volatile boolean skyLabelsWanted;
     private volatile boolean skyLabelsOn;
-    // The sky mask's bytes (one a label pixel), and when the camera last saw a good deal of sky:
-    // outdoors the mask is used; indoors, never having seen sky, the ships show everywhere.
+    // The sky mask's bytes (two a label pixel: sky, then sky or trees), and when the camera last
+    // saw a good deal of sky: outdoors the mask is used; indoors, never having seen sky, the ships
+    // show everywhere. The view's map into the labels and into the camera's picture, the sky's
+    // brightness in the picture (0 to 1; 0 not known), and frames until it is measured again.
     private java.nio.ByteBuffer skyBytes;
     private long skySeenAt;
     private final float[] skyMap = new float[6];
+    private final float[] cameraMap = new float[6];
+    private float skyBrightness;
+    private int skyBrightnessIn;
     // How long a stretch without sky still counts as outdoors (looking into trees).
     private static final long SKY_REMEMBERED_MS = 60000;
 
@@ -968,7 +973,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             });
         }
         if (!skyLabelsOn) {
-            gl.setSkyMask(false, skyMap, viewportWidth, viewportHeight);
+            gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
             return;
         }
         try (android.media.Image labels = frame.acquireSemanticImage()) {
@@ -977,16 +982,23 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             android.media.Image.Plane plane = labels.getPlanes()[0];
             java.nio.ByteBuffer source = plane.getBuffer();
             int stride = plane.getRowStride();
-            if (skyBytes == null || skyBytes.capacity() != width * height) {
-                skyBytes = java.nio.ByteBuffer.allocateDirect(width * height);
+            if (skyBytes == null || skyBytes.capacity() != width * height * 2) {
+                skyBytes = java.nio.ByteBuffer.allocateDirect(width * height * 2);
             }
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    // ARCore's label for sky is 1 (SemanticLabel.SKY).
-                    skyBytes.put(y * width + x, source.get(y * stride + x) == 1 ? (byte) 255 : (byte) 0);
+                    // ARCore's labels: 1 sky, 3 trees (SemanticLabel.SKY, TREE). Trees are left
+                    // to the camera's own pixels (their twigs are finer than the labels).
+                    byte label = source.get(y * stride + x);
+                    skyBytes.put((y * width + x) * 2, label == 1 ? (byte) 255 : (byte) 0);
+                    skyBytes.put((y * width + x) * 2 + 1, label == 1 || label == 3 ? (byte) 255 : (byte) 0);
                 }
             }
             gl.uploadSkyMask(skyBytes, width, height);
+            if (--skyBrightnessIn <= 0) {
+                skyBrightnessIn = 15;
+                skyBrightness = skyBrightness(frame, source, stride, width, height);
+            }
             if (frame.getSemanticLabelFraction(com.google.ar.core.SemanticLabel.SKY) > 0.03f) skySeenAt = SystemClock.uptimeMillis();
         } catch (Exception error) {
             // No new labels this frame: the last ones stand.
@@ -1001,8 +1013,44 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         skyMap[3] = image[3] - image[1];
         skyMap[4] = image[5] - image[1];
         skyMap[5] = image[1];
+        float[] texture = new float[6];
+        frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW_NORMALIZED, view,
+            com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED, texture);
+        cameraMap[0] = texture[2] - texture[0];
+        cameraMap[1] = texture[4] - texture[0];
+        cameraMap[2] = texture[0];
+        cameraMap[3] = texture[3] - texture[1];
+        cameraMap[4] = texture[5] - texture[1];
+        cameraMap[5] = texture[1];
         boolean outdoors = skySeenAt != 0 && SystemClock.uptimeMillis() - skySeenAt < SKY_REMEMBERED_MS;
-        gl.setSkyMask(outdoors, skyMap, viewportWidth, viewportHeight);
+        gl.setSkyMask(outdoors, skyMap, cameraMap, skyBrightness, viewportWidth, viewportHeight);
+    }
+
+    /**
+     * How bright the sky is in the camera's picture (0 to 1), from points the labels call sky;
+     * 0 when too few are sky.
+     */
+    private static float skyBrightness(Frame frame, java.nio.ByteBuffer labels, int stride, int width, int height) {
+        try (android.media.Image picture = frame.acquireCameraImage()) {
+            android.media.Image.Plane luma = picture.getPlanes()[0];
+            java.nio.ByteBuffer bytes = luma.getBuffer();
+            int pictureWidth = picture.getWidth();
+            int pictureHeight = picture.getHeight();
+            long sum = 0;
+            int count = 0;
+            for (int y = 2; y < height; y += 6) {
+                for (int x = 2; x < width; x += 6) {
+                    if (labels.get(y * stride + x) != 1) continue;
+                    int px = x * pictureWidth / width;
+                    int py = y * pictureHeight / height;
+                    sum += bytes.get(py * luma.getRowStride() + px * luma.getPixelStride()) & 0xff;
+                    count++;
+                }
+            }
+            return count < 20 ? 0f : sum / (count * 255f);
+        } catch (Exception error) {
+            return 0f;
+        }
     }
 
     private void configureSession() {
@@ -1092,7 +1140,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** Full AR: this frame again for the video, with the credit along the bottom. */
     private void drawVideoFrame() {
         // The video's picture is framed differently from the screen: no sky mask in it.
-        gl.setSkyMask(false, skyMap, viewportWidth, viewportHeight);
+        gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         if (videoFrameSource == null) return;
         gl.drawBackground(videoFrameSource);
@@ -2255,8 +2303,46 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return null;
     }
 
+    // How long an anchor may stay paused (the camera tracking) before it is anchored again where it was.
+    private static final long REANCHOR_AFTER_MS = 1500;
+
+    /**
+     * Where a placed thing is this frame. Tracked, where its anchor is. When ARCore has paused
+     * its anchor while the camera still tracks (it lost the place for a while, as after looking
+     * at open sky, and hasn't found it again), it stays where it was last seen, and after a
+     * moment (or if ARCore stops the anchor) it is anchored again there, so it never vanishes.
+     * Null if it has never been seen.
+     */
+    private Pose keptPose(ArPlace.Placed thing, boolean cameraTracking) {
+        TrackingState state = thing.anchor.getTrackingState();
+        if (state == TrackingState.TRACKING) {
+            thing.lastPose = thing.anchor.getPose();
+            thing.pausedSince = 0;
+            return thing.lastPose;
+        }
+        if (thing.lastPose == null || !cameraTracking) return null;
+        long now = SystemClock.uptimeMillis();
+        if (thing.pausedSince == 0) thing.pausedSince = now;
+        Session current = session;
+        if (!thing.shot && current != null && (state == TrackingState.STOPPED || now - thing.pausedSince > REANCHOR_AFTER_MS)) {
+            try {
+                Anchor fresh = current.createAnchor(thing.lastPose);
+                Anchor old = thing.anchor;
+                thing.anchor = fresh;
+                old.detach();
+                thing.pausedSince = 0;
+                android.util.Log.i("OnThisSiteAR", thing.asset.id + " " + thing.id + " anchored again where it was (its anchor was "
+                    + state + ")");
+            } catch (RuntimeException error) {
+                // Try again next frame.
+            }
+        }
+        return thing.lastPose;
+    }
+
     /** Placed stickers, flags, banners and arrows, and while aiming, where the chosen one would go. */
     private void collectPlaced(Frame frame, List<Draw> draws, List<ArGl.MeshDraw> meshes, float[] cameraPoint) {
+        boolean cameraTracking = frame.getCamera().getTrackingState() == TrackingState.TRACKING;
         Pose camera = frame.getCamera().getDisplayOrientedPose();
         cameraRight = camera.getXAxis();
         cameraUp = camera.getYAxis();
@@ -2267,8 +2353,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 it.remove();
                 continue;
             }
-            if (thing.anchor.getTrackingState() != TrackingState.TRACKING) continue;
-            Pose pose = thing.anchor.getPose();
+            Pose pose = keptPose(thing, cameraTracking);
+            if (pose == null) continue;
             if (thing.shot) {
                 addShotDraws(thing, pose, cameraPoint, draws, meshes);
                 continue;
@@ -2541,8 +2627,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Matrix.setIdentityM(patch, 0);
         Matrix.translateM(patch, 0, model[12], model[13] + 0.002f, model[14]);
         Matrix.rotateM(patch, 0, -90f, 1f, 0f, 0f);
-        Matrix.scaleM(patch, 0, 2.2f * scale, 2.2f * scale, 1f);
-        draws.add(Draw.of(null, patch, "place:shadow", 0.45f, distance + 0.02f));
+        Matrix.scaleM(patch, 0, 2.0f * scale, 2.0f * scale, 1f);
+        draws.add(Draw.of(null, patch, "place:shadow", 0.62f, distance + 0.02f));
         if (id != null) {
             float[] middle = new float[4];
             Matrix.multiplyMV(middle, 0, model, 0, new float[] {0f, ArSkyArcher.HEIGHT / 2f, 0f, 1f}, 0);

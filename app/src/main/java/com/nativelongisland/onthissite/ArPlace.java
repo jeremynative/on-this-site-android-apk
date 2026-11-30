@@ -336,6 +336,10 @@ final class ArPlace {
         float doorAt = -1f;
         // When an archer's show began (AR seconds), set the first time it is drawn.
         float startedAt = -1f;
+        // Where it was last seen tracked, and since when (uptime ms) its anchor has been paused
+        // (ArActivity.keptPose): it stays there rather than vanishing.
+        com.google.ar.core.Pose lastPose;
+        long pausedSince;
         float scale = 1f;
         // Turned by hand about the anchor's +Y (radians).
         float turn;
