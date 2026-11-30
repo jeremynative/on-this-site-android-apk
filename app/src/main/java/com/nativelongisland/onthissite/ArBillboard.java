@@ -29,10 +29,13 @@ import java.util.Locale;
  * about 13 ft, the stone base about 7 ft.
  *
  * Its screens change every eight seconds: the seal on yellow, "Return our
- * stolen sacred Shinnecock Hills", #LANDBACK, On This Site, and photographs
- * shared by the Shinnecock Portrait Project (assets/ar/billboard, made by
+ * stolen sacred Shinnecock Hills", #LANDBACK, On This Site, a visit to Ma's
+ * House, and photographs shared by the Shinnecock Portrait Project, each
+ * filling the screen (assets/ar/billboard, made by
  * research-workflow/ar-billboard-20261129/make_slides.py). The readouts show
  * the phone's time and the temperature near the monuments (Hampton Bays).
+ * The screens, seal, lettering and readouts are drawn as decals on the faces
+ * they sit flush with, so they never flicker through them in stripes from afar.
  */
 final class ArBillboard {
     private ArBillboard() {}
@@ -60,7 +63,7 @@ final class ArBillboard {
 
     static final String[] SLIDES = {
         "slide-1-seal.jpg", "slide-2-return-the-hills.jpg", "slide-3-landback.jpg", "slide-4-on-this-site.jpg",
-        "slide-5-wickham.jpg", "slide-6-aunt-becky.jpg", "slide-7-fowler-beaman.jpg", "slide-8-kellis-pageant.jpg",
+        "slide-11-mas-house.jpg", "slide-5-wickham.jpg", "slide-6-aunt-becky.jpg", "slide-7-fowler-beaman.jpg", "slide-8-kellis-pageant.jpg",
         "slide-9-lois-hunter.jpg", "slide-10-charles-bunn.jpg",
     };
     static final String SEAL = "bb:seal";
@@ -208,12 +211,12 @@ final class ArBillboard {
             if (ready.has(slide)) {
                 float[] screen = at(side, 0f, bottom + SCREEN_H / 2f, CABINET_D / 2f + 0.012f);
                 Matrix.scaleM(screen, 0, CABINET_W - 2f * BEZEL, SCREEN_H - 2f * BEZEL, 1f);
-                meshes.add(ambient(ArGl.MeshDraw.textured(QUAD, screen, slide), 1f));
+                meshes.add(decal(ambient(ArGl.MeshDraw.textured(QUAD, screen, slide), 1f)));
             }
             float sealY = bottom + SCREEN_H + BAND_H + CAP_H / 2f;
             float[] disc = at(side, 0f, sealY, CABINET_D / 2f);
             if (ready.has(SEAL)) {
-                ArGl.MeshDraw seal = ambient(ArGl.MeshDraw.textured(SEAL_DISC, disc, SEAL), 0.85f);
+                ArGl.MeshDraw seal = decal(ambient(ArGl.MeshDraw.textured(SEAL_DISC, disc, SEAL), 0.85f));
                 seal.gloss = 0.12f;
                 meshes.add(seal);
             }
@@ -222,14 +225,14 @@ final class ArBillboard {
                 float[] letters = at(side, 0f, lettersY, BASE_D / 2f + 0.01f);
                 Matrix.scaleM(letters, 0, LETTERS_WIDTH, LETTERS_WIDTH * LETTERS_ASPECT, 1f);
                 // Lit like the readouts, so the words stay bright whichever way the sun falls.
-                meshes.add(ambient(ArGl.MeshDraw.textured(QUAD, letters, LETTERS), 1f));
+                meshes.add(decal(ambient(ArGl.MeshDraw.textured(QUAD, letters, LETTERS), 1f)));
             }
             for (int r = -1; r <= 1; r += 2) {
                 String key = r < 0 ? TEMPERATURE : TIME;
                 if (!ready.has(key)) continue;
                 float[] panel = at(side, r * 3.0f, lettersY + 0.05f, BASE_D / 2f + 0.012f);
                 Matrix.scaleM(panel, 0, 1.35f, 1.35f * READOUT_ASPECT, 1f);
-                meshes.add(ambient(ArGl.MeshDraw.textured(QUAD, panel, key), 1f));
+                meshes.add(decal(ambient(ArGl.MeshDraw.textured(QUAD, panel, key), 1f)));
             }
         }
     }
@@ -240,6 +243,12 @@ final class ArBillboard {
 
     private static ArGl.MeshDraw ambient(ArGl.MeshDraw draw, float ambient) {
         draw.ambient = ambient;
+        return draw;
+    }
+
+    /** Drawn over the face it sits flush with, never striped through it from afar. */
+    private static ArGl.MeshDraw decal(ArGl.MeshDraw draw) {
+        draw.decal = true;
         return draw;
     }
 

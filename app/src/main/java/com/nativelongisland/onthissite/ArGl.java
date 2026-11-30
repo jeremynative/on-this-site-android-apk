@@ -405,6 +405,10 @@ final class ArGl {
         boolean shadowOnly;
         boolean softShadow;
         float[] strip;
+        // Drawn on a face it is (nearly) flush with, a picture on a sign: pulled a few
+        // depth steps towards the eye, so from far off the two can't flicker through
+        // each other in stripes (z-fighting) however small the gap between them.
+        boolean decal;
 
         static MeshDraw solid(Mesh mesh, float[] model, float[] color) {
             MeshDraw draw = new MeshDraw();
@@ -482,7 +486,12 @@ final class ArGl {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(meshProgram, "u_Texture"), 0);
+        if (draw.decal) {
+            GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL);
+            GLES20.glPolygonOffset(-2f, -8f);
+        }
         drawElements(draw.mesh);
+        if (draw.decal) GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL);
     }
 
     /**
