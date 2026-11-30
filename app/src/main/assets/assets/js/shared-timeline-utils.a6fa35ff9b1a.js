@@ -591,7 +591,8 @@
   ]);
 
   function browseExclusionReason(event = {}) {
-    if (String(event.date_label || "").trim() === "1911" && / in Indian Place-Names$/i.test(String(event.title || ""))) {
+    // One moment per place for Tooker's 1911 book (published September 15, 1911): kept on the place, not browsed.
+    if (/^(?:September 15, )?1911$/.test(String(event.date_label || "").trim()) && / in Indian Place-Names$/i.test(String(event.title || ""))) {
       return "Repeated book-entry publication; retain the source in the place article";
     }
     return BROWSE_HOLDS.get(Number(event.id)) || "";

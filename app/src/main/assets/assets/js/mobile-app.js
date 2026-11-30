@@ -14314,7 +14314,9 @@
       // Duck and goose have their own frames; the other birds share one of three flight shapes.
       const base = animal.frames || animal.slug;
       const flapping = motion.flying === true && animal.flight && nativeAppHasMapIcon(`animal-${base}-flying-up`);
-      const name = flapping ? `${base}-flying-${NATIVE_DUCK_FLIGHT_FRAMES[Math.floor(now / NATIVE_DUCK_FLIGHT_FRAME_MS) % NATIVE_DUCK_FLIGHT_FRAMES.length]}` : animal.slug;
+      // The osprey rests on its nest platform where the app bundles that picture.
+      const resting = animal.restIcon && nativeAppHasMapIcon(`animal-${animal.restIcon}`) ? animal.restIcon : animal.slug;
+      const name = flapping ? `${base}-flying-${NATIVE_DUCK_FLIGHT_FRAMES[Math.floor(now / NATIVE_DUCK_FLIGHT_FRAME_MS) % NATIVE_DUCK_FLIGHT_FRAMES.length]}` : resting;
       return `nli-icon-animal-${name}${motion.direction === "left" ? "-left" : ""}`;
     }
 

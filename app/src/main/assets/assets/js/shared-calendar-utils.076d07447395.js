@@ -140,6 +140,9 @@
 
   function timelineEventMatchesToday(event, today = new Date().toISOString().slice(0, 10)) {
     const todayMonthDay = String(today || "").slice(5, 10);
+    // Tooker's 1911 book has one moment per place (about 350), all dated to its publication, September 15, 1911.
+    // They are held from browsing, and would otherwise fill that day's notice and highlight every place at once.
+    if (/ in Indian Place-Names$/i.test(String(event?.title || "")) && /\b1911$/.test(String(event?.date_label || "").trim())) return false;
     return Boolean(todayMonthDay && dateLabelMonthDay(event?.date_label) === todayMonthDay);
   }
 
