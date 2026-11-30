@@ -412,7 +412,11 @@ final class ArModelPreview {
             }
             java.util.Collections.sort(quads, (a, b) -> Float.compare(far(b.point, view.eye), far(a.point, view.eye)));
             gl.beginQuads();
-            for (ArWigwam.Quad quad : quads) gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive);
+            for (ArWigwam.Quad quad : quads) {
+                if (quad.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+                gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive);
+                if (quad.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            }
             gl.endQuads();
         }
         ByteBuffer pixels = ByteBuffer.allocateDirect(WIDTH * HEIGHT * 4).order(ByteOrder.nativeOrder());
