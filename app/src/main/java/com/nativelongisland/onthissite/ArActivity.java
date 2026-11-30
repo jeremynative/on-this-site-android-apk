@@ -2423,6 +2423,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             addArcherDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.LANDBACK) {
+            addLandbackDraws(id, asset.landback(), base, scale, distance, selected, cameraPoint, draws, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.ARROW) {
             // Its own shadow shows where it went in (no round mark).
             ArModels.add(asset, base, scale, inAir, gl::hasTexture, meshes);
@@ -2595,7 +2599,42 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** Whether an asset's texture tiles (the wigwam's bark and mats, the monument sign's stone, the sky ships' planks and sails). */
     static boolean repeats(ArPlace.Asset asset, String key) {
         if (asset.kind == ArPlace.Kind.ARCHER) return ArSkyArcher.repeats(key);
+        if (asset.kind == ArPlace.Kind.LANDBACK) return ArLandback.repeats(key);
         return asset.kind == ArPlace.Kind.WIGWAM ? ArWigwam.repeats(key) : asset.kind == ArPlace.Kind.BILLBOARD && ArBillboard.repeats(key);
+    }
+
+    /**
+     * A red LANDBACK flag (ArLandback): its pole or poles and its cloth in the wind, at rest and
+     * then blown out by a gust; a soft dark patch at its foot, a tap box that turns to the
+     * visitor, and while aiming a ring.
+     */
+    private void addLandbackDraws(String id, ArLandback.Design flag, float[] base, float scale, float distance, boolean selected,
+                                  float[] cameraPoint, List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        ArLandback.addMeshes(flag, base, scale, placeSeconds(), gl::hasTexture, meshes);
+        float[] model = base.clone();
+        Matrix.scaleM(model, 0, scale, scale, scale);
+        float[] patch = new float[16];
+        Matrix.setIdentityM(patch, 0);
+        Matrix.translateM(patch, 0, model[12], model[13] + 0.002f, model[14]);
+        Matrix.rotateM(patch, 0, -90f, 1f, 0f, 0f);
+        Matrix.scaleM(patch, 0, 0.5f * scale, 0.5f * scale, 1f);
+        draws.add(Draw.of(null, patch, "place:shadow", 0.5f, distance + 0.02f));
+        if (id != null) {
+            float[] middle = new float[4];
+            Matrix.multiplyMV(middle, 0, model, 0, new float[] {flag.rig == ArLandback.Rig.CROSSBAR || flag.rig == ArLandback.Rig.TWO_POLES
+                ? 0f : flag.wide / 2f, ArLandback.height(flag) / 2f, 0f, 1f}, 0);
+            float[] point = {middle[0], middle[1], middle[2]};
+            float yaw = ArPlacement.yawTowards(point[0], point[2], cameraPoint[0], cameraPoint[2]);
+            draws.add(Draw.posed(id, new Pose(point, ArPlacement.yawQuaternion(yaw)), null,
+                ArLandback.width(flag) * scale, ArLandback.height(flag) * scale, 0f, distance(point, cameraPoint)));
+        }
+        if (selected && id == null) {
+            float[] ring = model.clone();
+            Matrix.rotateM(ring, 0, -90f, 1f, 0f, 0f);
+            Matrix.translateM(ring, 0, 0f, 0f, 0.005f);
+            Matrix.scaleM(ring, 0, 0.6f, 0.6f, 1f);
+            draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
+        }
     }
 
     /**
