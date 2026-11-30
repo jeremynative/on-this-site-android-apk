@@ -71,7 +71,10 @@ final class ArSkyArcher {
     private static final float WARP_FROM = 600f;
     private static final float ARRIVE = 90f;
     private static final float SPEED = 5.5f;
-    private static final float FLIGHT = 1.2f;
+    private static final float FLIGHT = 1.5f;
+    // The ships sail 28 to 36 m up, over most tree lines, half again their 12 m (18 m long), so
+    // they look as big as they did lower down.
+    private static final float SHIP_SCALE = 1.5f;
     private static final float CHANGE = 1.4f;
     private static final float OVER = WARP + ARRIVE / SPEED;
     // The cloud: born round the ship, it rises over RISE seconds to a real cloud's height
@@ -241,7 +244,7 @@ final class ArSkyArcher {
         if (d > CLOUD_GONE) return;
         float rise = smooth(Math.min(1f, sinceHit / RISE));
         float high = run.height + (run.cloudHigh - run.height) * rise;
-        float wide = 16f + (run.cloudWide - 16f) * rise;
+        float wide = 24f + (run.cloudWide - 24f) * rise;
         float fade = Math.min(1f, sinceHit / 0.7f) * Math.min(1f, (CLOUD_GONE - d) / 80f);
         float[] p = run.position(d);
         p[1] = high;
@@ -275,7 +278,7 @@ final class ArSkyArcher {
             Random random = new Random(seed);
             heading = (float) Math.toRadians((random.nextFloat() - 0.5f) * 36f);
             way = new float[] {(float) Math.sin(heading), 0f, (float) Math.cos(heading)};
-            height = 15f + 5f * random.nextFloat();
+            height = 28f + 8f * random.nextFloat();
             side = (random.nextFloat() - 0.5f) * 2.4f;
             cloudHigh = CLOUD_HIGH + 60f * random.nextFloat();
             cloudWide = CLOUD_WIDE + 40f * random.nextFloat();
@@ -335,7 +338,7 @@ final class ArSkyArcher {
         float u = Math.min(1f, run.age / WARP);
         float stretch = 1f + 6f * (1f - u) * (1f - u) * (1f - u);
         Matrix.translateM(m, 0, 0f, 3f * (1f - keep), 0f);
-        Matrix.scaleM(m, 0, keep, keep, keep * stretch);
+        Matrix.scaleM(m, 0, keep * SHIP_SCALE, keep * SHIP_SCALE, keep * stretch * SHIP_SCALE);
         return m;
     }
 

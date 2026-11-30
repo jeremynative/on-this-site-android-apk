@@ -311,16 +311,16 @@ final class ArModelPreview {
             views.add(new View("close", new float[] {-0.6f, 1.75f, 1.5f}, new float[] {0f, 1.5f, -0.1f}, up, false, -1f));
             float[] eye = {0.4f, 1.55f, 3.2f};
             views.add(new View("sky-warp", eye, new float[] {0f, 10f, -90f}, up, false, 1.5f + 0.45f));
-            views.add(new View("sky-arrive", eye, new float[] {0f, 15f, -90f}, up, false, 1.5f + 1.0f));
-            views.add(new View("sky-sailing", eye, new float[] {0f, 15f, -40f}, up, false, 1.5f + 10f));
-            views.add(new View("sky-shot", eye, new float[] {0f, 12f, -4f}, up, false, 1.5f + 16.9f));
-            views.add(new View("sky-strike", eye, new float[] {0f, 14f, -2f}, up, false, 1.5f + 17.25f));
-            views.add(new View("sky-cloud", eye, new float[] {0f, 16f, -2f}, up, false, 1.5f + 18.6f));
+            views.add(new View("sky-arrive", eye, new float[] {0f, 30f, -90f}, up, false, 1.5f + 1.0f));
+            views.add(new View("sky-sailing", eye, new float[] {0f, 30f, -40f}, up, false, 1.5f + 10f));
+            views.add(new View("sky-shot", eye, new float[] {0f, 28f, -4f}, up, false, 1.5f + 16.9f));
+            views.add(new View("sky-strike", eye, new float[] {0f, 30f, -2f}, up, false, 1.5f + 17.25f));
+            views.add(new View("sky-cloud", eye, new float[] {0f, 30f, -2f}, up, false, 1.5f + 18.6f));
             views.add(new View("sky-cloud-rising", eye, new float[] {0f, 80f, 30f}, up, false, 1.5f + 22f));
             views.add(new View("sky-cloud-high", eye, new float[] {0f, 230f, 160f}, up, false, 1.5f + 30f));
             views.add(new View("sky-away", eye, new float[] {0f, 150f, 600f}, up, false, 1.5f + 55f));
-            views.add(new View("sky-fleet", eye, new float[] {0f, 12f, -50f}, up, false, 30f));
-            views.add(new View("sky-fleet-masked", eye, new float[] {0f, 12f, -50f}, up, false, 30f));
+            views.add(new View("sky-fleet", eye, new float[] {0f, 24f, -50f}, up, false, 30f));
+            views.add(new View("sky-fleet-masked", eye, new float[] {0f, 24f, -50f}, up, false, 30f));
             views.add(new View("sky-cloud-high-masked", eye, new float[] {0f, 230f, 160f}, up, false, 1.5f + 30f));
             return views;
         }
@@ -385,7 +385,7 @@ final class ArModelPreview {
 
     /** A made-up sky mask: open sky above a ragged tree line, a round tree on the left and a pole on the right. */
     private static java.nio.ByteBuffer fakeSky() {
-        java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocateDirect(FAKE_W * FAKE_H);
+        java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocateDirect(FAKE_W * FAKE_H * 2);
         for (int y = 0; y < FAKE_H; y++) {
             for (int x = 0; x < FAKE_W; x++) {
                 float u = x / (float) FAKE_W;
@@ -393,7 +393,9 @@ final class ArModelPreview {
                 float line = 0.62f + 0.04f * (float) Math.sin(u * 40f) + 0.03f * (float) Math.sin(u * 13f + 1f);
                 boolean tree = Math.hypot((u - 0.3f) * 1.33f, v - 0.42f) < 0.2f;
                 boolean pole = Math.abs(u - 0.78f) < 0.012f && v > 0.15f;
-                bytes.put(y * FAKE_W + x, v > line || tree || pole ? (byte) 0 : (byte) 255);
+                boolean sky = !(v > line || tree || pole);
+                bytes.put((y * FAKE_W + x) * 2, sky ? (byte) 255 : (byte) 0);
+                bytes.put((y * FAKE_W + x) * 2 + 1, sky || tree ? (byte) 255 : (byte) 0);
             }
         }
         return bytes;
@@ -445,9 +447,9 @@ final class ArModelPreview {
         // ships and clouds should show only in the sky round them).
         if (view.name.endsWith("-masked")) {
             gl.uploadSkyMask(fakeSky(), FAKE_W, FAKE_H);
-            gl.setSkyMask(true, new float[] {1f, 0f, 0f, 0f, 1f, 0f}, WIDTH, HEIGHT);
+            gl.setSkyMask(true, new float[] {1f, 0f, 0f, 0f, 1f, 0f}, null, 0f, WIDTH, HEIGHT);
         } else {
-            gl.setSkyMask(false, null, WIDTH, HEIGHT);
+            gl.setSkyMask(false, null, null, 0f, WIDTH, HEIGHT);
         }
         GLES20.glClearColor(0.74f, 0.73f, 0.7f, 1f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
