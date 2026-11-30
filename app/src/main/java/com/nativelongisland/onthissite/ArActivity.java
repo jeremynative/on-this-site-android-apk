@@ -441,6 +441,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // The seal once ARCore has found it, how far its story has played (seconds, counted only while
     // it is in view), and the camera time it was last seen.
     private com.google.ar.core.AugmentedImage sealImage;
+    // Which picture of the seal that is (a print, whole or a part), and which print the seal in
+    // view is (ArSealStory.WHITE or RED; -1 until its ring's colour has been read).
+    private ArSealStory.Target sealTarget;
+    private volatile int sealLook = -1;
+    private int sealLookTries;
     // When it was last in view (uptime) and where (world): while it plays, and for a moment
     // after, the AR's bubbles, cards, words and pin keep out of its way.
     private volatile long sealSeenMs;
@@ -468,17 +473,35 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * and starts as the seal itself, so at first nothing seems to change.
      */
     private void collectSeal(Frame frame, List<Draw> draws, float[] cameraPoint) {
-        for (com.google.ar.core.AugmentedImage image : frame.getUpdatedTrackables(com.google.ar.core.AugmentedImage.class)) {
-            if (ArSealStory.IMAGE_NAME.equals(image.getName()) && image.getTrackingState() != TrackingState.STOPPED) {
-                if (sealImage == null) android.util.Log.i("OnThisSiteAR", "Found the Southampton seal");
-                sealImage = image;
-                sealCentre = image.getCenterPose().getTranslation();
-                dropSeenNearSeal();
+        // ARCore may be tracking more than one picture of a seal (both prints, whole or in parts):
+        // the one in use is kept while it is fully tracked; otherwise, or when a bigger picture
+        // (the whole seal over a half) is, that one is taken.
+        com.google.ar.core.AugmentedImage best = null;
+        ArSealStory.Target bestTarget = null;
+        for (com.google.ar.core.AugmentedImage found : session.getAllTrackables(com.google.ar.core.AugmentedImage.class)) {
+            ArSealStory.Target target = ArSealStory.target(found.getName());
+            if (target == null || !fullyTracked(found)) continue;
+            if (best == null || target.area() > bestTarget.area()) {
+                best = found;
+                bestTarget = target;
             }
         }
+        if (best != null && best != sealImage
+            && (sealImage == null || !fullyTracked(sealImage) || bestTarget.area() > sealTarget.area())) {
+            float[] middle = translation(sealFrame(best, bestTarget));
+            // Another seal (not the one just seen, moved to a different picture of it): its print is read anew.
+            if (sealCentre == null || distance(middle, sealCentre) > 0.5f) {
+                sealLook = -1;
+                sealLookTries = 0;
+            }
+            android.util.Log.i("OnThisSiteAR", "Found the Southampton seal: " + best.getName());
+            sealImage = best;
+            sealTarget = bestTarget;
+            sealCentre = middle;
+            dropSeenNearSeal();
+        }
         com.google.ar.core.AugmentedImage image = sealImage;
-        boolean seen = image != null && image.getTrackingState() == TrackingState.TRACKING
-            && image.getTrackingMethod() == com.google.ar.core.AugmentedImage.TrackingMethod.FULL_TRACKING;
+        boolean seen = image != null && fullyTracked(image);
         long now = frame.getTimestamp();
         if (seen) sealSeenMs = SystemClock.uptimeMillis();
         if (seen && sealSeenAt != 0) sealTime += Math.min(0.1f, (now - sealSeenAt) / 1e9f);
@@ -486,6 +509,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         sealClock = sealTime;
         sealVisible = seen;
         if (!seen) return;
+        float[] seal = sealFrame(image, sealTarget);
+        sealCentre = translation(seal);
+        if (sealLook < 0) {
+            // Its print, from the ring's colour, before anything is drawn over it (if the ring
+            // can't be read, after ten tries, the picture ARCore found says).
+            int look = ringLook(frame, seal, metresPerPixel(image, sealTarget));
+            if (look < 0 && ++sealLookTries >= 10) look = sealTarget.look;
+            if (look < 0) return;
+            sealLook = look;
+            android.util.Log.i("OnThisSiteAR", "The seal is the " + (look == ArSealStory.RED ? "red" : "white") + " print");
+        }
         startSealRenderer();
         synchronized (sealLock) {
             if (sealFresh && sealFront != null) {
@@ -494,15 +528,89 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
         }
         if (gl.texture(ArSealStory.TEXTURE) == 0) return;
-        float[] centre = new float[16];
-        image.getCenterPose().toMatrix(centre, 0);
         // The quad's up is the picture's top (the image's -Z) and its face the image's +Y.
         float[] model = new float[16];
-        Matrix.multiplyMM(model, 0, centre, 0, sealTurn, 0);
+        Matrix.multiplyMM(model, 0, seal, 0, sealTurn, 0);
         Matrix.translateM(model, 0, 0f, 0f, 0.001f);
-        Matrix.scaleM(model, 0, image.getExtentX(), image.getExtentZ(), 1f);
-        float[] middle = image.getCenterPose().getTranslation();
-        draws.add(Draw.of(null, model, ArSealStory.TEXTURE, 1f, distance(middle, cameraPoint)));
+        float wide = ArSealStory.SIZE * metresPerPixel(image, sealTarget);
+        Matrix.scaleM(model, 0, wide, wide, 1f);
+        draws.add(Draw.of(null, model, ArSealStory.TEXTURE, 1f, distance(sealCentre, cameraPoint)));
+    }
+
+    private static boolean fullyTracked(com.google.ar.core.AugmentedImage image) {
+        return image.getTrackingState() == TrackingState.TRACKING
+            && image.getTrackingMethod() == com.google.ar.core.AugmentedImage.TrackingMethod.FULL_TRACKING;
+    }
+
+    /** Metres to a pixel of the seal's 1024 px picture, from how wide ARCore finds the picture it tracks. */
+    private static float metresPerPixel(com.google.ar.core.AugmentedImage image, ArSealStory.Target target) {
+        return image.getExtentX() / target.w;
+    }
+
+    /**
+     * The whole seal's frame (world): at its middle, with the picture's axes (X right, Z down,
+     * Y out of it), from the picture ARCore tracks, whole or a part.
+     */
+    private static float[] sealFrame(com.google.ar.core.AugmentedImage image, ArSealStory.Target target) {
+        float scale = metresPerPixel(image, target);
+        float[] frame = new float[16];
+        image.getCenterPose().toMatrix(frame, 0);
+        float half = ArSealStory.SIZE / 2f;
+        Matrix.translateM(frame, 0, (half - (target.x + target.w / 2f)) * scale, 0f, (half - (target.y + target.h / 2f)) * scale);
+        return frame;
+    }
+
+    private static float[] translation(float[] matrix) {
+        return new float[] {matrix[12], matrix[13], matrix[14]};
+    }
+
+    /**
+     * Which print the seal in view is (ArSealStory.RED or WHITE), from its ring's colour in the
+     * camera picture: points round the ring (seal: its frame, scale: metres a pixel) are found
+     * in the picture and their red read (Cr). Most of a red ring is red, its words aside; a
+     * white ring has none. -1 when too few points are in the picture.
+     */
+    private int ringLook(Frame frame, float[] seal, float scale) {
+        Camera camera = frame.getCamera();
+        com.google.ar.core.CameraIntrinsics intrinsics = camera.getImageIntrinsics();
+        float[] focal = intrinsics.getFocalLength();
+        float[] principal = intrinsics.getPrincipalPoint();
+        int[] size = intrinsics.getImageDimensions();
+        Pose view = camera.getPose().inverse();
+        List<Integer> reds = new ArrayList<>();
+        try (android.media.Image picture = frame.acquireCameraImage()) {
+            android.media.Image.Plane chroma = picture.getPlanes()[2];
+            java.nio.ByteBuffer bytes = chroma.getBuffer();
+            int width = picture.getWidth();
+            int height = picture.getHeight();
+            float sx = width / (float) size[0];
+            float sy = height / (float) size[1];
+            float[] local = new float[4];
+            float[] world = new float[4];
+            for (float radius : ArSealStory.RING_SAMPLES) {
+                for (int k = 0; k < 24; k++) {
+                    double angle = 2 * Math.PI * k / 24;
+                    local[0] = radius * scale * (float) Math.cos(angle);
+                    local[1] = 0f;
+                    local[2] = radius * scale * (float) Math.sin(angle);
+                    local[3] = 1f;
+                    Matrix.multiplyMV(world, 0, seal, 0, local, 0);
+                    float[] p = view.transformPoint(new float[] {world[0], world[1], world[2]});
+                    if (p[2] > -0.05f) continue;
+                    float u = (focal[0] * p[0] / -p[2] + principal[0]) * sx;
+                    float v = (focal[1] * -p[1] / -p[2] + principal[1]) * sy;
+                    if (u < 2 || v < 2 || u >= width - 2 || v >= height - 2) continue;
+                    int at = ((int) v / 2) * chroma.getRowStride() + ((int) u / 2) * chroma.getPixelStride();
+                    if (at < 0 || at >= bytes.limit()) continue;
+                    reds.add((bytes.get(at) & 0xff) - 128);
+                }
+            }
+        } catch (Exception error) {
+            return -1;
+        }
+        if (reds.size() < 12) return -1;
+        java.util.Collections.sort(reds);
+        return reds.get(reds.size() * 6 / 10) > 22 ? ArSealStory.RED : ArSealStory.WHITE;
     }
 
     /** Whether the seal's story is playing (it is in view, or was a moment ago). */
@@ -552,6 +660,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     }
                 }
                 if (sealVisible) {
+                    try {
+                        sealStory.setLook(Math.max(0, sealLook));
+                    } catch (Exception error) {
+                        android.util.Log.w("OnThisSiteAR", "The seal's print couldn't load: " + error);
+                    }
                     sealStory.draw(sealBackCanvas, sealClock, year);
                     synchronized (sealLock) {
                         Bitmap bitmap = sealBack;
@@ -588,7 +701,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (!out.isDirectory() && !out.mkdirs()) return;
                 for (java.io.File old : out.listFiles()) old.delete();
                 long start = SystemClock.uptimeMillis();
-                int saved = ArSealStory.renderQaFrames(getResources(), out, 6f, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR));
+                // The flag's text "red" draws the red print.
+                byte[] text = new byte[16];
+                int read;
+                try (java.io.FileInputStream in = new java.io.FileInputStream(flag)) {
+                    read = in.read(text);
+                }
+                String which = read > 0 ? new String(text, 0, read, java.nio.charset.StandardCharsets.UTF_8).trim() : "";
+                int look = "red".equals(which) ? ArSealStory.RED : ArSealStory.WHITE;
+                int saved = ArSealStory.renderQaFrames(getResources(), out, 6f, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR), look);
                 android.util.Log.i("OnThisSiteAR", "QA seal frames: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms");
             } catch (Exception error) {
                 android.util.Log.w("OnThisSiteAR", "QA seal failed: " + error, error);
@@ -815,11 +936,24 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         // Photos placed for everyone are found (and, for an admin, saved) as Cloud Anchors.
         if (!scene.placedPhotos.isEmpty() || scene.isAdmin()) config.setCloudAnchorMode(Config.CloudAnchorMode.ENABLED);
-        // The Village of Southampton seal, wherever it is downtown, is looked for (ArSealStory).
+        // The Village of Southampton seal, wherever it is downtown, is looked for (ArSealStory):
+        // both prints, whole and in parts, each added on its own so one ARCore can't use still
+        // leaves the rest.
         try {
             com.google.ar.core.AugmentedImageDatabase images = new com.google.ar.core.AugmentedImageDatabase(session);
-            images.addImage(ArSealStory.IMAGE_NAME, ArSealStory.reference(getResources()));
-            config.setAugmentedImageDatabase(images);
+            int added = 0;
+            for (ArSealStory.Target target : ArSealStory.TARGETS) {
+                try {
+                    Bitmap picture = ArSealStory.reference(getResources(), target);
+                    images.addImage(target.name, picture);
+                    picture.recycle();
+                    added++;
+                } catch (Exception error) {
+                    android.util.Log.w("OnThisSiteAR", "The seal's picture " + target.name + " can't be used: " + error);
+                }
+            }
+            android.util.Log.i("OnThisSiteAR", "Looking for the seal with " + added + " pictures");
+            if (added > 0) config.setAugmentedImageDatabase(images);
         } catch (Exception error) {
             android.util.Log.w("OnThisSiteAR", "The seal can't be looked for: " + error);
         }
