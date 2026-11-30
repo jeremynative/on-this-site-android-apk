@@ -25,6 +25,8 @@ for (const name of ['american-black-duck-flying-up', 'american-black-duck-flying
   'raccoon', 'snakes', 'eastern-cottontail', 'geese', 'eastern-oyster', 'quahog', 'geese-flying-up', 'geese-flying-mid', 'geese-flying-down',
   // Jefferson's birds (web PR 906) and their three shared flight shapes.
   'osprey', 'eagle', 'crow', 'gull', 'dove', 'quail', 'partridge', 'whip-poor-will',
+  // The osprey resting on its nest platform (sent only when hasMapIcon finds it).
+  'osprey-nest',
   ...['raptor', 'gull', 'bird'].flatMap(shape => ['up', 'mid', 'down'].map(frame => `flight-${shape}-flying-${frame}`))]) {
   const png = fs.readFileSync(base + `assets/map-icons/animal-${name}.png`);
   assert.equal(png.readUInt32BE(16), 150); assert.equal(png.readUInt32BE(20), 100);
