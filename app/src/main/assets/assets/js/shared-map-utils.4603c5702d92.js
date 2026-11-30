@@ -162,8 +162,10 @@
   // swimming path in the animal's habitat on both land masks: land animals never cross water, the eel
   // swims by water, duck and goose fly but rest on water, and oyster and quahog stay on one bay bed.
   // Each page load starts every animal at a random home; it rests there, then tours its homes back
-  // and forth. Generated data: [lng, lat] homes and, for walkers and swimmers, waypoints per leg.
-  const ANIMAL_HOMES = /*ANIMAL_HOMES*/{"white-tailed-deer":{"habitat":"land","travel":"walk","radius":0.006,"homes":[[-73.48,40.8],[-73.08,40.87],[-72.84,40.87],[-72.556,40.906],[-72.22,40.97],[-71.976,41.034]],"paths":[[[-73.486,40.8],[-73.086,40.87]],[[-73.086,40.87],[-72.846,40.87]],[[-72.846,40.87],[-72.56225,40.89625],[-72.562,40.906]],[[-72.562,40.906],[-72.507,40.8852],[-72.497,40.8852],[-72.28325,40.94145],[-72.226,40.97]],[[-72.226,40.97],[-72.04225,40.99875],[-71.982,41.034]]]},"eastern-box-turtle":{"habitat":"land","travel":"walk","radius":0.002,"homes":[[-73.222,40.848],[-72.96,40.88],[-72.8,40.86],[-72.64,40.9]],"paths":[[[-73.224,40.848],[-72.962,40.88]],[[-72.962,40.88],[-72.802,40.86]],[[-72.802,40.86],[-72.64575,40.89625],[-72.642,40.9]]]},"wild-turkey":{"habitat":"land","travel":"walk","radius":0.005,"homes":[[-73.4,40.85],[-72.98,40.9],[-72.8,40.85],[-72.62,40.89]],"paths":[[[-73.405,40.85],[-73.09125,40.85125],[-72.985,40.9]],[[-72.985,40.9],[-72.87375,40.89375],[-72.805,40.85]],[[-72.805,40.85],[-72.625,40.89]]]},"raccoon":{"habitat":"land","travel":"walk","radius":0.004,"homes":[[-73.6,40.74],[-73.3,40.81],[-72.9,40.8],[-72.36,40.94],[-72.064,40.994]],"paths":[[[-73.604,40.74],[-73.304,40.81]],[[-73.304,40.81],[-72.904,40.8]],[[-72.904,40.8],[-72.86525,40.80625],[-72.507,40.8852],[-72.497,40.8852],[-72.38325,40.91895],[-72.364,40.94]],[[-72.364,40.94],[-72.068,40.994]]]},"snakes":{"habitat":"land","travel":"walk","radius":0.003,"homes":[[-73.45,40.76],[-73.15,40.82],[-72.76,40.83],[-72.4,40.89]],"paths":[[[-73.453,40.76],[-73.153,40.82]],[[-73.153,40.82],[-72.91175,40.83125],[-72.91107,40.83307],[-72.90925,40.83375],[-72.763,40.83]],[[-72.763,40.83],[-72.507,40.8852],[-72.497,40.8852],[-72.403,40.89]]]},"eastern-cottontail":{"habitat":"land","travel":"walk","radius":0.003,"homes":[[-73.68,40.73],[-73.35,40.76],[-72.96,40.83],[-72.604,40.908],[-72.26,40.96]],"paths":[[[-73.683,40.73],[-73.353,40.76]],[[-73.353,40.76],[-72.963,40.83]],[[-72.963,40.83],[-72.74925,40.84625],[-72.60925,40.90625],[-72.607,40.908]],[[-72.607,40.908],[-72.58825,40.89395],[-72.507,40.8852],[-72.497,40.8852],[-72.31325,40.93645],[-72.263,40.96]]]},"american-black-duck":{"habitat":"water","travel":"fly","radius":0.006,"homes":[[-73.522,40.632],[-73.2,40.69],[-72.914,40.748],[-72.709,40.792],[-72.476,40.858],[-72.534,40.935]]},"geese":{"habitat":"water","travel":"fly","radius":0.006,"homes":[[-73.518,40.882],[-73.366,40.914],[-73.12,40.68],[-72.61,40.922],[-72.332,41.002],[-72.106,41.058]]},"american-eel":{"habitat":"water","travel":"swim","radius":0.005,"homes":[[-73.25,40.67],[-72.96,40.73],[-72.72,40.785],[-72.486,40.864]],"paths":[[[-73.255,40.67],[-72.965,40.73]],[[-72.965,40.73],[-72.87125,40.73625],[-72.75625,40.77875],[-72.725,40.785]],[[-72.725,40.785],[-72.74125,40.78125],[-72.75375,40.76625],[-72.75375,40.76125],[-72.47625,40.83875],[-72.48125,40.84875],[-72.491,40.864]]]},"eastern-oyster":{"habitat":"water","travel":"still","radius":0.0015,"homes":[[-73.52,40.885],[-73.38,40.915],[-73.18,40.69],[-72.73,40.785],[-72.47,40.862],[-72.432,40.952],[-72.12,41.05]]},"osprey":{"habitat":"water","travel":"fly","radius":0.004,"homes":[[-73.492,40.898],[-73.146,40.696],[-72.744,40.784],[-72.55,40.94],[-72.296,41.024],[-72.05,41.08]]},"gull":{"habitat":"water","travel":"fly","radius":0.004,"homes":[[-73.808,40.604],[-73.406,40.646],[-73.044,40.968],[-72.48,40.85],[-72.188,41.016],[-71.95,41.08]]},"eagle":{"habitat":"land","travel":"fly","radius":0.004,"homes":[[-73.47,40.92],[-72.88,40.802],[-72.74,40.92],[-72.324,41.054],[-71.95,41.052]]},"crow":{"habitat":"land","travel":"fly","radius":0.004,"homes":[[-73.62,40.7],[-73.2,40.85],[-72.66,40.92],[-72.4,40.92],[-72.15,40.97]]},"dove":{"habitat":"land","travel":"fly","radius":0.003,"homes":[[-73.55,40.8],[-73.1,40.8],[-72.8,40.83],[-72.438,40.934],[-72.18,40.98]]},"quail":{"habitat":"land","travel":"fly","radius":0.003,"homes":[[-73.4,40.73],[-73,40.88],[-72.7,40.85],[-72.522,40.896],[-72.25,40.95]]},"partridge":{"habitat":"land","travel":"fly","radius":0.003,"homes":[[-73.384,40.896],[-72.95,40.86],[-72.82,40.9],[-72.62,40.87],[-72.11,40.99]]},"whip-poor-will":{"habitat":"land","travel":"fly","radius":0.003,"homes":[[-73.35,40.84],[-72.92,40.84],[-72.76,40.88],[-72.58,40.86],[-72.2,40.99]]},"quahog":{"habitat":"water","travel":"still","radius":0.0015,"homes":[[-73.614,40.618],[-73.1,40.7],[-72.886,40.739],[-72.498,40.852],[-72.56,40.94],[-72.282,41.004]]}};
+  // and forth. The osprey ("perch") sits still on a nest platform at the shore and flies to its
+  // shoreline nests in a random order each visit.
+  // Generated data: [lng, lat] homes and, for walkers and swimmers, waypoints per leg.
+  const ANIMAL_HOMES = /*ANIMAL_HOMES*/{"white-tailed-deer":{"habitat":"land","travel":"walk","radius":0.006,"homes":[[-73.48,40.8],[-73.08,40.87],[-72.84,40.87],[-72.556,40.906],[-72.22,40.97],[-71.976,41.034]],"paths":[[[-73.486,40.8],[-73.086,40.87]],[[-73.086,40.87],[-72.846,40.87]],[[-72.846,40.87],[-72.56225,40.89625],[-72.562,40.906]],[[-72.562,40.906],[-72.507,40.8852],[-72.497,40.8852],[-72.28325,40.94145],[-72.226,40.97]],[[-72.226,40.97],[-72.04225,40.99875],[-71.982,41.034]]]},"eastern-box-turtle":{"habitat":"land","travel":"walk","radius":0.002,"homes":[[-73.222,40.848],[-72.96,40.88],[-72.8,40.86],[-72.64,40.9]],"paths":[[[-73.224,40.848],[-72.962,40.88]],[[-72.962,40.88],[-72.802,40.86]],[[-72.802,40.86],[-72.64575,40.89625],[-72.642,40.9]]]},"wild-turkey":{"habitat":"land","travel":"walk","radius":0.005,"homes":[[-73.4,40.85],[-72.98,40.9],[-72.8,40.85],[-72.62,40.89]],"paths":[[[-73.405,40.85],[-73.09125,40.85125],[-72.985,40.9]],[[-72.985,40.9],[-72.87375,40.89375],[-72.805,40.85]],[[-72.805,40.85],[-72.625,40.89]]]},"raccoon":{"habitat":"land","travel":"walk","radius":0.004,"homes":[[-73.6,40.74],[-73.3,40.81],[-72.9,40.8],[-72.36,40.94],[-72.064,40.994]],"paths":[[[-73.604,40.74],[-73.304,40.81]],[[-73.304,40.81],[-72.904,40.8]],[[-72.904,40.8],[-72.86525,40.80625],[-72.507,40.8852],[-72.497,40.8852],[-72.38325,40.91895],[-72.364,40.94]],[[-72.364,40.94],[-72.068,40.994]]]},"snakes":{"habitat":"land","travel":"walk","radius":0.003,"homes":[[-73.45,40.76],[-73.15,40.82],[-72.76,40.83],[-72.4,40.89]],"paths":[[[-73.453,40.76],[-73.153,40.82]],[[-73.153,40.82],[-72.91175,40.83125],[-72.91107,40.83307],[-72.90925,40.83375],[-72.763,40.83]],[[-72.763,40.83],[-72.507,40.8852],[-72.497,40.8852],[-72.403,40.89]]]},"eastern-cottontail":{"habitat":"land","travel":"walk","radius":0.003,"homes":[[-73.68,40.73],[-73.35,40.76],[-72.96,40.83],[-72.604,40.908],[-72.26,40.96]],"paths":[[[-73.683,40.73],[-73.353,40.76]],[[-73.353,40.76],[-72.963,40.83]],[[-72.963,40.83],[-72.74925,40.84625],[-72.60925,40.90625],[-72.607,40.908]],[[-72.607,40.908],[-72.58825,40.89395],[-72.507,40.8852],[-72.497,40.8852],[-72.31325,40.93645],[-72.263,40.96]]]},"american-black-duck":{"habitat":"water","travel":"fly","radius":0.006,"homes":[[-73.522,40.632],[-73.2,40.69],[-72.914,40.748],[-72.709,40.792],[-72.476,40.858],[-72.534,40.935]]},"geese":{"habitat":"water","travel":"fly","radius":0.006,"homes":[[-73.518,40.882],[-73.366,40.914],[-73.12,40.68],[-72.61,40.922],[-72.332,41.002],[-72.106,41.058]]},"american-eel":{"habitat":"water","travel":"swim","radius":0.005,"homes":[[-73.25,40.67],[-72.96,40.73],[-72.72,40.785],[-72.486,40.864]],"paths":[[[-73.255,40.67],[-72.965,40.73]],[[-72.965,40.73],[-72.87125,40.73625],[-72.75625,40.77875],[-72.725,40.785]],[[-72.725,40.785],[-72.74125,40.78125],[-72.75375,40.76625],[-72.75375,40.76125],[-72.47625,40.83875],[-72.48125,40.84875],[-72.491,40.864]]]},"eastern-oyster":{"habitat":"water","travel":"still","radius":0.0015,"homes":[[-73.52,40.885],[-73.38,40.915],[-73.18,40.69],[-72.73,40.785],[-72.47,40.862],[-72.432,40.952],[-72.12,41.05]]},"osprey":{"habitat":"shore","travel":"fly","radius":0,"homes":[[-73.8574,40.6504],[-73.702,40.832],[-73.5304,40.8858],[-73.4524,40.6524],[-73.1672,40.9076],[-73.0292,40.9598],[-72.9332,40.7524],[-72.7608,40.7896],[-72.602,40.9152],[-72.4996,40.8596],[-72.284,41.14],[-72.3104,41.0392],[-72.1438,41.0296],[-72.0564,41.0128]],"perch":true},"gull":{"habitat":"water","travel":"fly","radius":0.004,"homes":[[-73.808,40.604],[-73.406,40.646],[-73.044,40.968],[-72.48,40.85],[-72.188,41.016],[-71.95,41.08]]},"eagle":{"habitat":"land","travel":"fly","radius":0.004,"homes":[[-73.47,40.92],[-72.88,40.802],[-72.74,40.92],[-72.324,41.054],[-71.95,41.052]]},"crow":{"habitat":"land","travel":"fly","radius":0.004,"homes":[[-73.62,40.7],[-73.2,40.85],[-72.66,40.92],[-72.4,40.92],[-72.15,40.97]]},"dove":{"habitat":"land","travel":"fly","radius":0.003,"homes":[[-73.55,40.8],[-73.1,40.8],[-72.8,40.83],[-72.438,40.934],[-72.18,40.98]]},"quail":{"habitat":"land","travel":"fly","radius":0.003,"homes":[[-73.4,40.73],[-73,40.88],[-72.7,40.85],[-72.522,40.896],[-72.25,40.95]]},"partridge":{"habitat":"land","travel":"fly","radius":0.003,"homes":[[-73.384,40.896],[-72.95,40.86],[-72.82,40.9],[-72.62,40.87],[-72.11,40.99]]},"whip-poor-will":{"habitat":"land","travel":"fly","radius":0.003,"homes":[[-73.35,40.84],[-72.92,40.84],[-72.76,40.88],[-72.58,40.86],[-72.2,40.99]]},"quahog":{"habitat":"water","travel":"still","radius":0.0015,"homes":[[-73.614,40.618],[-73.1,40.7],[-72.886,40.739],[-72.498,40.852],[-72.56,40.94],[-72.282,41.004]]}};
   const animalPlans = new WeakMap();
   const nativeAnimals = Object.freeze([
     { slug: "white-tailed-deer", title: "Deer (autuk)", stay: 480000 },
@@ -176,7 +178,7 @@
     { slug: "eastern-cottontail", title: "Rabbit (moh-tux)", stay: 600000 },
     { slug: "geese", title: "Goose (hakenah)", stay: 600000, flight: "goose" },
     // Jefferson's 1791 birds: they fly between homes; the app steps through shared flight frames.
-    { slug: "osprey", title: "Osprey (manamáquas)", stay: 540000, flight: "raptor", frames: "flight-raptor" },
+    { slug: "osprey", title: "Osprey (manamáquas)", stay: 540000, flight: "raptor", frames: "flight-raptor", restIcon: "osprey-nest" },
     { slug: "eagle", title: "Eagle (wequaran)", stay: 600000, flight: "raptor", frames: "flight-raptor" },
     { slug: "crow", title: "Crow (concónchus)", stay: 480000, flight: "bird", frames: "flight-bird" },
     { slug: "gull", title: "Gull (arráx)", stay: 480000, flight: "gull", frames: "flight-gull" },
@@ -191,7 +193,7 @@
     const point = value => Object.freeze(value.slice());
     const animal = {
       ...item,
-      habitat: data.habitat, travel: data.travel, radius: data.radius,
+      habitat: data.habitat, travel: data.travel, radius: data.radius, perch: data.perch === true,
       homes: Object.freeze(data.homes.map(point)),
       paths: Object.freeze((data.paths || []).map(leg => Object.freeze(leg.map(point))))
     };
@@ -201,6 +203,22 @@
   // A random start per page load; window.NLI_ANIMAL_RANDOM lets checks fix it.
   const animalRandom = typeof window !== "undefined" && typeof window.NLI_ANIMAL_RANDOM === "function" ? window.NLI_ANIMAL_RANDOM : Math.random;
   nativeAnimals.forEach(animal => {
+    if (animal.perch) {
+      // A random walk from shore to shore (each flight to a nest within 45 km) that reaches every nest.
+      const km = (a, b) => Math.hypot((a[0] - b[0]) * 84.3, (a[1] - b[1]) * 111.1), nests = [...animal.homes.keys()];
+      const pick = list => list[Math.min(list.length - 1, Math.floor(animalRandom() * list.length))];
+      let at = pick(nests);
+      const walk = [at], seen = new Set(walk);
+      while (seen.size < nests.length && walk.length < nests.length * 4) {
+        const near = nests.filter(i => i !== at && km(animal.homes[at], animal.homes[i]) <= 45);
+        const fresh = near.filter(i => !seen.has(i));
+        // With every nearby nest visited, head for the nearest nest not yet visited.
+        const goal = fresh.length ? null : nests.filter(i => !seen.has(i)).sort((a, b) => km(animal.homes[at], animal.homes[a]) - km(animal.homes[at], animal.homes[b]))[0];
+        at = fresh.length ? pick(fresh) : near.sort((a, b) => km(animal.homes[a], animal.homes[goal]) - km(animal.homes[b], animal.homes[goal]))[0];
+        walk.push(at); seen.add(at);
+      }
+      animal.order = Object.freeze(walk);
+    }
     const plan = animalPlan(animal);
     animal.duration = plan.total;
     if (plan.still) {
@@ -260,6 +278,24 @@
       animalPlans.set(animal, plan);
       return plan;
     }
+    if (animal.perch) {
+      // Still on the nest (facing the way it flew in), then straight to the next nest of the walk,
+      // there and back, so every flight is a short one.
+      const walk = animal.order || [...Array(count).keys()];
+      const order = [...walk.keys(), ...[...Array(Math.max(0, walk.length - 2)).keys()].map(i => walk.length - 2 - i)].map(k => walk[k]);
+      order.forEach((home, index) => {
+        const point = animal.homes[home], before = animal.homes[order[(index + order.length - 1) % order.length]];
+        const after = animal.homes[order[(index + 1) % order.length]];
+        legs.push({ kind: "rest", home, point, direction: point[0] < before[0] ? "left" : "right", from: total, length: animal.stay });
+        total += animal.stay;
+        const length = animalTravelMs([point, after], 250);
+        legs.push({ kind: "travel", model: animalRouteModel([point, after]), from: total, length });
+        total += length;
+      });
+      plan = { legs, total };
+      animalPlans.set(animal, plan);
+      return plan;
+    }
     // Back and forth along the homes (0, 1, … n-1, … 1), so every journey is a short, checked leg.
     const order = [...Array(count).keys(), ...[...Array(Math.max(0, count - 2)).keys()].map(i => count - 2 - i)];
     order.forEach((home, index) => {
@@ -287,6 +323,7 @@
     const time = ((reducedMotion ? 0 : Math.max(0, elapsed)) + (animal.startAt || 0)) % plan.total;
     const leg = plan.legs.find(item => time < item.from + item.length) || plan.legs[plan.legs.length - 1];
     const t = Math.max(0, Math.min(1, (time - leg.from) / leg.length));
+    if (leg.kind === "rest" && leg.point) return { coordinates: leg.point.slice(), direction: leg.direction, flying: false, traveling: false, home: leg.home };
     if (leg.kind === "rest") return { ...animalLoopMotion(leg.model, t), home: leg.home };
     return { ...animalPathMotion(leg.model, t), flying: animal.travel === "fly", traveling: true };
   }
@@ -299,7 +336,8 @@
   }
   function nativeAnimalIcon(animal) {
     // A distinct URL replaces the previously cached flying-duck artwork.
-    const name = animal.slug === "american-black-duck" ? "american-black-duck-decoy-v2" : animal.slug;
+    // The osprey's resting picture is its nest platform.
+    const name = animal.restIcon || (animal.slug === "american-black-duck" ? "american-black-duck-decoy-v2" : animal.slug);
     return `assets/map-icons/animal-${name}.png`;
   }
   // Flying duck, goose and the birds' three shapes in the icons' flat style; CSS shows them while data-flying="true" and flaps the wing.
