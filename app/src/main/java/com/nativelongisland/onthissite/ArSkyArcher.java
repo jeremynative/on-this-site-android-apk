@@ -87,6 +87,8 @@ final class ArSkyArcher {
     private static final float CLOUD_LIFE = (CLOUD_GONE + (CLOUD_SPEED - SPEED) * CLOUD_EASE) / CLOUD_SPEED + 1f;
     // A run lasts longer than the fleet's round: up to this many rounds are under way at once.
     private static final int ROUNDS = 3;
+    // Above this height (metres over his rock's foot) the show keeps to the camera's sky.
+    private static final float SKY_ABOVE = 4f;
     // The bare string between a shot and the next arrow on it.
     private static final float RENOCK = 1.6f;
 
@@ -142,11 +144,20 @@ final class ArSkyArcher {
                 if (run == null) continue;
                 float[] ship = shipModel(base, run, time);
                 if (ship != null) {
-                    meshes.add(finish(ArGl.MeshDraw.textured(hull, ship, WOOD), 0.12f, 14f));
-                    meshes.add(sailDraw(ArGl.MeshDraw.textured(sails, ship, SAIL)));
+                    // In the sky only: a tree or building in front of the sky hides it.
+                    ArGl.MeshDraw wood = finish(ArGl.MeshDraw.textured(hull, ship, WOOD), 0.12f, 14f);
+                    ArGl.MeshDraw cloth = sailDraw(ArGl.MeshDraw.textured(sails, ship, SAIL));
+                    wood.skyOnly = true;
+                    cloth.skyOnly = true;
+                    meshes.add(wood);
+                    meshes.add(cloth);
                 }
                 float[] flying = arrowModel(base, model, run);
-                if (flying != null) meshes.add(finish(ArGl.MeshDraw.textured(arrow, flying, ARROW), 0.2f, 20f));
+                if (flying != null) {
+                    ArGl.MeshDraw shot = finish(ArGl.MeshDraw.textured(arrow, flying, ARROW), 0.2f, 20f);
+                    shot.skyOnly = flying[13] - base[13] > SKY_ABOVE;
+                    meshes.add(shot);
+                }
             }
         }
     }
@@ -155,6 +166,7 @@ final class ArSkyArcher {
     static void addQuads(float[] base, float scale, float time, float[] eye, float[] right, float[] up, ArModels.Ready ready,
                          List<ArWigwam.Quad> quads) {
         if (time < 0f || !ready.has(CLOUD + 0)) return;
+        int first = quads.size();
         float[] model = base.clone();
         Matrix.scaleM(model, 0, scale, scale, scale);
         for (int slot = 0; slot < SHIPS; slot++) {
@@ -211,6 +223,12 @@ final class ArSkyArcher {
                 }
                 if (sinceHit >= 0f) addCloud(base, run, sinceHit, eye, quads);
             }
+        }
+        // All of it in the sky only (trees and buildings stand in front), but for the arrow's
+        // trail while it is still low, by him.
+        for (int i = first; i < quads.size(); i++) {
+            ArWigwam.Quad quad = quads.get(i);
+            quad.skyOnly = quad.point[1] - base[13] > SKY_ABOVE;
         }
     }
 
