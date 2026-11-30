@@ -357,15 +357,18 @@ final class ArWigwam {
     private static final float[] SHELVES = {0.52f, 1.02f};
     private static final float RACK_TOP = 1.3f;
     private static final float[] STUMP = {0.78f, 0f, -1.48f};
-    // The kettle hangs over the fire by its bail from a pole laid in the forks of two sticks
-    // standing outside the hearth's stones, its bottom where the flames lick it; the mush's
-    // surface (STEW) is where it bubbles and steams.
-    private static final float CRANE_X = 0.74f;
-    private static final float CRANE_Y = 0.77f;
-    private static final float KETTLE_BOTTOM = 0.36f;
-    private static final float KETTLE_HEIGHT = 0.24f;
-    private static final float KETTLE_RADIUS = 0.15f;
-    private static final float STEW = KETTLE_BOTTOM + 0.2f;
+    // The kettle hangs over the fire by its bail from a pole laid in the forks of two sticks,
+    // its bottom where the flames lick it; the mush's surface (STEW) is where it bubbles and
+    // steams. All of it stays inside the hearth's ring of stones, so visitors can walk round
+    // the fire: the sticks stand in gaps among the stones (CRANE_REACH from the fire's middle,
+    // along a line turned CRANE_TURN from the wigwam's width), and the pole ends just past them.
+    private static final float CRANE_REACH = 0.62f;
+    private static final float CRANE_TURN = (float) Math.toRadians(-32);
+    private static final float CRANE_Y = 0.61f;
+    private static final float KETTLE_BOTTOM = 0.34f;
+    private static final float KETTLE_HEIGHT = 0.19f;
+    private static final float KETTLE_RADIUS = 0.12f;
+    private static final float STEW = KETTLE_BOTTOM + 0.155f;
     // The wampum work: a board laid over the furs at the bench's near end (its top's middle,
     // and half its width and length). On it: the bracelet's first row by its tied end, a dish
     // of loose beads, a hank of sinew and a quahog shell.
@@ -487,7 +490,7 @@ final class ArWigwam {
             "Jefferson wrote sowhámmen for Indian corn at Poospatuck in 1791. The modern Unkechaug word for corn is wiwáhcum.",
             CITE_JEFFERSON + "; On This Site, \"Food\", \"Spring\", \"Fall / Autumn\", \"Ecology and Flexible Sedentism\" and "
                 + "\"Crow (concónchus)\"; " + CITE_HUNTER + "; " + CITE_STRONG + "pp. 94-96; " + CITE_DICTIONARY + "198"),
-        new Label("mush", "corn mush", "suppán", Record.HARRINGTON, new float[] {FIRE[0], 1.08f, FIRE[2]}).tells(
+        new Label("mush", "corn mush", "suppán", Record.HARRINGTON, new float[] {FIRE[0], 0.98f, FIRE[2]}).tells(
             "Corn mush, or samp, was everyday food; here it simmers in a kettle over the fire. Shinnecock Elders remembered "
                 + "blueberries added to samp with corn, and berries dried to keep. Lois Marie Hunter described nausaump, a corn "
                 + "food prepared for winter keeping. When Shinnecock's Nunnowa, or Indian Thanksgiving, dinners were revived in "
@@ -1158,19 +1161,24 @@ final class ArWigwam {
         lathe(b, stump, new float[][] {{0f, 0f}, {0f, 0.195f}, {0.06f, 0.18f}, {0.42f, 0.17f}}, 16, 0f, 3f, 2f);
         // The corn's pole, tied between the frame's poles.
         log(b, new float[] {CORN_X, CORN_Y, CORN_BUNCHES[0] - 0.24f}, new float[] {CORN_X, CORN_Y, CORN_BUNCHES[2] + 0.24f}, 0.022f, 0.4f);
-        // The kettle's crane: a forked stick each side of the hearth, outside its stones, and a
-        // pole laid across in their forks.
-        float crotch = CRANE_Y - 0.032f;
+        // The kettle's crane: a forked stick each side of the fire, standing among the hearth's
+        // stones, and a short pole laid across in their forks.
+        float[] along = craneAlong();
+        float[] across = {-along[2], 0f, along[0]};
+        float crotch = CRANE_Y - 0.028f;
         for (float side : new float[] {-1f, 1f}) {
-            float x = FIRE[0] + side * CRANE_X;
-            log(b, new float[] {x, 0f, FIRE[2]}, new float[] {x + side * 0.01f, crotch + 0.004f, FIRE[2]}, 0.03f, side);
+            float x = FIRE[0] + side * CRANE_REACH * along[0];
+            float z = FIRE[2] + side * CRANE_REACH * along[2];
+            log(b, new float[] {x, 0f, z}, new float[] {x + side * 0.008f * along[0], crotch + 0.004f, z + side * 0.008f * along[2]}, 0.026f, side);
             for (float prong : new float[] {-1f, 1f}) {
-                log(b, new float[] {x + side * 0.01f, crotch - 0.012f, FIRE[2]},
-                    new float[] {x + side * 0.02f, CRANE_Y + 0.11f, FIRE[2] + prong * 0.1f}, 0.017f, prong + side);
+                log(b, new float[] {x, crotch - 0.01f, z},
+                    new float[] {x + side * 0.015f * along[0] + prong * 0.08f * across[0], CRANE_Y + 0.09f,
+                        z + side * 0.015f * along[2] + prong * 0.08f * across[2]}, 0.015f, prong + side);
             }
         }
-        log(b, new float[] {FIRE[0] - CRANE_X - 0.16f, CRANE_Y, FIRE[2] + 0.004f},
-            new float[] {FIRE[0] + CRANE_X + 0.14f, CRANE_Y + 0.008f, FIRE[2] - 0.004f}, 0.03f, 0.7f);
+        float end = CRANE_REACH + 0.05f;
+        log(b, new float[] {FIRE[0] - end * along[0], CRANE_Y, FIRE[2] - end * along[2]},
+            new float[] {FIRE[0] + end * along[0], CRANE_Y + 0.006f, FIRE[2] + end * along[2]}, 0.026f, 0.7f);
     }
 
     /**
@@ -1349,6 +1357,11 @@ final class ArWigwam {
         }
     }
 
+    /** Along the crane's pole (level, a unit). */
+    private static float[] craneAlong() {
+        return new float[] {(float) Math.cos(CRANE_TURN), 0f, (float) Math.sin(CRANE_TURN)};
+    }
+
     /**
      * An iron kettle hanging over the fire by its bail from the crane's pole: a rounded
      * bottom, straight sides, a rolled rim, two ears, and the bail over the pole.
@@ -1359,21 +1372,23 @@ final class ArWigwam {
         lathe(b, translate(FIRE[0], KETTLE_BOTTOM, FIRE[2]), new float[][] {
             {0f, 0f}, {0.004f, r * 0.62f}, {0.03f, r * 0.9f}, {0.08f, r}, {h - 0.03f, r * 0.985f}, {h - 0.008f, r * 1.02f},
             {h, r * 1.035f}, {h + 0.004f, r}, {h, r * 0.955f}, {h - 0.05f, r * 0.94f}}, 24, 0f, 2f, 2f);
-        float lug = KETTLE_BOTTOM + h - 0.025f;
+        // The ears and the bail are across the pole, so the bail hangs over it.
+        float[] along = craneAlong();
+        float[] across = {-along[2], 0f, along[0]};
+        float lug = KETTLE_BOTTOM + h - 0.022f;
         for (float side : new float[] {-1f, 1f}) {
-            float z0 = FIRE[2] + side * (r - 0.004f);
-            float z1 = FIRE[2] + side * (r + 0.02f);
-            box(b, FIRE[0] - 0.013f, lug - 0.016f, Math.min(z0, z1), FIRE[0] + 0.013f, lug + 0.012f, Math.max(z0, z1), 8f);
+            log(b, new float[] {FIRE[0] + side * (r - 0.004f) * across[0], lug, FIRE[2] + side * (r - 0.004f) * across[2]},
+                new float[] {FIRE[0] + side * (r + 0.016f) * across[0], lug, FIRE[2] + side * (r + 0.016f) * across[2]}, 0.011f, side);
         }
         // The bail: up from the ears and round over the pole.
         List<float[]> bail = new ArrayList<>();
-        float top = CRANE_Y + 0.034f;
+        float top = CRANE_Y + 0.03f;
         float reach = r + 0.012f;
         for (int i = 0; i <= 28; i++) {
             double a = Math.PI * i / 28;
-            float z = reach * (float) Math.cos(a);
+            float out = reach * (float) Math.cos(a);
             float y = lug + (top - lug) * (float) Math.pow(Math.sin(a), 0.55);
-            bail.add(new float[] {FIRE[0], y, FIRE[2] + z});
+            bail.add(new float[] {FIRE[0] + out * across[0], y, FIRE[2] + out * across[2]});
         }
         tube(b, bail, 0.0045f, 5, 2f);
     }
