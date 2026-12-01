@@ -31,6 +31,7 @@ final class ArModelPreview {
 
     /** Saves model-<id>-<view>.png into out for each asset; returns how many were saved. */
     static int render(List<ArPlace.Asset> assets, Resources resources, File out) {
+        ArLandback.setResources(resources);
         EGLDisplay display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
         int[] version = new int[2];
         if (!EGL14.eglInitialize(display, version, 0, version, 1)) throw new IllegalStateException("EGL unavailable");
@@ -397,16 +398,20 @@ final class ArModelPreview {
             return views;
         }
         if (asset.standsUp()) {
+            // Through its simulated wind round: at rest, the wind rising, flying out, falling;
+            // from behind in the wind (two-sided).
             float middle = asset.kind == ArPlace.Kind.BANNER ? ArBanner.LENGTH / 2f : ArPlace.FLAG_WIDTH / 2f;
             float[] target = {middle, 1.35f, 0f};
-            views.add(new View("front", new float[] {middle + 0.6f, 1.55f, 3.6f}, target, up, false, 0f));
-            views.add(new View("front-later", new float[] {middle + 0.6f, 1.55f, 3.6f}, target, up, false, 7.5f));
-            views.add(new View("front-gust", new float[] {middle - 0.4f, 1.6f, 3.4f}, target, up, false, 26f));
-            views.add(new View("behind", new float[] {middle - 0.5f, 1.55f, -3.6f}, target, up, false, 3f));
+            String path = ArModels.clothPath(asset);
+            views.add(new View("front", new float[] {middle + 0.6f, 1.55f, 3.6f}, target, up, false, ArLandback.clothTime(path, 1f)));
+            views.add(new View("front-later", new float[] {middle + 0.6f, 1.55f, 3.6f}, target, up, false, ArLandback.clothTime(path, 4f)));
+            views.add(new View("front-gust", new float[] {middle - 0.4f, 1.6f, 3.4f}, target, up, false, ArLandback.clothTime(path, 10f)));
+            views.add(new View("front-falling", new float[] {middle + 0.6f, 1.55f, 3.6f}, target, up, false, ArLandback.clothTime(path, 17f)));
+            views.add(new View("behind", new float[] {middle - 0.5f, 1.55f, -3.6f}, target, up, false, ArLandback.clothTime(path, 12f)));
             if (asset.kind == ArPlace.Kind.BANNER) {
                 float top = ArPlace.POLE_HEIGHT - ArBanner.TOP_GAP - ArBanner.HEIGHT / 2f;
-                views.add(new View("close-hoist", new float[] {0.32f, top + 0.05f, 0.55f}, new float[] {0.12f, top, 0f}, up, false, 9f));
-                views.add(new View("close-words", new float[] {0.95f, top - 0.1f, 1.35f}, new float[] {0.72f, top, 0f}, up, false, 9f));
+                views.add(new View("close-hoist", new float[] {0.32f, top + 0.05f, 0.55f}, new float[] {0.12f, top, 0f}, up, false, ArLandback.clothTime(path, 9f)));
+                views.add(new View("close-words", new float[] {0.95f, top - 0.1f, 1.35f}, new float[] {0.72f, top, 0f}, up, false, ArLandback.clothTime(path, 9f)));
             }
             return views;
         }
@@ -485,7 +490,7 @@ final class ArModelPreview {
         } else if (asset.kind == ArPlace.Kind.LANDBACK) {
             ArLandback.addMeshes(asset.landback(), base, 1f, view.time, gl::hasTexture, meshes);
         } else {
-            ArModels.add(asset, base, 1f, view.inAir, gl::hasTexture, meshes);
+            ArModels.add(asset, base, 1f, view.inAir, view.time, gl::hasTexture, meshes);
         }
         // "-masked" views stand a made-up tree line and a tree in front of the sky (ArSkyArcher's
         // ships and clouds should show only in the sky round them).

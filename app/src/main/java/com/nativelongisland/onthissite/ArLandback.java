@@ -165,11 +165,48 @@ final class ArLandback {
     private static final Map<String, ArGl.Mesh[]> HARDWARE = new HashMap<>();
     private static volatile Resources resources;
 
-    private static synchronized Cloth cloth(Design d) {
-        Cloth c = CLOTHS.get(d.id);
+    private static Cloth cloth(Design d) {
+        return cloth(DIR + d.id + ".bin");
+    }
+
+    /** Where cloth files are read from: set by AR and its QA pictures as they start. */
+    static void setResources(Resources res) {
+        if (res != null) resources = res;
+    }
+
+    /**
+     * Another flag's simulated wind round, played the same way (Jeremy, 2026-12-01: the
+     * Shinnecock flags and the land banners, ArModels, to move like the LANDBACK flags): its
+     * cloth at time t (seconds, the app's clock), in its pole's frame, or null until it can be
+     * read. Every copy of one cloth moves as one, at its own place in the round (from its path).
+     */
+    static ArGl.Mesh clothAt(String path, float t) {
+        Cloth c = cloth(path);
+        if (c == null) return null;
+        float at = t + clothPhase(path);
+        if (at != c.lastTime) {
+            shape(c, at);
+            c.mesh.vertices.position(0);
+            c.mesh.vertices.put(c.data).position(0);
+            c.lastTime = at;
+        }
+        return c.mesh;
+    }
+
+    /** A time (the app's clock) at which a cloth is the given second into its round, for QA pictures. */
+    static float clothTime(String path, float second) {
+        return second - clothPhase(path) + LOOP * 4;
+    }
+
+    private static float clothPhase(String path) {
+        return (path.hashCode() & 0xffff) / 65535f * LOOP;
+    }
+
+    private static synchronized Cloth cloth(String path) {
+        Cloth c = CLOTHS.get(path);
         if (c != null || resources == null) return c;
         ByteBuffer data;
-        try (InputStream in = resources.getAssets().open(DIR + d.id + ".bin")) {
+        try (InputStream in = resources.getAssets().open(path)) {
             data = ByteBuffer.wrap(readAll(in)).order(ByteOrder.LITTLE_ENDIAN);
         } catch (IOException error) {
             return null;
@@ -222,7 +259,7 @@ final class ArLandback {
         }
         shape(c, 0f);
         c.mesh = new ArGl.Mesh(c.data, triangles);
-        CLOTHS.put(d.id, c);
+        CLOTHS.put(path, c);
         return c;
     }
 
