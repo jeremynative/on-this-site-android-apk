@@ -163,8 +163,9 @@ final class ArGl {
     //
     // Real light (u_LightOn, ArActivity.updateLight): ARCore's estimate of the main light (its
     // direction, towards it, and colour) and the light all round (u_SH, spherical harmonics),
-    // levelled to their own running average as the camera levels its exposure; else the old
-    // light from above. Occlusion (u_Occlude): where the camera's depth (u_Depth, millimetres
+    // levelled to their own running average as the camera levels its exposure; softened (the
+    // light wraps round a little, more on cloth, and the contrast is eased) so a bright room
+    // gives no harsh dark sides (Jeremy, 2026-12-01); else the old light from above. Occlusion (u_Occlude): where the camera's depth (u_Depth, millimetres
     // in two bytes) shows the real world in front of a fragment, it fades out and is cut away
     // (Jeremy, 2026-12-01: an arrow in the next room hidden round the corner).
     private static final String MESH_FRAGMENT =
@@ -258,8 +259,10 @@ final class ArGl {
             + "    vec3 n = dot(normal, v_ToEye) < 0.0 ? -normal : normal;\n"
             + "    vec3 around = u_SH[0] + u_SH[1] * n.y + u_SH[2] * n.z + u_SH[3] * n.x + u_SH[4] * (n.y * n.x)\n"
             + "      + u_SH[5] * (n.y * n.z) + u_SH[6] * (3.0 * n.z * n.z - 1.0) + u_SH[7] * (n.z * n.x) + u_SH[8] * (n.x * n.x - n.y * n.y);\n"
-            + "    vec3 shade = max(around, vec3(0.0)) + u_LightColor * max(dot(n, sun), 0.0);\n"
-            + "    shade = clamp(shade, vec3(0.3 * u_Ambient + 0.12), vec3(1.6));\n"
+            + "    float wrap = u_TwoSided > 0.5 ? 0.6 : 0.35;\n"
+            + "    float facing = clamp((dot(n, sun) + wrap) / (1.0 + wrap), 0.0, 1.0);\n"
+            + "    vec3 shade = max(around, vec3(0.0)) + u_LightColor * facing;\n"
+            + "    shade = clamp(0.25 + 0.75 * shade, vec3(0.55 + 0.2 * u_Ambient), vec3(1.4));\n"
             + "    colour = base.rgb * shade * u_Sun;\n"
             + "  } else {\n"
             + "    float light = abs(dot(normal, sun));\n"

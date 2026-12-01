@@ -143,7 +143,7 @@ final class ArLandback {
 
     /**
      * A flag's cloth: its grid; its simulated round as a mean shape, motion components and each
-     * frame's weights; and the mesh redrawn each frame.
+     * frame's weights; and the mesh redrawn each frame, SUBDIVIDE times finer than the grid.
      */
     private static final class Cloth {
         int columns;
@@ -156,10 +156,22 @@ final class ArLandback {
         float[][] weights;
         float[] at;
         float[] points;
+        int fineColumns;
+        int fineRows;
+        float[] across;
+        float[] fine;
+        float[] normal;
+        float[] smoothed;
         float[] data;
         ArGl.Mesh mesh;
         float lastTime = Float.NaN;
     }
+
+    // The drawn cloth is this many times finer than the simulated grid (smooth curves through
+    // its points), and its normals are smoothed over their neighbours: on the coarse grid, with
+    // the stored motion's small rounding, each cell caught the light at its own angle, and in a
+    // bright room Jeremy saw squares and rectangles over the flag (2026-12-01).
+    private static final int SUBDIVIDE = 3;
 
     private static final Map<String, Cloth> CLOTHS = new HashMap<>();
     private static final Map<String, ArGl.Mesh[]> HARDWARE = new HashMap<>();
@@ -235,20 +247,27 @@ final class ArLandback {
         }
         c.at = new float[components];
         c.points = new float[n * 3];
-        c.data = new float[n * 8];
-        for (int j = 0; j < c.rows; j++) {
-            for (int i = 0; i < c.columns; i++) {
-                int o = (j * c.columns + i) * 8;
-                c.data[o + 6] = i / (float) (c.columns - 1);
-                c.data[o + 7] = j / (float) (c.rows - 1);
+        c.fineColumns = (c.columns - 1) * SUBDIVIDE + 1;
+        c.fineRows = (c.rows - 1) * SUBDIVIDE + 1;
+        int fine = c.fineColumns * c.fineRows;
+        c.across = new float[c.rows * c.fineColumns * 3];
+        c.fine = new float[fine * 3];
+        c.normal = new float[fine * 3];
+        c.smoothed = new float[fine * 3];
+        c.data = new float[fine * 8];
+        for (int j = 0; j < c.fineRows; j++) {
+            for (int i = 0; i < c.fineColumns; i++) {
+                int o = (j * c.fineColumns + i) * 8;
+                c.data[o + 6] = i / (float) (c.fineColumns - 1);
+                c.data[o + 7] = j / (float) (c.fineRows - 1);
             }
         }
-        short[] triangles = new short[(c.columns - 1) * (c.rows - 1) * 6];
+        short[] triangles = new short[(c.fineColumns - 1) * (c.fineRows - 1) * 6];
         int t = 0;
-        for (int j = 0; j < c.rows - 1; j++) {
-            for (int i = 0; i < c.columns - 1; i++) {
-                int a = j * c.columns + i;
-                int below = a + c.columns;
+        for (int j = 0; j < c.fineRows - 1; j++) {
+            for (int i = 0; i < c.fineColumns - 1; i++) {
+                int a = j * c.fineColumns + i;
+                int below = a + c.fineColumns;
                 triangles[t++] = (short) a;
                 triangles[t++] = (short) below;
                 triangles[t++] = (short) (a + 1);
@@ -266,7 +285,8 @@ final class ArLandback {
     /**
      * The cloth t seconds into its round: the weights at that moment, eased between the
      * simulated frames (Catmull-Rom, round the loop), make its shape (the mean plus each motion
-     * component times its weight); then its normals.
+     * component times its weight); that shape drawn SUBDIVIDE times finer along smooth curves
+     * through its points; then its normals, smoothed over their neighbours.
      */
     private static void shape(Cloth c, float t) {
         float f = ((t % c.loop + c.loop) % c.loop) * c.fps;
@@ -292,23 +312,82 @@ final class ArLandback {
             float[] b = c.basis[k];
             for (int i = 0; i < p.length; i++) p[i] += weight * b[i];
         }
-        normals(c, p, c.data, 8, 3);
-        int n = c.columns * c.rows;
+        // Finer: along each simulated row, then down each fine column.
+        int fc = c.fineColumns;
+        for (int j = 0; j < c.rows; j++) {
+            for (int i = 0; i < fc; i++) {
+                float s = i / (float) SUBDIVIDE;
+                int k = Math.min((int) s, c.columns - 2);
+                float a2 = s - k;
+                int k0 = Math.max(0, k - 1), k3 = Math.min(c.columns - 1, k + 2);
+                for (int x = 0; x < 3; x++) {
+                    c.across[(j * fc + i) * 3 + x] = curve(p[(j * c.columns + k0) * 3 + x], p[(j * c.columns + k) * 3 + x],
+                        p[(j * c.columns + k + 1) * 3 + x], p[(j * c.columns + k3) * 3 + x], a2);
+                }
+            }
+        }
+        for (int j = 0; j < c.fineRows; j++) {
+            float s = j / (float) SUBDIVIDE;
+            int k = Math.min((int) s, c.rows - 2);
+            float a2 = s - k;
+            int k0 = Math.max(0, k - 1), k3 = Math.min(c.rows - 1, k + 2);
+            for (int i = 0; i < fc; i++) {
+                for (int x = 0; x < 3; x++) {
+                    c.fine[(j * fc + i) * 3 + x] = curve(c.across[(k0 * fc + i) * 3 + x], c.across[(k * fc + i) * 3 + x],
+                        c.across[((k + 1) * fc + i) * 3 + x], c.across[(k3 * fc + i) * 3 + x], a2);
+                }
+            }
+        }
+        normals(fc, c.fineRows, c.fine, c.normal, 3, 0);
+        // Smoothed over their neighbours (twice), so no cell catches the light on its own.
+        float[] from = c.normal;
+        float[] to = c.smoothed;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int j = 0; j < c.fineRows; j++) {
+                for (int i = 0; i < fc; i++) {
+                    int o = (j * fc + i) * 3;
+                    int l = (j * fc + Math.max(0, i - 1)) * 3;
+                    int r = (j * fc + Math.min(fc - 1, i + 1)) * 3;
+                    int u = (Math.max(0, j - 1) * fc + i) * 3;
+                    int b = (Math.min(c.fineRows - 1, j + 1) * fc + i) * 3;
+                    float nx = 2f * from[o] + from[l] + from[r] + from[u] + from[b];
+                    float ny = 2f * from[o + 1] + from[l + 1] + from[r + 1] + from[u + 1] + from[b + 1];
+                    float nz = 2f * from[o + 2] + from[l + 2] + from[r + 2] + from[u + 2] + from[b + 2];
+                    float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                    if (len < 1e-9f) len = 1f;
+                    to[o] = nx / len;
+                    to[o + 1] = ny / len;
+                    to[o + 2] = nz / len;
+                }
+            }
+            float[] swap = from;
+            from = to;
+            to = swap;
+        }
+        int n = fc * c.fineRows;
         for (int k = 0; k < n; k++) {
-            c.data[k * 8] = p[k * 3];
-            c.data[k * 8 + 1] = p[k * 3 + 1];
-            c.data[k * 8 + 2] = p[k * 3 + 2];
+            c.data[k * 8] = c.fine[k * 3];
+            c.data[k * 8 + 1] = c.fine[k * 3 + 1];
+            c.data[k * 8 + 2] = c.fine[k * 3 + 2];
+            c.data[k * 8 + 3] = from[k * 3];
+            c.data[k * 8 + 4] = from[k * 3 + 1];
+            c.data[k * 8 + 5] = from[k * 3 + 2];
         }
     }
 
-    /** Each point's normal across the grid, from its neighbours: into out, every stride floats from offset. */
-    private static void normals(Cloth c, float[] p, float[] out, int stride, int offset) {
-        for (int j = 0; j < c.rows; j++) {
-            for (int i = 0; i < c.columns; i++) {
-                int l = j * c.columns + Math.max(0, i - 1);
-                int r = j * c.columns + Math.min(c.columns - 1, i + 1);
-                int u = Math.max(0, j - 1) * c.columns + i;
-                int b = Math.min(c.rows - 1, j + 1) * c.columns + i;
+    /** A smooth curve (Catmull-Rom) through four points, a of the way from the second to the third. */
+    private static float curve(float p0, float p1, float p2, float p3, float a) {
+        return 0.5f * (2f * p1 + (p2 - p0) * a + (2f * p0 - 5f * p1 + 4f * p2 - p3) * a * a + (3f * p1 - p0 - 3f * p2 + p3) * a * a * a);
+    }
+
+    /** Each point's normal across a grid (columns by rows), from its neighbours: into out, every stride floats from offset. */
+    private static void normals(int columns, int rows, float[] p, float[] out, int stride, int offset) {
+        for (int j = 0; j < rows; j++) {
+            for (int i = 0; i < columns; i++) {
+                int l = j * columns + Math.max(0, i - 1);
+                int r = j * columns + Math.min(columns - 1, i + 1);
+                int u = Math.max(0, j - 1) * columns + i;
+                int b = Math.min(rows - 1, j + 1) * columns + i;
                 float ax = p[r * 3] - p[l * 3];
                 float ay = p[r * 3 + 1] - p[l * 3 + 1];
                 float az = p[r * 3 + 2] - p[l * 3 + 2];
@@ -320,7 +399,7 @@ final class ArLandback {
                 float nz = ax * by - ay * bx;
                 float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
                 if (len < 1e-9f) len = 1f;
-                int o = (j * c.columns + i) * stride + offset;
+                int o = (j * columns + i) * stride + offset;
                 out[o] = -nx / len;
                 out[o + 1] = -ny / len;
                 out[o + 2] = -nz / len;
