@@ -954,6 +954,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         stopAudio();
         stopSealRenderer();
+        stopFireSound();
     }
 
     @Override
@@ -969,6 +970,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         loader.shutdownNow();
         stopSealRenderer();
         stopAudio();
+        if (firePool != null) firePool.release();
+        firePool = null;
     }
 
     @Override
@@ -1116,7 +1119,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         config.setPlaneFindingMode(Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL);
         config.setFocusMode(Config.FocusMode.AUTO);
         config.setUpdateMode(Config.UpdateMode.LATEST_CAMERA_IMAGE);
-        config.setLightEstimationMode(Config.LightEstimationMode.DISABLED);
+        // Real light: the main light's direction and colour and the light all round
+        // (Environmental HDR), for the 3D things (ArGl.setRealLight).
+        config.setLightEstimationMode(Config.LightEstimationMode.ENVIRONMENTAL_HDR);
         if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
             // Depth keeps bubbles in front of plain walls ARCore hasn't
             // detected as planes yet.
@@ -1132,7 +1137,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // The Village of Southampton seal, wherever it is downtown, is looked for (ArSealStory),
         // once its pictures are ready (loadSealImages: off the main thread, a moment after start).
         if (sealImages != null) config.setAugmentedImageDatabase(sealImages);
-        session.configure(config);
+        try {
+            session.configure(config);
+        } catch (RuntimeException refused) {
+            // A phone that can't estimate the light still runs AR, lit as before.
+            android.util.Log.w("OnThisSiteAR", "Real light unavailable: " + refused);
+            config.setLightEstimationMode(Config.LightEstimationMode.DISABLED);
+            session.configure(config);
+        }
         if (sealImages == null) loadSealImages();
     }
 
@@ -1247,8 +1259,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Full AR: this frame again for the video, with the credit along the bottom. */
     private void drawVideoFrame() {
-        // The video's picture is framed differently from the screen: no sky mask in it.
+        // The video's picture is framed differently from the screen: no sky mask in it, and no
+        // occlusion (its depth map is the screen's).
         gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
+        gl.occlusionOff();
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         if (videoFrameSource == null) return;
         gl.drawBackground(videoFrameSource);
@@ -1330,6 +1344,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             wasTracking = true;
             Pose cameraPose = camera.getDisplayOrientedPose();
             float[] cameraPoint = cameraPose.getTranslation();
+            updateLight(frame);
+            updateOcclusion(frame, cameraPose);
             spawnAnywhere(frame, cameraPoint);
 
             List<Draw> draws = new ArrayList<>();
@@ -1339,7 +1355,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             List<ArGl.MeshDraw> meshes = new ArrayList<>();
             placeQaAssets(frame, cameraPose);
             settleArrows(frame, viewProjection, cameraPoint);
+            fireNear = null;
             collectPlaced(frame, draws, meshes, cameraPoint);
+            updateFireSound(cameraPose);
             collectPhotos(current, draws, cameraPose);
             collectSeal(frame, draws, cameraPoint);
 
@@ -1370,6 +1388,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             videoBow = bow;
             if (!bow.isEmpty()) {
                 GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
+                gl.occlusionOff();
                 drawMeshes(viewProjection, cameraPoint, bow);
             }
 
@@ -2610,6 +2629,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             door = thing.door;
         }
         ArWigwam.addMeshes(base, scale, door, gl::hasTexture, meshes);
+        if (id != null) {
+            float[] fire = ArWigwam.firelight(base, scale);
+            if (fireNear == null || distance(fire, cameraPoint) < distance(fireNear, cameraPoint)) fireNear = fire;
+        }
         List<ArWigwam.Quad> quads = new ArrayList<>();
         ArWigwam.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, !bubblesOff(), gl::hasTexture, quads);
         for (ArWigwam.Quad quad : quads) {
@@ -4037,6 +4060,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 session.pause();
             }
             selfieMode = true;
+            stopFireSound();
             infoPanel.setVisibility(View.GONE);
             placeDrawer.setVisibility(View.GONE);
             placeTools.setVisibility(View.GONE);
@@ -5450,6 +5474,133 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
         rowParams.topMargin = dp(10);
         infoChoices.addView(row, rowParams);
+    }
+
+    // ---- Real light, occlusion and the fire's crackle ----
+
+    /** ARCore's light estimate this frame, for the 3D things (ArGl.setRealLight). */
+    private void updateLight(Frame frame) {
+        try {
+            com.google.ar.core.LightEstimate estimate = frame.getLightEstimate();
+            if (estimate.getState() != com.google.ar.core.LightEstimate.State.VALID) {
+                gl.setRealLight(null, null, null);
+                return;
+            }
+            gl.setRealLight(estimate.getEnvironmentalHdrMainLightDirection(), estimate.getEnvironmentalHdrMainLightIntensity(),
+                estimate.getEnvironmentalHdrAmbientSphericalHarmonics());
+        } catch (RuntimeException error) {
+            gl.setRealLight(null, null, null);
+        }
+    }
+
+    // The camera's depth this frame, packed (two bytes a pixel), and whether there has been one.
+    private java.nio.ByteBuffer depthBytes;
+    private boolean depthSeen;
+
+    /**
+     * The camera's depth this frame (ARCore, millimetres), so a 3D thing the real world stands
+     * in front of is hidden behind it (Jeremy, 2026-12-01: an arrow shot into the next room goes
+     * out of sight round the corner and is there again when he looks); until there is depth,
+     * nothing is hidden.
+     */
+    private void updateOcclusion(Frame frame, Pose cameraPose) {
+        try (android.media.Image depth = frame.acquireDepthImage16Bits()) {
+            int width = depth.getWidth();
+            int height = depth.getHeight();
+            android.media.Image.Plane plane = depth.getPlanes()[0];
+            java.nio.ByteBuffer source = plane.getBuffer();
+            int stride = plane.getRowStride();
+            if (depthBytes == null || depthBytes.capacity() != width * height * 2) {
+                depthBytes = java.nio.ByteBuffer.allocateDirect(width * height * 2).order(java.nio.ByteOrder.nativeOrder());
+            }
+            depthBytes.clear();
+            byte[] row = new byte[width * 2];
+            for (int y = 0; y < height; y++) {
+                source.position(y * stride);
+                source.get(row, 0, Math.min(row.length, source.remaining()));
+                depthBytes.put(row);
+            }
+            depthBytes.flip();
+            gl.uploadDepth(depthBytes, width, height);
+            depthSeen = true;
+        } catch (Exception notYet) {
+            // No new depth this frame: the last stands.
+        }
+        if (!depthSeen) {
+            gl.occlusionOff();
+            return;
+        }
+        float[] view = {0f, 0f, 1f, 0f, 0f, 1f};
+        float[] texture = new float[6];
+        frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW_NORMALIZED, view,
+            com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED, texture);
+        float[] map = {texture[2] - texture[0], texture[4] - texture[0], texture[0], texture[3] - texture[1], texture[5] - texture[1], texture[1]};
+        gl.setOcclusion(true, map, cameraPose.getTranslation(), negate(cameraPose.getZAxis()), viewportWidth, viewportHeight);
+    }
+
+    // The nearest placed wigwam's fire this frame (world), and its crackle: a loop (our own,
+    // assets/ar/sound/fire-crackle.wav) louder as the visitor comes near, from its side.
+    private volatile float[] fireNear;
+    private android.media.SoundPool firePool;
+    private int fireSound;
+    private volatile boolean fireLoaded;
+    private int fireStream;
+    private long fireCheckedAt;
+    // Heard from this far (metres) and at full strength within FIRE_FULL_M.
+    private static final float FIRE_HEARD_M = 7.5f;
+    private static final float FIRE_FULL_M = 1.4f;
+
+    /** The crackle's loudness and side, ten times a second, from where the nearest fire is. */
+    private void updateFireSound(Pose cameraPose) {
+        long now = SystemClock.uptimeMillis();
+        if (now - fireCheckedAt < 100) return;
+        fireCheckedAt = now;
+        float[] fire = fireNear;
+        float loud = 0f;
+        float side = 0f;
+        if (fire != null && resumed && !selfieMode) {
+            float[] eye = cameraPose.getTranslation();
+            float far = distance(fire, eye);
+            float near = Math.max(0f, Math.min(1f, (FIRE_HEARD_M - far) / (FIRE_HEARD_M - FIRE_FULL_M)));
+            loud = (float) Math.pow(near, 1.6);
+            float[] toward = normalize3(fire[0] - eye[0], fire[1] - eye[1], fire[2] - eye[2]);
+            float[] right = cameraPose.getXAxis();
+            if (!Float.isNaN(toward[0])) side = toward[0] * right[0] + toward[1] * right[1] + toward[2] * right[2];
+        }
+        if (loud <= 0.01f) {
+            if (fireStream != 0 && firePool != null) {
+                firePool.stop(fireStream);
+                fireStream = 0;
+            }
+            return;
+        }
+        if (firePool == null) {
+            firePool = new android.media.SoundPool.Builder().setMaxStreams(1)
+                .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .build();
+            firePool.setOnLoadCompleteListener((pool, sound, status) -> fireLoaded = status == 0);
+            try (android.content.res.AssetFileDescriptor file = getAssets().openFd("ar/sound/fire-crackle.wav")) {
+                fireSound = firePool.load(file, 1);
+            } catch (Exception error) {
+                android.util.Log.w("OnThisSiteAR", "The fire's crackle can't load: " + error);
+            }
+            return;
+        }
+        if (!fireLoaded) return;
+        float left = loud * (1f - 0.55f * Math.max(0f, side));
+        float right = loud * (1f - 0.55f * Math.max(0f, -side));
+        if (fireStream == 0) {
+            fireStream = firePool.play(fireSound, left, right, 1, -1, 1f);
+        } else {
+            firePool.setVolume(fireStream, left, right);
+        }
+    }
+
+    private void stopFireSound() {
+        if (firePool != null && fireStream != 0) firePool.stop(fireStream);
+        fireStream = 0;
     }
 
     // ---- Shooting arrows from a bow ----
