@@ -92,6 +92,21 @@ final class ArSealStory {
         new Target("southampton-seal-red-painting", RED, 133, 161, 752, 752),
     };
 
+    // The red print as stuck on the Village's garbage cans is 14.5 inches across its red ring
+    // (Jeremy, 2026-12-01), and the ring's outer edge is 502 px from the middle of the 1024 px
+    // picture (seal.json). The white print's size isn't known.
+    private static final float RED_RING_M = 14.5f * 0.0254f;
+    private static final float RING_RADIUS_PX = 502f;
+
+    /**
+     * How wide the target's part of the seal is printed, in metres, or 0 when not known. ARCore
+     * finds a picture of known size sooner, and still refines the size it is given, so a red
+     * seal printed bigger or smaller elsewhere is still found.
+     */
+    static float printedWidth(Target target) {
+        return target.look == RED ? target.w * RED_RING_M / (2f * RING_RADIUS_PX) : 0f;
+    }
+
     /** The target ARCore calls name, or null. */
     static Target target(String name) {
         for (Target target : TARGETS) if (target.name.equals(name)) return target;
