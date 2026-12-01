@@ -11,7 +11,6 @@ import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Region;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import java.io.ByteArrayOutputStream;
@@ -108,7 +107,14 @@ final class ArSealStory {
 
     // When things happen (seconds since the seal was first seen).
     static final float SWAP0 = 1.6f, SWAP1 = 2.1f;      // the photo gives way to the drawn seal
-    static final float WIPE0 = 2.1f, WIPE1 = 4.3f;      // the ring's words turn, a sweep round it
+    static final float WIPE0 = 2.1f, WIPE1 = 4.3f;      // the ring's words change: the old fade, the new come letter by letter
+    // The old words fade out over this long, then the new letters come in, each over LETTER_S.
+    private static final float FADE_OUT_S = 0.55f;
+    private static final float LETTER_S = 0.3f;
+    // As the drawn seal takes over, it grows this much bigger than the print and takes a dark
+    // edge, as the sticker has: it covers the print's own edge wherever ARCore's fit is a little off.
+    static final float GROW = 0.03f;
+    private static final int EDGE = Color.rgb(26, 22, 22);
     static final float COUNT0 = 4.3f, COUNT1 = 6.2f;    // the year counts up
     static final float LEAVE0 = 5.4f, LEAVE1 = 9.6f;    // the two figures walk out
     static final float ARRIVE0 = 8.6f;                  // the people come onto the beach
@@ -361,43 +367,67 @@ final class ArSealStory {
             bitmapPaint.setAlpha(255);
         }
         canvas.restore();
+        drawEdge(canvas, t);
     }
 
     // -- The ring --
 
+    /** How much bigger than the print the story is drawn at time t: from 1 as the drawn seal takes over, to 1 + GROW. */
+    static float grow(float t) {
+        return 1f + GROW * smooth(SWAP0, SWAP1, t);
+    }
+
+    /**
+     * The ring's words change cleanly (Jeremy, 2026-12-01: a sweep round the ring cut through
+     * letters, half SOUTHAMPTON and half SHINNECOCK): the seal's own words fade off the blank
+     * ring, then SHINNECOCK LAND and the line below it come in a letter at a time, each fading
+     * in whole.
+     */
     private void drawRing(Canvas canvas, float t, int year) {
-        float wipe = clamp01((t - WIPE0) / (WIPE1 - WIPE0));
-        path.reset();
-        if (wipe > 0f) {
-            path.moveTo(ox, oy);
-            rect.set(ox - 700f, oy - 700f, ox + 700f, oy + 700f);
-            path.arcTo(rect, -90f, 360f * wipe);
-            path.close();
-        }
-        if (wipe < 1f) {
-            // The seal's own words, where the sweep hasn't reached.
+        if (t < WIPE0 + FADE_OUT_S) {
+            float old = 1f - smooth(WIPE0, WIPE0 + FADE_OUT_S, t);
             canvas.save();
             canvas.clipPath(ring);
-            if (wipe > 0f) canvas.clipPath(path, Region.Op.DIFFERENCE);
+            bitmapPaint.setAlpha(Math.round(255 * old));
             canvas.drawBitmap(photo, 0f, 0f, bitmapPaint);
+            bitmapPaint.setAlpha(255);
             canvas.restore();
         }
-        if (wipe <= 0f) return;
-        canvas.save();
-        if (wipe < 1f) canvas.clipPath(path);
+        float start = WIPE0 + FADE_OUT_S * 0.8f;
+        if (t <= start) return;
         int shown = 1894;
         if (t > COUNT0) shown = 1894 + Math.round((year - 1894) * easeInOut(clamp01((t - COUNT0) / (COUNT1 - COUNT0))));
-        arcText(canvas, "SHINNECOCK LAND", topText, 86f, 408f, 146f, true);
-        arcText(canvas, "Here Before 1640 • " + shown + " Still Here", bottomText, 44f, 482f, 140f, false);
-        canvas.restore();
+        String top = "SHINNECOCK LAND";
+        String bottom = "Here Before 1640 • " + shown + " Still Here";
+        // One letter after another, the top line and then the one below, over the rest of the change.
+        int letters = top.length() + bottom.length();
+        float step = (WIPE1 - start - LETTER_S) / Math.max(1, letters - 1);
+        arcText(canvas, top, topText, 86f, 408f, 146f, true, t, start, step);
+        arcText(canvas, bottom, bottomText, 44f, 482f, 140f, false, t, start + step * top.length(), step);
+    }
+
+    /** The dark edge round the drawn seal, as the sticker has, coming in as the drawn seal takes over. */
+    private void drawEdge(Canvas canvas, float t) {
+        float in = smooth(SWAP0, SWAP1, t);
+        if (in <= 0f) return;
+        float outside = Math.min(Math.min(ox, oy), Math.min(SIZE - ox, SIZE - oy)) - 0.5f;
+        float from = or - 4f;
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeWidth(outside - from);
+        stroke.setColor(EDGE);
+        stroke.setAlpha(Math.round(240 * in));
+        canvas.drawCircle(ox, oy, (from + outside) / 2f, stroke);
+        stroke.setAlpha(255);
     }
 
     /**
      * Words round the ring, centred on its top (outward, reading left to right) or its foot
      * (inward, reading left to right), at radius from the seal's centre, spread over about
-     * spread degrees by their letter spacing.
+     * spread degrees by their letter spacing; each letter fading in whole, the first from time
+     * from, the next step seconds later.
      */
-    private void arcText(Canvas canvas, String words, Paint paint, float size, float radius, float spread, boolean top) {
+    private void arcText(Canvas canvas, String words, Paint paint, float size, float radius, float spread, boolean top,
+                         float t, float from, float step) {
         paint.setTextSize(size);
         float target = (float) Math.toRadians(spread) * radius;
         float spacing = 0f;
@@ -414,18 +444,29 @@ final class ArSealStory {
         if (top) arc.addArc(rect, -90f - sweep / 2f, sweep);
         else arc.addArc(rect, 90f + sweep / 2f, -sweep);
         int edge = WORD_EDGES[look];
-        if (edge != 0) {
-            // The red print's words are outlined: the outline first, the letters over it.
-            int color = paint.getColor();
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStrokeWidth(size * 0.1f);
-            paint.setColor(edge);
-            canvas.drawTextOnPath(words, arc, 0f, 0f, paint);
-            paint.setStyle(Paint.Style.FILL);
+        int color = paint.getColor();
+        for (int i = 0; i < words.length(); i++) {
+            float shown = clamp01((t - from - i * step) / LETTER_S);
+            if (shown <= 0f) break;
+            if (words.charAt(i) == ' ') continue;
+            String letter = words.substring(i, i + 1);
+            float at = paint.measureText(words, 0, i);
+            int alpha = Math.round(255 * shown * shown * (3f - 2f * shown));
+            if (edge != 0) {
+                // The red print's words are outlined: the outline first, the letter over it.
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setStrokeWidth(size * 0.1f);
+                paint.setColor(edge);
+                paint.setAlpha(alpha);
+                canvas.drawTextOnPath(letter, arc, at, 0f, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             paint.setColor(color);
+            paint.setAlpha(alpha);
+            canvas.drawTextOnPath(letter, arc, at, 0f, paint);
         }
-        canvas.drawTextOnPath(words, arc, 0f, 0f, paint);
+        paint.setColor(color);
     }
 
     // -- The two figures leaving --
