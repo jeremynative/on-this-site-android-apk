@@ -322,6 +322,24 @@ final class ArModelPreview {
             for (int i = 0; i < 6; i++) {
                 views.add(new View("fall-" + i, new float[] {mid + 0.6f, 1.6f, far}, centre, up, false, ArLandback.fallTime(flag, i / 5f)));
             }
+            // Close up where it is tied to its pole, through the round (every 2.5 s): the cloth,
+            // its ties and fittings as a visitor sees them standing near.
+            float[] tie = {0.05f, flag.top - flag.high * 0.35f, 0f};
+            float near = golf ? 1.1f : 1.9f;
+            for (int i = 0; i < 8; i++) {
+                views.add(new View("close-" + i, new float[] {tie[0] + near * 0.55f, tie[1] - 0.25f, near}, tie, up, false,
+                    ArLandback.restTime(flag) - 1f + i * 2.5f));
+            }
+            // Right at the fastenings, half a metre off: the top tie, the bottom tie, and on the
+            // metal flagpole its cleat and coiled halyard.
+            float[][] at = {{0.05f, flag.top, 0f}, {0.05f, flag.top - flag.high, 0f}, {0.05f, 1.1f, 0.03f}};
+            String[] names = {"tie-top", "tie-bottom", "tie-cleat"};
+            for (int i = 0; i < (flag.rig == ArLandback.Rig.POLE_METAL ? 3 : 2); i++) {
+                float[] p = at[i];
+                if (flag.rig == ArLandback.Rig.TWO_POLES) p = new float[] {-flag.wide / 2f - 0.05f, p[1], 0f};
+                if (flag.rig == ArLandback.Rig.CROSSBAR) p = new float[] {0f, i == 0 ? flag.top + 0.2f : flag.top, 0.05f};
+                views.add(new View(names[i], new float[] {p[0] + 0.25f, p[1] + 0.1f, p[2] + 0.45f}, p, up, false, ArLandback.gustTime(flag)));
+            }
             return views;
         }
         if (asset.kind == ArPlace.Kind.ARCHER) {
