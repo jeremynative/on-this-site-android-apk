@@ -404,6 +404,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         openedAt = SystemClock.uptimeMillis();
+        ArLandback.setResources(getResources());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         String nearby = getIntent().getStringExtra(EXTRA_NEARBY);
         try {
@@ -2537,7 +2538,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (asset.kind == ArPlace.Kind.ARROW) {
             // Its own shadow shows where it went in (no round mark).
-            ArModels.add(asset, base, scale, inAir, gl::hasTexture, meshes);
+            ArModels.add(asset, base, scale, inAir, 0f, gl::hasTexture, meshes);
             if (id != null) {
                 // The tap box turns to face the visitor, so the arrow can be tapped from any side.
                 float[] point = ArModels.arrowMiddle(base, scale);
@@ -2548,7 +2549,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         if (asset.standsUp()) {
-            ArModels.add(asset, base, scale, false, gl::hasTexture, meshes);
+            ArModels.add(asset, base, scale, false, placeSeconds(), gl::hasTexture, meshes);
             float[] pole = base.clone();
             Matrix.scaleM(pole, 0, scale, scale, scale);
             float[] foot = {pole[12], pole[13], pole[14]};

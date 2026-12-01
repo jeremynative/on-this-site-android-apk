@@ -48,7 +48,7 @@ final class ArModels {
      * turn): +Y up for the flag and banners, the surface's normal for an arrow.
      * Parts whose texture isn't ready yet are left out for now.
      */
-    static void add(ArPlace.Asset asset, float[] base, float scale, boolean inAir, Ready ready, List<ArGl.MeshDraw> meshes) {
+    static void add(ArPlace.Asset asset, float[] base, float scale, boolean inAir, float time, Ready ready, List<ArGl.MeshDraw> meshes) {
         if (asset.kind == ArPlace.Kind.ARROW) {
             addArrow(asset, base, scale, inAir, ready, meshes);
             return;
@@ -87,16 +87,26 @@ final class ArModels {
         Matrix.translateM(finial, 0, 0f, ArPlace.POLE_HEIGHT + ArPlace.FINIAL_RADIUS * 0.6f, 0f);
         ArGl.MeshDraw ball = ArGl.MeshDraw.solid(FINIAL, finial, GOLD);
         meshes.add(banner ? metal(ball, 0.7f, 40f) : ball);
-        // The cloth shows once its artwork is ready (a moment after it is first chosen).
+        // The cloth shows once its artwork is ready (a moment after it is first chosen). It is
+        // the simulated wind round (ArLandback.clothAt), as the LANDBACK flags move: at rest, the
+        // wind rising, flying out, falling (a land banner keeps flying, more or less); the old
+        // shader wave only if that can't be read.
+        ArGl.Mesh moving = ArLandback.clothAt(clothPath(asset), time);
         if (ready.has(asset.texture())) {
-            float length = banner ? ArBanner.LENGTH : ArPlace.FLAG_WIDTH;
-            float high = banner ? ArBanner.HEIGHT : ArPlace.FLAG_HEIGHT;
-            float gap = banner ? ArBanner.TOP_GAP : ArPlace.FLAG_TOP_GAP;
-            float[] cloth = pole.clone();
-            Matrix.translateM(cloth, 0, ArPlace.POLE_RADIUS, ArPlace.POLE_HEIGHT - gap - high, 0f);
-            Matrix.scaleM(cloth, 0, length, high, 1f);
-            ArGl.MeshDraw draw = ArGl.MeshDraw.cloth(banner ? BANNER_CLOTH : CLOTH, cloth, asset.texture(),
-                (banner ? ArBanner.WAVE : ArPlace.FLAG_WAVE) * scale);
+            ArGl.MeshDraw draw;
+            if (moving != null) {
+                draw = ArGl.MeshDraw.cloth(moving, pole.clone(), asset.texture(), 0f);
+                draw.twoSided = true;
+            } else {
+                float length = banner ? ArBanner.LENGTH : ArPlace.FLAG_WIDTH;
+                float high = banner ? ArBanner.HEIGHT : ArPlace.FLAG_HEIGHT;
+                float gap = banner ? ArBanner.TOP_GAP : ArPlace.FLAG_TOP_GAP;
+                float[] cloth = pole.clone();
+                Matrix.translateM(cloth, 0, ArPlace.POLE_RADIUS, ArPlace.POLE_HEIGHT - gap - high, 0f);
+                Matrix.scaleM(cloth, 0, length, high, 1f);
+                draw = ArGl.MeshDraw.cloth(banner ? BANNER_CLOTH : CLOTH, cloth, asset.texture(),
+                    (banner ? ArBanner.WAVE : ArPlace.FLAG_WAVE) * scale);
+            }
             if (banner) {
                 draw.calm = true;
                 draw.mirror = ArBanner.mirror(asset.phrase);
@@ -120,6 +130,16 @@ final class ArModels {
         for (int index = first; index < meshes.size(); index++) {
             meshes.get(index).shadow(foot, new float[] {0f, 1f, 0f}, ArGl.SUN, 3.5f * scale, 0.42f);
         }
+    }
+
+    /**
+     * A flag's or banner's simulated cloth (research-workflow/ar-landback-flag-20261130,
+     * flags_cycle.py, pack_cycle.py): one for the Shinnecock flag on every pole, one for the
+     * tattered flag, one for all thirteen land banners (only their pictures differ).
+     */
+    static String clothPath(ArPlace.Asset asset) {
+        if (asset.kind == ArPlace.Kind.BANNER) return "ar/cloth/land-banner.bin";
+        return asset.tattered() ? "ar/cloth/shinnecock-tattered.bin" : "ar/cloth/shinnecock.bin";
     }
 
     /** A metal surface: its highlight takes its own colour. */
