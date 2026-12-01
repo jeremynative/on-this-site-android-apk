@@ -403,6 +403,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        openedAt = SystemClock.uptimeMillis();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         String nearby = getIntent().getStringExtra(EXTRA_NEARBY);
         try {
@@ -429,6 +430,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (!Double.isNaN(scene.hereLat)) compass.setLocation(scene.hereLat, scene.hereLng);
         locations = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
         buildUi();
+        android.util.Log.i("OnThisSiteAR", "AR start: screen built at " + sinceOpened() + " ms");
         if (BuildConfig.DEBUG) {
             runQaCardHooks();
             readQaPlace();
@@ -809,19 +811,69 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     // ---- Lifecycle ----
 
+    // When AR was asked for (uptime), for the start's timing in the log.
+    private long openedAt;
+
+    private long sinceOpened() {
+        return SystemClock.uptimeMillis() - openedAt;
+    }
+
+    // A small card while AR starts (Jeremy, 2026-12-01: AR seemed unresponsive while it loaded):
+    // on screen from the first moment, gone when the camera's first picture is drawn.
+    private View startingCard;
+    private volatile boolean cameraShown;
+
+    private void addStartingCard(FrameLayout root) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(18), dp(14), dp(22), dp(14));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xE6202124);
+        background.setCornerRadius(dp(20));
+        card.setBackground(background);
+        android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+        spinner.setIndeterminate(true);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        card.addView(spinner, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        TextView text = new TextView(this);
+        text.setText("Starting AR\u2026");
+        text.setTextColor(Color.WHITE);
+        text.setTextSize(17f);
+        text.setPadding(dp(12), 0, 0, 0);
+        card.addView(text);
+        root.addView(card, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        startingCard = card;
+    }
+
+    /** The camera's first picture is on screen: the starting card goes. */
+    private void cameraReady() {
+        if (cameraShown) return;
+        cameraShown = true;
+        android.util.Log.i("OnThisSiteAR", "AR start: camera on screen at " + sinceOpened() + " ms");
+        runOnUiThread(() -> {
+            View card = startingCard;
+            if (card == null) return;
+            card.animate().alpha(0f).setDuration(250).withEndAction(() -> card.setVisibility(View.GONE)).start();
+        });
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
         compass.start(sensors);
         startFixes();
-        startAr();
+        // After the screen's first drawing (the starting card on it): opening the camera and
+        // ARCore's session takes a moment, and the screen shouldn't sit blank while it does.
+        if (uiRoot != null) uiRoot.post(this::startAr);
     }
 
     private void startAr() {
         if (scene == null || !resumed) return;
         if (selfieMode) {
             selfie.start();
+            cameraReady();
             return;
         }
         if (cameraOnly) {
@@ -830,6 +882,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return;
             }
             cameraField.start();
+            cameraField.postDelayed(this::cameraReady, 700);
             return;
         }
         if (session == null) {
@@ -857,15 +910,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     installRequested = true;
                     return;
                 }
+                long making = SystemClock.uptimeMillis();
                 session = new Session(this);
                 configureSession();
+                android.util.Log.i("OnThisSiteAR", "AR start: session made in " + (SystemClock.uptimeMillis() - making) + " ms");
             } catch (Exception error) {
                 showFatal("AR isn't available on this device. (" + error.getClass().getSimpleName() + ")");
                 return;
             }
         }
+        long resuming = SystemClock.uptimeMillis();
         try {
             session.resume();
+            android.util.Log.i("OnThisSiteAR", "AR start: camera opened in " + (SystemClock.uptimeMillis() - resuming) + " ms");
         } catch (Exception error) {
             // Just after selfie mode the front camera may still be closing.
             if (resumeRetries++ < 6) {
@@ -1071,33 +1128,83 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (skyLabelsWanted) android.util.Log.i("OnThisSiteAR", "Scene labels for the sky: " + (skyLabelsOn ? "on" : "not supported"));
         // Photos placed for everyone are found (and, for an admin, saved) as Cloud Anchors.
         if (!scene.placedPhotos.isEmpty() || scene.isAdmin()) config.setCloudAnchorMode(Config.CloudAnchorMode.ENABLED);
-        // The Village of Southampton seal, wherever it is downtown, is looked for (ArSealStory):
-        // both prints, whole and in parts, each added on its own so one ARCore can't use still
-        // leaves the rest.
-        if (sealImages != null) {
-            config.setAugmentedImageDatabase(sealImages);
-        } else try {
-            com.google.ar.core.AugmentedImageDatabase images = new com.google.ar.core.AugmentedImageDatabase(session);
-            int added = 0;
-            for (ArSealStory.Target target : ArSealStory.TARGETS) {
-                try {
-                    Bitmap picture = ArSealStory.reference(getResources(), target);
-                    images.addImage(target.name, picture);
-                    picture.recycle();
-                    added++;
+        // The Village of Southampton seal, wherever it is downtown, is looked for (ArSealStory),
+        // once its pictures are ready (loadSealImages: off the main thread, a moment after start).
+        if (sealImages != null) config.setAugmentedImageDatabase(sealImages);
+        session.configure(config);
+        if (sealImages == null) loadSealImages();
+    }
+
+    private volatile boolean sealImagesLoading;
+
+    /**
+     * The seal's pictures for ARCore (both prints, whole and in parts, each added on its own so
+     * one ARCore can't use still leaves the rest), made on the loader thread: preparing all eight
+     * took 2 s on the S25 and, on the main thread at start, froze the screen (Jeremy: AR "long
+     * to load"). Once made they are saved, and later starts read them back in a moment. When
+     * ready, the session is configured again with them.
+     */
+    private void loadSealImages() {
+        Session forSession = session;
+        if (forSession == null || sealImagesLoading) return;
+        sealImagesLoading = true;
+        // Its own thread: the loader decodes the bubbles' pictures, which shouldn't wait on it.
+        new Thread(() -> {
+            long start = SystemClock.uptimeMillis();
+            java.io.File saved = new java.io.File(getFilesDir(), "seal-images-" + BuildConfig.VERSION_CODE + ".imgdb");
+            com.google.ar.core.AugmentedImageDatabase images = null;
+            String how = "read back";
+            if (saved.isFile()) {
+                try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(saved))) {
+                    images = com.google.ar.core.AugmentedImageDatabase.deserialize(forSession, in);
                 } catch (Exception error) {
-                    android.util.Log.w("OnThisSiteAR", "The seal's picture " + target.name + " can't be used: " + error);
+                    android.util.Log.w("OnThisSiteAR", "The seal's saved pictures can't be read: " + error);
+                    images = null;
                 }
             }
-            android.util.Log.i("OnThisSiteAR", "Looking for the seal with " + added + " pictures");
-            if (added > 0) {
-                config.setAugmentedImageDatabase(images);
-                sealImages = images;
+            if (images == null) {
+                how = "made";
+                try {
+                    images = new com.google.ar.core.AugmentedImageDatabase(forSession);
+                    int added = 0;
+                    for (ArSealStory.Target target : ArSealStory.TARGETS) {
+                        try {
+                            Bitmap picture = ArSealStory.reference(getResources(), target);
+                            images.addImage(target.name, picture);
+                            picture.recycle();
+                            added++;
+                        } catch (Exception error) {
+                            android.util.Log.w("OnThisSiteAR", "The seal's picture " + target.name + " can't be used: " + error);
+                        }
+                    }
+                    if (added == 0) images = null;
+                    // Saved for next time only when every picture went in; older saves go.
+                    if (added == ArSealStory.TARGETS.length) {
+                        java.io.File[] old = getFilesDir().listFiles((dir, name) -> name.startsWith("seal-images-"));
+                        if (old != null) for (java.io.File file : old) file.delete();
+                        try (java.io.OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(saved))) {
+                            images.serialize(out);
+                        }
+                    }
+                } catch (Exception error) {
+                    android.util.Log.w("OnThisSiteAR", "The seal can't be looked for: " + error);
+                    images = null;
+                }
             }
-        } catch (Exception error) {
-            android.util.Log.w("OnThisSiteAR", "The seal can't be looked for: " + error);
-        }
-        session.configure(config);
+            com.google.ar.core.AugmentedImageDatabase ready = images;
+            android.util.Log.i("OnThisSiteAR", "Looking for the seal with " + (ready == null ? 0 : ready.getNumImages())
+                + " pictures (" + how + " in " + (SystemClock.uptimeMillis() - start) + " ms, at " + sinceOpened() + " ms)");
+            runOnUiThread(() -> {
+                sealImagesLoading = false;
+                if (ready == null || session != forSession) return;
+                sealImages = ready;
+                try {
+                    configureSession();
+                } catch (Exception error) {
+                    android.util.Log.w("OnThisSiteAR", "The seal's pictures couldn't be added: " + error);
+                }
+            });
+        }, "seal-images").start();
     }
 
     // ---- GL ----
@@ -1192,6 +1299,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         Camera camera = frame.getCamera();
         gl.drawBackground(frame);
+        if (!cameraShown && frame.getTimestamp() != 0) cameraReady();
         updateSkyMask(frame);
         videoFrameSource = frame;
         videoDraws = Collections.emptyList();
@@ -3666,6 +3774,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         selfie.setVisibility(View.GONE);
         root.addView(selfie, new FrameLayout.LayoutParams(-1, -1));
         buildOverlay(root);
+        addStartingCard(root);
     }
 
     /** RGBA 8-bit with a depth buffer; one a video encoder can record when the phone has one. */
@@ -6451,6 +6560,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void showFatal(String message) {
         status.setText(message);
         hint.setVisibility(View.GONE);
+        if (startingCard != null) startingCard.setVisibility(View.GONE);
     }
 
     /** Keeps a bottom bar's buttons above the system navigation bar. */
