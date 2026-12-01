@@ -1232,7 +1232,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     for (ArSealStory.Target target : ArSealStory.TARGETS) {
                         try {
                             Bitmap picture = ArSealStory.reference(getResources(), target);
-                            images.addImage(target.name, picture);
+                            float wide = ArSealStory.printedWidth(target);
+                            if (wide > 0f) images.addImage(target.name, picture, wide);
+                            else images.addImage(target.name, picture);
                             picture.recycle();
                             added++;
                         } catch (Exception error) {
