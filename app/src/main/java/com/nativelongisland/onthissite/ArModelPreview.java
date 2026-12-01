@@ -330,6 +330,9 @@ final class ArModelPreview {
             views.add(new View("gust", new float[] {mid + 0.6f, 1.6f, far}, centre, up, false, ArLandback.gustTime(flag)));
             views.add(new View("gust-behind", new float[] {mid - 0.6f, 1.6f, -far}, centre, up, false, ArLandback.gustTime(flag) + 0.3f));
             views.add(new View("gust-side", new float[] {mid + far * 0.8f, 1.7f, far * 0.6f}, centre, up, false, ArLandback.gustTime(flag) + 0.6f));
+            // Up close in a harsh real light from the side (ARCore's estimate, as in a bright room).
+            views.add(new View("harsh", new float[] {mid + 0.3f, flag.top - flag.high * 0.5f, golf ? 1.0f : 2.0f},
+                new float[] {mid, flag.top - flag.high * 0.5f, 0f}, up, false, ArLandback.gustTime(flag)));
             // The wind rising and falling, six steps each (the cloth must go out and come to rest
             // smoothly, nothing through itself or the pole).
             for (int i = 0; i < 6; i++) {
@@ -423,6 +426,8 @@ final class ArModelPreview {
             views.add(new View("front-gust", new float[] {middle - 0.4f, 1.6f, 3.4f}, target, up, false, ArLandback.clothTime(path, 10f)));
             views.add(new View("front-falling", new float[] {middle + 0.6f, 1.55f, 3.6f}, target, up, false, ArLandback.clothTime(path, 17f)));
             views.add(new View("behind", new float[] {middle - 0.5f, 1.55f, -3.6f}, target, up, false, ArLandback.clothTime(path, 12f)));
+            // Up close in a harsh real light from the side (ARCore's estimate, as in a bright room).
+            views.add(new View("harsh", new float[] {middle + 0.2f, 1.75f, 1.5f}, new float[] {middle, 1.85f, 0f}, up, false, ArLandback.clothTime(path, 10f)));
             if (asset.kind == ArPlace.Kind.BANNER) {
                 float top = ArPlace.POLE_HEIGHT - ArBanner.TOP_GAP - ArBanner.HEIGHT / 2f;
                 views.add(new View("close-hoist", new float[] {0.32f, top + 0.05f, 0.55f}, new float[] {0.12f, top, 0f}, up, false, ArLandback.clothTime(path, 9f)));
@@ -478,7 +483,20 @@ final class ArModelPreview {
         return new float[] {x / length, y / length, z / length};
     }
 
+    // A harsh light for the "harsh" views: strong from the upper right and in front, dim all round.
+    private static final float[] HARSH_DIRECTION = {0.7f, 0.55f, 0.45f};
+    private static final float[] HARSH_LIGHT = {2.6f, 2.5f, 2.3f};
+    private static final float[] HARSH_ROUND = new float[27];
+
+    static {
+        HARSH_ROUND[0] = 0.9f;
+        HARSH_ROUND[1] = 0.9f;
+        HARSH_ROUND[2] = 0.9f;
+    }
+
     private static Bitmap draw(ArGl gl, ArPlace.Asset asset, View view) {
+        if (view.name.startsWith("harsh")) gl.setRealLight(HARSH_DIRECTION, HARSH_LIGHT, HARSH_ROUND);
+        else gl.setRealLight(null, null, null);
         float[] projection = new float[16];
         float[] camera = new float[16];
         float[] viewProjection = new float[16];
