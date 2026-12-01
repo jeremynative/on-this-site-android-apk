@@ -361,6 +361,9 @@ final class ArPlace {
         float[] from;
         float firedAt = -1f;
         int variant;
+        // Shot upward into open air: it rose and fell back under gravity. Its launch velocity
+        // (world, metres a second) and how long it flew (seconds) before it struck the ground.
+        float[] arc;
         // The line it was aimed along (world: from the eye through the crosshair); how far
         // from the eye its surface was last measured; a new place on the line waiting for
         // more looks (and how many agreed); how often it has slid and whether it is now

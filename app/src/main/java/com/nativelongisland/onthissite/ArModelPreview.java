@@ -154,6 +154,21 @@ final class ArModelPreview {
         float[] frame = axes(back, new float[] {(bowAt[0] + 0.1f) / 2f, (bowAt[1] + 1.2f) / 2f, bowAt[2] / 2f});
         ArModels.addShot(asset, frame, new float[] {0f, 1f, 0f}, scale, 2, true, gl::hasTexture, flying);
         saved += save(render(gl, flying, new float[] {1.0f, 1.4f, 1.6f}, new float[] {0.1f, 1.25f, 1.1f}), new File(out, name + "-flying.png"));
+        // Lofted 70 degrees up (ArActivity.lob, ArModels.lofted): the arrow at moments along its
+        // curve, seen from the side, drawn four times life size to read at this distance; it
+        // should point the way it goes, nose down as it falls.
+        List<ArGl.MeshDraw> lofted = new ArrayList<>();
+        float speed = 16f;
+        double up = Math.toRadians(70);
+        float[] launch = {0f, 1.4f, 0f};
+        float[] arc = {0f, speed * (float) Math.sin(up), -speed * (float) Math.cos(up)};
+        float down = (arc[1] + (float) Math.sqrt(arc[1] * arc[1] + 2f * 9.8f * launch[1])) / 9.8f;
+        for (int i = 0; i <= 8; i++) {
+            float t = down * i / 8f * 0.999f;
+            ArModels.addShot(asset, ArModels.lofted(launch, arc, t, 9.8f), new float[] {0f, 1f, 0f}, scale * 4f, i % ArArrow.VARIANTS,
+                true, gl::hasTexture, lofted);
+        }
+        saved += save(render(gl, lofted, new float[] {34f, 7f, -7f}, new float[] {0f, 6f, -7f}), new File(out, name + "-lofted.png"));
         return saved;
     }
 

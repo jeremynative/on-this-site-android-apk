@@ -5463,6 +5463,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // How fast an arrow flies (metres a second), and the longest a flight is drawn.
     private static final float ARROW_SPEED = 38f;
     private static final float FLIGHT_MAX_S = 0.6f;
+    // A shot aimed more than 20 degrees up with nothing under the crosshair is lofted (Jeremy,
+    // 2026-12-01): it leaves the bow at LOB_SPEED, rises, turns over and falls back to stick in
+    // the ground (straight up: about 13 m high, down after about 3.5 s). Level shots that find
+    // nothing still fly on and are gone, with no physics worked out.
+    private static final float LOFT_SIN = 0.34f;
+    private static final float LOB_SPEED = 16f;
+    private static final float GRAVITY = 9.8f;
+    // Where the ground is taken to be with no floor found: this far below the phone.
+    private static final float GROUND_BELOW_EYE = 1.45f;
     private final java.util.Random shotRandom = new java.util.Random();
     private final List<float[]> misses = new ArrayList<>();
     private ImageView crosshair;
@@ -5551,8 +5560,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /**
      * A tap while shooting: an arrow flies from the bow to where the dot meets a
      * surface and sticks there, at the angle it flew, give or take a few degrees,
-     * with feathers a little different each time. With no surface under the dot
-     * it flies on and is gone.
+     * with feathers a little different each time. With no surface under the dot it
+     * flies on and is gone, unless it was shot upward: then it falls back (lob).
      */
     private void fire(Frame frame, Pose cameraPose) {
         ArPlace.Asset asset = shootingAsset;
@@ -5578,6 +5587,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         loosedAt = time;
         runOnUiThread(this::vibrateLight);
         if (aim == null) {
+            if (forward[1] > LOFT_SIN && lob(asset, from, forward, eye, time, variant)) return;
             synchronized (misses) {
                 misses.add(new float[] {from[0], from[1], from[2], forward[0], forward[1], forward[2], time, variant});
             }
@@ -5626,6 +5636,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         thing.measuredFrom = distance(hit, eye);
         // A guess from what is near: looked at again soon, from wherever the visitor is.
         thing.unsure = !aim.sure;
+        addArrow(thing);
+    }
+
+    /** A shot arrow joins the placed things; past SHOT_MAX arrows the oldest goes. */
+    private void addArrow(ArPlace.Placed thing) {
         int arrows = 0;
         ArPlace.Placed oldestArrow = null;
         for (ArPlace.Placed other : placed) {
@@ -5636,6 +5651,88 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (arrows >= SHOT_MAX && oldestArrow != null) oldestArrow.removed = true;
         else if (placed.size() >= PLACED_MAX + SHOT_MAX) placed.get(0).removed = true;
         placed.add(thing);
+    }
+
+    /**
+     * A shot upward into open air: where gravity brings it down, worked out once when it
+     * is loosed (no frame by frame physics): it leaves the bow at from along way at
+     * LOB_SPEED and comes down onto the ground (a detected floor under that spot, else the
+     * lowest floor seen, else GROUND_BELOW_EYE under the phone), point first at the angle it
+     * falls, and sticks there. Its flight is drawn along the curve (addShotDraws).
+     */
+    private boolean lob(ArPlace.Asset asset, float[] from, float[] way, float[] eye, float time, int variant) {
+        Session current = session;
+        if (current == null) return false;
+        float[] velocity = {way[0] * LOB_SPEED, way[1] * LOB_SPEED, way[2] * LOB_SPEED};
+        float ground = eye[1] - GROUND_BELOW_EYE;
+        Plane lowest = null;
+        for (Plane plane : current.getAllTrackables(Plane.class)) {
+            if (plane.getType() != Plane.Type.HORIZONTAL_UPWARD_FACING || plane.getTrackingState() != TrackingState.TRACKING
+                || plane.getSubsumedBy() != null) continue;
+            float height = plane.getCenterPose().ty();
+            if (height < eye[1] - 0.6f && (lowest == null || height < lowest.getCenterPose().ty())) lowest = plane;
+        }
+        if (lowest != null) ground = lowest.getCenterPose().ty();
+        float seconds = fallTime(velocity[1], from[1] - ground);
+        float[] land = {from[0] + velocity[0] * seconds, ground, from[2] + velocity[2] * seconds};
+        // A floor found right under where it lands, if there is one: its own height.
+        Plane under = null;
+        for (Plane plane : current.getAllTrackables(Plane.class)) {
+            if (plane.getType() != Plane.Type.HORIZONTAL_UPWARD_FACING || plane.getTrackingState() != TrackingState.TRACKING
+                || plane.getSubsumedBy() != null) continue;
+            float height = plane.getCenterPose().ty();
+            if (height > eye[1] - 0.6f) continue;
+            if (plane.isPoseInPolygon(Pose.makeTranslation(land[0], height, land[2]))) {
+                under = plane;
+                break;
+            }
+        }
+        if (under != null && Math.abs(under.getCenterPose().ty() - ground) > 0.01f) {
+            ground = under.getCenterPose().ty();
+            seconds = fallTime(velocity[1], from[1] - ground);
+            land = new float[] {from[0] + velocity[0] * seconds, ground, from[2] + velocity[2] * seconds};
+        }
+        // Point first, along the way it is falling, a few degrees off.
+        float[] falling = {velocity[0], velocity[1] - GRAVITY * seconds, velocity[2]};
+        float[] back = normalize3(-falling[0] + (float) shotRandom.nextGaussian() * 0.05f,
+            -falling[1], -falling[2] + (float) shotRandom.nextGaussian() * 0.05f);
+        if (Float.isNaN(back[0]) || back[1] < 0.3f) back = normalize3(Float.isNaN(back[0]) ? 0f : back[0], 0.3f, Float.isNaN(back[0]) ? 0f : back[2]);
+        float sink = shotSink(shootingScale);
+        float[] point = {land[0] - back[0] * sink, land[1] - back[1] * sink, land[2] - back[2] * sink};
+        float[] side = normalize3(-back[2], 0f, back[0]);
+        if (Float.isNaN(side[0])) side = new float[] {1f, 0f, 0f};
+        double roll = shotRandom.nextDouble() * Math.PI * 2;
+        float[] across = cross3(back, side);
+        float[] xAxis = {(float) (side[0] * Math.cos(roll) + across[0] * Math.sin(roll)),
+            (float) (side[1] * Math.cos(roll) + across[1] * Math.sin(roll)),
+            (float) (side[2] * Math.cos(roll) + across[2] * Math.sin(roll))};
+        Pose pose = new Pose(point, stuckRotation(back, xAxis));
+        Anchor anchor;
+        try {
+            anchor = under != null ? under.createAnchor(pose) : current.createAnchor(pose);
+        } catch (RuntimeException error) {
+            android.util.Log.w("OnThisSiteAR", "Couldn't stick the lofted arrow: " + error);
+            return false;
+        }
+        ArPlace.Placed thing = new ArPlace.Placed(asset, anchor);
+        thing.shot = true;
+        thing.normal = new float[] {0f, 1f, 0f};
+        thing.from = from;
+        thing.firedAt = time;
+        thing.arc = new float[] {velocity[0], velocity[1], velocity[2], seconds};
+        thing.variant = variant;
+        thing.scale = shootingScale;
+        // It came down where gravity put it: no aim line to settle along.
+        thing.settled = true;
+        addArrow(thing);
+        android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US, "Lofted arrow: down after %.1f s, %.1f m off, on %s",
+            seconds, (float) Math.hypot(land[0] - from[0], land[2] - from[2]), under != null ? "a floor" : lowest != null ? "the floor's height" : "the ground below"));
+        return true;
+    }
+
+    /** How long a shot rising at speed rise (m/s) takes to come down drop metres below where it started. */
+    private static float fallTime(float rise, float drop) {
+        return (rise + (float) Math.sqrt(rise * rise + 2f * GRAVITY * Math.max(0f, drop))) / GRAVITY;
     }
 
     /** How far a stuck arrow's point goes into its surface (metres), for arrows of scale. */
@@ -6181,6 +6278,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] point = pose.getTranslation();
         float[] back = {frame[4], frame[5], frame[6]};
         float now = placeSeconds();
+        if (thing.from != null && thing.arc != null && thing.firedAt >= 0f) {
+            // Lofted: along its curve, turning to point the way it is going (over the top it
+            // turns nose down), until it strikes the ground.
+            float t = now - thing.firedAt;
+            if (t >= 0f && t < thing.arc[3]) {
+                ArModels.addShot(thing.asset, ArModels.lofted(thing.from, thing.arc, t, GRAVITY), thing.normal, thing.scale,
+                    thing.variant, true, gl::hasTexture, meshes);
+                return;
+            }
+            // Down (or the clock started again mid-flight): stuck where it landed.
+            thing.from = null;
+            thing.arc = null;
+        }
         if (thing.from != null && thing.firedAt >= 0f) {
             float length = distance(thing.from, point);
             float flight = Math.min(FLIGHT_MAX_S, length / ARROW_SPEED);

@@ -8,8 +8,8 @@ import java.util.List;
  * wooden bow standing nearly upright near the right edge of the view, and the
  * chosen arrow drawn back almost to the eye, its feathers off the bottom right
  * corner, foreshortened and pointing straight at the crosshair, resting on the
- * bow's inner side, with a plain dark head so it reads as an arrow with a
- * point. The bow keeps clear of the crosshair, so the aim is never hidden. Drawn in the 3D scene
+ * bow's inner side, with a slim dark steel head (Jeremy, 2026-12-01: the old broad
+ * diamond by the bow was big and ugly). The bow keeps clear of the crosshair, so the aim is never hidden. Drawn in the 3D scene
  * after everything else, so it is in photos and videos and under the buttons.
  */
 final class ArBow {
@@ -38,13 +38,14 @@ final class ArBow {
     // Where the arrow rests on the bow (the bow's own frame): its inner side, just above
     // the grip, clear of the leather.
     private static final float[] REST = {-0.042f, 0.03f, 0f};
-    // The arrow's length (ArArrow at size 1) and its plain broad head.
+    // The arrow's length (ArArrow at size 1) and its head: a slim flat blade, about the
+    // shaft's width and a little more, lying level (seen nearly end-on from behind, a fine
+    // dark sliver at the arrow's end rather than a broad diamond).
     private static final float ARROW = ArArrow.NOCK_TOP;
-    // Seen from behind, nearly end-on, so it is broad and dark enough to read as a point.
-    private static final float HEAD_LENGTH = 0.085f;
-    private static final float HEAD_WIDTH = 0.03f;
-    private static final float HEAD_THICK = 0.026f;
-    private static final float[] HEAD_COLOR = {0.27f, 0.26f, 0.25f, 1f};
+    private static final float HEAD_LENGTH = 0.05f;
+    private static final float HEAD_WIDTH = 0.011f;
+    private static final float HEAD_THICK = 0.0035f;
+    private static final float[] HEAD_COLOR = {0.22f, 0.22f, 0.23f, 1f};
     // Steps between rest and full draw, for the string as the next arrow is drawn.
     private static final int STEPS = 6;
 
@@ -118,7 +119,7 @@ final class ArBow {
     /**
      * The bow (limbs, grip and string, drawn back pull from 0 to 1) and, when
      * nocked, the arrow on its string in the chosen style, feather variant and
-     * size, with its broad head.
+     * size, with its slim head.
      */
     static void addMeshes(float[] camera, float pull, ArPlace.Asset arrow, int variant, float scale, boolean nocked,
                           ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
@@ -148,9 +149,9 @@ final class ArBow {
         float[] head = shaft.clone();
         Matrix.scaleM(head, 0, scale, scale, scale);
         ArGl.MeshDraw point = ArGl.MeshDraw.solid(HEAD, head, HEAD_COLOR);
-        point.ambient = 0.55f;
-        point.gloss = 0.5f;
-        point.shine = 36f;
+        point.ambient = 0.5f;
+        point.gloss = 0.35f;
+        point.shine = 40f;
         meshes.add(point);
     }
 
@@ -264,9 +265,9 @@ final class ArBow {
     }
 
     /**
-     * A plain head in the arrow's frame (its point ahead, -Y; the shaft behind,
-     * +Y): four faces to a point, a diamond seen from behind, tapering back to
-     * the shaft. Each face is flat-shaded.
+     * The head in the arrow's frame (its point ahead, -Y; the shaft behind, +Y): a
+     * slim flat blade, four faces to a point, tapering back to the shaft. Each face
+     * is flat-shaded.
      */
     private static ArGl.Mesh head() {
         float[] apex = {0f, -HEAD_LENGTH, 0f};
