@@ -325,6 +325,20 @@ final class ArModels {
         return arrow;
     }
 
+    /**
+     * A lofted arrow's frame t seconds into its flight (ArActivity.lob): from `from` with launch
+     * velocity arc[0..2] (m/s) under gravity, its point the way it is going, so over the top it
+     * turns nose down.
+     */
+    static float[] lofted(float[] from, float[] arc, float t, float gravity) {
+        float[] tail = normalize(new float[] {-arc[0], -(arc[1] - gravity * t), -arc[2]});
+        float[] side = normalize(new float[] {-tail[2], 0f, tail[0]});
+        if (Math.abs(tail[0]) < 1e-4f && Math.abs(tail[2]) < 1e-4f) side = new float[] {1f, 0f, 0f};
+        float[] z = {side[1] * tail[2] - side[2] * tail[1], side[2] * tail[0] - side[0] * tail[2], side[0] * tail[1] - side[1] * tail[0]};
+        return new float[] {side[0], side[1], side[2], 0f, tail[0], tail[1], tail[2], 0f, z[0], z[1], z[2], 0f,
+            from[0] + arc[0] * t, from[1] + arc[1] * t - 0.5f * gravity * t * t, from[2] + arc[2] * t, 1f};
+    }
+
     /** The middle of a placed arrow (world), for its tap box. */
     static float[] arrowMiddle(float[] base, float scale) {
         float[] arrow = lean(base, normalize(new float[] {base[4], base[5], base[6]}));
