@@ -499,7 +499,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 sealLook = -1;
                 sealLookTries = 0;
             }
-            android.util.Log.i("OnThisSiteAR", "Found the Southampton seal: " + best.getName());
+            android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US, "Found the Southampton seal: %s at %d ms, about %.1f cm across",
+                best.getName(), sinceOpened(), 100f * ArSealStory.SIZE * metresPerPixel(best, bestTarget)));
             sealImage = best;
             sealTarget = bestTarget;
             sealCentre = middle;
@@ -514,8 +515,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         sealClock = sealTime;
         sealVisible = seen;
         if (!seen) return;
-        float[] seal = sealFrame(image, sealTarget);
+        float[] seal = steadySeal(sealFrame(image, sealTarget), ArSealStory.SIZE * metresPerPixel(image, sealTarget), now);
         sealCentre = translation(seal);
+        if (!sealSizeLogged && sealTime > 4f) {
+            // ARCore's settled measure of it, for giving it the sticker's real size later.
+            sealSizeLogged = true;
+            android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US, "The seal measures about %.1f cm across", 100f * sealWide));
+        }
         if (sealLook < 0) {
             // Its print, from the ring's colour, before anything is drawn over it (if the ring
             // can't be read, after ten tries, the picture ARCore found says).
@@ -537,9 +543,52 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] model = new float[16];
         Matrix.multiplyMM(model, 0, seal, 0, sealTurn, 0);
         Matrix.translateM(model, 0, 0f, 0f, 0.001f);
-        float wide = ArSealStory.SIZE * metresPerPixel(image, sealTarget);
+        float wide = sealWide * ArSealStory.grow(sealClock);
         Matrix.scaleM(model, 0, wide, wide, 1f);
         draws.add(Draw.of(null, model, ArSealStory.TEXTURE, 1f, distance(sealCentre, cameraPoint)));
+    }
+
+    // The seal's frame and width as drawn: eased after ARCore's estimate, which shivers and
+    // creeps as it keeps looking (Jeremy, 2026-12-01: it shifted though the phone was still).
+    private float[] sealSmooth;
+    private float sealWide;
+    private long sealSmoothAt;
+    private boolean sealSizeLogged;
+    private static final float SEAL_EASE_S = 0.15f;
+
+    /**
+     * The seal's frame and width eased towards ARCore's (frame: world; wide: metres; now: the
+     * camera's time in ns), about a seventh of a second behind; it jumps there when the seal
+     * has really moved (more than 15 cm or 20 degrees).
+     */
+    private float[] steadySeal(float[] frame, float wide, long now) {
+        float dt = sealSmoothAt == 0 ? 1f : Math.max(0f, Math.min(0.25f, (now - sealSmoothAt) / 1e9f));
+        sealSmoothAt = now;
+        float facing = sealSmooth == null ? -1f
+            : sealSmooth[4] * frame[4] + sealSmooth[5] * frame[5] + sealSmooth[6] * frame[6];
+        if (sealSmooth == null || distance(translation(frame), translation(sealSmooth)) > 0.15f || facing < 0.94f) {
+            sealSmooth = frame.clone();
+            sealWide = wide;
+            return sealSmooth.clone();
+        }
+        float ease = 1f - (float) Math.exp(-dt / SEAL_EASE_S);
+        for (int i = 0; i < 16; i++) sealSmooth[i] += (frame[i] - sealSmooth[i]) * ease;
+        // Its axes square again after the easing.
+        float[] y = normalize3(sealSmooth[4], sealSmooth[5], sealSmooth[6]);
+        float d = sealSmooth[0] * y[0] + sealSmooth[1] * y[1] + sealSmooth[2] * y[2];
+        float[] x = normalize3(sealSmooth[0] - y[0] * d, sealSmooth[1] - y[1] * d, sealSmooth[2] - y[2] * d);
+        float[] z = cross3(x, y);
+        sealSmooth[0] = x[0];
+        sealSmooth[1] = x[1];
+        sealSmooth[2] = x[2];
+        sealSmooth[4] = y[0];
+        sealSmooth[5] = y[1];
+        sealSmooth[6] = y[2];
+        sealSmooth[8] = z[0];
+        sealSmooth[9] = z[1];
+        sealSmooth[10] = z[2];
+        sealWide += (wide - sealWide) * ease;
+        return sealSmooth.clone();
     }
 
     private static boolean fullyTracked(com.google.ar.core.AugmentedImage image) {
