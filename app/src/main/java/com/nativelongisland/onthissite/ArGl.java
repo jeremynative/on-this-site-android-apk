@@ -98,6 +98,8 @@ final class ArGl {
             + "uniform float u_FadeLength;\n"
             + "uniform vec3 u_Eye;\n"
             + "uniform vec3 u_FirePos;\n"
+            + "uniform vec3 u_ViewEye;\n"
+            + "uniform vec3 u_Forward;\n"
             + "attribute vec3 a_Position;\n"
             + "attribute vec3 a_Normal;\n"
             + "attribute vec2 a_TexCoord;\n"
@@ -106,6 +108,7 @@ final class ArGl {
             + "varying vec3 v_ToEye;\n"
             + "varying vec3 v_FromFire;\n"
             + "varying float v_Fade;\n"
+            + "varying float v_Depth;\n"
             + "void main() {\n"
             + "  vec3 p = a_Position;\n"
             + "  vec3 n = a_Normal;\n"
@@ -148,6 +151,7 @@ final class ArGl {
             + "  } else {\n"
             + "    gl_Position = u_Mvp * vec4(p, 1.0);\n"
             + "  }\n"
+            + "  v_Depth = dot(world.xyz - u_ViewEye, u_Forward);\n"
             + "}\n";
     // A flag or banner reads the same from both sides: on its back the band
     // u_Mirror describes (centre, and where the mirroring fades out and ends,
@@ -156,6 +160,13 @@ final class ArGl {
     // its tears and wear or its swallowtail, stays where it is, and the shadow
     // has the same cut-outs. u_Gloss adds a highlight for carbon, metal,
     // plastic and varnish.
+    //
+    // Real light (u_LightOn, ArActivity.updateLight): ARCore's estimate of the main light (its
+    // direction, towards it, and colour) and the light all round (u_SH, spherical harmonics),
+    // levelled to their own running average as the camera levels its exposure; else the old
+    // light from above. Occlusion (u_Occlude): where the camera's depth (u_Depth, millimetres
+    // in two bytes) shows the real world in front of a fragment, it fades out and is cut away
+    // (Jeremy, 2026-12-01: an arrow in the next room hidden round the corner).
     private static final String MESH_FRAGMENT =
         "#extension GL_OES_EGL_image_external : require\n"
             + "precision mediump float;\n"
@@ -164,8 +175,18 @@ final class ArGl {
             + "varying vec3 v_ToEye;\n"
             + "varying vec3 v_FromFire;\n"
             + "varying float v_Fade;\n"
+            + "varying float v_Depth;\n"
             + "uniform sampler2D u_Texture;\n"
             + "uniform float u_Sun;\n"
+            + "uniform float u_LightOn;\n"
+            + "uniform vec3 u_LightDir;\n"
+            + "uniform vec3 u_LightColor;\n"
+            + "uniform vec3 u_LightTint;\n"
+            + "uniform vec3 u_SH[9];\n"
+            + "uniform sampler2D u_Depth;\n"
+            + "uniform float u_Occlude;\n"
+            + "uniform vec4 u_DepthMapX;\n"
+            + "uniform vec4 u_DepthMapY;\n"
             + "uniform vec3 u_FireLight;\n"
             + "uniform float u_UseTexture;\n"
             + "uniform float u_TwoSided;\n"
@@ -195,7 +216,18 @@ final class ArGl {
             + "  float key = max(smoothstep(0.5 * u_CamMapX.w, 0.8 * u_CamMapX.w, y), smoothstep(0.04, 0.12, c.b - c.r));\n"
             + "  return label.a * mix(key, max(key, 0.85), label.r);\n"
             + "}\n"
+            + "float hidden() {\n"
+            + "  if (u_Occlude < 0.5 || v_Depth < 0.4) return 0.0;\n"
+            + "  vec3 v = vec3(gl_FragCoord.x * u_DepthMapX.w, 1.0 - gl_FragCoord.y * u_DepthMapY.w, 1.0);\n"
+            + "  vec4 d = texture2D(u_Depth, vec2(dot(u_DepthMapX.xyz, v), dot(u_DepthMapY.xyz, v)));\n"
+            + "  float real = (d.r * 255.0 + d.a * 65280.0) * 0.001;\n"
+            + "  if (real <= 0.05) return 0.0;\n"
+            + "  float margin = 0.08 + 0.03 * real;\n"
+            + "  return smoothstep(real + 0.5 * margin, real + 1.5 * margin, v_Depth);\n"
+            + "}\n"
             + "void main() {\n"
+            + "  float behind = hidden();\n"
+            + "  if (behind > 0.98) discard;\n"
             + "  vec4 cloth = u_UseTexture > 0.5 ? texture2D(u_Texture, v_TexCoord) : vec4(1.0);\n"
             + "  if (u_SoftShadow > 0.5) {\n"
             + "    float d = v_TexCoord.y * u_Strip.x;\n"
@@ -204,25 +236,35 @@ final class ArGl {
             + "    float blur = 0.0015 + 0.06 * d;\n"
             + "    float apart = length(vec2(across, max(core - d, 0.0)));\n"
             + "    float strength = (1.0 - v_TexCoord.y) * min(1.0, (core + 0.002) / (core + 0.45 * blur));\n"
-            + "    float soft = u_ShadowAlpha * strength * (1.0 - smoothstep(core - blur, core + blur, apart));\n"
+            + "    float soft = u_ShadowAlpha * strength * (1.0 - smoothstep(core - blur, core + blur, apart)) * (1.0 - behind);\n"
             + "    if (soft < 0.003) discard;\n"
             + "    gl_FragColor = vec4(0.0, 0.0, 0.0, soft);\n"
             + "    return;\n"
             + "  }\n"
             + "  if (cloth.a < 0.5) discard;\n"
             + "  if (u_ShadowAlpha > 0.0) {\n"
-            + "    gl_FragColor = vec4(0.0, 0.0, 0.0, u_ShadowAlpha * v_Fade);\n"
+            + "    gl_FragColor = vec4(0.0, 0.0, 0.0, u_ShadowAlpha * v_Fade * (1.0 - behind));\n"
             + "    return;\n"
             + "  }\n"
             + "  vec3 normal = normalize(v_Normal);\n"
-            + "  vec3 sun = normalize(vec3(0.35, 0.9, 0.25));\n"
-            + "  float light = abs(dot(normal, sun));\n"
+            + "  vec3 sun = u_LightOn > 0.5 ? u_LightDir : normalize(vec3(0.35, 0.9, 0.25));\n"
             + "  vec4 base = u_UseTexture > 0.5 ? cloth * u_Color : u_Color;\n"
             + "  if (u_TwoSided > 0.5 && !gl_FrontFacing) {\n"
             + "    vec4 flipped = texture2D(u_Texture, vec2(2.0 * u_Mirror.x - v_TexCoord.x, v_TexCoord.y));\n"
             + "    base = mix(base, flipped, 1.0 - smoothstep(u_Mirror.y, u_Mirror.z, abs(v_TexCoord.x - u_Mirror.x)));\n"
             + "  }\n"
-            + "  vec3 colour = base.rgb * (u_Ambient + (1.0 - u_Ambient) * light) * u_Sun;\n"
+            + "  vec3 colour;\n"
+            + "  if (u_LightOn > 0.5) {\n"
+            + "    vec3 n = dot(normal, v_ToEye) < 0.0 ? -normal : normal;\n"
+            + "    vec3 around = u_SH[0] + u_SH[1] * n.y + u_SH[2] * n.z + u_SH[3] * n.x + u_SH[4] * (n.y * n.x)\n"
+            + "      + u_SH[5] * (n.y * n.z) + u_SH[6] * (3.0 * n.z * n.z - 1.0) + u_SH[7] * (n.z * n.x) + u_SH[8] * (n.x * n.x - n.y * n.y);\n"
+            + "    vec3 shade = max(around, vec3(0.0)) + u_LightColor * max(dot(n, sun), 0.0);\n"
+            + "    shade = clamp(shade, vec3(0.3 * u_Ambient + 0.12), vec3(1.6));\n"
+            + "    colour = base.rgb * shade * u_Sun;\n"
+            + "  } else {\n"
+            + "    float light = abs(dot(normal, sun));\n"
+            + "    colour = base.rgb * (u_Ambient + (1.0 - u_Ambient) * light) * u_Sun;\n"
+            + "  }\n"
             + "  if (u_FireLight.r > 0.0) {\n"
             + "    float far = length(v_FromFire);\n"
             + "    float facing = 0.35 + 0.65 * abs(dot(normal, v_FromFire / max(far, 0.001)));\n"
@@ -232,11 +274,11 @@ final class ArGl {
             + "    vec3 eye = normalize(v_ToEye);\n"
             + "    if (dot(normal, eye) < 0.0) normal = -normal;\n"
             + "    float shine = pow(max(dot(normal, normalize(sun + eye)), 0.0), u_Shine);\n"
-            + "    colour += u_Gloss * shine * base.a * mix(vec3(1.0), base.rgb * 1.6, u_Metal);\n"
+            + "    colour += u_Gloss * shine * base.a * mix(vec3(1.0), base.rgb * 1.6, u_Metal) * (u_LightOn > 0.5 ? u_LightTint : vec3(1.0));\n"
             + "  }\n"
             + "  float sky = skyHere();\n"
             + "  if (sky < 0.04) discard;\n"
-            + "  gl_FragColor = vec4(colour, base.a * sky);\n"
+            + "  gl_FragColor = vec4(colour, base.a * sky * (1.0 - behind));\n"
             + "}\n";
 
     /** A placed 3D thing's triangles: interleaved position, normal and texture coordinates. */
@@ -299,6 +341,7 @@ final class ArGl {
             GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_Texture"), 0);
             GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_SkyMask"), 1);
             GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_SkyCamera"), 2);
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_Depth"), 3);
         }
         GLES20.glUseProgram(0);
         ndcCoords = buffer(NDC_QUAD);
@@ -306,6 +349,9 @@ final class ArGl {
         unitQuad = buffer(UNIT_QUAD);
         // Textures from a previous GL context are gone; re-upload on demand.
         textures.clear();
+        depthTexture = 0;
+        depthWidth = 0;
+        depthHeight = 0;
     }
 
     void drawBackground(Frame frame) {
@@ -520,6 +566,8 @@ final class ArGl {
     void drawMesh(float[] viewProjection, MeshDraw draw, int texture, float time, float[] eye) {
         bindSky(meshProgram, draw.skyOnly);
         if (meshProgram == 0 || draw.shadowOnly) return;
+        bindDepth(meshProgram);
+        bindLight(meshProgram);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_SoftShadow"), 0f);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, draw.model, 0);
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(meshProgram, "u_Mvp"), 1, false, mvp, 0);
@@ -572,6 +620,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Time"), time);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 1f);
         bindSky(meshProgram, false);
+        bindDepth(meshProgram);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_Foot"), 1, draw.shadowFoot, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_PlaneNormal"), 1, draw.shadowNormal, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_ShadowDir"), 1, draw.shadowDirection, 0);
@@ -658,6 +707,144 @@ final class ArGl {
     // x * a + y * b + c, and the view's size. With a camera map and the sky's brightness, among
     // the trees the camera's pixels decide: bright or blue (sky between the twigs) shows the
     // ship, dark (a branch) hides it. No texture: everything shows.
+    // ---- Real light and occlusion ----
+
+    // ARCore's light estimate, levelled (setRealLight), and the shadows' light following it.
+    private boolean lightOn;
+    private final float[] lightDir = {0f, 1f, 0f};
+    private final float[] lightColor = new float[3];
+    private final float[] lightTint = new float[3];
+    private final float[] harmonics = new float[27];
+    private float lightLevel = -1f;
+    // ARCore's spherical harmonics into irradiance (as in its Environmental HDR sample).
+    private static final float[] SH_FACTORS = {0.282095f, -0.325735f, 0.325735f, -0.325735f, 0.273137f, -0.273137f, 0.078848f, -0.273137f, 0.136569f};
+
+    /**
+     * ARCore's Environmental HDR estimate this frame (direction: towards the main light,
+     * world; intensity: its colour; sh: 27 spherical harmonics), or null for none. Levelled to
+     * its own running average, as the camera levels its exposure, so things stay as bright as
+     * the picture round them while the light's direction, colour and fall across them are
+     * real. The ground shadows' light (SUN) eases towards it, never lower than 35 degrees.
+     */
+    void setRealLight(float[] direction, float[] intensity, float[] sh) {
+        if (direction == null || intensity == null || sh == null || sh.length < 27) {
+            lightOn = false;
+            return;
+        }
+        float level = luma(sh[0] * SH_FACTORS[0], sh[1] * SH_FACTORS[0], sh[2] * SH_FACTORS[0])
+            + 0.5f * luma(intensity[0], intensity[1], intensity[2]);
+        if (!(level > 1e-5f)) {
+            lightOn = false;
+            return;
+        }
+        lightLevel = lightLevel < 0f ? level : lightLevel + (level - lightLevel) * 0.02f;
+        float scale = 1f / lightLevel;
+        float[] toward = normalize3(direction[0], direction[1], direction[2]);
+        System.arraycopy(toward, 0, lightDir, 0, 3);
+        float strongest = Math.max(1e-5f, Math.max(intensity[0], Math.max(intensity[1], intensity[2])));
+        for (int i = 0; i < 3; i++) {
+            lightColor[i] = intensity[i] * scale;
+            lightTint[i] = intensity[i] / strongest;
+        }
+        for (int i = 0; i < 27; i++) harmonics[i] = sh[i] * SH_FACTORS[i / 3] * scale;
+        lightOn = true;
+        // The shadows: cast from where the light is, eased, kept steep enough to fall short.
+        float across = (float) Math.sqrt(toward[0] * toward[0] + toward[2] * toward[2]);
+        float[] target = toward[1] >= 0.574f || across < 1e-4f ? toward
+            : new float[] {toward[0] / across * 0.819f, 0.574f, toward[2] / across * 0.819f};
+        if (target[1] < 0.574f) target = new float[] {0f, 1f, 0f};
+        float[] eased = normalize3(SUN[0] + (target[0] - SUN[0]) * 0.02f, SUN[1] + (target[1] - SUN[1]) * 0.02f,
+            SUN[2] + (target[2] - SUN[2]) * 0.02f);
+        System.arraycopy(eased, 0, SUN, 0, 3);
+    }
+
+    private static float luma(float r, float g, float b) {
+        return 0.2126f * r + 0.7152f * g + 0.0722f * b;
+    }
+
+    private void bindLight(int program) {
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_LightOn"), lightOn ? 1f : 0f);
+        if (!lightOn) return;
+        GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_LightDir"), 1, lightDir, 0);
+        GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_LightColor"), 1, lightColor, 0);
+        GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_LightTint"), 1, lightTint, 0);
+        GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_SH"), 9, harmonics, 0);
+    }
+
+    // The camera's depth (millimetres, two bytes a pixel), the view's map into it, and the eye
+    // and the way it looks (world).
+    private int depthTexture;
+    private int depthWidth;
+    private int depthHeight;
+    private boolean occludeOn;
+    private final float[] depthMapX = new float[4];
+    private final float[] depthMapY = new float[4];
+    private final float[] occlusionEye = new float[3];
+    private final float[] occlusionForward = {0f, 0f, -1f};
+
+    /** This frame's depth image from ARCore (bytes: little-endian millimetres, width by height, packed). */
+    void uploadDepth(ByteBuffer bytes, int width, int height) {
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 2);
+        if (depthTexture == 0 || width != depthWidth || height != depthHeight) {
+            if (depthTexture == 0) {
+                int[] ids = new int[1];
+                GLES20.glGenTextures(1, ids, 0);
+                depthTexture = ids[0];
+            }
+            depthWidth = width;
+            depthHeight = height;
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, depthTexture);
+            // Nearest: the two bytes of a depth can't be blended with a neighbour's.
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE_ALPHA, width, height, 0, GLES20.GL_LUMINANCE_ALPHA,
+                GLES20.GL_UNSIGNED_BYTE, bytes);
+        } else {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, depthTexture);
+            GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_LUMINANCE_ALPHA, GLES20.GL_UNSIGNED_BYTE, bytes);
+        }
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4);
+    }
+
+    /**
+     * Occlusion on (map: the view-to-depth rows ax, bx, cx, ay, by, cy; eye and forward: the
+     * camera, world; the view's size in pixels) for the meshes drawn next, or off.
+     */
+    void setOcclusion(boolean on, float[] map, float[] eye, float[] forward, int viewWidth, int viewHeight) {
+        occludeOn = on && depthTexture != 0;
+        if (!occludeOn) return;
+        depthMapX[0] = map[0];
+        depthMapX[1] = map[1];
+        depthMapX[2] = map[2];
+        depthMapX[3] = 1f / Math.max(1, viewWidth);
+        depthMapY[0] = map[3];
+        depthMapY[1] = map[4];
+        depthMapY[2] = map[5];
+        depthMapY[3] = 1f / Math.max(1, viewHeight);
+        System.arraycopy(eye, 0, occlusionEye, 0, 3);
+        System.arraycopy(forward, 0, occlusionForward, 0, 3);
+    }
+
+    /** Occlusion off for what is drawn next (the bow, a video's differently framed picture). */
+    void occlusionOff() {
+        occludeOn = false;
+    }
+
+    private void bindDepth(int program) {
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_Occlude"), occludeOn ? 1f : 0f);
+        GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_ViewEye"), 1, occlusionEye, 0);
+        GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_Forward"), 1, occlusionForward, 0);
+        if (!occludeOn) return;
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE3);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, depthTexture);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_Depth"), 3);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_DepthMapX"), 1, depthMapX, 0);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_DepthMapY"), 1, depthMapY, 0);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+    }
+
     private int skyMask;
     private int skyMaskWidth;
     private int skyMaskHeight;
