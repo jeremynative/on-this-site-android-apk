@@ -34,17 +34,19 @@ final class ArArcherHair {
     private static final int MOST_STEPS = 4;
     private static final float GRAVITY = 9.8f;
     // The wind past him (metres a second): a breeze, gusts, and each lock's own flutter; how
-    // strongly the air drags the hair along (a second).
-    private static final float BREEZE = 0.9f;
-    private static final float GUST = 1.6f;
-    private static final float FLUTTER = 0.8f;
+    // strongly the air drags the hair along (a second). Light: his hair hangs with its weight and
+    // only stirs (2026-12-02, Jeremy: it floated in the air).
+    private static final float BREEZE = 0.25f;
+    private static final float GUST = 0.55f;
+    private static final float FLUTTER = 0.25f;
     private static final float DRAG = 2.6f;
     private static final float DAMPING = 0.02f;
     // How much of the way back to straight on each node goes each step (a little stiffness).
-    private static final float BEND = 0.06f;
+    private static final float BEND = 0.03f;
     // Near his scalp a lock keeps to its combed shape: this much of the way each step next to
-    // the root, none at the tip.
-    private static final float HOLD = 0.3f;
+    // the root, none from HELD nodes on.
+    private static final float HOLD = 0.16f;
+    private static final float HELD = 4f;
     // Combing (only while his hair is first laid): back over his head, this hard.
     private static final float COMB = 7f;
     // How far the hair lies off his scalp and his back, and how far off a vertex of his body can
@@ -123,11 +125,11 @@ final class ArArcherHair {
             u0[s] = (column + (flip ? 1f : 0f)) / 4f;
             du[s] = (flip ? -1f : 1f) / 4f;
             phase[s] = random.nextFloat();
-            // It leaves the scalp a little raised, combed back and down.
+            // It leaves the scalp lying along it (barely raised), combed back and down.
             float[] n = {rootNormals[s * 3], rootNormals[s * 3 + 1], rootNormals[s * 3 + 2]};
-            float[] back = {wind[0] * 0.8f, -0.6f, wind[2] * 0.8f};
+            float[] back = {wind[0] * 0.35f, -1f, wind[2] * 0.35f};
             float along = dot(back, n);
-            float[] d = {back[0] - along * n[0] + 0.45f * n[0], back[1] - along * n[1] + 0.45f * n[1], back[2] - along * n[2] + 0.45f * n[2]};
+            float[] d = {back[0] - along * n[0] + 0.1f * n[0], back[1] - along * n[1] + 0.1f * n[1], back[2] - along * n[2] + 0.1f * n[2]};
             normalize(d);
             for (int k = 0; k < 3; k++) firsts[s * 3 + k] = roots[s * 3 + k] + d[k] * segment[s];
             // Its card starts a little ahead of its root, lying on his scalp, so the locks along
@@ -312,7 +314,7 @@ final class ArArcherHair {
                 x[o] += vx + ax * dt2;
                 x[o + 1] += vy + ay * dt2;
                 x[o + 2] += vz + az * dt2;
-                float keep = hold ? HOLD * square(1f - (i - 1f) / (NODES - 2f)) : 0f;
+                float keep = hold ? HOLD * square(Math.max(0f, 1f - (i - 1f) / HELD)) : 0f;
                 if (keep > 0f) {
                     System.arraycopy(groom, o, q, 0, 3);
                     frame.toPosed(q, 0, true, true);

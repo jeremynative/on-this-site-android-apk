@@ -65,44 +65,48 @@ final class ArSkyArcher {
     private static final String TILE_ASSET = "ar/sky-archer-tile.png";
 
     // His size at scale 1 (life size, metres): the bow's top, and how far the rock reaches.
-    static final float HEIGHT = 1.97f;
-    static final float RADIUS = 0.95f;
+    static final float HEIGHT = 2.07f;
+    static final float RADIUS = 0.93f;
     static final float DEFAULT_SCALE = 0.8f;
 
     // ---- His skeleton, as modelled (his frame at scale 1, fully drawn) ----
     // From build_archer2.py's pose (research-workflow/ar-sky-archer-20261130/build_archer2.py prints them).
     private static final float[] WAIST = {0.1000f, 1.0000f, 0f};
-    private static final float[] CHEST_C = {0.1684f, 1.2662f, -0.0593f};
-    private static final float[] L_SH = {0.3045f, 1.4575f, 0.0279f};
-    private static final float[] R_SH = {0.0434f, 1.3263f, -0.2209f};
-    private static final float[] NECK_BASE = {0.1724f, 1.4299f, -0.1015f};
-    private static final float[] HEAD_C = {0.2634f, 1.5321f, -0.1994f};
-    private static final float[] NAPE = {0.2772f, 1.4348f, -0.1582f};
-    private static final float[] R_EL = {0.0135f, 1.0187f, -0.2064f};
+    private static final float[] CHEST_C = {0.1359f, 1.2727f, -0.0562f};
+    private static final float[] L_SH = {0.2725f, 1.4718f, 0.0103f};
+    private static final float[] R_SH = {-0.0343f, 1.3294f, -0.1711f};
+    private static final float[] NECK_BASE = {0.1127f, 1.4384f, -0.0808f};
+    private static final float[] HEAD_C = {0.1471f, 1.5774f, -0.1731f};
+    private static final float[] NAPE = {0.1939f, 1.4818f, -0.1699f};
+    private static final float[] R_EL = {-0.1790f, 1.0601f, -0.1236f};
     // The arrow on his string as modelled: its nock (his draw hand) and the way it points,
     // through his bow hand (the grip); the bow's tips, and the way its limbs run.
-    private static final float[] NOCK = {-0.0106f, 1.4202f, -0.0998f};
-    private static final float[] GRIP = {-0.0703f, 1.9178f, -0.0700f};
-    private static final float[] AIM = normalize(-0.1189f, 0.9911f, 0.0595f);
-    private static final float[] ACROSS = {-0.9929f, -0.1191f, 0f};
-    private static final float[] TIP0 = {0.6502f, 1.7881f, -0.0828f};
-    private static final float[] TIP1 = {-0.7398f, 1.6213f, -0.0828f};
+    private static final float[] NOCK = {-0.0678f, 1.3304f, 0.0194f};
+    private static final float[] GRIP = {0.1257f, 2.0419f, -0.1174f};
+    private static final float[] AIM = normalize(0.2581f, 0.9487f, -0.1824f);
+    private static final float[] ACROSS = {0.7269f, -0.0663f, 0.6835f};
+    private static final float[] TIP0 = {-0.4386f, 1.8844f, -0.5566f};
+    private static final float[] TIP1 = {0.5791f, 1.7915f, 0.4003f};
     // His chest's own axes: its back, its right (his draw side) and up his spine.
-    private static final float[] CHEST_X = {0.7622f, -0.4384f, -0.4763f};
-    private static final float[] CHEST_Y = {-0.5956f, -0.1869f, -0.7812f};
-    private static final float[] CHEST_Z = {0.2535f, 0.8792f, -0.4035f};
+    private static final float[] CHEST_X = {0.6364f, -0.3090f, -0.7068f};
+    private static final float[] CHEST_Y = {-0.7699f, -0.1977f, -0.6068f};
+    private static final float[] CHEST_Z = {0.0477f, 0.9303f, -0.3637f};
+    // Which way his face looks as modelled (up past his bow hand, not along the arrow: no neck
+    // bends that far back), and the way up his neck, which his head turns about.
+    private static final float[] GAZE = normalize(-0.6991f, 0.6295f, 0.3392f);
+    private static final float[] NECK_UP = normalize(HEAD_C[0] - NECK_BASE[0], HEAD_C[1] - NECK_BASE[1], HEAD_C[2] - NECK_BASE[2]);
     // The way the wind blows past him, from in front of him to behind (his hair and breechcloth stream with it).
     private static final float[] WIND = {0.8993f, -0.2328f, -0.3703f};
 
     // The bow: modelled fully drawn (the nock DRAWN from the grip); at rest the string is BRACE
     // from it and the limbs' tips stand TIP_FLEX further forward.
-    private static final float DRAWN = 0.502f;
+    private static final float DRAWN = 0.750f;
     private static final float BRACE = 0.17f;
     private static final float TIP_FLEX = 0.06f;
     private static final float[] NOCK0 = add(GRIP, AIM, -BRACE);
     private static final float[][] BOW_LINE = bowLine();
     // The arrow he shoots, bronze like him, true to size in flight too.
-    private static final float ARROW_LENGTH = 0.66f;
+    private static final float ARROW_LENGTH = 0.83f;
 
     // His draw arm's two bones.
     private static final float UPPER_ARM = distance(R_SH, R_EL);
@@ -115,11 +119,20 @@ final class ArSkyArcher {
 
     // How he aims: his waist twists his chest round towards where he aims (up to TWIST) and leans
     // part of the rest of the way; his bow arm swings from his left shoulder for the rest (ARM of
-    // it), his draw hand keeping to the string; and his head turns to watch (up to LOOK further).
+    // it), his draw hand keeping to the string; and his head turns to watch, as a neck can: round
+    // (up to TURN either way) and nodding down (up to NOD) or a little further back (up to TIP).
     // His legs, hips and the rock never move.
     private static final float TWIST = (float) Math.toRadians(40);
     private static final float ARM = 0.6f;
-    private static final float LOOK = (float) Math.toRadians(50);
+    private static final float TURN = (float) Math.toRadians(55);
+    private static final float NOD = (float) Math.toRadians(35);
+    private static final float TIP = (float) Math.toRadians(12);
+    // How near the arrow and string may come to his skin (metres; less if he was modelled nearer),
+    // how near (as modelled) a point of him must be to them to be watched, and how far apart the
+    // watched points are (one in each cell of this size).
+    private static final float CLEAR = 0.02f;
+    private static final float GUARD_NEAR = 0.26f;
+    private static final float GUARD_CELL = 0.018f;
     // Which way his chest faces along the ground (round from +Z): his twist turns it towards a ship.
     private static final float FACING = (float) Math.atan2(-CHEST_X[0], -CHEST_X[2]);
     // After a ship bursts he watches it this long before turning to the next.
@@ -209,6 +222,9 @@ final class ArSkyArcher {
 
     private static volatile Part[] parts;
     private static volatile Skin[] skins;
+    // His chest, neck and head where the arrow or string could come near them (guardPoints).
+    private static volatile float[] guard;
+    private static volatile float clearAt = CLEAR;
     private static volatile ArArcherHair hair;
     private static ArGl.Mesh hull;
     private static ArGl.Mesh sails;
@@ -771,7 +787,7 @@ final class ArSkyArcher {
     private static float[] releaseNock(float[] model, Run run) {
         float[] way = within(towards(run.position(run.hitAt)), SHOT_CONE);
         Pose pose = new Pose();
-        aimAt(pose, way, way);
+        keepClear(pose, way, way);
         float[] m = new float[16];
         Matrix.multiplyMM(m, 0, model, 0, bodyMatrix(pose, true), 0);
         return local(m, NOCK);
@@ -845,7 +861,8 @@ final class ArSkyArcher {
         Shot before = shots[0];
         Shot after = shots[1];
         Pose pose = new Pose();
-        aimAt(pose, aim(time, before, after), look(time, before, after));
+        float[] want = aim(time, before, after);
+        float[] look = look(time, before, after);
         if (before != null && time < before.release + RECOVER) {
             recover(pose, time - before.release);
         } else if (after != null && time > drawWindow(before, after)[0]) {
@@ -858,6 +875,7 @@ final class ArSkyArcher {
         } else {
             drawn(pose, 0f);
         }
+        keepClear(pose, want, look);
         // His draw hand keeps to the string as his bow arm swings: it, and where its elbow points, swing with it.
         pose.hand = turned(pose.hand, pose.bowArm, pose.bowArm[3], L_SH);
         pose.pole = turned(pose.pole, pose.bowArm, pose.bowArm[3], L_SH);
@@ -868,10 +886,10 @@ final class ArSkyArcher {
      * Shares his aim along want out between his waist and his bow arm, and turns his head towards
      * look: his waist twists his chest round towards where he aims (most when that is off to his
      * side, none when it is straight up), then leans 1 - ARM of the rest of the way; his bow arm
-     * swings the last of it from his shoulder. His head turns from his modelled gaze (along the
-     * arrow) towards look, as far as LOOK.
+     * swings the last of it from his shoulder. His head turns from his modelled gaze towards look:
+     * round about his neck, then nodding, each eased towards its limit (never past it).
      */
-    private static void aimAt(Pose pose, float[] want, float[] look) {
+    private static void aimAt(Pose pose, float[] want, float[] look, float share, float heed) {
         float[] tilt = rotation(AIM, want);
         float twist = 0f;
         float[] off = sub(want, AIM);
@@ -881,23 +899,160 @@ final class ArSkyArcher {
         }
         float[] turn = {0f, 1f, 0f, twist};
         float[] rest = rotation(AIM, turned(want, turn, -twist, null));
-        pose.waist = compose(turn, new float[] {rest[0], rest[1], rest[2], rest[3] * (1f - ARM)});
-        pose.bowArm = new float[] {rest[0], rest[1], rest[2], rest[3] * ARM};
-        float[] head = rotation(AIM, turned(look, pose.waist, -pose.waist[3], null));
-        head[3] = Math.min(LOOK, 0.9f * head[3]);
-        pose.head = head;
+        pose.waist = compose(turn, new float[] {rest[0], rest[1], rest[2], rest[3] * (1f - share)});
+        pose.bowArm = new float[] {rest[0], rest[1], rest[2], rest[3] * share};
+        pose.head = headTowards(turned(look, pose.waist, -pose.waist[3], null));
+        pose.head[3] *= heed;
+    }
+
+    /**
+     * Aims him along want, his head towards look, keeping the arrow and string off his chest, neck
+     * and face (2026-12-02, Jeremy: the string went into his body and neck). His bow arm's swing
+     * from his shoulder carries them past him: when it would bring them nearer than clearAt, his
+     * waist takes more of the aim (as much of ARM as keeps them clear); if his head's turn still
+     * brings his face too near, it turns less.
+     */
+    private static void keepClear(Pose pose, float[] want, float[] look) {
+        aimAt(pose, want, look, ARM, 1f);
+        float clear = clearAt;
+        if (clearOf(pose, clear)) return;
+        float lo = 0f;
+        float hi = ARM;
+        for (int i = 0; i < 5; i++) {
+            float mid = 0.5f * (lo + hi);
+            aimAt(pose, want, look, mid, 1f);
+            if (clearOf(pose, clear)) lo = mid; else hi = mid;
+        }
+        aimAt(pose, want, look, lo, 1f);
+        if (clearOf(pose, clear)) return;
+        float heed = 0f;
+        float most = 1f;
+        for (int i = 0; i < 4; i++) {
+            float mid = 0.5f * (heed + most);
+            aimAt(pose, want, look, lo, mid);
+            if (clearOf(pose, clear)) heed = mid; else most = mid;
+        }
+        aimAt(pose, want, look, lo, heed);
+    }
+
+    /**
+     * His chest, neck and head as modelled wherever the arrow or the string could come near them
+     * (GUARD_NEAR of where they are drawn or braced): each point and the 64ths of his bow arm's
+     * swing and of his head's turn it takes.
+     */
+    private static float[] guardPoints(Skin[] skin) {
+        float[] drawnTip = add(NOCK, AIM, ARROW_LENGTH);
+        float[] bracedTip = add(NOCK0, AIM, ARROW_LENGTH);
+        float[] p = new float[3];
+        float[] out = new float[0];
+        int count = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            count = 0;
+            java.util.HashSet<Long> cells = new java.util.HashSet<>();
+            for (Skin part : skin) {
+                if (part == null) continue;
+                for (int i = 0; i < part.kind.length; i++) {
+                    if (part.kind[i] != TRUNK || part.upper[i] > LEVELS / 3) continue;
+                    System.arraycopy(part.rest, i * 8, p, 0, 3);
+                    float near = Math.min(segmentDistance(p, NOCK, drawnTip), segmentDistance(p, NOCK0, bracedTip));
+                    near = Math.min(near, Math.min(segmentDistance(p, NOCK, TIP0), segmentDistance(p, NOCK, TIP1)));
+                    near = Math.min(near, Math.min(segmentDistance(p, NOCK0, TIP0), segmentDistance(p, NOCK0, TIP1)));
+                    if (near > GUARD_NEAR) continue;
+                    long cell = ((long) Math.floor(p[0] / GUARD_CELL) + 512L) * 1048576L
+                            + ((long) Math.floor(p[1] / GUARD_CELL) + 512L) * 1024L + ((long) Math.floor(p[2] / GUARD_CELL) + 512L);
+                    if (!cells.add(cell)) continue;
+                    if (pass == 1) {
+                        int o = count * 5;
+                        System.arraycopy(p, 0, out, o, 3);
+                        out[o + 3] = part.upper[i];
+                        out[o + 4] = part.head[i];
+                    }
+                    count++;
+                }
+            }
+            if (pass == 0) out = new float[count * 5];
+        }
+        guard = out;
+        float modelled = clearance(new Pose());
+        clearAt = Math.min(CLEAR, modelled - 0.005f);
+        android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US,
+                "archer guard points %d, modelled clearance %.4f m, kept to %.4f m", count, modelled, clearAt));
+        return out;
+    }
+
+    /** Whether the arrow on his string and the string keep clear (metres) of his chest, neck and head in pose. */
+    private static boolean clearOf(Pose pose, float clear) {
+        return clearance(pose, clear) >= clear;
+    }
+
+    /** How near (metres) the arrow on his string and the string come to his chest, neck and head in pose. */
+    private static float clearance(Pose pose) {
+        return clearance(pose, -1f);
+    }
+
+    /** As clearance(pose), but stopping (with what it found) once anything is nearer than enough. */
+    private static float clearance(Pose pose, float enough) {
+        float[] points = guard;
+        if (points == null) return Float.MAX_VALUE;
+        float[] arm = pose.bowArm;
+        float[] a = turned(pose.string, arm, arm[3], L_SH);
+        float[] t0 = turned(TIP0, arm, arm[3], L_SH);
+        float[] t1 = turned(TIP1, arm, arm[3], L_SH);
+        float[] b = pose.arrowNock != null ? turned(add(pose.string, AIM, ARROW_LENGTH), arm, arm[3], L_SH) : null;
+        float[][] swing = steps(arm[3]);
+        float[][] nod = steps(pose.head[3]);
+        float[] v = new float[3];
+        float near = Float.MAX_VALUE;
+        for (int i = 0; i < points.length; i += 5) {
+            System.arraycopy(points, i, v, 0, 3);
+            int up = (int) points[i + 3];
+            int hd = (int) points[i + 4];
+            if (up > 0 && swing[0][up] < 1f) rodrigues(v, 0, arm, swing[0][up], swing[1][up], L_SH);
+            if (hd > 0 && nod[0][hd] < 1f) rodrigues(v, 0, pose.head, nod[0][hd], nod[1][hd], NECK_BASE);
+            float d = Math.min(segmentDistance(v, a, t0), segmentDistance(v, a, t1));
+            if (b != null) d = Math.min(d, segmentDistance(v, a, b));
+            near = Math.min(near, d);
+            if (near < enough) return near;
+        }
+        return near;
+    }
+
+    /**
+     * His head's turn (about NECK_BASE) to look along way (his frame before his waist turns): round
+     * about his neck from GAZE, then nodding about the way across it, each eased towards its limit.
+     */
+    private static float[] headTowards(float[] way) {
+        float[] gazeFlat = add(GAZE, NECK_UP, -dot(GAZE, NECK_UP));
+        float[] wayFlat = add(way, NECK_UP, -dot(way, NECK_UP));
+        float round = 0f;
+        if (length(wayFlat) > 1e-3f && length(gazeFlat) > 1e-3f) {
+            round = (float) Math.atan2(dot(cross(gazeFlat, wayFlat), NECK_UP), dot(gazeFlat, wayFlat));
+        }
+        // Straight behind him he would have to choose a side: his head eases back round instead.
+        round = TURN * (float) Math.tanh(round / TURN) * smooth((float) (Math.PI - Math.abs(round)) / 0.8f);
+        float[] yaw = {NECK_UP[0], NECK_UP[1], NECK_UP[2], round};
+        float[] facing = turned(GAZE, NECK_UP, round, null);
+        float rise = (float) (Math.asin(Math.max(-1f, Math.min(1f, dot(way, NECK_UP))))
+                - Math.asin(Math.max(-1f, Math.min(1f, dot(facing, NECK_UP)))));
+        float limit = rise > 0f ? TIP : NOD;
+        rise = limit * (float) Math.tanh(rise / limit);
+        float[] across = cross(facing, NECK_UP);
+        float span = length(across);
+        if (span < 1e-5f) return yaw;
+        float[] pitch = {across[0] / span, across[1] / span, across[2] / span, rise};
+        return compose(pitch, yaw);
     }
 
     /**
      * Where he looks at time: at the next ship as it comes (once it is out of warp); after a shot,
      * at the ship he shot until it has burst and a moment after (WATCH), then round to the next.
-     * With none coming, along his arrow.
+     * With none coming, as modelled.
      */
     private static float[] look(float time, Shot before, Shot after) {
-        float[] next = AIM;
+        float[] next = GAZE;
         if (after != null) {
             float age = time - after.start;
-            if (age > WARP) next = slerp(AIM, towards(after.run.position(along(age))), smoothRange(WARP, WARP + 1.2f, age));
+            if (age > WARP) next = slerp(GAZE, towards(after.run.position(along(age))), smoothRange(WARP, WARP + 1.2f, age));
         }
         if (before == null) return next;
         float struck = before.start + before.run.hitAge;
@@ -1808,6 +1963,7 @@ final class ArSkyArcher {
             if (laid == null) laid = new ArArcherHair(asset(resources, HAIR_ASSET), rest, rows, offset, WAIST, NECK_BASE, WIND);
         }
         hair = laid;
+        guard = guardPoints(skin);
         skins = skin;
         parts = own;
     }
