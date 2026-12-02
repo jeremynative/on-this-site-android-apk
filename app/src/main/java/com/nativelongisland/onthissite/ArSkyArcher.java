@@ -12,6 +12,8 @@ import android.graphics.Shader;
 import android.opengl.Matrix;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
 import java.util.HashMap;
@@ -57,67 +59,50 @@ final class ArSkyArcher {
     private static final String SPARK = "sky:spark";
     private static final String CHIP = "sky:chip";
     private static final String MESH_ASSET = "ar/sky-archer.bin";
+    private static final String SKIN_ASSET = "ar/sky-archer-skin.bin";
+    private static final String HAIR_ASSET = "ar/sky-archer-hair.bin";
     private static final String ATLAS_ASSET = "ar/sky-archer.jpg";
     private static final String TILE_ASSET = "ar/sky-archer-tile.png";
 
     // His size at scale 1 (life size, metres): the bow's top, and how far the rock reaches.
-    static final float HEIGHT = 1.95f;
+    static final float HEIGHT = 1.97f;
     static final float RADIUS = 0.95f;
     static final float DEFAULT_SCALE = 0.8f;
 
     // ---- His skeleton, as modelled (his frame at scale 1, fully drawn) ----
-    // From build_archer.py's pose (research-workflow/ar-sky-archer-20261130/joints.py prints them).
-    private static final float[] PELVIS_C = {0.1000f, 0.9000f, 0f};
+    // From build_archer2.py's pose (research-workflow/ar-sky-archer-20261130/build_archer2.py prints them).
     private static final float[] WAIST = {0.1000f, 1.0000f, 0f};
-    private static final float[] ABD_C = {0.1261f, 1.0748f, -0.0151f};
-    private static final float[] CHEST_C = {0.1913f, 1.2550f, -0.1306f};
-    private static final float[] CHEST_TOP = {0.2268f, 1.3781f, -0.1871f};
-    private static final float[] L_SH = {0.3560f, 1.4198f, -0.0396f};
-    private static final float[] R_SH = {0.1178f, 1.3451f, -0.3521f};
-    private static final float[] NECK_BASE = {0.2445f, 1.4088f, -0.2080f};
-    private static final float[] HEAD_C = {0.3608f, 1.4754f, -0.3126f};
-    private static final float[] NAPE = {0.3982f, 1.4052f, -0.2995f};
-    private static final float[] L_EL = {0.1826f, 1.6574f, -0.0867f};
-    private static final float[] L_WR = {0.0150f, 1.8454f, -0.2066f};
-    private static final float[] R_EL = {0.1878f, 1.0751f, -0.4221f};
-    private static final float[] R_WR = {0.0811f, 1.3881f, -0.2577f};
-    private static final float[] R_HIP = {0.1208f, 0.8700f, -0.0978f};
-    private static final float[] L_HIP = {0.0792f, 0.8700f, 0.0978f};
-    private static final float[] R_KNEE = {0.0600f, 0.4300f, -0.1400f};
-    private static final float[] R_ANK = {0.4400f, 0.4300f, -0.1700f};
-    private static final float[] R_HEEL = {0.4800f, 0.4700f, -0.1700f};
-    private static final float[] R_TOE = {0.5500f, 0.3700f, -0.1700f};
-    private static final float[] L_KNEE = {-0.3000f, 0.9600f, 0.1700f};
-    private static final float[] L_ANK = {-0.4200f, 0.5700f, 0.1800f};
-    private static final float[] L_HEEL = {-0.3800f, 0.5100f, 0.1800f};
-    private static final float[] L_TOE = {-0.5800f, 0.5050f, 0.1800f};
+    private static final float[] CHEST_C = {0.1684f, 1.2662f, -0.0593f};
+    private static final float[] L_SH = {0.3045f, 1.4575f, 0.0279f};
+    private static final float[] R_SH = {0.0434f, 1.3263f, -0.2209f};
+    private static final float[] NECK_BASE = {0.1724f, 1.4299f, -0.1015f};
+    private static final float[] HEAD_C = {0.2634f, 1.5321f, -0.1994f};
+    private static final float[] NAPE = {0.2772f, 1.4348f, -0.1582f};
+    private static final float[] R_EL = {0.0135f, 1.0187f, -0.2064f};
     // The arrow on his string as modelled: its nock (his draw hand) and the way it points,
     // through his bow hand (the grip); the bow's tips, and the way its limbs run.
-    private static final float[] NOCK = {0.0638f, 1.4390f, -0.2310f};
-    private static final float[] GRIP = {0.0091f, 1.8949f, -0.2037f};
+    private static final float[] NOCK = {-0.0106f, 1.4202f, -0.0998f};
+    private static final float[] GRIP = {-0.0703f, 1.9178f, -0.0700f};
     private static final float[] AIM = normalize(-0.1189f, 0.9911f, 0.0595f);
     private static final float[] ACROSS = {-0.9929f, -0.1191f, 0f};
-    private static final float[] TIP0 = {0.7297f, 1.7652f, -0.2165f};
-    private static final float[] TIP1 = {-0.6603f, 1.5984f, -0.2165f};
+    private static final float[] TIP0 = {0.6502f, 1.7881f, -0.0828f};
+    private static final float[] TIP1 = {-0.7398f, 1.6213f, -0.0828f};
     // His chest's own axes: its back, its right (his draw side) and up his spine.
     private static final float[] CHEST_X = {0.7622f, -0.4384f, -0.4763f};
     private static final float[] CHEST_Y = {-0.5956f, -0.1869f, -0.7812f};
     private static final float[] CHEST_Z = {0.2535f, 0.8792f, -0.4035f};
-    // His hair streams back in the wind from his nape.
+    // The way the wind blows past him, from in front of him to behind (his hair and breechcloth stream with it).
     private static final float[] WIND = {0.8993f, -0.2328f, -0.3703f};
-    private static final float[] HAIR_MID = add(add(NAPE, WIND, 0.28f), new float[] {0f, 1f, 0f}, -0.03f);
-    private static final float[] HAIR_END = add(add(NAPE, WIND, 0.56f), new float[] {0f, 1f, 0f}, -0.12f);
 
     // The bow: modelled fully drawn (the nock DRAWN from the grip); at rest the string is BRACE
     // from it and the limbs' tips stand TIP_FLEX further forward.
-    private static final float DRAWN = 0.46f;
+    private static final float DRAWN = 0.502f;
     private static final float BRACE = 0.17f;
     private static final float TIP_FLEX = 0.06f;
     private static final float[] NOCK0 = add(GRIP, AIM, -BRACE);
     private static final float[][] BOW_LINE = bowLine();
-    // The arrows he shoots and carries (the flying ones are drawn larger, to be seen up high).
+    // The arrow he shoots, bronze like him, true to size in flight too.
     private static final float ARROW_LENGTH = 0.66f;
-    private static final float FLYING = 1.9f;
 
     // His draw arm's two bones.
     private static final float UPPER_ARM = distance(R_SH, R_EL);
@@ -224,6 +209,7 @@ final class ArSkyArcher {
 
     private static volatile Part[] parts;
     private static volatile Skin[] skins;
+    private static volatile ArArcherHair hair;
     private static ArGl.Mesh hull;
     private static ArGl.Mesh sails;
     private static ArGl.Mesh arrow;
@@ -255,6 +241,15 @@ final class ArSkyArcher {
             draw.shadow(foot, up, ArGl.SUN, 2.6f * scale, 0.36f);
             meshes.add(draw);
         }
+        ArArcherHair locks = hair;
+        if (locks != null && ready.has(ArArcherHair.TEXTURE)) {
+            // His hair swings with his head and blows in the wind once he is placed.
+            ArGl.Mesh strands = pose != null ? locks.at(key, time, ArSkyArcher::turns) : locks.still();
+            ArGl.MeshDraw draw = ArGl.MeshDraw.textured(strands, model, ArArcherHair.TEXTURE);
+            ArArcherHair.finish(draw);
+            draw.shadow(foot, up, ArGl.SUN, 2.6f * scale, 0.36f);
+            meshes.add(draw);
+        }
         if (!ready.has(ARROW) || !ready.has(WOOD) || !ready.has(SAIL)) return;
         buildShapes();
         float[] nock = pose != null ? pose.arrowNock : NOCK;
@@ -268,7 +263,8 @@ final class ArSkyArcher {
             }
             float[] m = new float[16];
             Matrix.multiplyMM(m, 0, arms, 0, alongY(nock, pose != null ? pose.arrowWay : AIM), 0);
-            ArGl.MeshDraw held = finish(ArGl.MeshDraw.textured(arrow, m, ARROW), 0.2f, 20f);
+            ArGl.MeshDraw held = ArGl.MeshDraw.textured(arrow, m, ARROW);
+            bronze(held, true);
             if (pose != null && pose.arrowShows < 1f) held.color = new float[] {1f, 1f, 1f, pose.arrowShows};
             meshes.add(held);
         }
@@ -294,7 +290,8 @@ final class ArSkyArcher {
                 }
                 float[] flying = arrowModel(base, model, run);
                 if (flying != null) {
-                    ArGl.MeshDraw shot = finish(ArGl.MeshDraw.textured(arrow, flying, ARROW), 0.2f, 20f);
+                    ArGl.MeshDraw shot = ArGl.MeshDraw.textured(arrow, flying, ARROW);
+                    bronze(shot, true);
                     shot.skyOnly = flying[13] - base[13] > SKY_ABOVE;
                     meshes.add(shot);
                 }
@@ -358,12 +355,12 @@ final class ArSkyArcher {
                 addBurst(base, run, age, right, up, quads);
                 float sinceShot = age - (run.hitAge - FLIGHT);
                 if (sinceShot >= 0f && sinceShot < FLIGHT) {
-                    // The arrow's trail of light, so it can be followed up into the sky.
+                    // A faint streak behind the arrow, so it can be followed up into the sky.
                     float[] from = releaseNock(model, run);
                     float[] to = local(base, run.position(run.hitAt));
                     float[] head = lerp(from, to, flight(sinceShot / FLIGHT));
-                    float[] tail = lerp(from, to, flight(Math.max(0f, sinceShot - 0.18f) / FLIGHT));
-                    quads.add(beam(tail, head, 0.22f, eye, TRAIL, 0.9f, 1f));
+                    float[] tail = lerp(from, to, flight(Math.max(0f, sinceShot - 0.1f) / FLIGHT));
+                    quads.add(beam(tail, head, 0.035f, eye, TRAIL, 0.3f, 1f));
                 }
                 float sinceHit = age - run.hitAge;
                 if (sinceHit >= 0f) {
@@ -763,9 +760,7 @@ final class ArSkyArcher {
         float[] from = releaseNock(model, run);
         float[] to = local(base, run.position(run.hitAt));
         float[] at = lerp(from, to, flight(since / FLIGHT));
-        float[] m = alongY(at, sub(to, from));
-        Matrix.scaleM(m, 0, FLYING, FLYING, FLYING);
-        return m;
+        return alongY(at, sub(to, from));
     }
 
     private static float flight(float s) {
@@ -836,6 +831,12 @@ final class ArSkyArcher {
         float[] arrowNock = NOCK;
         float[] arrowWay = AIM;
         float arrowShows = 1f;
+    }
+
+    /** His waist's and head's turns at time (for his hair). */
+    private static float[][] turns(float time) {
+        Pose pose = pose(time);
+        return new float[][] {pose.waist, pose.head};
     }
 
     /** His pose at time (seconds since placed). */
@@ -1043,30 +1044,16 @@ final class ArSkyArcher {
     private static final byte DRAW_ARM = 3;
     private static final byte BOW = 4;
     private static final byte STRING = 5;
-    // His bones (from, to, how thick), each with its part in the pose.
-    private static final int LEG = 0;
-    private static final int SPINE = 1;
-    private static final int LEFT_SHOULDER = 2;
-    private static final int LEFT_FORE = 3;
-    private static final int NECK = 4;
-    private static final int HAIR = 5;
-    private static final int RIGHT_SHOULDER = 6;
-    private static final int RIGHT_FORE = 7;
-    private static final float[][] BONE_FROM = {R_HIP, R_KNEE, R_HEEL, L_HIP, L_KNEE, L_HEEL, R_HIP, PELVIS_C, WAIST, ABD_C, CHEST_C,
-        CHEST_TOP, L_SH, L_EL, L_WR, CHEST_TOP, NECK_BASE, NAPE, HAIR_MID, CHEST_TOP, R_SH, R_EL, R_WR};
-    private static final float[][] BONE_TO = {R_KNEE, R_ANK, R_TOE, L_KNEE, L_ANK, L_TOE, L_HIP, WAIST, ABD_C, CHEST_C, CHEST_TOP,
-        L_SH, L_EL, L_WR, GRIP, NECK_BASE, HEAD_C, HAIR_MID, HAIR_END, R_SH, R_EL, R_WR, NOCK};
-    private static final float[] BONE_THICK = {0.1f, 0.06f, 0.04f, 0.1f, 0.06f, 0.04f, 0.12f, 0.13f, 0.13f, 0.15f, 0.13f,
-        0.07f, 0.055f, 0.045f, 0.045f, 0.065f, 0.1f, 0.07f, 0.05f, 0.07f, 0.055f, 0.045f, 0.04f};
-    private static final int[] BONE_PART = {LEG, LEG, LEG, LEG, LEG, LEG, LEG, SPINE, SPINE, SPINE, SPINE,
-        LEFT_SHOULDER, LEFT_SHOULDER, LEFT_FORE, LEFT_FORE, NECK, NECK, HAIR, HAIR, RIGHT_SHOULDER, RIGHT_SHOULDER, RIGHT_FORE, RIGHT_FORE};
+    // A vertex whose kind the weights leave to the app: the bow's or the string's.
+    private static final int WORK_OUT = 255;
 
     /**
      * How each vertex of a part (its data as modelled, 8 floats each) follows his pose: what it
      * belongs to, and how much of his waist's turn (lower), his bow arm's swing (upper), his
-     * head's turn, and his draw arm's shoulder and elbow it takes; along the bow (-1 to 1 tip to
-     * tip) or the string (0 at its tip, 1 at the nock). The weights are kept in 64ths (LEVELS), so
-     * each frame works out each turn once for each 64th rather than once for each vertex.
+     * head's turn, and his draw arm's shoulder and elbow it takes (from his rig's weights,
+     * export_archer2.py); along the bow (-1 to 1 tip to tip) or the string (0 at its tip, 1 at the
+     * nock). The weights are kept in 64ths (LEVELS), so each frame works out each turn once for
+     * each 64th rather than once for each vertex.
      */
     private static final class Skin {
         final float[] rest;
@@ -1078,7 +1065,8 @@ final class ArSkyArcher {
         final byte[] elbow;
         final float[] along;
 
-        Skin(float[] rest) {
+        /** rows: six bytes a vertex (kind, lower, upper, head, shoulder, elbow), from offset. */
+        Skin(float[] rest, byte[] rows, int offset) {
             this.rest = rest;
             int n = rest.length / 8;
             kind = new byte[n];
@@ -1088,89 +1076,38 @@ final class ArSkyArcher {
             shoulder = new byte[n];
             elbow = new byte[n];
             along = new float[n];
-            float[] spine = normalize(CHEST_C[0] - WAIST[0], CHEST_C[1] - WAIST[1], CHEST_C[2] - WAIST[2]);
-            float[] rightArm = normalize(R_EL[0] - R_SH[0], R_EL[1] - R_SH[1], R_EL[2] - R_SH[2]);
-            float[] neck = normalize(HEAD_C[0] - CHEST_TOP[0], HEAD_C[1] - CHEST_TOP[1], HEAD_C[2] - CHEST_TOP[2]);
-            float[] leftArm = normalize(L_EL[0] - L_SH[0], L_EL[1] - L_SH[1], L_EL[2] - L_SH[2]);
             float[] p = new float[3];
             for (int i = 0; i < n; i++) {
+                int r = offset + i * 6;
+                if ((rows[r] & 0xff) != WORK_OUT) {
+                    kind[i] = rows[r];
+                    lower[i] = rows[r + 1];
+                    upper[i] = rows[r + 2];
+                    head[i] = rows[r + 3];
+                    shoulder[i] = rows[r + 4];
+                    elbow[i] = rows[r + 5];
+                    continue;
+                }
+                // The bow and string turn with his waist and swing with his bow arm; the string
+                // and the bow's limbs also bend as he draws (each nearest its own line).
                 p[0] = rest[i * 8];
                 p[1] = rest[i * 8 + 1];
                 p[2] = rest[i * 8 + 2];
-                // The string and the bow first: thin, each nearest its own line.
+                lower[i] = level(1f);
+                upper[i] = level(1f);
                 float d0 = segmentDistance(p, TIP0, NOCK);
                 float d1 = segmentDistance(p, TIP1, NOCK);
                 if (Math.min(d0, d1) < 0.0065f) {
                     kind[i] = STRING;
                     along[i] = d0 <= d1 ? segmentT(p, TIP0, NOCK) : segmentT(p, TIP1, NOCK);
-                    lower[i] = level(1f);
-                    upper[i] = level(1f);
                     continue;
                 }
                 float[] b = onBow(p);
                 if (b[0] < b[2] + 0.006f && distance(p, GRIP) > 0.055f) {
                     kind[i] = BOW;
                     along[i] = b[1];
-                    lower[i] = level(1f);
-                    upper[i] = level(1f);
-                    continue;
-                }
-                int best = 0;
-                float gap = Float.MAX_VALUE;
-                for (int k = 0; k < BONE_FROM.length; k++) {
-                    float g = segmentDistance(p, BONE_FROM[k], BONE_TO[k]) - BONE_THICK[k];
-                    if (g < gap) {
-                        gap = g;
-                        best = k;
-                    }
-                }
-                // His bow arm swings from his left shoulder: none on his chest, all of it out along
-                // his arm, blending round the shoulder.
-                float swing = smooth((dot(sub(p, L_SH), leftArm) + 0.04f) / 0.1f) * (1f - smooth((distance(p, L_SH) - 0.12f) / 0.08f));
-                float level = dot(sub(p, WAIST), spine);
-                boolean collar = BONE_FROM[best] == CHEST_TOP && BONE_PART[best] != NECK;
-                switch (BONE_PART[best]) {
-                    case LEG:
-                        kind[i] = STILL;
-                        break;
-                    case SPINE:
-                        kind[i] = TRUNK;
-                        lower[i] = level(smooth(level / 0.24f));
-                        upper[i] = level(swing);
-                        break;
-                    case NECK:
-                        kind[i] = UPPER_BODY;
-                        lower[i] = level(1f);
-                        head[i] = level(smooth((dot(sub(p, CHEST_TOP), neck) - 0.05f) / 0.15f));
-                        break;
-                    case HAIR:
-                        kind[i] = UPPER_BODY;
-                        lower[i] = level(1f);
-                        head[i] = level(1f);
-                        break;
-                    case LEFT_SHOULDER:
-                        kind[i] = UPPER_BODY;
-                        lower[i] = level(1f);
-                        upper[i] = level(collar ? swing : smooth((dot(sub(p, L_SH), leftArm) + 0.04f) / 0.1f));
-                        break;
-                    case LEFT_FORE:
-                        kind[i] = UPPER_BODY;
-                        lower[i] = level(1f);
-                        upper[i] = level(1f);
-                        break;
-                    default: {
-                        // His draw arm, posed by its own shoulder and elbow to keep his hand on the string.
-                        kind[i] = DRAW_ARM;
-                        lower[i] = level(1f);
-                        shoulder[i] = level(collar ? 0f : BONE_PART[best] == RIGHT_FORE ? 1f
-                            : smooth((dot(sub(p, R_SH), rightArm) + 0.03f) / 0.09f));
-                        // Round the elbow, between the upper arm and the forearm (pressed close
-                        // in his full draw), by which is nearer.
-                        float toUpper = segmentDistance(p, R_SH, R_EL);
-                        float toFore = Math.min(segmentDistance(p, R_EL, R_WR), segmentDistance(p, R_WR, NOCK));
-                        elbow[i] = level(collar ? 0f : smooth(0.5f + (toUpper - toFore) / 0.04f));
-                        break;
-                    }
+                } else {
+                    kind[i] = UPPER_BODY;
                 }
             }
         }
@@ -1601,16 +1538,16 @@ final class ArSkyArcher {
         float length = ARROW_LENGTH;
         // The shaft (texture v 0.2 to 0.9) and the head (v 0.92 on).
         lathe(b, new float[][] {{0f, 0.004f}, {length - 0.06f, 0.004f}}, 6, 0.25f, 0.88f);
-        lathe(b, new float[][] {{length - 0.065f, 0.0f}, {length - 0.06f, 0.012f}, {length, 0f}}, 6, 0.93f, 0.99f);
+        lathe(b, new float[][] {{length - 0.055f, 0.0f}, {length - 0.05f, 0.009f}, {length, 0f}}, 6, 0.93f, 0.99f);
         for (int f = 0; f < 3; f++) {
             double a = f * 2 * Math.PI / 3;
             float cx = (float) Math.cos(a);
             float cz = (float) Math.sin(a);
             int i = b.count();
             b.vertex(cx * 0.004f, 0.02f, cz * 0.004f, -cz, 0f, cx, 0f, 0.02f);
-            b.vertex(cx * 0.004f, 0.15f, cz * 0.004f, -cz, 0f, cx, 0f, 0.18f);
-            b.vertex(cx * 0.03f, 0.04f, cz * 0.03f, -cz, 0f, cx, 1f, 0.05f);
-            b.vertex(cx * 0.022f, 0.12f, cz * 0.022f, -cz, 0f, cx, 1f, 0.15f);
+            b.vertex(cx * 0.004f, 0.12f, cz * 0.004f, -cz, 0f, cx, 0f, 0.18f);
+            b.vertex(cx * 0.017f, 0.035f, cz * 0.017f, -cz, 0f, cx, 1f, 0.05f);
+            b.vertex(cx * 0.013f, 0.1f, cz * 0.013f, -cz, 0f, cx, 1f, 0.15f);
             b.triangle(i, i + 2, i + 1);
             b.triangle(i + 1, i + 2, i + 3);
         }
@@ -1786,7 +1723,7 @@ final class ArSkyArcher {
     // ---- Textures ----
 
     static String[] textures() {
-        String[] keys = {TEXTURE, WOOD, SAIL, ARROW, STREAK, GLOW, TRAIL, SPARK, CHIP};
+        String[] keys = {TEXTURE, ArArcherHair.TEXTURE, WOOD, SAIL, ARROW, STREAK, GLOW, TRAIL, SPARK, CHIP};
         String[] all = java.util.Arrays.copyOf(keys, keys.length + PUFFS);
         for (int i = 0; i < PUFFS; i++) all[keys.length + i] = PUFF + i;
         return all;
@@ -1808,11 +1745,13 @@ final class ArSkyArcher {
             case STREAK:
                 return beamTexture(Color.rgb(190, 220, 255));
             case TRAIL:
-                return beamTexture(Color.rgb(255, 214, 140));
+                return beamTexture(Color.rgb(236, 228, 212));
             case SPARK:
                 return spark();
             case CHIP:
                 return chip();
+            case ArArcherHair.TEXTURE:
+                return ArArcherHair.texture();
             case GLOW:
                 return glow();
             default:
@@ -1840,23 +1779,45 @@ final class ArSkyArcher {
         return Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
     }
 
-    /** Reads his mesh (off the GL thread, with his atlas), and works out how his bronze follows his pose; the rock stays still. */
+    /**
+     * Reads his mesh (off the GL thread, with his atlas) and how his bronze follows his pose (his
+     * rig's weights; the rock stays still), and lays his hair on his scalp.
+     */
     private static synchronized void load(Resources resources) {
         if (parts != null) return;
         ArMonument.Part[] read = ArMonument.readPacked(resources, MESH_ASSET);
+        ByteBuffer weights = ByteBuffer.wrap(asset(resources, SKIN_ASSET)).order(ByteOrder.LITTLE_ENDIAN);
+        if (weights.getInt() != 0x5753544f) throw new IllegalStateException("not his weights"); // "OTSW"
+        if (weights.getInt() != 1 || weights.getInt() != read.length) throw new IllegalStateException("his weights don't fit his mesh");
+        byte[] rows = weights.array();
         Part[] own = new Part[read.length];
         Skin[] skin = new Skin[read.length];
+        ArArcherHair laid = null;
         for (int i = 0; i < read.length; i++) {
             own[i] = new Part(read[i].mesh, read[i].shiny);
+            int vertices = weights.getInt();
+            int offset = weights.position();
+            weights.position(offset + vertices * 6);
             if (!read[i].shiny) continue;
             FloatBuffer data = read[i].mesh.vertices.duplicate();
             data.position(0);
             float[] rest = new float[data.remaining()];
             data.get(rest);
-            skin[i] = new Skin(rest);
+            if (rest.length / 8 != vertices) throw new IllegalStateException("his weights don't fit his mesh");
+            skin[i] = new Skin(rest, rows, offset);
+            if (laid == null) laid = new ArArcherHair(asset(resources, HAIR_ASSET), rest, rows, offset, WAIST, NECK_BASE, WIND);
         }
+        hair = laid;
         skins = skin;
         parts = own;
+    }
+
+    private static byte[] asset(Resources resources, String name) {
+        try (InputStream in = resources.getAssets().open(name)) {
+            return ArMonument.readAll(in);
+        } catch (IOException error) {
+            throw new IllegalStateException(name + " missing", error);
+        }
     }
 
     private static Paint paint() {
@@ -1925,12 +1886,13 @@ final class ArSkyArcher {
         Bitmap bitmap = Bitmap.createBitmap(64, 256, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bitmap);
         Paint p = paint();
-        c.drawColor(Color.rgb(196, 168, 120));
-        p.setColor(Color.rgb(84, 78, 74));
+        // Bronze, as he is: the shaft, the feathers a little darker, a patina band, the head darker still.
+        c.drawColor(Color.rgb(122, 86, 56));
+        p.setColor(Color.rgb(92, 64, 44));
         c.drawRect(0, 0, 64, 52, p);
-        p.setColor(Color.rgb(150, 40, 36));
+        p.setColor(Color.rgb(62, 70, 54));
         c.drawRect(0, 50, 64, 58, p);
-        p.setColor(Color.rgb(48, 44, 42));
+        p.setColor(Color.rgb(70, 50, 34));
         c.drawRect(0, 234, 64, 256, p);
         return bitmap;
     }

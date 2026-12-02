@@ -370,6 +370,11 @@ final class ArModelPreview {
             views.add(new View("three-quarter", new float[] {-2.6f, 1.5f, 2.6f}, body, up, false, -1f));
             views.add(new View("back", new float[] {2.4f, 1.6f, -2.4f}, body, up, false, -1f));
             views.add(new View("close", new float[] {-0.6f, 1.75f, 1.5f}, new float[] {0f, 1.5f, -0.1f}, up, false, -1f));
+            // His face and his hair close by: settled as modelled, then swinging and blowing as he
+            // watches a ship and as he looses.
+            float[] head = {0.2f, 1.17f, -0.14f};
+            views.add(new View("face", new float[] {-0.75f, 1.25f, 0.25f}, head, up, false, -1f));
+            views.add(new View("hair-still", new float[] {1.1f, 1.35f, -0.8f}, head, up, false, -1f));
             // Alive (posed): letting the string down after he is placed, watching the first ship,
             // drawing, holding, loosing, following through, his hand back at the string and the
             // next arrow there; from the visitor, three quarters and behind. His head following a
@@ -392,6 +397,10 @@ final class ArModelPreview {
             }
             for (int i = 0; i < 4; i++) {
                 views.add(new View("look-" + i, new float[] {-0.9f, 1.7f, 1.6f}, shoulder, up, false, shot[4] + 2f + 2.5f * i));
+            }
+            for (int i : new int[] {1, 4}) {
+                views.add(new View("hair-back-" + poseNames[i], new float[] {1.1f, 1.35f, -0.8f}, head, up, false, poses[i][0]));
+                views.add(new View("hair-side-" + poseNames[i], new float[] {0.45f, 1.3f, 1.0f}, head, up, false, poses[i][0]));
             }
             for (int slot = 1; slot < 5; slot++) {
                 views.add(new View("aim-" + slot, new float[] {-1.2f, 1.3f, 3.4f}, body, up, false, ArSkyArcher.qaShot(slot)[0] - 0.3f));

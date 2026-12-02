@@ -385,7 +385,7 @@ final class ArMonument {
         return read;
     }
 
-    private static byte[] readAll(InputStream in) throws IOException {
+    static byte[] readAll(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream(1 << 20);
         byte[] buffer = new byte[1 << 16];
         int count;
