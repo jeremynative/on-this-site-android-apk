@@ -371,26 +371,27 @@ final class ArModelPreview {
             views.add(new View("back", new float[] {2.4f, 1.6f, -2.4f}, body, up, false, -1f));
             views.add(new View("close", new float[] {-0.6f, 1.75f, 1.5f}, new float[] {0f, 1.5f, -0.1f}, up, false, -1f));
             // Alive (posed): letting the string down after he is placed, watching the first ship,
-            // drawing, holding, loosing, following through, reaching back over his shoulder for
-            // an arrow, pulling it, bringing it over and onto the string; from the visitor, three
-            // quarters and behind (the quiver). Then his aim at the next four ships.
+            // drawing, holding, loosing, following through, his hand back at the string and the
+            // next arrow there; from the visitor, three quarters and behind. His head following a
+            // ship in, and close by his shoulders. Then his aim at the next four ships.
             float[] shot = ArSkyArcher.qaShot(0);
             float release = shot[0];
             float[][] poses = {{1.0f}, {release - 5f}, {release - 1.2f}, {release - 0.3f}, {release + 0.05f}, {release + 0.25f},
-                {release + 0.75f}, {release + 0.95f}, {release + 1.2f}, {release + 1.55f}, {release + 1.9f}, {release + 2.4f}};
-            String[] poseNames = {"letdown", "watch", "draw", "aim", "loose", "follow", "reach", "grab", "pull", "over", "nock", "ready"};
+                {release + 0.6f}, {release + 0.85f}, {release + 1.4f}, {release + 1.9f}};
+            String[] poseNames = {"letdown", "watch", "draw", "aim", "loose", "follow", "return", "nock", "ready", "struck"};
             for (int i = 0; i < poses.length; i++) {
                 views.add(new View("pose-" + poseNames[i], new float[] {0.3f, 1.4f, 3.6f}, body, up, false, poses[i][0]));
             }
-            for (int i : new int[] {2, 3, 6, 7, 8, 9, 10}) {
+            for (int i : new int[] {1, 3, 6, 7, 9}) {
                 views.add(new View("three-" + poseNames[i], new float[] {-2.6f, 1.5f, 2.6f}, body, up, false, poses[i][0]));
                 views.add(new View("back-" + poseNames[i], new float[] {2.4f, 1.6f, -2.4f}, body, up, false, poses[i][0]));
             }
-            // Close behind his draw shoulder: the quiver, the hand reaching it, the arrow drawn out.
-            float[] shoulder = {0.13f, 1.12f, -0.18f};
-            for (int i : new int[] {3, 5, 6, 7, 8, 9, 10}) {
-                views.add(new View("near-" + poseNames[i], new float[] {1.25f, 1.55f, -0.55f}, shoulder, up, false, poses[i][0]));
-                views.add(new View("side-" + poseNames[i], new float[] {0.35f, 1.3f, 1.35f}, shoulder, up, false, poses[i][0]));
+            float[] shoulder = {0.2f, 1.45f, -0.15f};
+            for (int i : new int[] {1, 3, 5, 6, 7}) {
+                views.add(new View("near-" + poseNames[i], new float[] {-0.9f, 1.7f, 1.6f}, shoulder, up, false, poses[i][0]));
+            }
+            for (int i = 0; i < 4; i++) {
+                views.add(new View("look-" + i, new float[] {-0.9f, 1.7f, 1.6f}, shoulder, up, false, shot[4] + 2f + 2.5f * i));
             }
             for (int slot = 1; slot < 5; slot++) {
                 views.add(new View("aim-" + slot, new float[] {-1.2f, 1.3f, 3.4f}, body, up, false, ArSkyArcher.qaShot(slot)[0] - 0.3f));
