@@ -370,19 +370,55 @@ final class ArModelPreview {
             views.add(new View("three-quarter", new float[] {-2.6f, 1.5f, 2.6f}, body, up, false, -1f));
             views.add(new View("back", new float[] {2.4f, 1.6f, -2.4f}, body, up, false, -1f));
             views.add(new View("close", new float[] {-0.6f, 1.75f, 1.5f}, new float[] {0f, 1.5f, -0.1f}, up, false, -1f));
+            // Alive (posed): letting the string down after he is placed, watching the first ship,
+            // drawing, holding, loosing, following through, reaching back over his shoulder for
+            // an arrow, pulling it, bringing it over and onto the string; from the visitor, three
+            // quarters and behind (the quiver). Then his aim at the next four ships.
+            float[] shot = ArSkyArcher.qaShot(0);
+            float release = shot[0];
+            float[][] poses = {{1.0f}, {release - 5f}, {release - 1.2f}, {release - 0.3f}, {release + 0.05f}, {release + 0.25f},
+                {release + 0.75f}, {release + 0.95f}, {release + 1.2f}, {release + 1.55f}, {release + 1.9f}, {release + 2.4f}};
+            String[] poseNames = {"letdown", "watch", "draw", "aim", "loose", "follow", "reach", "grab", "pull", "over", "nock", "ready"};
+            for (int i = 0; i < poses.length; i++) {
+                views.add(new View("pose-" + poseNames[i], new float[] {0.3f, 1.4f, 3.6f}, body, up, false, poses[i][0]));
+            }
+            for (int i : new int[] {2, 3, 6, 7, 8, 9, 10}) {
+                views.add(new View("three-" + poseNames[i], new float[] {-2.6f, 1.5f, 2.6f}, body, up, false, poses[i][0]));
+                views.add(new View("back-" + poseNames[i], new float[] {2.4f, 1.6f, -2.4f}, body, up, false, poses[i][0]));
+            }
+            // Close behind his draw shoulder: the quiver, the hand reaching it, the arrow drawn out.
+            float[] shoulder = {0.13f, 1.12f, -0.18f};
+            for (int i : new int[] {3, 5, 6, 7, 8, 9, 10}) {
+                views.add(new View("near-" + poseNames[i], new float[] {1.25f, 1.55f, -0.55f}, shoulder, up, false, poses[i][0]));
+                views.add(new View("side-" + poseNames[i], new float[] {0.35f, 1.3f, 1.35f}, shoulder, up, false, poses[i][0]));
+            }
+            for (int slot = 1; slot < 5; slot++) {
+                views.add(new View("aim-" + slot, new float[] {-1.2f, 1.3f, 3.4f}, body, up, false, ArSkyArcher.qaShot(slot)[0] - 0.3f));
+            }
+            // The show, from where the visitor stands: the first ship dropping out of warp, the
+            // shot and the strike, its cloud forming, rising and sailing off; the fleet.
             float[] eye = {0.4f, 1.55f, 3.2f};
-            views.add(new View("sky-warp", eye, new float[] {0f, 10f, -90f}, up, false, 1.5f + 0.45f));
-            views.add(new View("sky-arrive", eye, new float[] {0f, 30f, -90f}, up, false, 1.5f + 1.0f));
-            views.add(new View("sky-sailing", eye, new float[] {0f, 30f, -40f}, up, false, 1.5f + 10f));
-            views.add(new View("sky-shot", eye, new float[] {0f, 28f, -4f}, up, false, 1.5f + 16.9f));
-            views.add(new View("sky-strike", eye, new float[] {0f, 30f, -2f}, up, false, 1.5f + 17.25f));
-            views.add(new View("sky-cloud", eye, new float[] {0f, 30f, -2f}, up, false, 1.5f + 18.6f));
-            views.add(new View("sky-cloud-rising", eye, new float[] {0f, 80f, 30f}, up, false, 1.5f + 22f));
-            views.add(new View("sky-cloud-high", eye, new float[] {0f, 230f, 160f}, up, false, 1.5f + 30f));
-            views.add(new View("sky-away", eye, new float[] {0f, 150f, 600f}, up, false, 1.5f + 55f));
-            views.add(new View("sky-fleet", eye, new float[] {0f, 24f, -50f}, up, false, 30f));
-            views.add(new View("sky-fleet-masked", eye, new float[] {0f, 24f, -50f}, up, false, 30f));
-            views.add(new View("sky-cloud-high-masked", eye, new float[] {0f, 230f, 160f}, up, false, 1.5f + 30f));
+            float start = shot[4];
+            float[] arrival = ArSkyArcher.qaArrival(0);
+            float[] warps = {0.45f, 0.8f, 1.4f, 2.5f, 4f};
+            for (int i = 0; i < warps.length; i++) {
+                views.add(new View("sky-warp-" + i, eye, arrival, up, false, start + warps[i]));
+            }
+            float[] hit = {shot[1], shot[2], shot[3]};
+            float struck = release + shot[5];
+            views.add(new View("sky-shot", eye, hit, up, false, release + 0.6f));
+            float[] after = {0.05f, 0.2f, 0.45f, 0.8f, 1.3f};
+            for (int i = 0; i < after.length; i++) {
+                views.add(new View("sky-strike-" + i, eye, hit, up, false, struck + after[i]));
+            }
+            float[] later = {2.5f, 5f, 9f, 16f, 30f};
+            for (int i = 0; i < later.length; i++) {
+                views.add(new View("sky-cloud-" + i, eye, ArSkyArcher.qaCloud(0, later[i]), up, false, struck + later[i]));
+            }
+            views.add(new View("sky-fleet", eye, new float[] {0f, 26f, -45f}, up, false, 30f));
+            views.add(new View("sky-overhead", eye, new float[] {0.4f, 60f, -12f}, up, false, 40f));
+            views.add(new View("sky-fleet-masked", eye, new float[] {0f, 26f, -45f}, up, false, 30f));
+            views.add(new View("sky-cloud-masked", eye, ArSkyArcher.qaCloud(0, 9f), up, false, struck + 9f));
             return views;
         }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
@@ -519,7 +555,11 @@ final class ArModelPreview {
         } else if (asset.kind == ArPlace.Kind.BILLBOARD) {
             ArBillboard.addMeshes(base, 1f, view.time, gl::hasTexture, meshes);
         } else if (asset.kind == ArPlace.Kind.ARCHER) {
-            ArSkyArcher.addMeshes(base, ArSkyArcher.DEFAULT_SCALE, view.time, gl::hasTexture, meshes);
+            if (view.name.equals("visitor")) {
+                android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US, "QA archer posing: %.2f ms a frame",
+                    ArSkyArcher.qaPoseMillis()));
+            }
+            ArSkyArcher.addMeshes("qa", base, ArSkyArcher.DEFAULT_SCALE, view.time, gl::hasTexture, meshes);
         } else if (asset.kind == ArPlace.Kind.LANDBACK) {
             ArLandback.addMeshes(asset.landback(), base, 1f, view.time, gl::hasTexture, meshes);
         } else {
@@ -533,7 +573,12 @@ final class ArModelPreview {
         } else {
             gl.setSkyMask(false, null, null, 0f, WIDTH, HEIGHT);
         }
-        GLES20.glClearColor(0.74f, 0.73f, 0.7f, 1f);
+        if (asset.kind == ArPlace.Kind.ARCHER && view.name.startsWith("sky")) {
+            // A clear day's blue, so the clouds, sparks and pieces read as they will over a visitor.
+            GLES20.glClearColor(0.5f, 0.68f, 0.9f, 1f);
+        } else {
+            GLES20.glClearColor(0.74f, 0.73f, 0.7f, 1f);
+        }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         gl.beginMeshes();
@@ -557,7 +602,7 @@ final class ArModelPreview {
             gl.beginQuads();
             for (ArWigwam.Quad quad : quads) {
                 if (quad.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-                gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive, quad.skyOnly);
+                gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive, quad.skyOnly, quad.tint);
                 if (quad.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();

@@ -619,6 +619,8 @@ final class ArWigwam {
         boolean over;
         // Shown only in the camera's sky (the archer's ships' streaks and flashes, the clouds).
         boolean skyOnly;
+        // Its picture's colour multiplied by this (null: as drawn), so one white puff or spark serves every colour.
+        float[] tint;
 
         Quad(float[] model, float[] point, String texture, float alpha, float additive) {
             this.model = model;
