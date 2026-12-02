@@ -536,7 +536,8 @@ final class ArGl {
         // its back takes the picture turned round (mirror).
         boolean twoSided;
         // Shown only where the camera sees sky (the archer's ships): cut away where a tree,
-        // building or person stands in front of the sky (ArGl.setSkyMask).
+        // building or person stands in front of the sky (ArGl.setSkyMask), and never by the
+        // camera's depth, which can't reach that far (bindDepth).
         boolean skyOnly;
         // Drawn on a face it is (nearly) flush with, a picture on a sign: pulled a few
         // depth steps towards the eye, so from far off the two can't flicker through
@@ -595,7 +596,7 @@ final class ArGl {
     void drawMesh(float[] viewProjection, MeshDraw draw, int texture, float time, float[] eye) {
         bindSky(meshProgram, draw.skyOnly);
         if (meshProgram == 0 || draw.shadowOnly) return;
-        bindDepth(meshProgram);
+        bindDepth(meshProgram, !draw.skyOnly);
         bindLight(meshProgram);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_SoftShadow"), 0f);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, draw.model, 0);
@@ -649,7 +650,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Time"), time);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 1f);
         bindSky(meshProgram, false);
-        bindDepth(meshProgram);
+        bindDepth(meshProgram, true);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_Foot"), 1, draw.shadowFoot, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_PlaneNormal"), 1, draw.shadowNormal, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_ShadowDir"), 1, draw.shadowDirection, 0);
@@ -861,11 +862,18 @@ final class ArGl {
         occludeOn = false;
     }
 
-    private void bindDepth(int program) {
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_Occlude"), occludeOn ? 1f : 0f);
+    /**
+     * allowed: false for what is drawn only in the sky (the archer's ships and his arrows up
+     * among them). The camera's depth can't reach 30 m up: it read the sky as nearer than the
+     * ships and cut every ship away, indoors and out (Jeremy, 2026-12-02: only the arrows and
+     * the smoke showed). The sky mask keeps them behind trees and buildings instead.
+     */
+    private void bindDepth(int program, boolean allowed) {
+        boolean on = occludeOn && allowed;
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_Occlude"), on ? 1f : 0f);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_ViewEye"), 1, occlusionEye, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_Forward"), 1, occlusionForward, 0);
-        if (!occludeOn) return;
+        if (!on) return;
         GLES20.glActiveTexture(GLES20.GL_TEXTURE3);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, depthTexture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_Depth"), 3);

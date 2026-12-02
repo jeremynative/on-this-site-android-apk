@@ -2921,12 +2921,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         float[] model = base.clone();
         Matrix.scaleM(model, 0, scale, scale, scale);
-        float[] patch = new float[16];
-        Matrix.setIdentityM(patch, 0);
-        Matrix.translateM(patch, 0, model[12], model[13] + 0.002f, model[14]);
-        Matrix.rotateM(patch, 0, -90f, 1f, 0f, 0f);
-        Matrix.scaleM(patch, 0, 2.0f * scale, 2.0f * scale, 1f);
-        draws.add(Draw.of(null, patch, "place:shadow", 0.62f, distance + 0.02f));
+        draws.add(Draw.of(null, ArSkyArcher.footPatch(base, scale), ArSkyArcher.FOOT, 1f, distance + 0.02f));
         if (id != null) {
             float[] middle = new float[4];
             Matrix.multiplyMV(middle, 0, model, 0, new float[] {0f, ArSkyArcher.HEIGHT / 2f, 0f, 1f}, 0);
