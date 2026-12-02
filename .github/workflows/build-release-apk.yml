@@ -129,7 +129,7 @@ jobs:
           if [[ -n "${GOOGLE_NAVIGATION_API_KEY:-}" ]]; then
             echo "::add-mask::$GOOGLE_NAVIGATION_API_KEY"
           fi
-          RELEASE_ABIS="arm64-v8a,armeabi-v7a" gradle lintRelease assembleRelease --no-daemon
+          RELEASE_ABIS="arm64-v8a" gradle lintRelease assembleRelease --no-daemon
           RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle bundleRelease --no-daemon
 
       - name: Verify native ABI and 16 KB page-size compatibility
@@ -138,7 +138,7 @@ jobs:
           apk_native_root="$RUNNER_TEMP/apk-native-audit"
           mkdir -p "$apk_native_root"
           unzip -q app/build/outputs/apk/release/app-release.apk 'lib/*/*.so' -d "$apk_native_root"
-          node verify-native-library-compat.js "$apk_native_root/lib" --expected=arm64-v8a,armeabi-v7a
+          node verify-native-library-compat.js "$apk_native_root/lib" --expected=arm64-v8a
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 app/build/outputs/apk/release/app-release.apk
           aab_native_root="$RUNNER_TEMP/aab-native-audit"
           mkdir -p "$aab_native_root"

@@ -38,7 +38,7 @@ def hasReleaseSigning = releaseKeystorePath
     && System.getenv("ANDROID_KEYSTORE_PASSWORD")
     && System.getenv("ANDROID_KEY_ALIAS")
     && System.getenv("ANDROID_KEY_PASSWORD")
-def releaseNativeAbis = (System.getenv("RELEASE_ABIS") ?: "arm64-v8a,armeabi-v7a")
+def releaseNativeAbis = (System.getenv("RELEASE_ABIS") ?: "arm64-v8a")
     .split(",")
     .collect { it.trim() }
     .findAll { it }
@@ -99,8 +99,9 @@ android {
             minifyEnabled = true
             shrinkResources = true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
-            // Obtainium receives one compact universal ARM APK. CI overrides
-            // RELEASE_ABIS for the Play AAB so Google can continue serving
+            // Obtainium receives one compact 64-bit ARM APK (Jeremy, 2026-12-02:
+            // 32-bit ARM left out, about 14 MB smaller). CI overrides RELEASE_ABIS
+            // for the Play AAB so Google can continue serving 32-bit ARM and
             // x86/x86_64 devices through per-device bundle splits.
             ndk {
                 abiFilters.addAll(releaseNativeAbis)
