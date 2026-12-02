@@ -365,6 +365,9 @@ final class ArPlace {
         float[] from;
         float firedAt = -1f;
         int variant;
+        // How fast it flew (metres a second; 0 for the full-draw speed): the further the bow
+        // was drawn, the faster.
+        float speed;
         // Shot upward into open air: it rose and fell back under gravity. Its launch velocity
         // (world, metres a second) and how long it flew (seconds) before it struck the ground.
         float[] arc;

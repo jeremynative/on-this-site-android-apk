@@ -773,16 +773,23 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * QA builds: with files/qa-ar-sound, the wigwam fire's crackle decoded as Android decodes it,
-     * logged as its sample count and the MD5 of its 16-bit samples (to compare with the sound it
-     * was packed from), and whether SoundPool loads it.
+     * QA builds: with files/qa-ar-sound, the wigwam fire's crackle and the bow's release decoded as
+     * Android decodes them, logged as their sample counts and the MD5s of their 16-bit samples (to
+     * compare with the sounds they were made from), and whether SoundPool loads them.
      */
     private void checkQaSound() {
         if (!new java.io.File(getFilesDir(), "qa-ar-sound").exists()) return;
         new Thread(() -> {
+            for (String name : new String[] {"fire-crackle", "bow-release"}) checkQaSound(name);
+        }, "qa-sound").start();
+    }
+
+    private void checkQaSound(String name) {
+        String path = "ar/sound/" + name + ".flac";
+        {
             android.media.MediaExtractor extractor = new android.media.MediaExtractor();
             android.media.MediaCodec codec = null;
-            try (android.content.res.AssetFileDescriptor file = getAssets().openFd("ar/sound/fire-crackle.flac")) {
+            try (android.content.res.AssetFileDescriptor file = getAssets().openFd(path)) {
                 extractor.setDataSource(file.getFileDescriptor(), file.getStartOffset(), file.getLength());
                 extractor.selectTrack(0);
                 android.media.MediaFormat format = extractor.getTrackFormat(0);
@@ -821,7 +828,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
                 StringBuilder hex = new StringBuilder();
                 for (byte x : md5.digest()) hex.append(String.format(Locale.US, "%02x", x));
-                android.util.Log.i("OnThisSiteAR", "QA sound: fire crackle decoded to " + bytes / 2 + " samples, MD5 " + hex);
+                android.util.Log.i("OnThisSiteAR", "QA sound: " + name + " decoded to " + bytes / 2 + " samples, MD5 " + hex);
             } catch (Exception error) {
                 android.util.Log.w("OnThisSiteAR", "QA sound failed: " + error, error);
             } finally {
@@ -830,15 +837,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             android.media.SoundPool pool = new android.media.SoundPool.Builder().setMaxStreams(1).build();
             pool.setOnLoadCompleteListener((p, sound, status) -> {
-                android.util.Log.i("OnThisSiteAR", "QA sound: SoundPool load status " + status);
+                android.util.Log.i("OnThisSiteAR", "QA sound: " + name + " SoundPool load status " + status);
                 p.release();
             });
-            try (android.content.res.AssetFileDescriptor file = getAssets().openFd("ar/sound/fire-crackle.flac")) {
+            try (android.content.res.AssetFileDescriptor file = getAssets().openFd(path)) {
                 pool.load(file, 1);
             } catch (Exception error) {
                 android.util.Log.w("OnThisSiteAR", "QA sound failed to load: " + error);
             }
-        }, "qa-sound").start();
+        }
     }
 
     /**
@@ -1091,6 +1098,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         stopAudio();
         if (firePool != null) firePool.release();
         firePool = null;
+        if (bowPool != null) bowPool.release();
+        bowPool = null;
     }
 
     @Override
@@ -1483,6 +1492,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             collectPhotos(current, draws, cameraPose);
             collectSeal(frame, draws, cameraPoint);
 
+            Float loose;
+            while ((loose = looses.poll()) != null) fire(frame, cameraPose, loose);
             float[] tap;
             while ((tap = taps.poll()) != null) handleTap(frame, tap[0], tap[1], draws, viewProjection, cameraPose);
             float[] drag;
@@ -3633,10 +3644,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void handleTap(Frame frame, float x, float y, List<Draw> draws, float[] viewProjection, Pose cameraPose) {
-        if (shootingAsset != null) {
-            fire(frame, cameraPose);
-            return;
-        }
+        // Shooting, a press draws the bow and letting go looses it (releaseDraw), not taps.
+        if (shootingAsset != null) return;
         if (placingAsset != null) {
             placeChosen(frame, x, y, cameraPose);
             return;
@@ -3859,7 +3868,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return cameraField.draggedOnce() ? "" : "Drag a bubble down or up to move it";
         }
         if (shootingAsset != null) {
-            return aimFound ? "Tap to shoot" : "Aim at a wall, a tree or the ground";
+            if (SystemClock.uptimeMillis() - tooShortAt < 2500) return "Hold longer to draw the bow back, then let go";
+            return aimFound ? "Press and hold to draw, let go to shoot" : "Aim at a wall, a tree or the ground";
         }
         if (placingAsset != null) {
             boolean arrow = placingAsset.kind == ArPlace.Kind.ARROW;
@@ -3978,8 +3988,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     down[1] = event.getY();
                     dragging[0] = false;
                     pinching[0] = false;
+                    // Shooting: the bow is drawn back while the finger is down.
+                    if (shootingAsset != null) startDraw();
                     break;
                 case MotionEvent.ACTION_POINTER_DOWN:
+                    if (drawPressAt != 0L) letDown();
                     // A second finger: a pinch, which sizes and turns a recognized thing's label.
                     if (event.getPointerCount() == 2) {
                         if (dragging[0]) drags.add(new float[] {DRAG_END});
@@ -3990,6 +4003,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     }
                     break;
                 case MotionEvent.ACTION_MOVE:
+                    // Drawing the bow: the finger may wander; nothing is dragged.
+                    if (drawPressAt != 0L) break;
                     if (pinching[0]) {
                         if (event.getPointerCount() >= 2) drags.add(new float[] {PINCH_MOVE, fingerSpacing(event), fingerAngle(event)});
                         break;
@@ -4007,6 +4022,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     if (pinching[0] && event.getPointerCount() == 2) drags.add(new float[] {PINCH_END});
                     break;
                 case MotionEvent.ACTION_UP:
+                    if (drawPressAt != 0L) {
+                        releaseDraw();
+                        view.performClick();
+                        break;
+                    }
                     // The pinch ended when its second finger lifted; this is no tap.
                     if (pinching[0]) break;
                     if (dragging[0]) {
@@ -4017,6 +4037,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     }
                     break;
                 case MotionEvent.ACTION_CANCEL:
+                    if (drawPressAt != 0L) letDown();
                     if (dragging[0]) drags.add(new float[] {DRAG_END});
                     if (pinching[0]) drags.add(new float[] {PINCH_END});
                     break;
@@ -4407,7 +4428,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         placeTools.removeAllViews();
         if (shootingAsset != null) {
-            // Shooting: tap anywhere to loose an arrow; Done when finished.
+            // Shooting: press anywhere to draw the bow, let go to loose; Done when finished.
             placeTools.addView(placeTool("Done", "stop-shooting"));
         } else if (choosing != null) {
             placeTools.addView(placeTool("Cancel", "cancel"));
@@ -5749,16 +5770,37 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private final List<float[]> misses = new ArrayList<>();
     private ImageView crosshair;
     private boolean aimDotFound = true;
-    // The bow: when it last loosed (AR seconds; the string snaps, then the next arrow
-    // is drawn), the next arrow's feather variant, and the bow's draws this frame
-    // (drawn last, over the scene; also into a video).
-    private float loosedAt = -10f;
+    // The bow (Jeremy, 2026-12-02: press to draw it back, let go to shoot): when it last loosed
+    // (uptime ms; the string snaps forward empty, then the next arrow goes on the string,
+    // braced), when the press drawing it began (0 when none), a let-down after a press too short
+    // to shoot or a second finger (from how far, since when) and when the last too-short one
+    // was, the shots waiting for the GL thread (how far each was drawn), the next arrow's
+    // feather variant, and the bow's draws this frame (drawn last, over the scene; also into a
+    // video).
+    private volatile long loosedAtMs = -100000L;
+    private volatile long drawPressAt;
+    private volatile float letDownFrom;
+    private volatile long letDownAt = -100000L;
+    private volatile long tooShortAt = -100000L;
+    private final ConcurrentLinkedQueue<Float> looses = new ConcurrentLinkedQueue<>();
     private int nextVariant;
     private List<ArGl.MeshDraw> videoBow = Collections.emptyList();
-    private static final float SNAP_S = 0.08f;
-    private static final float DRAW_S = 0.16f;
+    private static final long SNAP_MS = 80;
+    private static final long NOCK_MS = 300;
+    // A press this long draws the bow fully: eased, quick at first, slower as the weight builds.
+    private static final float DRAW_FULL_S = 0.85f;
+    // Let go before this much of a draw and the arrow is let down, not shot.
+    private static final float MIN_LOOSE = 0.3f;
+    private static final long LET_DOWN_MS = 220;
+    // Held drawn past this, the bow starts to tremble a little, more the longer it is held.
+    private static final float TREMBLE_AFTER_S = 2.2f;
+    // The bow's twang and swish as it looses (our own, assets/ar/sound/bow-release.flac,
+    // research-workflow/ar-bow-realism-20261202/make_bow_sound.py), louder the further it was drawn.
+    private android.media.SoundPool bowPool;
+    private int bowSound;
+    private volatile boolean bowSoundReady;
 
-    /** An arrow chosen in the drawer: shoot it, a tap at a time, until Done. */
+    /** An arrow chosen in the drawer: shoot it, a press and release at a time, until Done. */
     private void startShooting(ArPlace.Asset asset) {
         synchronized (lock) {
             placingAsset = null;
@@ -5773,10 +5815,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (gl.hasTexture(key) || !loading.add(key)) continue;
             loader.execute(() -> gl.queueTexture(key, ArPlace.texture(asset, key, getResources())));
         }
+        for (String key : ArBow.TEXTURES) {
+            if (gl.hasTexture(key) || !loading.add(key)) continue;
+            loader.execute(() -> {
+                try {
+                    gl.queueTexture(key, ArBow.texture(key, getResources()), ArBow.repeats(key));
+                } catch (RuntimeException error) {
+                    android.util.Log.w("OnThisSiteAR", "Bow texture " + key + " failed: " + error);
+                }
+            });
+        }
+        loadBowSound();
         placeDrawer.setVisibility(View.GONE);
         stopPointingOutPlace();
         nextVariant = shotRandom.nextInt(ArArrow.VARIANTS);
-        loosedAt = placeSeconds() - SNAP_S;
+        drawPressAt = 0L;
+        loosedAtMs = SystemClock.uptimeMillis() - SNAP_MS - NOCK_MS;
         if (crosshair == null) {
             // Under the buttons, over the view: the 3D bow is drawn in the scene itself.
             crosshair = new ImageView(this);
@@ -5793,6 +5847,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void stopShooting() {
         synchronized (lock) {
             shootingAsset = null;
+            drawPressAt = 0L;
             // The bubbles come back where they were; the next new one waits its usual turn.
             lastFreeSpawnAt = SystemClock.uptimeMillis();
         }
@@ -5808,14 +5863,98 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * How far the bow is drawn (0 to 1) and whether an arrow is on its string,
-     * at time: just after loosing the string snaps forward empty, then the next
-     * arrow is drawn back.
+     * How far the bow is drawn (0 braced to 1 full) and whether an arrow is on its string, at now
+     * (uptime ms): just after loosing the string snaps forward empty, then the next arrow goes
+     * on, braced; while pressed it is drawn back; let go too soon, it eases back to brace.
      */
-    private float[] bowState(float time) {
-        float since = time - loosedAt;
-        if (since < SNAP_S) return new float[] {0f, 0f};
-        return new float[] {Math.min(1f, (since - SNAP_S) / DRAW_S), 1f};
+    private float[] bowState(long now) {
+        long nocked = loosedAtMs + SNAP_MS + NOCK_MS;
+        if (now < nocked) return new float[] {0f, 0f};
+        long press = drawPressAt;
+        if (press != 0L) return new float[] {drawnPull(Math.max(press, nocked), now), 1f};
+        float down = (now - letDownAt) / (float) LET_DOWN_MS;
+        if (down >= 0f && down < 1f) return new float[] {letDownFrom * (1f - down) * (1f - down), 1f};
+        return new float[] {0f, 1f};
+    }
+
+    /** How far a draw begun at from (uptime ms) has drawn the bow by now (0 to 1). */
+    private static float drawnPull(long from, long now) {
+        float t = Math.max(0f, Math.min(1f, (now - from) / 1000f / DRAW_FULL_S));
+        return 1f - (1f - t) * (1f - t);
+    }
+
+    /** How far (metres) the bow trembles at now: nothing until it has been held drawn a while. */
+    private float tremble(long now) {
+        long press = drawPressAt;
+        if (press == 0L) return 0f;
+        float held = (now - Math.max(press, loosedAtMs + SNAP_MS + NOCK_MS)) / 1000f;
+        if (held < TREMBLE_AFTER_S) return 0f;
+        return Math.min(1f, (held - TREMBLE_AFTER_S) / 3f) * 0.002f * shootingScale;
+    }
+
+    /** A finger down while shooting: the bow is drawn back for as long as it is held. */
+    private void startDraw() {
+        long now = SystemClock.uptimeMillis();
+        drawPressAt = now;
+        long full = Math.max(now, loosedAtMs + SNAP_MS + NOCK_MS) + (long) (DRAW_FULL_S * 1000f);
+        // A faint tick in the hand when it is fully drawn.
+        if (uiRoot != null) uiRoot.postDelayed(() -> {
+            if (drawPressAt == now && shootingAsset != null) vibrate(8, 28);
+        }, full - now);
+    }
+
+    /** The finger lifted: drawn far enough, the arrow is loosed; too little, it is let down. */
+    private void releaseDraw() {
+        long now = SystemClock.uptimeMillis();
+        long press = drawPressAt;
+        drawPressAt = 0L;
+        long nocked = loosedAtMs + SNAP_MS + NOCK_MS;
+        if (press == 0L || now < nocked) return;
+        float pull = drawnPull(Math.max(press, nocked), now);
+        if (pull < MIN_LOOSE) {
+            letDownFrom = pull;
+            letDownAt = now;
+            tooShortAt = now;
+            return;
+        }
+        // The string snaps forward at once; the GL thread sends the arrow on its way.
+        loosedAtMs = now;
+        looses.add(pull);
+    }
+
+    /** A second finger, or the touch taken away: the draw eases back to brace, nothing shot. */
+    private void letDown() {
+        long now = SystemClock.uptimeMillis();
+        long press = drawPressAt;
+        drawPressAt = 0L;
+        long nocked = loosedAtMs + SNAP_MS + NOCK_MS;
+        letDownFrom = press == 0L || now < nocked ? 0f : drawnPull(Math.max(press, nocked), now);
+        letDownAt = now;
+    }
+
+    /** The bow's release sound, ready for the first shot. */
+    private void loadBowSound() {
+        if (bowPool != null) return;
+        bowPool = new android.media.SoundPool.Builder().setMaxStreams(3)
+            .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            .build();
+        bowPool.setOnLoadCompleteListener((pool, sound, status) -> bowSoundReady = status == 0);
+        try (android.content.res.AssetFileDescriptor file = getAssets().openFd("ar/sound/bow-release.flac")) {
+            bowSound = bowPool.load(file, 1);
+        } catch (Exception error) {
+            android.util.Log.w("OnThisSiteAR", "The bow's sound can't load: " + error);
+        }
+    }
+
+    /** The string's twang and the arrow's swish, louder and a touch higher the further it was drawn. */
+    private void playBowRelease(float pull) {
+        android.media.SoundPool pool = bowPool;
+        if (pool == null || !bowSoundReady) return;
+        float volume = 0.35f + 0.65f * pull;
+        float rate = 0.94f + 0.08f * pull + (shotRandom.nextFloat() - 0.5f) * 0.06f;
+        pool.play(bowSound, volume, volume, 1, 0, rate);
     }
 
     /** The bow and its nocked arrow, first-person, for this frame (empty when not shooting). */
@@ -5824,19 +5963,27 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (asset == null) return Collections.emptyList();
         float[] camera = new float[16];
         cameraPose.toMatrix(camera, 0);
-        float[] state = bowState(placeSeconds());
+        long now = SystemClock.uptimeMillis();
+        float[] state = bowState(now);
+        float shake = tremble(now);
+        if (shake > 0f) {
+            float t = now / 1000f;
+            Matrix.translateM(camera, 0, shake * (float) (Math.sin(t * 33.3) + 0.5 * Math.sin(t * 55.9 + 1.0)),
+                shake * (float) (Math.cos(t * 29.1) + 0.5 * Math.sin(t * 47.7 + 2.0)), 0f);
+        }
         List<ArGl.MeshDraw> meshes = new ArrayList<>();
         ArBow.addMeshes(camera, state[0], asset, nextVariant, shootingScale, state[1] > 0f, gl::hasTexture, meshes);
         return meshes;
     }
 
     /**
-     * A tap while shooting: an arrow flies from the bow to where the dot meets a
-     * surface and sticks there, at the angle it flew, give or take a few degrees,
-     * with feathers a little different each time. With no surface under the dot it
-     * flies on and is gone, unless it was shot upward: then it falls back (lob).
+     * The bow loosed, drawn back pull (0 to 1): an arrow flies from the bow to where the dot
+     * meets a surface and sticks there, at the angle it flew, give or take a few degrees (more
+     * when it was drawn less), with feathers a little different each time, faster the further
+     * it was drawn. With no surface under the dot it flies on and is gone, unless it was shot
+     * upward: then it falls back (lob).
      */
-    private void fire(Frame frame, Pose cameraPose) {
+    private void fire(Frame frame, Pose cameraPose, float pull) {
         ArPlace.Asset asset = shootingAsset;
         long now = SystemClock.uptimeMillis();
         if (asset == null || now - lastShotAt < 160) return;
@@ -5846,10 +5993,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // It flies from where the drawn arrow's point is on the bow.
         float[] camera = new float[16];
         cameraPose.toMatrix(camera, 0);
-        float[][] drawn = ArBow.arrow(camera, bowState(placeSeconds())[0], shootingScale);
+        float[][] drawn = ArBow.arrow(camera, pull, shootingScale);
+        float power = 0.45f + 0.55f * pull;
+        float speed = ARROW_SPEED * power;
         // A miss flies on straight ahead, past the crosshair.
         float[] from = drawn[0];
-        float spread = Math.min(viewportWidth, viewportHeight) * 0.012f;
+        float spread = Math.min(viewportWidth, viewportHeight) * 0.012f * (1.6f - 0.6f * pull);
         float x = viewportWidth / 2f + (float) shotRandom.nextGaussian() * spread;
         float y = viewportHeight / 2f + (float) shotRandom.nextGaussian() * spread;
         Aim aim = surfaceHit(frame, x, y, eye);
@@ -5857,12 +6006,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         int variant = nextVariant;
         nextVariant = shotRandom.nextInt(ArArrow.VARIANTS);
         float time = placeSeconds();
-        loosedAt = time;
         runOnUiThread(this::vibrateLight);
+        playBowRelease(pull);
         if (aim == null) {
-            if (forward[1] > LOFT_SIN && lob(asset, from, forward, eye, time, variant)) return;
+            if (forward[1] > LOFT_SIN && lob(asset, from, forward, eye, time, variant, LOB_SPEED * power)) return;
             synchronized (misses) {
-                misses.add(new float[] {from[0], from[1], from[2], forward[0], forward[1], forward[2], time, variant});
+                misses.add(new float[] {from[0], from[1], from[2], forward[0], forward[1], forward[2], time, variant, speed});
             }
             return;
         }
@@ -5901,6 +6050,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         thing.normal = normal;
         thing.from = from;
         thing.firedAt = time;
+        thing.speed = speed;
         thing.variant = variant;
         thing.scale = shootingScale;
         // What it was aimed at: the line from the eye through the crosshair to where it struck.
@@ -5929,14 +6079,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /**
      * A shot upward into open air: where gravity brings it down, worked out once when it
      * is loosed (no frame by frame physics): it leaves the bow at from along way at
-     * LOB_SPEED and comes down onto the ground (a detected floor under that spot, else the
+     * speed (LOB_SPEED at full draw) and comes down onto the ground (a detected floor under that spot, else the
      * lowest floor seen, else GROUND_BELOW_EYE under the phone), point first at the angle it
      * falls, and sticks there. Its flight is drawn along the curve (addShotDraws).
      */
-    private boolean lob(ArPlace.Asset asset, float[] from, float[] way, float[] eye, float time, int variant) {
+    private boolean lob(ArPlace.Asset asset, float[] from, float[] way, float[] eye, float time, int variant, float speed) {
         Session current = session;
         if (current == null) return false;
-        float[] velocity = {way[0] * LOB_SPEED, way[1] * LOB_SPEED, way[2] * LOB_SPEED};
+        float[] velocity = {way[0] * speed, way[1] * speed, way[2] * speed};
         float ground = eye[1] - GROUND_BELOW_EYE;
         Plane lowest = null;
         for (Plane plane : current.getAllTrackables(Plane.class)) {
@@ -6532,6 +6682,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     }
 
+    /** A short buzz of ms at strength (1 to 255), where the phone can. */
+    private void vibrate(long ms, int strength) {
+        try {
+            android.os.Vibrator vibrator = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (vibrator != null && Build.VERSION.SDK_INT >= 26) vibrator.vibrate(android.os.VibrationEffect.createOneShot(ms, strength));
+        } catch (RuntimeException ignored) {
+            // No vibration.
+        }
+    }
+
     private void vibrateLight() {
         try {
             android.os.Vibrator vibrator = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
@@ -6566,7 +6726,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (thing.from != null && thing.firedAt >= 0f) {
             float length = distance(thing.from, point);
-            float flight = Math.min(FLIGHT_MAX_S, length / ARROW_SPEED);
+            float flight = Math.min(FLIGHT_MAX_S, length / (thing.speed > 0f ? thing.speed : ARROW_SPEED));
             float t = (now - thing.firedAt) / Math.max(0.05f, flight);
             if (t < 1f) {
                 // From the bow towards the surface, along the line it will strike at.
@@ -6612,7 +6772,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     it.remove();
                     continue;
                 }
-                float far = 1f + age * ARROW_SPEED;
+                float far = 1f + age * miss[8];
                 float[] back = {-miss[3], -miss[4], -miss[5]};
                 float[] side = normalize3(-back[2], 0f, back[0]);
                 if (Float.isNaN(side[0])) side = new float[] {1f, 0f, 0f};
