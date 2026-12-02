@@ -62,7 +62,7 @@ final class ArSkyArcher {
     private static final String SKIN_ASSET = "ar/sky-archer-skin.bin";
     private static final String HAIR_ASSET = "ar/sky-archer-hair.bin";
     private static final String ATLAS_ASSET = "ar/sky-archer.jpg";
-    private static final String TILE_ASSET = "ar/sky-archer-tile.png";
+    private static final String TILE_ASSET = "ar/sky-archer-tile.webp";
 
     // His size at scale 1 (life size, metres): the bow's top, and how far the rock reaches.
     static final float HEIGHT = 2.07f;
@@ -1926,7 +1926,7 @@ final class ArSkyArcher {
 
     static Bitmap tile(Resources resources) {
         try (InputStream in = resources.getAssets().open(TILE_ASSET)) {
-            Bitmap bitmap = BitmapFactory.decodeStream(in);
+            Bitmap bitmap = ArPlace.decodeLikePng(in);
             if (bitmap != null) return bitmap;
         } catch (IOException ignored) {
             // Falls through to an empty tile.

@@ -44,7 +44,7 @@ final class ArMonument {
     static final String TEXTURE = "mon:marsh";
     private static final String MESH_ASSET = "ar/monument-marsh.bin";
     private static final String ATLAS_ASSET = "ar/monument-marsh.jpg";
-    private static final String TILE_ASSET = "ar/monument-marsh-tile.png";
+    private static final String TILE_ASSET = "ar/monument-marsh-tile.webp";
 
     // Its size at scale 1 (life size, metres): the top of the feather, and how
     // far the grass round the stone reaches.
@@ -337,7 +337,7 @@ final class ArMonument {
 
     static Bitmap tile(Resources resources) {
         try (InputStream in = resources.getAssets().open(TILE_ASSET)) {
-            Bitmap bitmap = BitmapFactory.decodeStream(in);
+            Bitmap bitmap = ArPlace.decodeLikePng(in);
             if (bitmap != null) return bitmap;
         } catch (IOException ignored) {
             // Falls through to an empty tile.
@@ -359,13 +359,20 @@ final class ArMonument {
             throw new IllegalStateException(asset + " missing", error);
         }
         if (data.getInt() != 0x4d53544f) throw new IllegalStateException("not a packed mesh: " + asset); // "OTSM"
-        if (data.getInt() != 1) throw new IllegalStateException("packed mesh version: " + asset);
+        int version = data.getInt();
+        if (version != 1 && version != 2) throw new IllegalStateException("packed mesh version: " + asset);
         Part[] read = new Part[data.getInt()];
         for (int p = 0; p < read.length; p++) {
             boolean shiny = data.getInt() == 1;
             int vertices = data.getInt();
             int indices = data.getInt();
             float[] interleaved = new float[vertices * 8];
+            short[] triangles = new short[indices];
+            if (version == 2) {
+                readDeltas(data, vertices, indices, interleaved, triangles);
+                read[p] = new Part(new ArGl.Mesh(interleaved, triangles), shiny);
+                continue;
+            }
             for (int v = 0, o = 0; v < vertices; v++, o += 8) {
                 interleaved[o] = data.getShort() / 10000f;
                 interleaved[o + 1] = data.getShort() / 10000f;
@@ -377,12 +384,63 @@ final class ArMonument {
                 interleaved[o + 6] = (data.getShort() & 0xffff) / 65535f;
                 interleaved[o + 7] = (data.getShort() & 0xffff) / 65535f;
             }
-            short[] triangles = new short[indices];
             data.asShortBuffer().get(triangles);
             data.position(data.position() + indices * 2);
             read[p] = new Part(new ArGl.Mesh(interleaved, triangles), shiny);
         }
         return read;
+    }
+
+    /**
+     * A part in the packed mesh's second form (scripts/pack-ar-assets.py, 2026-12-02), the same
+     * numbers as the first stored so the APK's zip squeezes them smaller: each position axis,
+     * normal axis and texture coordinate as differences from the vertex before (folded to
+     * unsigned, 16-bit ones as a run of low bytes then a run of high bytes), then each triangle
+     * corner as its difference from the corner before (folded, as varints).
+     */
+    private static void readDeltas(ByteBuffer data, int vertices, int indices, float[] interleaved, short[] triangles) {
+        byte[] b = data.array();
+        int o = data.position();
+        for (int axis = 0; axis < 3; axis++, o += vertices * 2) {
+            int value = 0;
+            for (int v = 0; v < vertices; v++) {
+                value = (short) (value + unfold16(b, o, v, vertices));
+                interleaved[v * 8 + axis] = value / 10000f;
+            }
+        }
+        for (int axis = 0; axis < 3; axis++, o += vertices) {
+            int value = 0;
+            for (int v = 0; v < vertices; v++) {
+                int z = b[o + v] & 0xff;
+                value = (byte) (value + ((z >>> 1) ^ -(z & 1)));
+                interleaved[v * 8 + 3 + axis] = value / 127f;
+            }
+        }
+        for (int k = 0; k < 2; k++, o += vertices * 2) {
+            int value = 0;
+            for (int v = 0; v < vertices; v++) {
+                value = (value + unfold16(b, o, v, vertices)) & 0xffff;
+                interleaved[v * 8 + 6 + k] = value / 65535f;
+            }
+        }
+        int corner = 0;
+        for (int t = 0; t < indices; t++) {
+            int z = 0;
+            for (int shift = 0; ; shift += 7) {
+                int x = b[o++] & 0xff;
+                z |= (x & 0x7f) << shift;
+                if (x < 0x80) break;
+            }
+            corner += (z >>> 1) ^ -(z & 1);
+            triangles[t] = (short) corner;
+        }
+        data.position(o);
+    }
+
+    /** The folded 16-bit difference at index i of a run of count low bytes then count high bytes at o. */
+    static int unfold16(byte[] b, int o, int i, int count) {
+        int z = (b[o + i] & 0xff) | ((b[o + count + i] & 0xff) << 8);
+        return (z >>> 1) ^ -(z & 1);
     }
 
     static byte[] readAll(InputStream in) throws IOException {

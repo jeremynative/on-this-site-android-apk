@@ -72,7 +72,7 @@ final class ArBillboard {
     static final String TIME = "bb:time";
     static final String TEMPERATURE = "bb:temperature";
     private static final String SLIDE = "bb:slide:";
-    private static final String TILE_ASSET = "ar/billboard/tile.png";
+    private static final String TILE_ASSET = "ar/billboard/tile.webp";
 
     // The temperature near the monuments ("47°"), once fetched; empty until then.
     static volatile String temperature = "";
@@ -127,7 +127,7 @@ final class ArBillboard {
 
     static Bitmap tile(Resources resources) {
         try (InputStream in = resources.getAssets().open(TILE_ASSET)) {
-            Bitmap bitmap = BitmapFactory.decodeStream(in);
+            Bitmap bitmap = ArPlace.decodeLikePng(in);
             if (bitmap != null) return bitmap;
         } catch (IOException ignored) {
             // Falls through to an empty tile.
