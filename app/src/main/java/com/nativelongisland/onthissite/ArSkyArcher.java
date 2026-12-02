@@ -58,6 +58,8 @@ final class ArSkyArcher {
     private static final String TRAIL = "sky:trail";
     private static final String SPARK = "sky:spark";
     private static final String CHIP = "sky:chip";
+    // The soft dark ring round his rock's foot (footPatch).
+    static final String FOOT = "sky:foot";
     private static final String MESH_ASSET = "ar/sky-archer.bin";
     private static final String SKIN_ASSET = "ar/sky-archer-skin.bin";
     private static final String HAIR_ASSET = "ar/sky-archer-hair.bin";
@@ -68,6 +70,14 @@ final class ArSkyArcher {
     static final float HEIGHT = 2.07f;
     static final float RADIUS = 0.93f;
     static final float DEFAULT_SCALE = 0.8f;
+    // His shadow, cast along the placed things' light turned lower (40° up instead of about 64°),
+    // so it reaches out past his rock instead of falling under it; darker, and fading out further
+    // (Jeremy, 2026-12-02: he couldn't see a shadow). A soft dark ring also hugs the rock's foot,
+    // reaching out to FOOT_REACH times RADIUS.
+    private static final float[] SHADOW_LIGHT = lowered(ArGl.SUN, 40f);
+    private static final float SHADOW_ALPHA = 0.55f;
+    private static final float SHADOW_FADE = 4f;
+    private static final float FOOT_REACH = 1.5f;
 
     // ---- His skeleton, as modelled (his frame at scale 1, fully drawn) ----
     // From build_archer2.py's pose (research-workflow/ar-sky-archer-20261130/build_archer2.py prints them).
@@ -254,7 +264,7 @@ final class ArSkyArcher {
         for (int i = 0; i < loaded.length; i++) {
             ArGl.MeshDraw draw = ArGl.MeshDraw.textured(body != null && body[i] != null ? body[i] : loaded[i].mesh, model, TEXTURE);
             bronze(draw, loaded[i].shiny);
-            draw.shadow(foot, up, ArGl.SUN, 2.6f * scale, 0.36f);
+            draw.shadow(foot, up, SHADOW_LIGHT, SHADOW_FADE * scale, SHADOW_ALPHA);
             meshes.add(draw);
         }
         ArArcherHair locks = hair;
@@ -263,7 +273,7 @@ final class ArSkyArcher {
             ArGl.Mesh strands = pose != null ? locks.at(key, time, ArSkyArcher::turns) : locks.still();
             ArGl.MeshDraw draw = ArGl.MeshDraw.textured(strands, model, ArArcherHair.TEXTURE);
             ArArcherHair.finish(draw);
-            draw.shadow(foot, up, ArGl.SUN, 2.6f * scale, 0.36f);
+            draw.shadow(foot, up, SHADOW_LIGHT, SHADOW_FADE * scale, SHADOW_ALPHA);
             meshes.add(draw);
         }
         if (!ready.has(ARROW) || !ready.has(WOOD) || !ready.has(SAIL)) return;
@@ -313,6 +323,27 @@ final class ArSkyArcher {
                 }
             }
         }
+    }
+
+    /** The light the same way round, raised degrees above the ground. */
+    private static float[] lowered(float[] light, float degrees) {
+        float across = (float) Math.hypot(light[0], light[2]);
+        double angle = Math.toRadians(degrees);
+        float level = (float) Math.cos(angle);
+        return new float[] {light[0] / across * level, (float) Math.sin(angle), light[2] / across * level};
+    }
+
+    /**
+     * Where the soft dark ring round his rock's foot lies (a quad facing +Z, turned to lie on the
+     * ground under him), drawn with FOOT.
+     */
+    static float[] footPatch(float[] base, float scale) {
+        float[] patch = base.clone();
+        Matrix.translateM(patch, 0, 0f, 0.002f, 0f);
+        Matrix.rotateM(patch, 0, -90f, 1f, 0f, 0f);
+        float wide = 2f * FOOT_REACH * RADIUS * scale;
+        Matrix.scaleM(patch, 0, wide, wide, 1f);
+        return patch;
     }
 
     private static void bronze(ArGl.MeshDraw draw, boolean shiny) {
@@ -1878,7 +1909,7 @@ final class ArSkyArcher {
     // ---- Textures ----
 
     static String[] textures() {
-        String[] keys = {TEXTURE, ArArcherHair.TEXTURE, WOOD, SAIL, ARROW, STREAK, GLOW, TRAIL, SPARK, CHIP};
+        String[] keys = {TEXTURE, ArArcherHair.TEXTURE, WOOD, SAIL, ARROW, STREAK, GLOW, TRAIL, SPARK, CHIP, FOOT};
         String[] all = java.util.Arrays.copyOf(keys, keys.length + PUFFS);
         for (int i = 0; i < PUFFS; i++) all[keys.length + i] = PUFF + i;
         return all;
@@ -1905,6 +1936,8 @@ final class ArSkyArcher {
                 return spark();
             case CHIP:
                 return chip();
+            case FOOT:
+                return foot();
             case ArArcherHair.TEXTURE:
                 return ArArcherHair.texture();
             case GLOW:
@@ -2171,6 +2204,24 @@ final class ArSkyArcher {
         piece.close();
         p.setShader(new LinearGradient(0, 0, 64, 64, Color.WHITE, Color.rgb(150, 150, 150), Shader.TileMode.CLAMP));
         c.drawPath(piece, p);
+        p.setShader(null);
+        return bitmap;
+    }
+
+    /**
+     * The shade round his rock's foot (256, black): even under the rock, darkest where it meets
+     * the ground, fading out to nothing at the edge.
+     */
+    private static Bitmap foot() {
+        int size = 256;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bitmap);
+        Paint p = paint();
+        float rock = 1f / FOOT_REACH;
+        p.setShader(new RadialGradient(128, 128, 128, new int[] {Color.argb(90, 0, 0, 0), Color.argb(90, 0, 0, 0),
+            Color.argb(78, 0, 0, 0), Color.argb(28, 0, 0, 0), Color.argb(0, 0, 0, 0)},
+            new float[] {0f, 0.85f * rock, rock, rock + 0.45f * (1f - rock), 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(128, 128, 128, p);
         p.setShader(null);
         return bitmap;
     }

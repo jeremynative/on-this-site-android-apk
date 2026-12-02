@@ -429,6 +429,11 @@ final class ArModelPreview {
             views.add(new View("sky-overhead", eye, new float[] {0.4f, 60f, -12f}, up, false, 40f));
             views.add(new View("sky-fleet-masked", eye, new float[] {0f, 26f, -45f}, up, false, 30f));
             views.add(new View("sky-cloud-masked", eye, ArSkyArcher.qaCloud(0, 9f), up, false, struck + 9f));
+            // With the camera's depth on, reading 8 m all over as it reads the sky: he, his
+            // shadow, the ships and the arrow in flight should all still show.
+            views.add(new View("visitor-depth", new float[] {0.3f, 1.4f, 3.6f}, body, up, false, poses[1][0]));
+            views.add(new View("sky-shot-depth", eye, hit, up, false, release + 0.6f));
+            views.add(new View("sky-fleet-depth", eye, new float[] {0f, 26f, -45f}, up, false, 30f));
             return views;
         }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
@@ -495,6 +500,16 @@ final class ArModelPreview {
 
     private static final int FAKE_W = 160;
     private static final int FAKE_H = 120;
+
+    /** A made-up camera depth, the same millimetres everywhere (two bytes a pixel, little-endian, as ARCore's). */
+    private static java.nio.ByteBuffer fakeDepth(int millimetres) {
+        java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocateDirect(FAKE_W * FAKE_H * 2);
+        for (int i = 0; i < FAKE_W * FAKE_H; i++) {
+            bytes.put(i * 2, (byte) (millimetres & 0xff));
+            bytes.put(i * 2 + 1, (byte) (millimetres >> 8));
+        }
+        return bytes;
+    }
 
     /** A made-up sky mask: open sky above a ragged tree line, a round tree on the left and a pole on the right. */
     private static java.nio.ByteBuffer fakeSky() {
@@ -583,6 +598,14 @@ final class ArModelPreview {
         } else {
             gl.setSkyMask(false, null, null, 0f, WIDTH, HEIGHT);
         }
+        // "-depth" views turn on occlusion by a made-up camera depth, 8 m all over the view.
+        if (view.name.endsWith("-depth")) {
+            gl.uploadDepth(fakeDepth(8000), FAKE_W, FAKE_H);
+            float[] looking = normalize(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]);
+            gl.setOcclusion(true, new float[] {1f, 0f, 0f, 0f, 1f, 0f}, view.eye, looking, WIDTH, HEIGHT);
+        } else {
+            gl.occlusionOff();
+        }
         if (asset.kind == ArPlace.Kind.ARCHER && view.name.startsWith("sky")) {
             // A clear day's blue, so the clouds, sparks and pieces read as they will over a visitor.
             GLES20.glClearColor(0.5f, 0.68f, 0.9f, 1f);
@@ -605,6 +628,9 @@ final class ArModelPreview {
                 ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, true, gl::hasTexture, quads);
             } else if (asset.kind == ArPlace.Kind.ARCHER) {
                 ArSkyArcher.addQuads(base, ArSkyArcher.DEFAULT_SCALE, view.time, view.eye, right, upward, gl::hasTexture, quads);
+                // The shade round his rock's foot, as AR draws it.
+                quads.add(new ArWigwam.Quad(ArSkyArcher.footPatch(base, ArSkyArcher.DEFAULT_SCALE), new float[] {base[12], base[13], base[14]},
+                    ArSkyArcher.FOOT, 1f, 0f));
             } else {
                 ArMonument.addLabels(base, 1f, view.time, view.eye, gl::hasTexture, quads);
             }
