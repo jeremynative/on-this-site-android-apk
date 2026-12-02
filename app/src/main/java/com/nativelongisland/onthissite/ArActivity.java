@@ -5692,6 +5692,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // Heard from this far (metres) and at full strength within FIRE_FULL_M.
     private static final float FIRE_HEARD_M = 7.5f;
     private static final float FIRE_FULL_M = 1.4f;
+    // The crackle at its loudest, right by the fire (Jeremy: 1.0 was too loud for the wigwam; 0.4 is
+    // about 8 dB quieter).
+    private static final float FIRE_LOUDEST = 0.4f;
 
     /** The crackle's loudness and side, ten times a second, from where the nearest fire is. */
     private void updateFireSound(Pose cameraPose) {
@@ -5705,12 +5708,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             float[] eye = cameraPose.getTranslation();
             float far = distance(fire, eye);
             float near = Math.max(0f, Math.min(1f, (FIRE_HEARD_M - far) / (FIRE_HEARD_M - FIRE_FULL_M)));
-            loud = (float) Math.pow(near, 1.6);
+            loud = FIRE_LOUDEST * (float) Math.pow(near, 1.6);
             float[] toward = normalize3(fire[0] - eye[0], fire[1] - eye[1], fire[2] - eye[2]);
             float[] right = cameraPose.getXAxis();
             if (!Float.isNaN(toward[0])) side = toward[0] * right[0] + toward[1] * right[1] + toward[2] * right[2];
         }
-        if (loud <= 0.01f) {
+        if (loud <= 0.004f) {
             if (fireStream != 0 && firePool != null) {
                 firePool.stop(fireStream);
                 fireStream = 0;
@@ -5794,8 +5797,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final long LET_DOWN_MS = 220;
     // Held drawn past this, the bow starts to tremble a little, more the longer it is held.
     private static final float TREMBLE_AFTER_S = 2.2f;
-    // The bow's twang and swish as it looses (our own, assets/ar/sound/bow-release.flac,
-    // research-workflow/ar-bow-realism-20261202/make_bow_sound.py), louder the further it was drawn.
+    // The bow's shot and the arrow's swish as it looses (assets/ar/sound/bow-release.flac: a recorded
+    // English longbow shot and arrow pass, CC0, cut by research-workflow/ar-bow-realism-20261202/
+    // make_recorded_compare.py), louder the further it was drawn.
     private android.media.SoundPool bowPool;
     private int bowSound;
     private volatile boolean bowSoundReady;
