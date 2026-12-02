@@ -223,7 +223,9 @@ final class ArLandback {
         } catch (IOException error) {
             return null;
         }
-        if (data.getInt() != 0x464c544f || data.getInt() != 2) return null; // "OTLF", version 2
+        if (data.getInt() != 0x464c544f) return null; // "OTLF"
+        int version = data.getInt();
+        if (version != 2 && version != 3) return null;
         c = new Cloth();
         c.columns = data.getInt();
         c.rows = data.getInt();
@@ -233,17 +235,21 @@ final class ArLandback {
         c.loop = data.getFloat();
         int n = c.columns * c.rows;
         c.mean = new float[n * 3];
-        for (int i = 0; i < n * 3; i++) c.mean[i] = data.getShort() / 5000f;
-        float[] scale = new float[components];
-        for (int k = 0; k < components; k++) scale[k] = data.getFloat();
         c.basis = new float[components][n * 3];
-        for (int k = 0; k < components; k++) {
-            for (int i = 0; i < n * 3; i++) c.basis[k][i] = data.get() * scale[k];
-        }
-        for (int k = 0; k < components; k++) scale[k] = data.getFloat();
         c.weights = new float[c.frames][components];
-        for (int f = 0; f < c.frames; f++) {
-            for (int k = 0; k < components; k++) c.weights[f][k] = data.getShort() * scale[k];
+        float[] scale = new float[components];
+        if (version == 3) {
+            readDeltas(c, data, components, scale);
+        } else {
+            for (int i = 0; i < n * 3; i++) c.mean[i] = data.getShort() / 5000f;
+            for (int k = 0; k < components; k++) scale[k] = data.getFloat();
+            for (int k = 0; k < components; k++) {
+                for (int i = 0; i < n * 3; i++) c.basis[k][i] = data.get() * scale[k];
+            }
+            for (int k = 0; k < components; k++) scale[k] = data.getFloat();
+            for (int f = 0; f < c.frames; f++) {
+                for (int k = 0; k < components; k++) c.weights[f][k] = data.getShort() * scale[k];
+            }
         }
         c.at = new float[components];
         c.points = new float[n * 3];
@@ -1062,6 +1068,59 @@ final class ArLandback {
         p.setShader(new LinearGradient(0, 0, 32, 0, new int[] {dark, light, dark}, null, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, 32, 32, p);
         return bitmap;
+    }
+
+    /**
+     * A cloth in its third form (scripts/pack-ar-assets.py, 2026-12-02): the same numbers as the
+     * second, stored so the APK's zip squeezes them smaller. The rest shape is each axis as
+     * differences from the point before; each shape's axis is across the grid (each value less its
+     * left and upper neighbours, plus the upper left); each weight is the change in its change from
+     * frame to frame. Differences are folded to unsigned, the 16-bit ones as a run of low bytes then
+     * a run of high bytes. Scale is the components' scale to use.
+     */
+    private static void readDeltas(Cloth c, ByteBuffer data, int components, float[] scale) {
+        byte[] b = data.array();
+        int o = data.position();
+        int n = c.columns * c.rows;
+        for (int axis = 0; axis < 3; axis++, o += n * 2) {
+            int value = 0;
+            for (int i = 0; i < n; i++) {
+                value = (short) (value + ArMonument.unfold16(b, o, i, n));
+                c.mean[i * 3 + axis] = value / 5000f;
+            }
+        }
+        for (int k = 0; k < components; k++, o += 4) scale[k] = data.getFloat(o);
+        int[] above = new int[c.columns];
+        for (int k = 0; k < components; k++) {
+            float[] basis = c.basis[k];
+            for (int axis = 0; axis < 3; axis++) {
+                java.util.Arrays.fill(above, 0);
+                for (int row = 0, i = 0; row < c.rows; row++) {
+                    int left = 0;
+                    int upperLeft = 0;
+                    for (int column = 0; column < c.columns; column++, i++) {
+                        int z = b[o++] & 0xff;
+                        int up = above[column];
+                        int value = (byte) (((z >>> 1) ^ -(z & 1)) + left + up - upperLeft);
+                        upperLeft = up;
+                        above[column] = value;
+                        left = value;
+                        basis[i * 3 + axis] = value * scale[k];
+                    }
+                }
+            }
+        }
+        for (int k = 0; k < components; k++, o += 4) scale[k] = data.getFloat(o);
+        for (int k = 0; k < components; k++, o += c.frames * 2) {
+            int change = 0;
+            int value = 0;
+            for (int f = 0; f < c.frames; f++) {
+                change = (short) (change + ArMonument.unfold16(b, o, f, c.frames));
+                value = (short) (value + change);
+                c.weights[f][k] = value * scale[k];
+            }
+        }
+        data.position(o);
     }
 
     private static byte[] readAll(InputStream in) throws IOException {

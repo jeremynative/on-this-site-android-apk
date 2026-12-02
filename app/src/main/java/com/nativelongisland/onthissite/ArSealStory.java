@@ -179,10 +179,10 @@ final class ArSealStory {
 
     ArSealStory(Resources resources) throws IOException {
         this.resources = resources;
-        nativeFigure = image(resources, "sprite-native.png");
-        colonist = image(resources, "sprite-colonist.png");
-        rowboat = image(resources, "sprite-rowboat.png");
-        ship = image(resources, "sprite-ship.png");
+        nativeFigure = image(resources, "sprite-native.webp");
+        colonist = image(resources, "sprite-colonist.webp");
+        rowboat = image(resources, "sprite-rowboat.webp");
+        ship = image(resources, "sprite-ship.webp");
         try {
             JSONObject geo = new JSONObject(text(resources, "seal.json"));
             JSONArray in = geo.getJSONArray("inner");
@@ -1076,7 +1076,7 @@ final class ArSealStory {
         options.inScaled = false;
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
         try (InputStream in = resources.getAssets().open(DIR + name)) {
-            Bitmap bitmap = BitmapFactory.decodeStream(in, null, options);
+            Bitmap bitmap = name.endsWith(".webp") ? ArPlace.decodeLikePng(in) : BitmapFactory.decodeStream(in, null, options);
             if (bitmap == null) throw new IOException(name + " unreadable");
             return bitmap;
         }

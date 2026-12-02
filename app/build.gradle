@@ -56,6 +56,8 @@ android {
         // MapLibre reads PMTiles by byte range. Keeping these archives
         // uncompressed inside the APK makes asset:// random access reliable.
         noCompress += ["pmtiles"]
+        // SoundPool opens AR's sounds by file descriptor; FLAC is compressed already.
+        noCompress += ["flac"]
         // Keep source snapshots available for parity verification without
         // shipping duplicate self-contained shells or desktop-only map files.
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:mobile-app.html:mobile-app-live-bundled.html:long-island-land-mask.geojson:native-long-island-map.js"

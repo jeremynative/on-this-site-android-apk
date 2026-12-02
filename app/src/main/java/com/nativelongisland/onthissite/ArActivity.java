@@ -438,6 +438,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             openQaDrawer();
             renderQaModels();
             renderQaSeal();
+            checkQaSound();
         }
     }
 
@@ -769,6 +770,75 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 android.util.Log.w("OnThisSiteAR", "QA seal failed: " + error, error);
             }
         }, "qa-seal").start();
+    }
+
+    /**
+     * QA builds: with files/qa-ar-sound, the wigwam fire's crackle decoded as Android decodes it,
+     * logged as its sample count and the MD5 of its 16-bit samples (to compare with the sound it
+     * was packed from), and whether SoundPool loads it.
+     */
+    private void checkQaSound() {
+        if (!new java.io.File(getFilesDir(), "qa-ar-sound").exists()) return;
+        new Thread(() -> {
+            android.media.MediaExtractor extractor = new android.media.MediaExtractor();
+            android.media.MediaCodec codec = null;
+            try (android.content.res.AssetFileDescriptor file = getAssets().openFd("ar/sound/fire-crackle.flac")) {
+                extractor.setDataSource(file.getFileDescriptor(), file.getStartOffset(), file.getLength());
+                extractor.selectTrack(0);
+                android.media.MediaFormat format = extractor.getTrackFormat(0);
+                codec = android.media.MediaCodec.createDecoderByType(format.getString(android.media.MediaFormat.KEY_MIME));
+                codec.configure(format, null, null, 0);
+                codec.start();
+                java.security.MessageDigest md5 = java.security.MessageDigest.getInstance("MD5");
+                android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+                long bytes = 0;
+                boolean inputDone = false;
+                while (true) {
+                    if (!inputDone) {
+                        int in = codec.dequeueInputBuffer(10000);
+                        if (in >= 0) {
+                            int size = extractor.readSampleData(codec.getInputBuffer(in), 0);
+                            if (size < 0) {
+                                codec.queueInputBuffer(in, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                inputDone = true;
+                            } else {
+                                codec.queueInputBuffer(in, 0, size, extractor.getSampleTime(), 0);
+                                extractor.advance();
+                            }
+                        }
+                    }
+                    int out = codec.dequeueOutputBuffer(info, 10000);
+                    if (out >= 0) {
+                        java.nio.ByteBuffer pcm = codec.getOutputBuffer(out);
+                        byte[] chunk = new byte[info.size];
+                        pcm.position(info.offset);
+                        pcm.get(chunk);
+                        md5.update(chunk);
+                        bytes += info.size;
+                        codec.releaseOutputBuffer(out, false);
+                        if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+                    }
+                }
+                StringBuilder hex = new StringBuilder();
+                for (byte x : md5.digest()) hex.append(String.format(Locale.US, "%02x", x));
+                android.util.Log.i("OnThisSiteAR", "QA sound: fire crackle decoded to " + bytes / 2 + " samples, MD5 " + hex);
+            } catch (Exception error) {
+                android.util.Log.w("OnThisSiteAR", "QA sound failed: " + error, error);
+            } finally {
+                if (codec != null) codec.release();
+                extractor.release();
+            }
+            android.media.SoundPool pool = new android.media.SoundPool.Builder().setMaxStreams(1).build();
+            pool.setOnLoadCompleteListener((p, sound, status) -> {
+                android.util.Log.i("OnThisSiteAR", "QA sound: SoundPool load status " + status);
+                p.release();
+            });
+            try (android.content.res.AssetFileDescriptor file = getAssets().openFd("ar/sound/fire-crackle.flac")) {
+                pool.load(file, 1);
+            } catch (Exception error) {
+                android.util.Log.w("OnThisSiteAR", "QA sound failed to load: " + error);
+            }
+        }, "qa-sound").start();
     }
 
     /**
@@ -5638,7 +5708,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .build();
             firePool.setOnLoadCompleteListener((pool, sound, status) -> fireLoaded = status == 0);
-            try (android.content.res.AssetFileDescriptor file = getAssets().openFd("ar/sound/fire-crackle.wav")) {
+            try (android.content.res.AssetFileDescriptor file = getAssets().openFd("ar/sound/fire-crackle.flac")) {
                 fireSound = firePool.load(file, 1);
             } catch (Exception error) {
                 android.util.Log.w("OnThisSiteAR", "The fire's crackle can't load: " + error);

@@ -1038,6 +1038,31 @@ final class ArPlace {
         return bitmap;
     }
 
+    /**
+     * A lossless WebP with see-through edges (scripts/pack-ar-assets.py), decoded to exactly the
+     * pixels the PNG it was made from decodes to. Android's WebP decoder rounds the multiplying by
+     * alpha differently from its PNG decoder (a level here and there on soft edges), so the WebP is
+     * decoded unmultiplied and multiplied the way PNGs are (Bitmap.setPixels). Null if unreadable.
+     */
+    static Bitmap decodeLikePng(java.io.InputStream in) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inScaled = false;
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        options.inPremultiplied = false;
+        Bitmap straight = BitmapFactory.decodeStream(in, null, options);
+        if (straight == null) return null;
+        int width = straight.getWidth();
+        int height = straight.getHeight();
+        int[] pixels = new int[width * height];
+        straight.getPixels(pixels, 0, width, 0, 0, width, height);
+        boolean alpha = straight.hasAlpha();
+        straight.recycle();
+        Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        out.setPixels(pixels, 0, width, 0, 0, width, height);
+        out.setHasAlpha(alpha);
+        return out;
+    }
+
     /** A drawer tile's picture. */
     static Bitmap tile(Asset asset, Resources resources) {
         int size = 256;
