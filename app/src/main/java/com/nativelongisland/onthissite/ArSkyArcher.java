@@ -20,13 +20,14 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * The archer and the sky ships, from the Place drawer. A bronze archer kneels on a rock, a quiver
- * on his back. He is an original figure, not a copy of any sculpture, modelled in Blender
+ * The archer and the sky ships, from the Place drawer. A bronze archer kneels on a rock. He is an
+ * original figure, not a copy of any sculpture, modelled in Blender
  * (research-workflow/ar-sky-archer-20261130: build_archer.py, then export_archer.py) and shipped
  * in ArMonument's packed mesh format. Here his body is posed each frame from his skeleton (each
- * vertex follows his chest, shoulders, draw arm, bow or string), so he is alive: he turns to watch
- * each ship coming, draws, holds on it, looses, follows through, reaches back over his shoulder
- * for the next arrow, pulls it from the quiver and brings it to the string.
+ * vertex follows his waist, bow arm, head, draw arm, bow or string), so he is alive: his legs and
+ * the rock stay still while he twists and leans at his waist towards each ship coming, swings his
+ * bow arm onto it and turns his head to watch it; he draws, holds on it, looses and follows
+ * through, and as his hand comes back to the string the next arrow is there on it.
  *
  * Once he is placed, colonial sailing ships drop out of warp far off, bursting out of a cloud, and
  * sail in high over him from different ways. As each comes within reach he aims a little ahead of
@@ -47,7 +48,6 @@ final class ArSkyArcher {
     private static final String WOOD = "sky:wood";
     private static final String SAIL = "sky:sail";
     private static final String ARROW = "sky:arrow";
-    private static final String QUIVER = "sky:quiver";
     // Soft round puffs of cloud (sky:puff0 to 3): every cloud is a heap of them.
     private static final String PUFF = "sky:puff";
     private static final int PUFFS = 4;
@@ -123,32 +123,22 @@ final class ArSkyArcher {
     private static final float UPPER_ARM = distance(R_SH, R_EL);
     private static final float FOREARM = distance(R_EL, NOCK);
 
-    // The quiver on his back, its mouth behind his right shoulder.
-    private static final float[] QUIVER_AXIS = normalize(CHEST_Z[0] + 0.3f * CHEST_Y[0], CHEST_Z[1] + 0.3f * CHEST_Y[1],
-        CHEST_Z[2] + 0.3f * CHEST_Y[2]);
-    private static final float QUIVER_LONG = 0.56f;
-    private static final float[] QUIVER_FOOT = add(add(add(add(CHEST_C, CHEST_X, 0.18f), CHEST_Z, 0.1f), CHEST_Y, 0.04f), QUIVER_AXIS,
-        -QUIVER_LONG / 2f);
-    private static final float[] QUIVER_MOUTH = add(QUIVER_FOOT, QUIVER_AXIS, QUIVER_LONG);
-    private static final float[][] QUIVER_ARROWS = quiverArrows();
-
-    // Where his draw hand goes through a shot (his frame, before he turns): loosed, it follows
-    // through back past his jaw; it reaches back over his shoulder to an arrow's nock at the
-    // quiver's mouth, pulls it, brings it over his shoulder and down to the string at rest. And
-    // where his elbow points meanwhile.
+    // Where his draw hand goes as he looses: on back past his jaw (his frame, before he turns); and
+    // where its elbow points.
     private static final float[] FOLLOW = add(add(NOCK, AIM, -0.05f), CHEST_Y, 0.05f);
-    private static final float[] GRAB = add(QUIVER_MOUTH, QUIVER_AXIS, 0.12f);
-    private static final float[] PULLED = add(GRAB, QUIVER_AXIS, 0.42f);
-    private static final float[] OVER = add(add(R_SH, CHEST_Z, 0.22f), CHEST_X, -0.12f);
     private static final float[] POLE_DRAW = add(R_EL, sub(R_EL, R_SH), 0.5f);
-    private static final float[] POLE_REACH = add(add(add(R_SH, CHEST_Z, 0.35f), CHEST_X, -0.1f), CHEST_Y, 0.2f);
-    private static final float[] POLE_OVER = add(add(R_SH, CHEST_Y, 0.3f), CHEST_X, -0.2f);
-    private static final float[] RELOAD_AT = {0f, 0.32f, 0.55f, 0.78f, 1f};
 
-    // His turn to aim is shared: his chest turns this much of it at his waist, his shoulders and
-    // arms the rest at the top of his chest, so he leans and reaches rather than tipping over.
-    private static final float LOWER = 0.6f;
-    private static final float UPPER = 0.4f;
+    // How he aims: his waist twists his chest round towards where he aims (up to TWIST) and leans
+    // part of the rest of the way; his bow arm swings from his left shoulder for the rest (ARM of
+    // it), his draw hand keeping to the string; and his head turns to watch (up to LOOK further).
+    // His legs, hips and the rock never move.
+    private static final float TWIST = (float) Math.toRadians(40);
+    private static final float ARM = 0.6f;
+    private static final float LOOK = (float) Math.toRadians(50);
+    // Which way his chest faces along the ground (round from +Z): his twist turns it towards a ship.
+    private static final float FACING = (float) Math.atan2(-CHEST_X[0], -CHEST_X[2]);
+    // After a ship bursts he watches it this long before turning to the next.
+    private static final float WATCH = 0.8f;
     // Where he looks from (his frame, true metres): about his nock at his usual size.
     private static final float[] EYE = {0f, 1.2f, 0f};
 
@@ -176,11 +166,11 @@ final class ArSkyArcher {
     private static final float SHOT_CONE = (float) Math.toRadians(42);
     private static final float TRACK_CONE = (float) Math.toRadians(28);
     // His shot: he draws over DRAWING and holds on his mark HOLD; loosed, he follows through
-    // (FOLLOW_THROUGH) and by RELOAD has the next arrow on the string.
+    // (FOLLOW_THROUGH) and by RECOVER his hand is back at the string, the next arrow on it.
     private static final float DRAWING = 1.1f;
     private static final float HOLD = 0.6f;
     private static final float FOLLOW_THROUGH = 0.35f;
-    private static final float RELOAD = 2.25f;
+    private static final float RECOVER = 0.95f;
     // Placed fully drawn, as modelled, he lets the string down to rest.
     private static final float LET_DOWN = 0.6f;
     private static final float LET_DOWN_TIME = 1.2f;
@@ -237,7 +227,6 @@ final class ArSkyArcher {
     private static ArGl.Mesh hull;
     private static ArGl.Mesh sails;
     private static ArGl.Mesh arrow;
-    private static ArGl.Mesh quiver;
 
     // ---- What is drawn ----
 
@@ -247,7 +236,7 @@ final class ArSkyArcher {
     }
 
     /**
-     * The figure, his quiver and the arrow he holds, the ships and the arrows in flight (time:
+     * The figure and the arrow on his string, the ships and the arrows in flight (time:
      * seconds since placed, -1 while placing). key names the placed archer: each keeps his own
      * posed body; null draws him as modelled.
      */
@@ -266,33 +255,22 @@ final class ArSkyArcher {
             draw.shadow(foot, up, ArGl.SUN, 2.6f * scale, 0.36f);
             meshes.add(draw);
         }
-        if (!ready.has(ARROW) || !ready.has(WOOD) || !ready.has(SAIL) || !ready.has(QUIVER)) return;
+        if (!ready.has(ARROW) || !ready.has(WOOD) || !ready.has(SAIL)) return;
         buildShapes();
-        // What turns with his chest (the quiver), and with his shoulders and arms (the arrow he holds).
-        float[] chest = model;
-        float[] arms = model;
-        if (pose != null) {
-            chest = new float[16];
-            Matrix.multiplyMM(chest, 0, model, 0, turn(pose.axis, pose.angle, false), 0);
-            arms = new float[16];
-            Matrix.multiplyMM(arms, 0, model, 0, turn(pose.axis, pose.angle, true), 0);
-        }
-        float[] held = new float[16];
-        Matrix.multiplyMM(held, 0, chest, 0, alongY(QUIVER_FOOT, QUIVER_AXIS), 0);
-        ArGl.MeshDraw sheath = ArGl.MeshDraw.textured(quiver, held, QUIVER);
-        bronze(sheath, true);
-        sheath.shadow(foot, up, ArGl.SUN, 2.6f * scale, 0.36f);
-        meshes.add(sheath);
-        for (float[] frame : QUIVER_ARROWS) {
-            float[] m = new float[16];
-            Matrix.multiplyMM(m, 0, chest, 0, frame, 0);
-            meshes.add(finish(ArGl.MeshDraw.textured(arrow, m, ARROW), 0.2f, 20f));
-        }
         float[] nock = pose != null ? pose.arrowNock : NOCK;
         if (nock != null) {
+            // The arrow on the string turns with his waist and swings with his bow arm; a new one
+            // shows as his hand comes back to the string.
+            float[] arms = model;
+            if (pose != null) {
+                arms = new float[16];
+                Matrix.multiplyMM(arms, 0, model, 0, bodyMatrix(pose, true), 0);
+            }
             float[] m = new float[16];
             Matrix.multiplyMM(m, 0, arms, 0, alongY(nock, pose != null ? pose.arrowWay : AIM), 0);
-            meshes.add(finish(ArGl.MeshDraw.textured(arrow, m, ARROW), 0.2f, 20f));
+            ArGl.MeshDraw held = finish(ArGl.MeshDraw.textured(arrow, m, ARROW), 0.2f, 20f);
+            if (pose != null && pose.arrowShows < 1f) held.color = new float[] {1f, 1f, 1f, pose.arrowShows};
+            meshes.add(held);
         }
         if (time < 0f) return;
         for (int slot = 0; slot < SHIPS; slot++) {
@@ -797,11 +775,10 @@ final class ArSkyArcher {
     /** Where (world) the arrow leaves his string for run's ship: his nock, as he is turned to aim at it. */
     private static float[] releaseNock(float[] model, Run run) {
         float[] way = within(towards(run.position(run.hitAt)), SHOT_CONE);
-        float[] axis = cross(AIM, way);
-        float sine = length(axis);
-        float angle = (float) Math.atan2(sine, dot(AIM, way));
+        Pose pose = new Pose();
+        aimAt(pose, way, way);
         float[] m = new float[16];
-        Matrix.multiplyMM(m, 0, model, 0, turn(sine > 1e-6f ? times(axis, 1f / sine) : new float[] {0f, 0f, 1f}, angle, true), 0);
+        Matrix.multiplyMM(m, 0, model, 0, bodyMatrix(pose, true), 0);
         return local(m, NOCK);
     }
 
@@ -843,18 +820,22 @@ final class ArSkyArcher {
     // ---- His pose ----
 
     /**
-     * How he is at a moment: his turn from his modelled aim (about axis, by angle in radians), his
-     * draw hand and where its elbow points (his frame, before the turn), the string's middle, and
-     * the arrow on the string or in his hand (its nock and the way it points; null: none).
+     * How he is at a moment (his frame): his waist's turn (twist and lean, about WAIST), his bow
+     * arm's swing (about his left shoulder) and his head's turn to watch (about the base of his
+     * neck), each {axis x, y, z, radians}; his draw hand and where its elbow points (swung with
+     * his bow arm), the string's middle, and the arrow on the string (its nock and the way it
+     * points, before his bow arm swings; null: none) and how much of it shows.
      */
     private static final class Pose {
-        float[] axis = {0f, 0f, 1f};
-        float angle;
+        float[] waist = {0f, 0f, 1f, 0f};
+        float[] bowArm = {0f, 0f, 1f, 0f};
+        float[] head = {0f, 0f, 1f, 0f};
         float[] hand = NOCK;
         float[] pole = POLE_DRAW;
         float[] string = NOCK;
         float[] arrowNock = NOCK;
         float[] arrowWay = AIM;
+        float arrowShows = 1f;
     }
 
     /** His pose at time (seconds since placed). */
@@ -863,13 +844,9 @@ final class ArSkyArcher {
         Shot before = shots[0];
         Shot after = shots[1];
         Pose pose = new Pose();
-        float[] way = aim(time, before, after);
-        float[] axis = cross(AIM, way);
-        float sine = length(axis);
-        pose.angle = (float) Math.atan2(sine, dot(AIM, way));
-        if (sine > 1e-6f) pose.axis = times(axis, 1f / sine);
-        if (before != null && time < before.release + RELOAD) {
-            reload(pose, time - before.release);
+        aimAt(pose, aim(time, before, after), look(time, before, after));
+        if (before != null && time < before.release + RECOVER) {
+            recover(pose, time - before.release);
         } else if (after != null && time > drawWindow(before, after)[0]) {
             // Drawing, then on his mark, settling the last few millimetres.
             float[] window = drawWindow(before, after);
@@ -880,7 +857,52 @@ final class ArSkyArcher {
         } else {
             drawn(pose, 0f);
         }
+        // His draw hand keeps to the string as his bow arm swings: it, and where its elbow points, swing with it.
+        pose.hand = turned(pose.hand, pose.bowArm, pose.bowArm[3], L_SH);
+        pose.pole = turned(pose.pole, pose.bowArm, pose.bowArm[3], L_SH);
         return pose;
+    }
+
+    /**
+     * Shares his aim along want out between his waist and his bow arm, and turns his head towards
+     * look: his waist twists his chest round towards where he aims (most when that is off to his
+     * side, none when it is straight up), then leans 1 - ARM of the rest of the way; his bow arm
+     * swings the last of it from his shoulder. His head turns from his modelled gaze (along the
+     * arrow) towards look, as far as LOOK.
+     */
+    private static void aimAt(Pose pose, float[] want, float[] look) {
+        float[] tilt = rotation(AIM, want);
+        float twist = 0f;
+        float[] off = sub(want, AIM);
+        if (Math.hypot(off[0], off[2]) > 1e-5) {
+            float round = (float) Math.atan2(off[0], off[2]) - FACING;
+            twist = TWIST * (float) Math.sin(round) * smooth(tilt[3] / 0.35f);
+        }
+        float[] turn = {0f, 1f, 0f, twist};
+        float[] rest = rotation(AIM, turned(want, turn, -twist, null));
+        pose.waist = compose(turn, new float[] {rest[0], rest[1], rest[2], rest[3] * (1f - ARM)});
+        pose.bowArm = new float[] {rest[0], rest[1], rest[2], rest[3] * ARM};
+        float[] head = rotation(AIM, turned(look, pose.waist, -pose.waist[3], null));
+        head[3] = Math.min(LOOK, 0.9f * head[3]);
+        pose.head = head;
+    }
+
+    /**
+     * Where he looks at time: at the next ship as it comes (once it is out of warp); after a shot,
+     * at the ship he shot until it has burst and a moment after (WATCH), then round to the next.
+     * With none coming, along his arrow.
+     */
+    private static float[] look(float time, Shot before, Shot after) {
+        float[] next = AIM;
+        if (after != null) {
+            float age = time - after.start;
+            if (age > WARP) next = slerp(AIM, towards(after.run.position(along(age))), smoothRange(WARP, WARP + 1.2f, age));
+        }
+        if (before == null) return next;
+        float struck = before.start + before.run.hitAge;
+        if (time > struck + WATCH + 0.7f) return next;
+        float[] shot = towards(before.run.position(along(Math.min(time - before.start, before.run.hitAge))));
+        return slerp(shot, next, smoothRange(struck + WATCH, struck + WATCH + 0.7f, time));
     }
 
     /**
@@ -901,20 +923,21 @@ final class ArSkyArcher {
             float drawing = smoothRange(window[0], Math.max(window[0] + 0.05f, window[1]), time);
             if (drawing > 0f) want = slerp(want, after.way, drawing);
         }
-        if (before != null && time < before.release + RELOAD) {
-            want = slerp(before.way, want, smoothRange(before.release + FOLLOW_THROUGH, before.release + RELOAD, time));
+        float turned = RECOVER + 0.6f;
+        if (before != null && time < before.release + turned) {
+            want = slerp(before.way, want, smoothRange(before.release + FOLLOW_THROUGH, before.release + turned, time));
         }
         return want;
     }
 
     /**
      * When he draws for after's shot, {from, drawn by}: DRAWING and HOLD before he looses, but not
-     * before he has the next arrow on the string after before's shot (two ships close together:
-     * then he draws quicker and holds less).
+     * before his hand is back at the string after before's shot (two ships close together: then
+     * he draws quicker and holds less).
      */
     private static float[] drawWindow(Shot before, Shot after) {
         float start = after.release - DRAWING - HOLD;
-        if (before != null) start = Math.max(start, before.release + RELOAD);
+        if (before != null) start = Math.max(start, before.release + RECOVER);
         float end = Math.min(after.release, Math.max(start + 0.5f, after.release - HOLD));
         return new float[] {start, end};
     }
@@ -931,42 +954,26 @@ final class ArSkyArcher {
 
     /**
      * since seconds after he looses: the string springs back to rest and shivers; his hand
-     * follows through, then reaches back over his shoulder to the quiver, pulls an arrow out by
-     * its nock, swings it over his shoulder point first and brings it down onto the string.
+     * follows through past his jaw, then comes back to the string, and the next arrow is there on
+     * it, showing as his fingers reach it.
      */
-    private static void reload(Pose pose, float since) {
+    private static void recover(Pose pose, float since) {
         float spring = (float) Math.exp(-since / 0.015f);
         float shiver = 0.012f * (float) Math.sin(2 * Math.PI * 14 * since) * (float) Math.exp(-since / 0.15f);
         pose.string = add(lerp(NOCK0, NOCK, spring), AIM, shiver);
+        pose.pole = POLE_DRAW;
         pose.arrowNock = null;
         if (since < FOLLOW_THROUGH) {
             pose.hand = lerp(NOCK, FOLLOW, 1f - (float) Math.pow(1f - clamp01(since / 0.12f), 3));
-            pose.pole = POLE_DRAW;
             return;
         }
-        float p = smooth(clamp01((since - FOLLOW_THROUGH) / (RELOAD - FOLLOW_THROUGH)));
-        // The quiver turns with his chest, his arm with his shoulders too: where his hand meets
-        // the quiver is found back through his shoulders' part of the turn.
-        float back = -pose.angle * UPPER;
-        float[] grab = turned(GRAB, pose.axis, back, CHEST_TOP);
-        float[] pulled = turned(PULLED, pose.axis, back, CHEST_TOP);
-        float[] inQuiver = turned(times(QUIVER_AXIS, -1f), pose.axis, back, null);
-        float[][] keys = {FOLLOW, grab, pulled, OVER, NOCK0};
-        pose.hand = reach(curve(keys, RELOAD_AT, p));
-        if (p < 0.2f) {
-            pose.pole = lerp(POLE_DRAW, POLE_REACH, smooth(p / 0.2f));
-        } else if (p < 0.55f) {
-            pose.pole = POLE_REACH;
-        } else if (p < 0.8f) {
-            pose.pole = lerp(POLE_REACH, POLE_OVER, smooth((p - 0.55f) / 0.25f));
-        } else {
-            pose.pole = lerp(POLE_OVER, POLE_DRAW, smooth((p - 0.8f) / 0.2f));
-        }
-        if (p >= RELOAD_AT[1]) {
-            float[] onString = normalize(GRIP[0] - NOCK0[0], GRIP[1] - NOCK0[1], GRIP[2] - NOCK0[2]);
-            pose.arrowNock = pose.hand;
-            pose.arrowWay = slerp(inQuiver, onString, smoothRange(RELOAD_AT[2], 0.95f, p));
-        }
+        float back = smooth(clamp01((since - FOLLOW_THROUGH) / (RECOVER - FOLLOW_THROUGH)));
+        pose.hand = lerp(FOLLOW, NOCK0, back);
+        float shows = smoothRange(0.7f, 1f, back);
+        if (shows <= 0f) return;
+        pose.arrowNock = pose.hand;
+        pose.arrowWay = normalize(GRIP[0] - pose.hand[0], GRIP[1] - pose.hand[1], GRIP[2] - pose.hand[2]);
+        pose.arrowShows = shows;
     }
 
     /**
@@ -993,35 +1000,43 @@ final class ArSkyArcher {
         return new float[][] {upper, fore};
     }
 
-    /** hand, or as near it as his draw arm reaches from his shoulder. */
-    private static float[] reach(float[] hand) {
-        float[] out = sub(hand, R_SH);
-        float d = length(out);
-        float most = UPPER_ARM + FOREARM - 0.004f;
-        return d <= most ? hand : add(R_SH, out, most / d);
-    }
-
-    /** His turn as a matrix (his frame): his chest's about his waist, and with arms his shoulders' too, about the top of his chest. */
-    private static float[] turn(float[] axis, float angle, boolean arms) {
+    /** His body's turn as a matrix (his frame): his waist's about WAIST, and with arm his bow arm's too, about his left shoulder. */
+    private static float[] bodyMatrix(Pose pose, boolean arm) {
         float[] m = new float[16];
         Matrix.setIdentityM(m, 0);
-        if (Math.abs(angle) < 1e-6f) return m;
-        float degrees = (float) Math.toDegrees(angle);
-        Matrix.translateM(m, 0, WAIST[0], WAIST[1], WAIST[2]);
-        Matrix.rotateM(m, 0, degrees * LOWER, axis[0], axis[1], axis[2]);
-        Matrix.translateM(m, 0, -WAIST[0], -WAIST[1], -WAIST[2]);
-        if (arms) {
-            Matrix.translateM(m, 0, CHEST_TOP[0], CHEST_TOP[1], CHEST_TOP[2]);
-            Matrix.rotateM(m, 0, degrees * UPPER, axis[0], axis[1], axis[2]);
-            Matrix.translateM(m, 0, -CHEST_TOP[0], -CHEST_TOP[1], -CHEST_TOP[2]);
-        }
+        turnAbout(m, pose.waist, WAIST);
+        if (arm) turnAbout(m, pose.bowArm, L_SH);
         return m;
+    }
+
+    private static void turnAbout(float[] m, float[] turn, float[] pivot) {
+        if (Math.abs(turn[3]) < 1e-6f) return;
+        Matrix.translateM(m, 0, pivot[0], pivot[1], pivot[2]);
+        Matrix.rotateM(m, 0, (float) Math.toDegrees(turn[3]), turn[0], turn[1], turn[2]);
+        Matrix.translateM(m, 0, -pivot[0], -pivot[1], -pivot[2]);
+    }
+
+    /** The turn b then a, as one {axis x, y, z, radians}. */
+    private static float[] compose(float[] a, float[] b) {
+        float sa = (float) Math.sin(a[3] / 2);
+        float sb = (float) Math.sin(b[3] / 2);
+        float aw = (float) Math.cos(a[3] / 2);
+        float bw = (float) Math.cos(b[3] / 2);
+        float ax = a[0] * sa, ay = a[1] * sa, az = a[2] * sa;
+        float bx = b[0] * sb, by = b[1] * sb, bz = b[2] * sb;
+        float w = aw * bw - ax * bx - ay * by - az * bz;
+        float x = aw * bx + ax * bw + ay * bz - az * by;
+        float y = aw * by - ax * bz + ay * bw + az * bx;
+        float z = aw * bz + ax * by - ay * bx + az * bw;
+        float sine = (float) Math.sqrt(x * x + y * y + z * z);
+        if (sine < 1e-7f) return new float[] {0f, 0f, 1f, 0f};
+        return new float[] {x / sine, y / sine, z / sine, 2f * (float) Math.atan2(sine, w)};
     }
 
     // ---- Posing his body ----
 
     // What each vertex of his bronze follows: nothing (his legs, hips and the rock), his trunk
-    // (bending up from his waist), the rest of his upper body, his draw arm, his bow, or the string.
+    // (turning up from his waist), the rest of his upper body, his draw arm, his bow, or the string.
     private static final byte STILL = 0;
     private static final byte TRUNK = 1;
     private static final byte UPPER_BODY = 2;
@@ -1048,16 +1063,17 @@ final class ArSkyArcher {
 
     /**
      * How each vertex of a part (its data as modelled, 8 floats each) follows his pose: what it
-     * belongs to, and how much of his chest's turn (lower), his shoulders' (upper), his draw
-     * arm's shoulder and elbow it takes; along the bow (-1 to 1 tip to tip) or the string (0 at
-     * its tip, 1 at the nock). The four weights are kept in 64ths (LEVELS), so each frame works
-     * out each turn once for each 64th rather than once for each vertex.
+     * belongs to, and how much of his waist's turn (lower), his bow arm's swing (upper), his
+     * head's turn, and his draw arm's shoulder and elbow it takes; along the bow (-1 to 1 tip to
+     * tip) or the string (0 at its tip, 1 at the nock). The weights are kept in 64ths (LEVELS), so
+     * each frame works out each turn once for each 64th rather than once for each vertex.
      */
     private static final class Skin {
         final float[] rest;
         final byte[] kind;
         final byte[] lower;
         final byte[] upper;
+        final byte[] head;
         final byte[] shoulder;
         final byte[] elbow;
         final float[] along;
@@ -1068,13 +1084,14 @@ final class ArSkyArcher {
             kind = new byte[n];
             lower = new byte[n];
             upper = new byte[n];
+            head = new byte[n];
             shoulder = new byte[n];
             elbow = new byte[n];
             along = new float[n];
             float[] spine = normalize(CHEST_C[0] - WAIST[0], CHEST_C[1] - WAIST[1], CHEST_C[2] - WAIST[2]);
-            float chestLevel = dot(sub(CHEST_C, WAIST), spine);
             float[] rightArm = normalize(R_EL[0] - R_SH[0], R_EL[1] - R_SH[1], R_EL[2] - R_SH[2]);
-            float[] head = normalize(HEAD_C[0] - CHEST_TOP[0], HEAD_C[1] - CHEST_TOP[1], HEAD_C[2] - CHEST_TOP[2]);
+            float[] neck = normalize(HEAD_C[0] - CHEST_TOP[0], HEAD_C[1] - CHEST_TOP[1], HEAD_C[2] - CHEST_TOP[2]);
+            float[] leftArm = normalize(L_EL[0] - L_SH[0], L_EL[1] - L_SH[1], L_EL[2] - L_SH[2]);
             float[] p = new float[3];
             for (int i = 0; i < n; i++) {
                 p[0] = rest[i * 8];
@@ -1107,10 +1124,10 @@ final class ArSkyArcher {
                         best = k;
                     }
                 }
-                // His chest and collarbones take the turn of his shoulders smoothly: none at the
-                // middle of his chest or below it, all of it out at his shoulders.
+                // His bow arm swings from his left shoulder: none on his chest, all of it out along
+                // his arm, blending round the shoulder.
+                float swing = smooth((dot(sub(p, L_SH), leftArm) + 0.04f) / 0.1f) * (1f - smooth((distance(p, L_SH) - 0.12f) / 0.08f));
                 float level = dot(sub(p, WAIST), spine);
-                float shoulders = smooth((distance(p, CHEST_TOP) - 0.06f) / 0.14f) * smooth((level - chestLevel) / 0.08f);
                 boolean collar = BONE_FROM[best] == CHEST_TOP && BONE_PART[best] != NECK;
                 switch (BONE_PART[best]) {
                     case LEG:
@@ -1119,19 +1136,34 @@ final class ArSkyArcher {
                     case SPINE:
                         kind[i] = TRUNK;
                         lower[i] = level(smooth(level / 0.24f));
-                        upper[i] = level(shoulders);
+                        upper[i] = level(swing);
                         break;
                     case NECK:
                         kind[i] = UPPER_BODY;
                         lower[i] = level(1f);
-                        upper[i] = level(smooth((dot(sub(p, CHEST_TOP), head) - 0.05f) / 0.15f));
+                        head[i] = level(smooth((dot(sub(p, CHEST_TOP), neck) - 0.05f) / 0.15f));
                         break;
-                    case RIGHT_SHOULDER:
-                    case RIGHT_FORE: {
+                    case HAIR:
+                        kind[i] = UPPER_BODY;
+                        lower[i] = level(1f);
+                        head[i] = level(1f);
+                        break;
+                    case LEFT_SHOULDER:
+                        kind[i] = UPPER_BODY;
+                        lower[i] = level(1f);
+                        upper[i] = level(collar ? swing : smooth((dot(sub(p, L_SH), leftArm) + 0.04f) / 0.1f));
+                        break;
+                    case LEFT_FORE:
+                        kind[i] = UPPER_BODY;
+                        lower[i] = level(1f);
+                        upper[i] = level(1f);
+                        break;
+                    default: {
+                        // His draw arm, posed by its own shoulder and elbow to keep his hand on the string.
                         kind[i] = DRAW_ARM;
                         lower[i] = level(1f);
-                        upper[i] = level(collar ? shoulders : 1f);
-                        shoulder[i] = level(BONE_PART[best] == RIGHT_FORE ? 1f : smooth((dot(sub(p, R_SH), rightArm) + 0.03f) / 0.09f));
+                        shoulder[i] = level(collar ? 0f : BONE_PART[best] == RIGHT_FORE ? 1f
+                            : smooth((dot(sub(p, R_SH), rightArm) + 0.03f) / 0.09f));
                         // Round the elbow, between the upper arm and the forearm (pressed close
                         // in his full draw), by which is nearer.
                         float toUpper = segmentDistance(p, R_SH, R_EL);
@@ -1139,11 +1171,6 @@ final class ArSkyArcher {
                         elbow[i] = level(collar ? 0f : smooth(0.5f + (toUpper - toFore) / 0.04f));
                         break;
                     }
-                    default:
-                        kind[i] = UPPER_BODY;
-                        lower[i] = level(1f);
-                        upper[i] = level(collar ? shoulders : 1f);
-                        break;
                 }
             }
         }
@@ -1153,7 +1180,7 @@ final class ArSkyArcher {
     private static final class Posed {
         final ArGl.Mesh[] meshes;
         final float[][] data;
-        final float[] last = new float[14];
+        final float[] last = new float[21];
 
         Posed(Part[] loaded, Skin[] skin) {
             meshes = new ArGl.Mesh[loaded.length];
@@ -1186,8 +1213,13 @@ final class ArSkyArcher {
                 posedByKey.put(key, posed);
             }
         }
-        float[] now = {pose.angle, pose.axis[0], pose.axis[1], pose.axis[2], pose.hand[0], pose.hand[1], pose.hand[2],
-            pose.pole[0], pose.pole[1], pose.pole[2], pose.string[0], pose.string[1], pose.string[2], 0f};
+        float[] now = new float[21];
+        System.arraycopy(pose.waist, 0, now, 0, 4);
+        System.arraycopy(pose.bowArm, 0, now, 4, 4);
+        System.arraycopy(pose.head, 0, now, 8, 4);
+        System.arraycopy(pose.hand, 0, now, 12, 3);
+        System.arraycopy(pose.pole, 0, now, 15, 3);
+        System.arraycopy(pose.string, 0, now, 18, 3);
         if (java.util.Arrays.equals(now, posed.last)) return posed.meshes;
         System.arraycopy(now, 0, posed.last, 0, now.length);
         float[][] arm = arm(pose.hand, pose.pole);
@@ -1218,11 +1250,11 @@ final class ArSkyArcher {
         return out;
     }
 
-    /** Poses one part: each vertex as modelled, bent by the bow and string, turned by his draw arm, shoulders and chest. */
+    /** Poses one part: each vertex as modelled, bent by the bow and string, turned by his draw arm, bow arm, head and waist. */
     private static void pose(Skin skin, Pose pose, float[][] arm, float[] out) {
-        float[] k = pose.axis;
-        float[][] low = steps(pose.angle * LOWER);
-        float[][] high = steps(pose.angle * UPPER);
+        float[][] waistTurn = steps(pose.waist[3]);
+        float[][] swingTurn = steps(pose.bowArm[3]);
+        float[][] headTurn = steps(pose.head[3]);
         float[] upperArm = arm[0];
         float[] forearm = arm[1];
         float[][] shoulderTurn = steps(upperArm[3]);
@@ -1252,8 +1284,9 @@ final class ArSkyArcher {
                 turn(v, forearm, elbowTurn, skin.elbow[i], R_EL);
                 turn(v, upperArm, shoulderTurn, skin.shoulder[i], R_SH);
             }
-            turn(v, k, high, skin.upper[i], CHEST_TOP);
-            turn(v, k, low, skin.lower[i], WAIST);
+            turn(v, pose.bowArm, swingTurn, skin.upper[i], L_SH);
+            turn(v, pose.head, headTurn, skin.head[i], NECK_BASE);
+            turn(v, pose.waist, waistTurn, skin.lower[i], WAIST);
             System.arraycopy(v, 0, out, o, 6);
         }
     }
@@ -1351,21 +1384,6 @@ final class ArSkyArcher {
         return line;
     }
 
-    /** The arrows standing in his quiver, their feathers out of its mouth: each one's frame (his frame, before he turns). */
-    private static float[][] quiverArrows() {
-        float[] a = normalize(QUIVER_AXIS[1] * CHEST_X[2] - QUIVER_AXIS[2] * CHEST_X[1], QUIVER_AXIS[2] * CHEST_X[0] - QUIVER_AXIS[0] * CHEST_X[2],
-            QUIVER_AXIS[0] * CHEST_X[1] - QUIVER_AXIS[1] * CHEST_X[0]);
-        float[] b = cross(QUIVER_AXIS, a);
-        float[][] at = {{0.018f, 0.012f, 0.09f}, {-0.016f, 0.016f, 0.075f}, {0.004f, -0.019f, 0.1f}, {-0.012f, -0.006f, 0.082f}};
-        float[][] frames = new float[at.length][];
-        for (int i = 0; i < at.length; i++) {
-            float[] nock = add(add(add(QUIVER_MOUTH, a, at[i][0]), b, at[i][1]), QUIVER_AXIS, at[i][2]);
-            float[] way = add(add(times(QUIVER_AXIS, -1f), a, at[i][0] * 0.8f), b, at[i][1] * 0.8f);
-            frames[i] = alongY(nock, way);
-        }
-        return frames;
-    }
-
     // ---- Small helpers ----
 
     private static float[] add(float[] p, float[] d, float k) {
@@ -1428,23 +1446,6 @@ final class ArSkyArcher {
         return normalize(a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb, a[2] * wa + b[2] * wb);
     }
 
-    /** A smooth curve (Catmull-Rom) through keys, met at the progress values at, at progress p. */
-    private static float[] curve(float[][] keys, float[] at, float p) {
-        int i = 0;
-        while (i < at.length - 2 && p > at[i + 1]) i++;
-        float u = clamp01((p - at[i]) / (at[i + 1] - at[i]));
-        float[] p0 = keys[Math.max(0, i - 1)];
-        float[] p1 = keys[i];
-        float[] p2 = keys[i + 1];
-        float[] p3 = keys[Math.min(keys.length - 1, i + 2)];
-        float[] out = new float[3];
-        for (int c = 0; c < 3; c++) {
-            out[c] = 0.5f * (2f * p1[c] + (p2[c] - p0[c]) * u + (2f * p0[c] - 5f * p1[c] + 4f * p2[c] - p3[c]) * u * u
-                + (3f * p1[c] - p0[c] - 3f * p2[c] + p3[c]) * u * u * u);
-        }
-        return out;
-    }
-
     /** A way picked evenly over all directions. */
     private static float[] randomUnit(Random random) {
         float z = 2f * random.nextFloat() - 1f;
@@ -1463,7 +1464,7 @@ final class ArSkyArcher {
         return new float[] {start + run.hitAge - FLIGHT, hit[0], hit[1], hit[2], start, FLIGHT};
     }
 
-    /** How long posing his body takes on this phone (ms a frame, over a shot's draw, loose and reload). */
+    /** How long posing his body takes on this phone (ms a frame, over a shot's draw, loose and recovery). */
     static float qaPoseMillis() {
         Part[] loaded = parts;
         if (loaded == null) return -1f;
@@ -1502,16 +1503,6 @@ final class ArSkyArcher {
         Builder a = new Builder();
         buildArrow(a);
         arrow = a.build();
-        Builder q = new Builder();
-        buildQuiver(q);
-        quiver = q.build();
-    }
-
-    /** His quiver, QUIVER_LONG long up +Y from its foot: a bronze case, widening to a rolled rim at its mouth. */
-    private static void buildQuiver(Builder b) {
-        float l = QUIVER_LONG;
-        lathe(b, new float[][] {{0f, 0f}, {0.012f, 0.038f}, {0.06f, 0.044f}, {l - 0.04f, 0.052f}, {l - 0.02f, 0.058f}, {l, 0.055f}},
-            12, 0f, 1f);
     }
 
     /**
@@ -1795,7 +1786,7 @@ final class ArSkyArcher {
     // ---- Textures ----
 
     static String[] textures() {
-        String[] keys = {TEXTURE, WOOD, SAIL, ARROW, QUIVER, STREAK, GLOW, TRAIL, SPARK, CHIP};
+        String[] keys = {TEXTURE, WOOD, SAIL, ARROW, STREAK, GLOW, TRAIL, SPARK, CHIP};
         String[] all = java.util.Arrays.copyOf(keys, keys.length + PUFFS);
         for (int i = 0; i < PUFFS; i++) all[keys.length + i] = PUFF + i;
         return all;
@@ -1814,8 +1805,6 @@ final class ArSkyArcher {
                 return canvas();
             case ARROW:
                 return arrowTexture();
-            case QUIVER:
-                return quiverTexture();
             case STREAK:
                 return beamTexture(Color.rgb(190, 220, 255));
             case TRAIL:
@@ -1943,46 +1932,6 @@ final class ArSkyArcher {
         c.drawRect(0, 50, 64, 58, p);
         p.setColor(Color.rgb(48, 44, 42));
         c.drawRect(0, 234, 64, 256, p);
-        return bitmap;
-    }
-
-    /**
-     * His quiver's bronze (64 round by 256 from its foot to its mouth), cast with him: the warm
-     * dark bronze of his atlas, rubbed brighter in places, a foot cap and a rolled rim, and a band
-     * of incised zigzags under the rim.
-     */
-    private static Bitmap quiverTexture() {
-        int w = 64;
-        int h = 256;
-        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bitmap);
-        Random random = new Random(67);
-        c.drawColor(Color.rgb(74, 62, 44));
-        Paint p = paint();
-        for (int i = 0; i < 140; i++) {
-            p.setColor(random.nextBoolean() ? Color.argb(40, 120, 100, 66) : Color.argb(36, 30, 26, 20));
-            float x = random.nextFloat() * w;
-            float y = random.nextFloat() * h;
-            c.drawRect(x, y, x + 1f + 2f * random.nextFloat(), y + 6f + 20f * random.nextFloat(), p);
-        }
-        // The foot cap and the rim (v 0 the foot, at the top of the picture).
-        p.setColor(Color.rgb(98, 82, 56));
-        c.drawRect(0, 0, w, 12, p);
-        c.drawRect(0, h - 18, w, h, p);
-        p.setColor(Color.rgb(40, 34, 26));
-        c.drawRect(0, 12, w, 14, p);
-        c.drawRect(0, h - 20, w, h - 18, p);
-        // Incised zigzags under the rim.
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1.6f);
-        p.setColor(Color.rgb(36, 30, 22));
-        android.graphics.Path zig = new android.graphics.Path();
-        for (int row = 0; row < 2; row++) {
-            float top = h - 46 + row * 12;
-            zig.moveTo(0, top);
-            for (int x = 0; x <= w; x += 8) zig.lineTo(x, top + ((x / 8) % 2 == 0 ? 0 : 8));
-        }
-        c.drawPath(zig, p);
         return bitmap;
     }
 
