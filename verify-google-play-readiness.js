@@ -25,13 +25,13 @@ requireMatch(rootGradle, /com\.android\.application"\s+version\s+"8\.(?:1[0-9]|[
 requireMatch(appGradle, /compileSdk\s*=\s*36/, "Google Play build must compile with API 36.");
 requireMatch(appGradle, /targetSdk\s*=\s*36/, "Google Play build must target API 36.");
 requireMatch(workflow, /platforms;android-36/, "CI must install Android platform 36.");
-requireMatch(workflow, /RELEASE_ABIS="arm64-v8a,armeabi-v7a" gradle lintRelease assembleRelease/,
-  "CI must build and lint the compact Obtainium APK with both production ARM ABIs.");
+requireMatch(workflow, /RELEASE_ABIS="arm64-v8a" gradle lintRelease assembleRelease/,
+  "CI must build and lint the compact Obtainium APK with 64-bit ARM only.");
 requireMatch(workflow, /RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle bundleRelease/,
   "CI must build the Play AAB with all supported ABIs for per-device delivery.");
 requireMatch(appGradle, /releaseNativeAbis[\s\S]*?RELEASE_ABIS[\s\S]*?abiFilters\.addAll\(releaseNativeAbis\)/,
   "Release packaging must accept the audited distribution-specific ABI list.");
-requireMatch(workflow, /verify-native-library-compat\.js[\s\S]*?--expected=arm64-v8a,armeabi-v7a/,
+requireMatch(workflow, /verify-native-library-compat\.js "\$apk_native_root\/lib" --expected=arm64-v8a(?![,\w-])/,
   "CI must audit the exact production native ABIs and ELF segment alignment.");
 requireMatch(workflow, /apk-native-audit[\s\S]*?app-release\.apk[\s\S]*?apk_native_root\/lib/,
   "CI must audit libraries extracted from the exact signed Obtainium APK rather than stale intermediates.");
