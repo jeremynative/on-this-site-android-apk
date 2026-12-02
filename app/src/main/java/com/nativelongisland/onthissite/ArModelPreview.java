@@ -101,7 +101,7 @@ final class ArModelPreview {
     }
 
     /**
-     * Shooting an arrow: the bow drawn back and just loosed, and arrows shot from
+     * Shooting an arrow: the bow braced, drawn back and just loosed, and arrows shot from
      * a bow 2 m back stuck in a wall and in the ground, each at its own angle and
      * with its own feathers, and one in flight.
      */
@@ -112,17 +112,33 @@ final class ArModelPreview {
             String key = ArModels.fletchKey(asset, variant);
             if (!gl.hasTexture(key)) gl.queueTexture(key, ArPlace.texture(asset, key, resources));
         }
+        for (String key : ArBow.TEXTURES) {
+            if (!gl.hasTexture(key)) gl.queueTexture(key, ArBow.texture(key, resources), ArBow.repeats(key));
+        }
         gl.processUploads();
-        // The bow first-person, as AR draws it: drawn with the arrow nocked, then just loosed.
+        // The bow first-person, as AR draws it: braced with the arrow on the string, half drawn,
+        // fully drawn, then just loosed; and close to its grip, braced and drawn, to see the wood,
+        // leather and string.
         float[] eye = {0f, 1.5f, 0f};
         float[] camera = new float[16];
         Matrix.setIdentityM(camera, 0);
         Matrix.translateM(camera, 0, eye[0], eye[1], eye[2]);
         float[] ahead = {0f, 1.5f, -1f};
+        float size = asset.defaultScale();
+        String[] states = {"braced", "half", "drawn", "loosed"};
+        float[] pulls = {0f, 0.5f, 1f, 0f};
+        for (int state = 0; state < states.length; state++) {
+            List<ArGl.MeshDraw> bow = new ArrayList<>();
+            ArBow.addMeshes(camera, pulls[state], asset, 1, size, state < 3, gl::hasTexture, bow);
+            saved += save(renderPhone(gl, bow, eye, ahead), new File(out, name + "-bow-" + states[state] + ".png"));
+        }
+        float[] grip = ArBow.gripAt(camera, size);
+        float[] near = {grip[0] - 0.22f * size, grip[1] + 0.06f * size, grip[2] + 0.3f * size};
+        float[] look = {grip[0], grip[1] + 0.08f * size, grip[2]};
         for (int state = 0; state < 2; state++) {
             List<ArGl.MeshDraw> bow = new ArrayList<>();
-            ArBow.addMeshes(camera, state == 0 ? 1f : 0f, asset, 1, asset.defaultScale(), state == 0, gl::hasTexture, bow);
-            saved += save(renderPhone(gl, bow, eye, ahead), new File(out, name + (state == 0 ? "-bow-drawn.png" : "-bow-loosed.png")));
+            ArBow.addMeshes(camera, state, asset, 1, size, true, gl::hasTexture, bow);
+            saved += save(renderPhone(gl, bow, near, look), new File(out, name + (state == 0 ? "-bow-close-braced.png" : "-bow-close-drawn.png")));
         }
         java.util.Random random = new java.util.Random(7);
         float scale = asset.defaultScale();
