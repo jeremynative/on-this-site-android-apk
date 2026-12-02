@@ -346,6 +346,10 @@ final class ArPlace {
         float doorAt = -1f;
         // When an archer's show began (AR seconds), set the first time it is drawn.
         float startedAt = -1f;
+        // The archer's show: its time last frame, and whether it has run past the AR clock's ten
+        // minutes (then it is given time from 600 on, so it carries on without starting over).
+        float showTime = -1f;
+        boolean lapped;
         // Where it was last seen tracked, and since when (uptime ms) its anchor has been paused
         // (ArActivity.keptPose): it stays there rather than vanishing.
         com.google.ar.core.Pose lastPose;

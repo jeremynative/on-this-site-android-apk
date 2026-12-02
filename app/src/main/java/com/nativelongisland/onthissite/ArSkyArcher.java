@@ -12,25 +12,33 @@ import android.graphics.Shader;
 import android.opengl.Matrix;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
+import java.nio.FloatBuffer;
+import java.nio.ShortBuffer;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
- * The archer and the sky ships, from the Place drawer. A bronze archer kneels on a rock, his body
- * twisting up from the hips, drawing an arrow straight up at the sky. He is an original figure,
- * not a copy of any sculpture, modelled in Blender
+ * The archer and the sky ships, from the Place drawer. A bronze archer kneels on a rock, a quiver
+ * on his back. He is an original figure, not a copy of any sculpture, modelled in Blender
  * (research-workflow/ar-sky-archer-20261130: build_archer.py, then export_archer.py) and shipped
- * in ArMonument's packed mesh format.
+ * in ArMonument's packed mesh format. Here his body is posed each frame from his skeleton (each
+ * vertex follows his chest, shoulders, draw arm, bow or string), so he is alive: he turns to watch
+ * each ship coming, draws, holds on it, looses, follows through, reaches back over his shoulder
+ * for the next arrow, pulls it from the quiver and brings it to the string.
  *
- * Once he is placed, colonial sailing ships drop out of warp far off, a streak and a flash, then
- * sail slowly in, one after another, high in the sky. As each comes over him he looses an
- * arrow; when it strikes, after its flight, the ship turns into a cloud, which sails on the same
- * way over the visitor and away into the distance, growing smaller. The fleet comes round again.
+ * Once he is placed, colonial sailing ships drop out of warp far off, bursting out of a cloud, and
+ * sail in high over him from different ways. As each comes within reach he aims a little ahead of
+ * it and looses; the arrow strikes, the ship bursts like a firework and breaks into flying pieces,
+ * and its smoke gathers into a cumulus cloud that rises and sails on over the visitor and away.
+ * The fleet comes round again. Every cloud is a heap of soft puffs, each turned to the eye and
+ * shaded by its height in the cloud, so the clouds have depth as the visitor moves, and no two
+ * are alike.
  *
  * Its frame: the figure faces -X, side on to the visitor, who stands towards +Z (the bow arm
- * nearest them); the ships come from -Z, over him, and on over the visitor. The sky is drawn at
- * true size whatever the figure's scale.
+ * nearest them); the ships come from the -Z side. The sky is drawn at true size whatever the
+ * figure's scale.
  */
 final class ArSkyArcher {
     private ArSkyArcher() {}
@@ -39,12 +47,15 @@ final class ArSkyArcher {
     private static final String WOOD = "sky:wood";
     private static final String SAIL = "sky:sail";
     private static final String ARROW = "sky:arrow";
-    // Three cumulus clouds (sky:cloud0 to 2), one for each ship's run.
-    private static final String CLOUD = "sky:cloud";
-    private static final int CLOUDS = 3;
+    private static final String QUIVER = "sky:quiver";
+    // Soft round puffs of cloud (sky:puff0 to 3): every cloud is a heap of them.
+    private static final String PUFF = "sky:puff";
+    private static final int PUFFS = 4;
     private static final String STREAK = "sky:streak";
-    private static final String FLASH = "sky:flash";
+    private static final String GLOW = "sky:glow";
     private static final String TRAIL = "sky:trail";
+    private static final String SPARK = "sky:spark";
+    private static final String CHIP = "sky:chip";
     private static final String MESH_ASSET = "ar/sky-archer.bin";
     private static final String ATLAS_ASSET = "ar/sky-archer.jpg";
     private static final String TILE_ASSET = "ar/sky-archer-tile.png";
@@ -53,34 +64,138 @@ final class ArSkyArcher {
     static final float HEIGHT = 1.95f;
     static final float RADIUS = 0.95f;
     static final float DEFAULT_SCALE = 0.8f;
-    // The arrow on his string (model, at scale 1): its nock and the way it points (build_archer.py).
-    private static final float[] NOCK = {0.0638f, 1.439f, -0.231f};
-    private static final float[] AIM = normalize(-0.1189f, 0.9911f, 0.0595f);
-    private static final float ARROW_LENGTH = 0.8f;
 
-    // The show (seconds since he was placed; world metres in his frame, unscaled). Five ships, one
-    // every APART seconds; the fleet comes round every PERIOD (600 s, the AR clock's turn, holds
-    // a whole number of them).
+    // ---- His skeleton, as modelled (his frame at scale 1, fully drawn) ----
+    // From build_archer.py's pose (research-workflow/ar-sky-archer-20261130/joints.py prints them).
+    private static final float[] PELVIS_C = {0.1000f, 0.9000f, 0f};
+    private static final float[] WAIST = {0.1000f, 1.0000f, 0f};
+    private static final float[] ABD_C = {0.1261f, 1.0748f, -0.0151f};
+    private static final float[] CHEST_C = {0.1913f, 1.2550f, -0.1306f};
+    private static final float[] CHEST_TOP = {0.2268f, 1.3781f, -0.1871f};
+    private static final float[] L_SH = {0.3560f, 1.4198f, -0.0396f};
+    private static final float[] R_SH = {0.1178f, 1.3451f, -0.3521f};
+    private static final float[] NECK_BASE = {0.2445f, 1.4088f, -0.2080f};
+    private static final float[] HEAD_C = {0.3608f, 1.4754f, -0.3126f};
+    private static final float[] NAPE = {0.3982f, 1.4052f, -0.2995f};
+    private static final float[] L_EL = {0.1826f, 1.6574f, -0.0867f};
+    private static final float[] L_WR = {0.0150f, 1.8454f, -0.2066f};
+    private static final float[] R_EL = {0.1878f, 1.0751f, -0.4221f};
+    private static final float[] R_WR = {0.0811f, 1.3881f, -0.2577f};
+    private static final float[] R_HIP = {0.1208f, 0.8700f, -0.0978f};
+    private static final float[] L_HIP = {0.0792f, 0.8700f, 0.0978f};
+    private static final float[] R_KNEE = {0.0600f, 0.4300f, -0.1400f};
+    private static final float[] R_ANK = {0.4400f, 0.4300f, -0.1700f};
+    private static final float[] R_HEEL = {0.4800f, 0.4700f, -0.1700f};
+    private static final float[] R_TOE = {0.5500f, 0.3700f, -0.1700f};
+    private static final float[] L_KNEE = {-0.3000f, 0.9600f, 0.1700f};
+    private static final float[] L_ANK = {-0.4200f, 0.5700f, 0.1800f};
+    private static final float[] L_HEEL = {-0.3800f, 0.5100f, 0.1800f};
+    private static final float[] L_TOE = {-0.5800f, 0.5050f, 0.1800f};
+    // The arrow on his string as modelled: its nock (his draw hand) and the way it points,
+    // through his bow hand (the grip); the bow's tips, and the way its limbs run.
+    private static final float[] NOCK = {0.0638f, 1.4390f, -0.2310f};
+    private static final float[] GRIP = {0.0091f, 1.8949f, -0.2037f};
+    private static final float[] AIM = normalize(-0.1189f, 0.9911f, 0.0595f);
+    private static final float[] ACROSS = {-0.9929f, -0.1191f, 0f};
+    private static final float[] TIP0 = {0.7297f, 1.7652f, -0.2165f};
+    private static final float[] TIP1 = {-0.6603f, 1.5984f, -0.2165f};
+    // His chest's own axes: its back, its right (his draw side) and up his spine.
+    private static final float[] CHEST_X = {0.7622f, -0.4384f, -0.4763f};
+    private static final float[] CHEST_Y = {-0.5956f, -0.1869f, -0.7812f};
+    private static final float[] CHEST_Z = {0.2535f, 0.8792f, -0.4035f};
+    // His hair streams back in the wind from his nape.
+    private static final float[] WIND = {0.8993f, -0.2328f, -0.3703f};
+    private static final float[] HAIR_MID = add(add(NAPE, WIND, 0.28f), new float[] {0f, 1f, 0f}, -0.03f);
+    private static final float[] HAIR_END = add(add(NAPE, WIND, 0.56f), new float[] {0f, 1f, 0f}, -0.12f);
+
+    // The bow: modelled fully drawn (the nock DRAWN from the grip); at rest the string is BRACE
+    // from it and the limbs' tips stand TIP_FLEX further forward.
+    private static final float DRAWN = 0.46f;
+    private static final float BRACE = 0.17f;
+    private static final float TIP_FLEX = 0.06f;
+    private static final float[] NOCK0 = add(GRIP, AIM, -BRACE);
+    private static final float[][] BOW_LINE = bowLine();
+    // The arrows he shoots and carries (the flying ones are drawn larger, to be seen up high).
+    private static final float ARROW_LENGTH = 0.66f;
+    private static final float FLYING = 1.9f;
+
+    // His draw arm's two bones.
+    private static final float UPPER_ARM = distance(R_SH, R_EL);
+    private static final float FOREARM = distance(R_EL, NOCK);
+
+    // The quiver on his back, its mouth behind his right shoulder.
+    private static final float[] QUIVER_AXIS = normalize(CHEST_Z[0] + 0.3f * CHEST_Y[0], CHEST_Z[1] + 0.3f * CHEST_Y[1],
+        CHEST_Z[2] + 0.3f * CHEST_Y[2]);
+    private static final float QUIVER_LONG = 0.56f;
+    private static final float[] QUIVER_FOOT = add(add(add(add(CHEST_C, CHEST_X, 0.18f), CHEST_Z, 0.1f), CHEST_Y, 0.04f), QUIVER_AXIS,
+        -QUIVER_LONG / 2f);
+    private static final float[] QUIVER_MOUTH = add(QUIVER_FOOT, QUIVER_AXIS, QUIVER_LONG);
+    private static final float[][] QUIVER_ARROWS = quiverArrows();
+
+    // Where his draw hand goes through a shot (his frame, before he turns): loosed, it follows
+    // through back past his jaw; it reaches back over his shoulder to an arrow's nock at the
+    // quiver's mouth, pulls it, brings it over his shoulder and down to the string at rest. And
+    // where his elbow points meanwhile.
+    private static final float[] FOLLOW = add(add(NOCK, AIM, -0.05f), CHEST_Y, 0.05f);
+    private static final float[] GRAB = add(QUIVER_MOUTH, QUIVER_AXIS, 0.12f);
+    private static final float[] PULLED = add(GRAB, QUIVER_AXIS, 0.42f);
+    private static final float[] OVER = add(add(R_SH, CHEST_Z, 0.22f), CHEST_X, -0.12f);
+    private static final float[] POLE_DRAW = add(R_EL, sub(R_EL, R_SH), 0.5f);
+    private static final float[] POLE_REACH = add(add(add(R_SH, CHEST_Z, 0.35f), CHEST_X, -0.1f), CHEST_Y, 0.2f);
+    private static final float[] POLE_OVER = add(add(R_SH, CHEST_Y, 0.3f), CHEST_X, -0.2f);
+    private static final float[] RELOAD_AT = {0f, 0.32f, 0.55f, 0.78f, 1f};
+
+    // His turn to aim is shared: his chest turns this much of it at his waist, his shoulders and
+    // arms the rest at the top of his chest, so he leans and reaches rather than tipping over.
+    private static final float LOWER = 0.6f;
+    private static final float UPPER = 0.4f;
+    // Where he looks from (his frame, true metres): about his nock at his usual size.
+    private static final float[] EYE = {0f, 1.2f, 0f};
+
+    // ---- The show (seconds since he was placed; metres in his frame, true size) ----
+
+    // Five ships, one every APART seconds; the fleet comes round every PERIOD (600 s, the AR
+    // clock's turn, holds a whole number of them).
     static final float PERIOD = 50f;
     private static final int SHIPS = 5;
     private static final float FIRST = 1.5f;
     private static final float APART = 7f;
-    // Dropping out of warp: from WARP_FROM to ARRIVE metres short of overhead in WARP seconds,
-    // then sailing in at SPEED; the arrow's flight; and the ship's change into a cloud.
+    // Dropping out of warp: from WARP_FROM to ARRIVE metres short of where it passes him in WARP
+    // seconds, bursting out of a cloud that thins over BURST_LIFE, then sailing in at SPEED.
     private static final float WARP = 0.7f;
     private static final float WARP_FROM = 600f;
     private static final float ARRIVE = 90f;
     private static final float SPEED = 5.5f;
-    private static final float FLIGHT = 1.5f;
-    // The ships sail 28 to 36 m up, over most tree lines, half again their 12 m (18 m long), so
-    // they look as big as they did lower down.
+    private static final float BURST_LIFE = 4.5f;
+    // The ships sail 26 to 38 m up, from ways up to 65 degrees either side, passing up to 9 m to
+    // either side of him, struck 4 to 26 m before they pass over him; drawn half again their 12 m (18 m long), so they look as big up there.
     private static final float SHIP_SCALE = 1.5f;
-    private static final float CHANGE = 1.4f;
-    private static final float OVER = WARP + ARRIVE / SPEED;
-    // The cloud: born round the ship, it rises over RISE seconds to a real cloud's height
-    // (CLOUD_HIGH metres, and a little more), growing to CLOUD_WIDE across, while it gathers
-    // speed (CLOUD_SPEED, over CLOUD_EASE seconds) on the ship's way, over the visitor and
-    // away; it fades out CLOUD_GONE metres past him, smaller and smaller in the distance.
+    // The arrow's flight; how far off his modelled aim he leans to shoot, and to watch a ship
+    // still coming.
+    private static final float FLIGHT = 1.0f;
+    private static final float SHOT_CONE = (float) Math.toRadians(42);
+    private static final float TRACK_CONE = (float) Math.toRadians(28);
+    // His shot: he draws over DRAWING and holds on his mark HOLD; loosed, he follows through
+    // (FOLLOW_THROUGH) and by RELOAD has the next arrow on the string.
+    private static final float DRAWING = 1.1f;
+    private static final float HOLD = 0.6f;
+    private static final float FOLLOW_THROUGH = 0.35f;
+    private static final float RELOAD = 2.25f;
+    // Placed fully drawn, as modelled, he lets the string down to rest.
+    private static final float LET_DOWN = 0.6f;
+    private static final float LET_DOWN_TIME = 1.2f;
+    // The strike: the ship fades over FADE as it bursts into sparks and flying pieces of hull and
+    // sail, and its smoke gathers into the cloud.
+    private static final float FADE = 0.12f;
+    private static final int SPARKS = 56;
+    private static final float SPARK_LIFE = 1.8f;
+    private static final int CHIPS = 36;
+    private static final float CHIP_LIFE = 1.8f;
+    // The cloud: its puffs gather from the ship as it rises over RISE seconds to a real cloud's
+    // height (CLOUD_HIGH metres, and a little more), growing to CLOUD_WIDE across, while it gathers
+    // speed (CLOUD_SPEED, over CLOUD_EASE seconds) on the ship's way, over the visitor and away; it
+    // fades out CLOUD_GONE metres on, smaller and smaller in the distance, where only its biggest
+    // puffs are drawn.
     private static final float RISE = 8f;
     private static final float CLOUD_HIGH = 230f;
     private static final float CLOUD_WIDE = 110f;
@@ -88,12 +203,24 @@ final class ArSkyArcher {
     private static final float CLOUD_EASE = 4f;
     private static final float CLOUD_GONE = 650f;
     private static final float CLOUD_LIFE = (CLOUD_GONE + (CLOUD_SPEED - SPEED) * CLOUD_EASE) / CLOUD_SPEED + 1f;
+    private static final float CLOUD_FAR = 380f;
+    private static final int FAR_PUFFS = 16;
     // A run lasts longer than the fleet's round: up to this many rounds are under way at once.
     private static final int ROUNDS = 3;
+    // The fleet's rounds in the AR clock's ten minutes: their pattern repeats with it.
+    private static final int ROUNDS_A_CLOCK = Math.round(600f / PERIOD);
     // Above this height (metres over his rock's foot) the show keeps to the camera's sky.
     private static final float SKY_ABOVE = 4f;
-    // The bare string between a shot and the next arrow on it.
-    private static final float RENOCK = 1.6f;
+
+    // Colours (tints of white textures).
+    private static final float[] CLOUD_SHADE = {0.68f, 0.72f, 0.8f};
+    private static final float[] STRUCK_GLOW = {1f, 0.92f, 0.8f};
+    private static final float[] FIRE = {1f, 0.7f, 0.38f};
+    private static final float[] WARM = {1f, 0.88f, 0.66f};
+    private static final float[][] SPARK_COLOURS = {{1f, 0.74f, 0.3f}, {1f, 0.92f, 0.68f}, {1f, 0.4f, 0.18f}};
+    private static final float[] SAILCLOTH = {0.93f, 0.9f, 0.82f};
+    private static final float[] TIMBER = {0.46f, 0.31f, 0.19f};
+    private static final float[] OCHRE = {0.7f, 0.53f, 0.25f};
 
     private static final class Part {
         final ArGl.Mesh mesh;
@@ -106,39 +233,66 @@ final class ArSkyArcher {
     }
 
     private static volatile Part[] parts;
+    private static volatile Skin[] skins;
     private static ArGl.Mesh hull;
     private static ArGl.Mesh sails;
     private static ArGl.Mesh arrow;
+    private static ArGl.Mesh quiver;
 
     // ---- What is drawn ----
 
-    /** The figure, the arrow on his string, the ships and the arrows in flight (time: seconds since placed, -1 in the preview). */
+    /** As modelled, fully drawn (the Place drawer's preview). */
     static void addMeshes(float[] base, float scale, float time, ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
+        addMeshes(null, base, scale, time, ready, meshes);
+    }
+
+    /**
+     * The figure, his quiver and the arrow he holds, the ships and the arrows in flight (time:
+     * seconds since placed, -1 while placing). key names the placed archer: each keeps his own
+     * posed body; null draws him as modelled.
+     */
+    static void addMeshes(String key, float[] base, float scale, float time, ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
         Part[] loaded = parts;
         if (loaded == null || !ready.has(TEXTURE)) return;
         float[] model = base.clone();
         Matrix.scaleM(model, 0, scale, scale, scale);
         float[] foot = {model[12], model[13], model[14]};
         float[] up = {model[4] / scale, model[5] / scale, model[6] / scale};
-        for (Part part : loaded) {
-            ArGl.MeshDraw draw = ArGl.MeshDraw.textured(part.mesh, model, TEXTURE);
-            draw.ambient = 0.62f;
-            if (part.shiny) {
-                // Bronze: a warm metal highlight.
-                draw.gloss = 0.5f;
-                draw.shine = 40f;
-                draw.metal = 0.6f;
-            }
+        Pose pose = key != null && time >= 0f ? pose(time) : null;
+        ArGl.Mesh[] body = pose != null ? posed(key, loaded, pose) : null;
+        for (int i = 0; i < loaded.length; i++) {
+            ArGl.MeshDraw draw = ArGl.MeshDraw.textured(body != null && body[i] != null ? body[i] : loaded[i].mesh, model, TEXTURE);
+            bronze(draw, loaded[i].shiny);
             draw.shadow(foot, up, ArGl.SUN, 2.6f * scale, 0.36f);
             meshes.add(draw);
         }
-        if (!ready.has(ARROW) || !ready.has(WOOD) || !ready.has(SAIL)) return;
+        if (!ready.has(ARROW) || !ready.has(WOOD) || !ready.has(SAIL) || !ready.has(QUIVER)) return;
         buildShapes();
-        // The arrow on the string, but for a moment after each shot.
-        if (time < 0f || !justShot(time)) {
-            float[] nocked = model.clone();
-            Matrix.multiplyMM(nocked, 0, model, 0, alongY(NOCK, AIM), 0);
-            meshes.add(finish(ArGl.MeshDraw.textured(arrow, nocked, ARROW), 0.2f, 20f));
+        // What turns with his chest (the quiver), and with his shoulders and arms (the arrow he holds).
+        float[] chest = model;
+        float[] arms = model;
+        if (pose != null) {
+            chest = new float[16];
+            Matrix.multiplyMM(chest, 0, model, 0, turn(pose.axis, pose.angle, false), 0);
+            arms = new float[16];
+            Matrix.multiplyMM(arms, 0, model, 0, turn(pose.axis, pose.angle, true), 0);
+        }
+        float[] held = new float[16];
+        Matrix.multiplyMM(held, 0, chest, 0, alongY(QUIVER_FOOT, QUIVER_AXIS), 0);
+        ArGl.MeshDraw sheath = ArGl.MeshDraw.textured(quiver, held, QUIVER);
+        bronze(sheath, true);
+        sheath.shadow(foot, up, ArGl.SUN, 2.6f * scale, 0.36f);
+        meshes.add(sheath);
+        for (float[] frame : QUIVER_ARROWS) {
+            float[] m = new float[16];
+            Matrix.multiplyMM(m, 0, chest, 0, frame, 0);
+            meshes.add(finish(ArGl.MeshDraw.textured(arrow, m, ARROW), 0.2f, 20f));
+        }
+        float[] nock = pose != null ? pose.arrowNock : NOCK;
+        if (nock != null) {
+            float[] m = new float[16];
+            Matrix.multiplyMM(m, 0, arms, 0, alongY(nock, pose != null ? pose.arrowWay : AIM), 0);
+            meshes.add(finish(ArGl.MeshDraw.textured(arrow, m, ARROW), 0.2f, 20f));
         }
         if (time < 0f) return;
         for (int slot = 0; slot < SHIPS; slot++) {
@@ -147,9 +301,14 @@ final class ArSkyArcher {
                 if (run == null) continue;
                 float[] ship = shipModel(base, run, time);
                 if (ship != null) {
-                    // In the sky only: a tree or building in front of the sky hides it.
+                    // In the sky only: a tree or building in front of the sky hides it. Struck,
+                    // it fades into its burst.
+                    float sinceHit = run.age - run.hitAge;
+                    float keep = sinceHit < 0f ? 1f : 1f - smooth(sinceHit / FADE);
                     ArGl.MeshDraw wood = finish(ArGl.MeshDraw.textured(hull, ship, WOOD), 0.12f, 14f);
                     ArGl.MeshDraw cloth = sailDraw(ArGl.MeshDraw.textured(sails, ship, SAIL));
+                    wood.color = new float[] {1f, 1f, 1f, keep};
+                    cloth.color = new float[] {1f, 1f, 1f, keep};
                     wood.skyOnly = true;
                     cloth.skyOnly = true;
                     meshes.add(wood);
@@ -165,10 +324,23 @@ final class ArSkyArcher {
         }
     }
 
-    /** The warp streaks and flashes, the arrows' trails, the strike's flash, and the clouds (world). */
+    private static void bronze(ArGl.MeshDraw draw, boolean shiny) {
+        draw.ambient = 0.62f;
+        if (shiny) {
+            // Bronze: a warm metal highlight.
+            draw.gloss = 0.5f;
+            draw.shine = 40f;
+            draw.metal = 0.6f;
+        }
+    }
+
+    /**
+     * The warp streaks and the clouds the ships burst out of, the arrows' trails, the strikes'
+     * sparks, flash and flying pieces, and the clouds (world).
+     */
     static void addQuads(float[] base, float scale, float time, float[] eye, float[] right, float[] up, ArModels.Ready ready,
                          List<ArWigwam.Quad> quads) {
-        if (time < 0f || !ready.has(CLOUD + 0)) return;
+        if (time < 0f || !ready.has(PUFF + 0)) return;
         int first = quads.size();
         float[] model = base.clone();
         Matrix.scaleM(model, 0, scale, scale, scale);
@@ -177,10 +349,10 @@ final class ArSkyArcher {
                 Run run = run(slot, time, back);
                 if (run == null) continue;
                 float age = run.age;
-                float[] at = local(base, run.position(along(age)));
-                float[] way = direction(base, run.way);
                 if (age < WARP + 0.3f) {
-                    // Out of warp: a long streak behind it shrinking to nothing, then a flash.
+                    // Out of warp: a long streak behind it shrinking to nothing.
+                    float[] at = local(base, run.position(along(age)));
+                    float[] way = direction(base, run.way);
                     float u = Math.min(1f, age / WARP);
                     float length = 6f + 220f * (1f - u) * (1f - u);
                     float wide = 0.8f + 3f * (1f - u);
@@ -205,26 +377,31 @@ final class ArSkyArcher {
                         quads.add(beam(back0, head, 0.45f, eye, STREAK, 0.8f * glow, 1f));
                     }
                 }
-                if (age > WARP - 0.15f && age < WARP + 0.6f) {
-                    float flash = 1f - Math.abs(age - WARP) / 0.6f;
-                    quads.add(new ArWigwam.Quad(facing(at, right, up, 34f * flash, 34f * flash), at, FLASH, Math.min(1f, flash * 1.4f), 1f));
-                }
-                float sinceShot = age - (OVER - FLIGHT);
+                addBurst(base, run, age, right, up, quads);
+                float sinceShot = age - (run.hitAge - FLIGHT);
                 if (sinceShot >= 0f && sinceShot < FLIGHT) {
                     // The arrow's trail of light, so it can be followed up into the sky.
-                    float[] from = nockWorld(model);
-                    float[] to = local(base, run.position(0f));
+                    float[] from = releaseNock(model, run);
+                    float[] to = local(base, run.position(run.hitAt));
                     float[] head = lerp(from, to, flight(sinceShot / FLIGHT));
                     float[] tail = lerp(from, to, flight(Math.max(0f, sinceShot - 0.18f) / FLIGHT));
                     quads.add(beam(tail, head, 0.22f, eye, TRAIL, 0.9f, 1f));
                 }
-                float sinceHit = age - OVER;
-                if (sinceHit >= 0f && sinceHit < 0.7f) {
-                    float flash = 1f - sinceHit / 0.7f;
-                    float[] hit = local(base, run.position(along(age)));
-                    quads.add(new ArWigwam.Quad(facing(hit, right, up, 6f * (0.4f + flash), 6f * (0.4f + flash)), hit, FLASH, 0.8f * flash, 1f));
+                float sinceHit = age - run.hitAge;
+                if (sinceHit >= 0f) {
+                    if (sinceHit < 0.4f) {
+                        // The strike's fireball flash, as big as the ship, warm.
+                        float flash = 1f - sinceHit / 0.4f;
+                        float[] hit = local(base, run.position(run.hitAt));
+                        ArWigwam.Quad light = new ArWigwam.Quad(facing(hit, right, up, 22f * (0.4f + flash), 22f * (0.4f + flash)), hit,
+                            GLOW, 0.85f * flash, 1f);
+                        light.tint = WARM;
+                        quads.add(light);
+                    }
+                    addSparks(base, run, sinceHit, eye, quads);
+                    addChips(base, run, sinceHit, right, up, quads);
+                    addCloud(base, run, sinceHit, eye, right, up, quads);
                 }
-                if (sinceHit >= 0f) addCloud(base, run, sinceHit, eye, quads);
             }
         }
         // All of it in the sky only (trees and buildings stand in front), but for the arrow's
@@ -236,32 +413,301 @@ final class ArSkyArcher {
     }
 
     /**
-     * The ship's cloud: one soft cumulus, born round the ship as it shrinks away, rising to a
-     * real cloud's height and growing, then sailing on over the visitor and into the distance.
+     * The cloud a ship bursts out of as it drops out of warp: lit from within for a moment, then
+     * blown out round and behind it, thinning as the ship sails on out of it.
      */
-    private static void addCloud(float[] base, Run run, float sinceHit, float[] eye, List<ArWigwam.Quad> quads) {
-        float d = cloudAlong(sinceHit);
-        if (d > CLOUD_GONE) return;
-        float rise = smooth(Math.min(1f, sinceHit / RISE));
-        float high = run.height + (run.cloudHigh - run.height) * rise;
-        float wide = 24f + (run.cloudWide - 24f) * rise;
-        float fade = Math.min(1f, sinceHit / 0.7f) * Math.min(1f, (CLOUD_GONE - d) / 80f);
-        float[] p = run.position(d);
-        p[1] = high;
-        float[] at = local(base, p);
-        float[] way = direction(base, run.way);
-        String texture = CLOUD + ((run.seed % CLOUDS) + CLOUDS) % CLOUDS;
-        quads.add(new ArWigwam.Quad(upright(at, eye, way, wide, wide * 0.55f), at, texture, 0.96f * fade, 0f));
+    private static void addBurst(float[] base, Run run, float age, float[] right, float[] up, List<ArWigwam.Quad> quads) {
+        float t = age - (WARP - 0.12f);
+        if (t < 0f || t > BURST_LIFE) return;
+        float[] centre = run.position(-ARRIVE);
+        centre[1] += 3f;
+        float[] w = run.way;
+        float[] across = {w[2], 0f, -w[0]};
+        float grow = 1f - (float) Math.exp(-t / 0.9f);
+        float fade = Math.min(1f, t / 0.18f) * (1f - smoothRange(BURST_LIFE * 0.4f, BURST_LIFE, t));
+        float glow = (float) Math.exp(-t / 0.45f);
+        Random random = new Random(run.seed + 17);
+        for (int k = 0; k < 18; k++) {
+            double angle = 2 * Math.PI * k / 18 + random.nextFloat() * 0.5;
+            float out = 3f + 5f * random.nextFloat() + 10f * grow * (0.5f + random.nextFloat());
+            float sx = (float) Math.cos(angle) * out;
+            float sy = (float) Math.sin(angle) * out * 0.6f;
+            float behind = -(2f + 8f * random.nextFloat()) * grow - 3f * random.nextFloat();
+            float size = 4f + 3f * random.nextFloat();
+            float spin = (random.nextFloat() - 0.5f) * 50f;
+            float[] p = {centre[0] + across[0] * sx + w[0] * behind, centre[1] + sy, centre[2] + across[2] * sx + w[2] * behind};
+            float r = size * (0.55f + 0.8f * grow);
+            float light = 0.8f + 0.2f * clamp01(0.5f + sy / 16f);
+            float[] tint = {Math.min(1f, light + 0.1f * glow), Math.min(1f, light + 0.13f * glow), Math.min(1f, light + 0.2f * glow)};
+            // Lit from within as it bursts.
+            ArWigwam.Quad puff = sprite(local(base, p), 2.5f * r, spin + 3f * t, PUFF + (k % PUFFS), 0.82f * fade, tint, right, up);
+            ArWigwam.Quad lit = new ArWigwam.Quad(puff.model, puff.point, puff.texture, puff.alpha, 0.45f * glow);
+            lit.tint = tint;
+            quads.add(lit);
+        }
+        if (t < 1f) {
+            float[] c = local(base, centre);
+            float size = 14f * (0.5f + t);
+            ArWigwam.Quad light = new ArWigwam.Quad(facing(c, right, up, size, size), c, GLOW, 0.6f * (1f - t), 1f);
+            light.tint = new float[] {0.85f, 0.92f, 1f};
+            quads.add(light);
+        }
     }
 
-    /** How far along its way (metres from overhead) the cloud has sailed, sinceHit seconds after the strike. */
+    /** The strike's sparks, t seconds on: bursting out all round like a firework, slowing, drooping, twinkling out. */
+    private static void addSparks(float[] base, Run run, float t, float[] eye, List<ArWigwam.Quad> quads) {
+        if (t > SPARK_LIFE) return;
+        float[] centre = run.position(run.hitAt);
+        centre[1] += 2f;
+        Random random = new Random(run.seed + 29);
+        for (int k = 0; k < SPARKS; k++) {
+            float[] dir = randomUnit(random);
+            float speed = 22f + 18f * random.nextFloat();
+            float life = 1.0f + 0.8f * random.nextFloat();
+            float pick = random.nextFloat();
+            float twinkle = 6.28f * random.nextFloat();
+            if (t >= life) continue;
+            float reach = speed * (1f - (float) Math.exp(-1.6f * t)) / 1.6f;
+            float sag = 2.5f * t * t;
+            float v = speed * (float) Math.exp(-1.6f * t);
+            float[] head = {centre[0] + dir[0] * reach, centre[1] + dir[1] * reach - sag, centre[2] + dir[2] * reach};
+            float[] moving = normalize(dir[0] * v, dir[1] * v - 5f * t, dir[2] * v);
+            float streak = Math.max(1.2f, v * 0.16f);
+            float[] tail = add(head, moving, -streak);
+            float alpha = (float) Math.pow(1f - t / life, 1.3) * (0.75f + 0.25f * (float) Math.sin(38f * t + twinkle));
+            // Partly covering, not only adding light, so they show against a bright sky; and drawn
+            // over the smoke (sorted as if nearer), as glowing sparks shine through it.
+            ArWigwam.Quad beam = beam(local(base, tail), local(base, head), 0.7f, eye, SPARK, alpha, 0.35f);
+            ArWigwam.Quad spark = new ArWigwam.Quad(beam.model, lerp(beam.point, eye, 0.35f), SPARK, alpha, 0.35f);
+            spark.tint = SPARK_COLOURS[pick < 0.5f ? 0 : pick < 0.85f ? 1 : 2];
+            quads.add(spark);
+        }
+    }
+
+    /** The struck ship breaking up, t seconds on: bits of hull and sail flung out, tumbling, falling and fading. */
+    private static void addChips(float[] base, Run run, float t, float[] right, float[] up, List<ArWigwam.Quad> quads) {
+        if (t > CHIP_LIFE) return;
+        float[] struck = run.position(run.hitAt);
+        float[] w = run.way;
+        float[] across = {w[2], 0f, -w[0]};
+        Random random = new Random(run.seed + 37);
+        for (int k = 0; k < CHIPS; k++) {
+            boolean canvas = random.nextFloat() < 0.55f;
+            float x = canvas ? (random.nextFloat() - 0.5f) * 5.5f : (random.nextFloat() - 0.5f) * 3.6f;
+            float y = canvas ? 2f + 9f * random.nextFloat() : -1.5f + 3.2f * random.nextFloat();
+            float z = canvas ? (random.nextFloat() - 0.5f) * 7.5f : (random.nextFloat() - 0.5f) * 11f;
+            float speed = 2f + 6f * random.nextFloat();
+            float size = (canvas ? 0.8f : 0.45f) + (canvas ? 0.9f : 0.6f) * random.nextFloat();
+            float spin = 360f * random.nextFloat();
+            float rate = (random.nextFloat() - 0.5f) * 600f;
+            float[] colour = canvas ? SAILCLOTH : random.nextFloat() < 0.2f ? OCHRE : TIMBER;
+            float[] out = normalize(x, y - 3f, z);
+            float go = speed * (1f - (float) Math.exp(-1.4f * t)) / 1.4f;
+            float px = x * SHIP_SCALE + out[0] * go;
+            float py = y * SHIP_SCALE + out[1] * go - 1.2f * t * t;
+            float pz = z * SHIP_SCALE + out[2] * go + SPEED * 0.8f * t;
+            float[] p = {struck[0] + across[0] * px + w[0] * pz, struck[1] + py, struck[2] + across[2] * px + w[2] * pz};
+            float alpha = 1f - smoothRange(0.5f, CHIP_LIFE, t);
+            float shown = size * (1f - 0.45f * smooth(t / CHIP_LIFE));
+            quads.add(sprite(local(base, p), shown, spin + rate * t, CHIP, alpha, colour, right, up));
+        }
+    }
+
+    /**
+     * The ship's cloud, sinceHit seconds after the strike: its puffs billow out of the burst round
+     * the ship, warm in its light, and gather into the cumulus as it rises to a real cloud's height
+     * and grows, then sails on over the visitor and into the distance.
+     */
+    private static void addCloud(float[] base, Run run, float sinceHit, float[] eye, float[] right, float[] up,
+                                 List<ArWigwam.Quad> quads) {
+        float travelled = cloudAlong(sinceHit);
+        if (travelled > CLOUD_GONE) return;
+        Cloud cloud = cloud(run.seed);
+        float rise = smooth(Math.min(1f, sinceHit / RISE));
+        float[] middle = run.position(run.hitAt + travelled);
+        middle[1] = run.height + (run.cloudHigh - run.height) * rise;
+        float wide = run.cloudWide;
+        float fade = Math.min(1f, (CLOUD_GONE - travelled) / 80f) * Math.min(1f, sinceHit / 0.12f);
+        float[] struck = run.position(run.hitAt);
+        float[] w = run.way;
+        float[] across = {w[2], 0f, -w[0]};
+        // Carried on by the ship's way, slowing, and blown out by the burst.
+        float carried = SPEED * 2f * (1f - (float) Math.exp(-sinceHit / 2f));
+        float burst = 6f * (1f - (float) Math.exp(-sinceHit / 0.35f));
+        float warm = 1f - smooth(sinceHit / 2f);
+        float fire = (float) Math.exp(-sinceHit / 0.3f);
+        float far = distance(local(base, middle), eye);
+        float thin = smoothRange(CLOUD_FAR - 60f, CLOUD_FAR, far);
+        for (int i = 0; i < cloud.count; i++) {
+            float alpha = 0.9f * fade * (i < FAR_PUFFS ? 1f : 1f - thin);
+            if (alpha <= 0.01f) continue;
+            float g = smooth((sinceHit - cloud.delay[i]) / (RISE * cloud.pace[i]));
+            float sx = cloud.sx[i] * SHIP_SCALE + cloud.ox[i] * burst;
+            float sy = cloud.sy[i] * SHIP_SCALE + cloud.oy[i] * burst;
+            float sz = cloud.sz[i] * SHIP_SCALE + cloud.oz[i] * burst + carried;
+            float[] from = {struck[0] + across[0] * sx + w[0] * sz, struck[1] + sy, struck[2] + across[2] * sx + w[2] * sz};
+            float[] to = {middle[0] + (across[0] * cloud.x[i] + w[0] * cloud.z[i]) * wide, middle[1] + cloud.y[i] * wide,
+                middle[2] + (across[2] * cloud.x[i] + w[2] * cloud.z[i]) * wide};
+            float r0 = cloud.r0[i] * Math.min(1f, 0.55f + sinceHit / 0.3f);
+            float r = r0 + (cloud.size[i] * wide - r0) * g;
+            float[] tint = lerp(lerp(cloud.tint[i], STRUCK_GLOW, warm), FIRE, fire);
+            ArWigwam.Quad puff = sprite(local(base, lerp(from, to, g)), 2.5f * r, cloud.spin[i] + cloud.turn[i] * sinceHit,
+                PUFF + cloud.which[i], alpha, tint, right, up);
+            if (fire > 0.02f) {
+                puff = new ArWigwam.Quad(puff.model, puff.point, puff.texture, puff.alpha, 0.5f * fire);
+                puff.tint = tint;
+            }
+            quads.add(puff);
+        }
+    }
+
+    /** How far along its way (metres from where it was struck) the cloud has sailed, sinceHit seconds after the strike. */
     private static float cloudAlong(float sinceHit) {
         return CLOUD_SPEED * sinceHit - (CLOUD_SPEED - SPEED) * CLOUD_EASE * (1f - (float) Math.exp(-sinceHit / CLOUD_EASE));
     }
 
+    /** A picture wide across at point, turned to the eye and spun by spin degrees, tinted. */
+    private static ArWigwam.Quad sprite(float[] point, float wide, float spin, String texture, float alpha, float[] tint, float[] right,
+                                        float[] up) {
+        float c = (float) Math.cos(Math.toRadians(spin));
+        float s = (float) Math.sin(Math.toRadians(spin));
+        float[] x = {right[0] * c + up[0] * s, right[1] * c + up[1] * s, right[2] * c + up[2] * s};
+        float[] y = {up[0] * c - right[0] * s, up[1] * c - right[1] * s, up[2] * c - right[2] * s};
+        ArWigwam.Quad quad = new ArWigwam.Quad(facing(point, x, y, wide, wide), point, texture, alpha, 0f);
+        quad.tint = tint;
+        return quad;
+    }
+
+    // ---- The clouds ----
+
+    /**
+     * One cloud's puffs (seeded, so each ship's is its own): where each sits in the grown cloud
+     * (its width 1: x across the ship's way, y up from its flat base, z along the way) and how big
+     * it is; its shade (brighter up its heaps, greyer at the base); and where on the ship it
+     * starts, which way the burst throws it, how soon and how fast it gathers, and its turn.
+     * Biggest first, so far off the first few stand for it.
+     */
+    private static final class Cloud {
+        final int count;
+        final float[] x;
+        final float[] y;
+        final float[] z;
+        final float[] size;
+        final float[][] tint;
+        final float[] sx;
+        final float[] sy;
+        final float[] sz;
+        final float[] ox;
+        final float[] oy;
+        final float[] oz;
+        final float[] r0;
+        final float[] delay;
+        final float[] pace;
+        final float[] spin;
+        final float[] turn;
+        final int[] which;
+
+        Cloud(int seed) {
+            Random random = new Random(seed * 31L + 7L);
+            float tall = 0.3f + 0.25f * random.nextFloat();
+            float deep = 0.3f + 0.2f * random.nextFloat();
+            float lean = (random.nextFloat() - 0.5f) * 0.25f;
+            int n = 30 + random.nextInt(9);
+            float[][] made = new float[n][];
+            for (int i = 0; i < n; i++) {
+                float r;
+                float px;
+                float py;
+                float pz;
+                if (i < n / 4) {
+                    // The flat base.
+                    pz = (random.nextFloat() - 0.5f) * 0.82f;
+                    px = (random.nextFloat() - 0.5f) * deep * 0.8f;
+                    r = 0.09f + 0.04f * random.nextFloat();
+                    py = r * 0.5f;
+                } else {
+                    // Heaped on it, highest round its crown.
+                    pz = (random.nextFloat() - 0.5f) * 0.78f;
+                    float q = (pz - lean) / 0.46f;
+                    float roof = tall * (float) Math.pow(Math.max(0.05f, 1f - q * q), 0.7);
+                    r = 0.07f + (0.05f + 0.06f * random.nextFloat()) * (0.6f + 0.6f * roof / tall);
+                    py = Math.max(r * 0.6f, (roof - r * 0.8f) * (0.3f + 0.7f * random.nextFloat()));
+                    px = (random.nextFloat() - 0.5f) * deep * (0.45f + 0.55f * (1f - py / tall));
+                }
+                float light = Math.max(0.5f, Math.min(1f, 0.55f + 0.45f * (py + r * 0.4f) / tall + 0.08f * (random.nextFloat() - 0.5f)));
+                // Where on the ship (its metres, unscaled) it billows from: the sails or the hull.
+                boolean canvas = random.nextFloat() < 0.6f;
+                float shipX = canvas ? (random.nextFloat() - 0.5f) * 5.5f : (random.nextFloat() - 0.5f) * 3.6f;
+                float shipY = canvas ? 2f + 9f * random.nextFloat() : -1.5f + 3.2f * random.nextFloat();
+                float shipZ = canvas ? (random.nextFloat() - 0.5f) * 7.5f : (random.nextFloat() - 0.5f) * 11f;
+                float[] out = randomUnit(random);
+                made[i] = new float[] {r, px, py, pz, light, shipX, shipY, shipZ, out[0], out[1], out[2],
+                    1.5f + 2.5f * random.nextFloat(), 0.15f + 0.9f * random.nextFloat(), 0.55f + 0.45f * random.nextFloat(),
+                    (random.nextFloat() - 0.5f) * 50f, (random.nextFloat() - 0.5f) * 1.2f, random.nextInt(PUFFS)};
+            }
+            java.util.Arrays.sort(made, (a, b) -> Float.compare(b[0], a[0]));
+            count = n;
+            x = new float[n];
+            y = new float[n];
+            z = new float[n];
+            size = new float[n];
+            tint = new float[n][];
+            sx = new float[n];
+            sy = new float[n];
+            sz = new float[n];
+            ox = new float[n];
+            oy = new float[n];
+            oz = new float[n];
+            r0 = new float[n];
+            delay = new float[n];
+            pace = new float[n];
+            spin = new float[n];
+            turn = new float[n];
+            which = new int[n];
+            for (int i = 0; i < n; i++) {
+                float[] m = made[i];
+                size[i] = m[0];
+                x[i] = m[1];
+                y[i] = m[2];
+                z[i] = m[3];
+                tint[i] = lerp(CLOUD_SHADE, new float[] {1f, 1f, 1f}, m[4]);
+                sx[i] = m[5];
+                sy[i] = m[6];
+                sz[i] = m[7];
+                ox[i] = m[8];
+                oy[i] = m[9];
+                oz[i] = m[10];
+                r0[i] = m[11];
+                delay[i] = m[12];
+                pace[i] = m[13];
+                spin[i] = m[14];
+                turn[i] = m[15];
+                which[i] = (int) m[16];
+            }
+        }
+    }
+
+    private static final Map<Integer, Cloud> clouds = new HashMap<>();
+
+    private static Cloud cloud(int seed) {
+        synchronized (clouds) {
+            Cloud cloud = clouds.get(seed);
+            if (cloud == null) {
+                if (clouds.size() > 40) clouds.clear();
+                cloud = new Cloud(seed);
+                clouds.put(seed, cloud);
+            }
+            return cloud;
+        }
+    }
+
     // ---- The timeline ----
 
-    /** One ship's run: which ship and which time round, its way across the sky and how far into its run it is. */
+    /**
+     * One ship's run: which ship and which time round; its way across the sky, how high, how far
+     * to one side of him it passes, where along its way his arrow meets it and when; its cloud;
+     * and how far into its run it is.
+     */
     private static final class Run {
         final int seed;
         final float age;
@@ -269,22 +715,26 @@ final class ArSkyArcher {
         final float[] way;
         final float height;
         final float side;
+        final float hitAt;
+        final float hitAge;
         final float cloudHigh;
         final float cloudWide;
 
         Run(int slot, int round, float age) {
-            this.seed = slot * 7919 + round * 104729 + 13;
+            this.seed = slot * 7919 + round % ROUNDS_A_CLOCK * 104729 + 13;
             this.age = age;
             Random random = new Random(seed);
-            heading = (float) Math.toRadians((random.nextFloat() - 0.5f) * 36f);
+            heading = (float) Math.toRadians((random.nextFloat() - 0.5f) * 130f);
             way = new float[] {(float) Math.sin(heading), 0f, (float) Math.cos(heading)};
-            height = 28f + 8f * random.nextFloat();
-            side = (random.nextFloat() - 0.5f) * 2.4f;
+            height = 26f + 12f * random.nextFloat();
+            side = (random.nextFloat() - 0.5f) * 18f;
+            hitAt = -26f + 22f * random.nextFloat();
+            hitAge = WARP + (ARRIVE + hitAt) / SPEED;
             cloudHigh = CLOUD_HIGH + 60f * random.nextFloat();
             cloudWide = CLOUD_WIDE + 40f * random.nextFloat();
         }
 
-        /** Where it is (his frame), d metres along its way from straight over him. */
+        /** Where it is (his frame), d metres along its way from where it passes nearest him. */
         float[] position(float d) {
             return new float[] {way[0] * d + way[2] * side, height, way[2] * d - way[0] * side};
         }
@@ -297,11 +747,11 @@ final class ArSkyArcher {
         int round = (int) Math.floor((time - start) / PERIOD) - back;
         if (round < 0) return null;
         float age = time - start - round * PERIOD;
-        if (age > OVER + CLOUD_LIFE) return null;
-        return new Run(slot, round, age);
+        Run run = new Run(slot, round, age);
+        return age > run.hitAge + CLOUD_LIFE ? null : run;
     }
 
-    /** How far along its way it is (metres from overhead, negative while coming) at age seconds into its run. */
+    /** How far along its way it is (metres from where it passes nearest him, negative while coming) at age seconds into its run. */
     private static float along(float age) {
         if (age < WARP) {
             float rest = 1f - age / WARP;
@@ -310,24 +760,10 @@ final class ArSkyArcher {
         return -ARRIVE + SPEED * (age - WARP);
     }
 
-    /** Whether an arrow has just been loosed (the string is bare). */
-    private static boolean justShot(float time) {
-        for (int slot = 0; slot < SHIPS; slot++) {
-            for (int back = 0; back < ROUNDS; back++) {
-                Run run = run(slot, time, back);
-                if (run == null) continue;
-                float since = run.age - (OVER - FLIGHT);
-                if (since >= 0f && since < RENOCK) return true;
-            }
-        }
-        return false;
-    }
-
-    /** The ship's model (world), stretched as it drops out of warp, shrinking away into its cloud; null when gone. */
+    /** The ship's model (world), stretched as it drops out of warp, swelling a little as it bursts; null when gone. */
     private static float[] shipModel(float[] base, Run run, float time) {
-        float sinceHit = run.age - OVER;
-        float keep = sinceHit < 0f ? 1f : 1f - smooth(Math.min(1f, sinceHit / CHANGE));
-        if (keep <= 0.01f) return null;
+        float sinceHit = run.age - run.hitAge;
+        if (sinceHit > FADE) return null;
         float[] at = run.position(along(run.age));
         float[] m = base.clone();
         Matrix.translateM(m, 0, at[0], at[1], at[2]);
@@ -337,22 +773,20 @@ final class ArSkyArcher {
         Matrix.rotateM(m, 0, 1.5f * (float) Math.sin(time * 0.45f + run.seed * 0.3f), 1f, 0f, 0f);
         float u = Math.min(1f, run.age / WARP);
         float stretch = 1f + 6f * (1f - u) * (1f - u) * (1f - u);
-        Matrix.translateM(m, 0, 0f, 3f * (1f - keep), 0f);
-        Matrix.scaleM(m, 0, keep * SHIP_SCALE, keep * SHIP_SCALE, keep * stretch * SHIP_SCALE);
+        float swell = SHIP_SCALE * (1f + 0.08f * smooth(Math.max(0f, sinceHit) / FADE));
+        Matrix.scaleM(m, 0, swell, swell, stretch * swell);
         return m;
     }
 
-    /** The arrow in flight (world), from his nock to the ship's hull, slowing as it climbs; null when not flying. */
+    /** The arrow in flight (world), from his nock to the ship, slowing as it climbs; null when not flying. */
     private static float[] arrowModel(float[] base, float[] model, Run run) {
-        float since = run.age - (OVER - FLIGHT);
+        float since = run.age - (run.hitAge - FLIGHT);
         if (since < 0f || since >= FLIGHT) return null;
-        float[] from = nockWorld(model);
-        float[] to = local(base, run.position(0f));
+        float[] from = releaseNock(model, run);
+        float[] to = local(base, run.position(run.hitAt));
         float[] at = lerp(from, to, flight(since / FLIGHT));
-        float[] way = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
-        float[] m = alongY(at, way);
-        // The arrow flies at true size, a little larger than his, to be seen high up.
-        Matrix.scaleM(m, 0, 1.6f, 1.6f, 1.6f);
+        float[] m = alongY(at, sub(to, from));
+        Matrix.scaleM(m, 0, FLYING, FLYING, FLYING);
         return m;
     }
 
@@ -360,8 +794,700 @@ final class ArSkyArcher {
         return 1f - (float) Math.pow(1f - Math.min(1f, s), 1.6);
     }
 
-    private static float[] nockWorld(float[] model) {
-        return local(model, NOCK);
+    /** Where (world) the arrow leaves his string for run's ship: his nock, as he is turned to aim at it. */
+    private static float[] releaseNock(float[] model, Run run) {
+        float[] way = within(towards(run.position(run.hitAt)), SHOT_CONE);
+        float[] axis = cross(AIM, way);
+        float sine = length(axis);
+        float angle = (float) Math.atan2(sine, dot(AIM, way));
+        float[] m = new float[16];
+        Matrix.multiplyMM(m, 0, model, 0, turn(sine > 1e-6f ? times(axis, 1f / sine) : new float[] {0f, 0f, 1f}, angle, true), 0);
+        return local(m, NOCK);
+    }
+
+    /** One of his shots: its ship's run, when that ship set out, when he looses, and which way he aims. */
+    private static final class Shot {
+        final Run run;
+        final float start;
+        final float release;
+        final float[] way;
+
+        Shot(Run run, float start) {
+            this.run = run;
+            this.start = start;
+            release = start + run.hitAge - FLIGHT;
+            way = within(towards(run.position(run.hitAt)), SHOT_CONE);
+        }
+    }
+
+    /** His last shot at or before time and his next after it (either null). */
+    private static Shot[] shotsAround(float time) {
+        Shot before = null;
+        Shot after = null;
+        int round = (int) Math.floor((time - FIRST) / PERIOD);
+        for (int r = Math.max(0, round - 1); r <= round + 1; r++) {
+            for (int slot = 0; slot < SHIPS; slot++) {
+                float start = FIRST + slot * APART + r * PERIOD;
+                Run plan = new Run(slot, r, 0f);
+                float release = start + plan.hitAge - FLIGHT;
+                if (release <= time) {
+                    if (before == null || release > before.release) before = new Shot(plan, start);
+                } else if (after == null || release < after.release) {
+                    after = new Shot(plan, start);
+                }
+            }
+        }
+        return new Shot[] {before, after};
+    }
+
+    // ---- His pose ----
+
+    /**
+     * How he is at a moment: his turn from his modelled aim (about axis, by angle in radians), his
+     * draw hand and where its elbow points (his frame, before the turn), the string's middle, and
+     * the arrow on the string or in his hand (its nock and the way it points; null: none).
+     */
+    private static final class Pose {
+        float[] axis = {0f, 0f, 1f};
+        float angle;
+        float[] hand = NOCK;
+        float[] pole = POLE_DRAW;
+        float[] string = NOCK;
+        float[] arrowNock = NOCK;
+        float[] arrowWay = AIM;
+    }
+
+    /** His pose at time (seconds since placed). */
+    private static Pose pose(float time) {
+        Shot[] shots = shotsAround(time);
+        Shot before = shots[0];
+        Shot after = shots[1];
+        Pose pose = new Pose();
+        float[] way = aim(time, before, after);
+        float[] axis = cross(AIM, way);
+        float sine = length(axis);
+        pose.angle = (float) Math.atan2(sine, dot(AIM, way));
+        if (sine > 1e-6f) pose.axis = times(axis, 1f / sine);
+        if (before != null && time < before.release + RELOAD) {
+            reload(pose, time - before.release);
+        } else if (after != null && time > drawWindow(before, after)[0]) {
+            // Drawing, then on his mark, settling the last few millimetres.
+            float[] window = drawWindow(before, after);
+            float drawing = easeInOut(clamp01((time - window[0]) / Math.max(0.05f, window[1] - window[0])));
+            drawn(pose, drawing + 0.012f * clamp01((time - window[1]) / Math.max(0.05f, after.release - window[1])));
+        } else if (before == null) {
+            drawn(pose, 1f - easeInOut(clamp01((time - LET_DOWN) / LET_DOWN_TIME)));
+        } else {
+            drawn(pose, 0f);
+        }
+        return pose;
+    }
+
+    /**
+     * Which way he aims at time: at rest, his modelled aim; watching the next ship as it comes (as
+     * far as he can lean); drawing, onto the point ahead of it where his arrow will meet it, held
+     * there till he looses; after a shot, held where he shot through his follow-through, then
+     * turning to the next.
+     */
+    private static float[] aim(float time, Shot before, Shot after) {
+        float[] want = AIM;
+        if (after != null) {
+            float age = time - after.start;
+            if (age > WARP) {
+                float[] ship = within(towards(after.run.position(along(age))), TRACK_CONE);
+                want = slerp(AIM, ship, smoothRange(WARP, WARP + 1.5f, age));
+            }
+            float[] window = drawWindow(before, after);
+            float drawing = smoothRange(window[0], Math.max(window[0] + 0.05f, window[1]), time);
+            if (drawing > 0f) want = slerp(want, after.way, drawing);
+        }
+        if (before != null && time < before.release + RELOAD) {
+            want = slerp(before.way, want, smoothRange(before.release + FOLLOW_THROUGH, before.release + RELOAD, time));
+        }
+        return want;
+    }
+
+    /**
+     * When he draws for after's shot, {from, drawn by}: DRAWING and HOLD before he looses, but not
+     * before he has the next arrow on the string after before's shot (two ships close together:
+     * then he draws quicker and holds less).
+     */
+    private static float[] drawWindow(Shot before, Shot after) {
+        float start = after.release - DRAWING - HOLD;
+        if (before != null) start = Math.max(start, before.release + RELOAD);
+        float end = Math.min(after.release, Math.max(start + 0.5f, after.release - HOLD));
+        return new float[] {start, end};
+    }
+
+    /** The arrow on the string, drawn this far from rest (0) to his full draw (1). */
+    private static void drawn(Pose pose, float drawing) {
+        float[] at = lerp(NOCK0, NOCK, drawing);
+        pose.hand = at;
+        pose.string = at;
+        pose.pole = POLE_DRAW;
+        pose.arrowNock = at;
+        pose.arrowWay = normalize(GRIP[0] - at[0], GRIP[1] - at[1], GRIP[2] - at[2]);
+    }
+
+    /**
+     * since seconds after he looses: the string springs back to rest and shivers; his hand
+     * follows through, then reaches back over his shoulder to the quiver, pulls an arrow out by
+     * its nock, swings it over his shoulder point first and brings it down onto the string.
+     */
+    private static void reload(Pose pose, float since) {
+        float spring = (float) Math.exp(-since / 0.015f);
+        float shiver = 0.012f * (float) Math.sin(2 * Math.PI * 14 * since) * (float) Math.exp(-since / 0.15f);
+        pose.string = add(lerp(NOCK0, NOCK, spring), AIM, shiver);
+        pose.arrowNock = null;
+        if (since < FOLLOW_THROUGH) {
+            pose.hand = lerp(NOCK, FOLLOW, 1f - (float) Math.pow(1f - clamp01(since / 0.12f), 3));
+            pose.pole = POLE_DRAW;
+            return;
+        }
+        float p = smooth(clamp01((since - FOLLOW_THROUGH) / (RELOAD - FOLLOW_THROUGH)));
+        // The quiver turns with his chest, his arm with his shoulders too: where his hand meets
+        // the quiver is found back through his shoulders' part of the turn.
+        float back = -pose.angle * UPPER;
+        float[] grab = turned(GRAB, pose.axis, back, CHEST_TOP);
+        float[] pulled = turned(PULLED, pose.axis, back, CHEST_TOP);
+        float[] inQuiver = turned(times(QUIVER_AXIS, -1f), pose.axis, back, null);
+        float[][] keys = {FOLLOW, grab, pulled, OVER, NOCK0};
+        pose.hand = reach(curve(keys, RELOAD_AT, p));
+        if (p < 0.2f) {
+            pose.pole = lerp(POLE_DRAW, POLE_REACH, smooth(p / 0.2f));
+        } else if (p < 0.55f) {
+            pose.pole = POLE_REACH;
+        } else if (p < 0.8f) {
+            pose.pole = lerp(POLE_REACH, POLE_OVER, smooth((p - 0.55f) / 0.25f));
+        } else {
+            pose.pole = lerp(POLE_OVER, POLE_DRAW, smooth((p - 0.8f) / 0.2f));
+        }
+        if (p >= RELOAD_AT[1]) {
+            float[] onString = normalize(GRIP[0] - NOCK0[0], GRIP[1] - NOCK0[1], GRIP[2] - NOCK0[2]);
+            pose.arrowNock = pose.hand;
+            pose.arrowWay = slerp(inQuiver, onString, smoothRange(RELOAD_AT[2], 0.95f, p));
+        }
+    }
+
+    /**
+     * His draw arm reaching hand (his frame, before the turn) with its elbow towards pole: the
+     * upper arm's turn about his shoulder and the forearm's about his elbow (each an axis and an
+     * angle; the forearm's as before the upper arm's turn).
+     */
+    private static float[][] arm(float[] hand, float[] pole) {
+        float[] reach = sub(hand, R_SH);
+        float d = length(reach);
+        float[] dir = d > 1e-5f ? times(reach, 1f / d) : normalize(R_EL[0] - R_SH[0], R_EL[1] - R_SH[1], R_EL[2] - R_SH[2]);
+        d = Math.max(Math.abs(UPPER_ARM - FOREARM) + 0.01f, Math.min(UPPER_ARM + FOREARM - 0.002f, d));
+        float a = (UPPER_ARM * UPPER_ARM - FOREARM * FOREARM + d * d) / (2f * d);
+        float h = (float) Math.sqrt(Math.max(0f, UPPER_ARM * UPPER_ARM - a * a));
+        float[] toPole = sub(pole, R_SH);
+        float[] side = add(toPole, dir, -dot(toPole, dir));
+        if (length(side) < 1e-4f) side = cross(dir, CHEST_X);
+        side = normalize(side[0], side[1], side[2]);
+        float[] elbow = add(add(R_SH, dir, a), side, h);
+        float[] wrist = add(R_SH, dir, d);
+        float[] upper = rotation(sub(R_EL, R_SH), sub(elbow, R_SH));
+        float[] handBack = turned(wrist, upper, -upper[3], R_SH);
+        float[] fore = rotation(sub(NOCK, R_EL), sub(handBack, R_EL));
+        return new float[][] {upper, fore};
+    }
+
+    /** hand, or as near it as his draw arm reaches from his shoulder. */
+    private static float[] reach(float[] hand) {
+        float[] out = sub(hand, R_SH);
+        float d = length(out);
+        float most = UPPER_ARM + FOREARM - 0.004f;
+        return d <= most ? hand : add(R_SH, out, most / d);
+    }
+
+    /** His turn as a matrix (his frame): his chest's about his waist, and with arms his shoulders' too, about the top of his chest. */
+    private static float[] turn(float[] axis, float angle, boolean arms) {
+        float[] m = new float[16];
+        Matrix.setIdentityM(m, 0);
+        if (Math.abs(angle) < 1e-6f) return m;
+        float degrees = (float) Math.toDegrees(angle);
+        Matrix.translateM(m, 0, WAIST[0], WAIST[1], WAIST[2]);
+        Matrix.rotateM(m, 0, degrees * LOWER, axis[0], axis[1], axis[2]);
+        Matrix.translateM(m, 0, -WAIST[0], -WAIST[1], -WAIST[2]);
+        if (arms) {
+            Matrix.translateM(m, 0, CHEST_TOP[0], CHEST_TOP[1], CHEST_TOP[2]);
+            Matrix.rotateM(m, 0, degrees * UPPER, axis[0], axis[1], axis[2]);
+            Matrix.translateM(m, 0, -CHEST_TOP[0], -CHEST_TOP[1], -CHEST_TOP[2]);
+        }
+        return m;
+    }
+
+    // ---- Posing his body ----
+
+    // What each vertex of his bronze follows: nothing (his legs, hips and the rock), his trunk
+    // (bending up from his waist), the rest of his upper body, his draw arm, his bow, or the string.
+    private static final byte STILL = 0;
+    private static final byte TRUNK = 1;
+    private static final byte UPPER_BODY = 2;
+    private static final byte DRAW_ARM = 3;
+    private static final byte BOW = 4;
+    private static final byte STRING = 5;
+    // His bones (from, to, how thick), each with its part in the pose.
+    private static final int LEG = 0;
+    private static final int SPINE = 1;
+    private static final int LEFT_SHOULDER = 2;
+    private static final int LEFT_FORE = 3;
+    private static final int NECK = 4;
+    private static final int HAIR = 5;
+    private static final int RIGHT_SHOULDER = 6;
+    private static final int RIGHT_FORE = 7;
+    private static final float[][] BONE_FROM = {R_HIP, R_KNEE, R_HEEL, L_HIP, L_KNEE, L_HEEL, R_HIP, PELVIS_C, WAIST, ABD_C, CHEST_C,
+        CHEST_TOP, L_SH, L_EL, L_WR, CHEST_TOP, NECK_BASE, NAPE, HAIR_MID, CHEST_TOP, R_SH, R_EL, R_WR};
+    private static final float[][] BONE_TO = {R_KNEE, R_ANK, R_TOE, L_KNEE, L_ANK, L_TOE, L_HIP, WAIST, ABD_C, CHEST_C, CHEST_TOP,
+        L_SH, L_EL, L_WR, GRIP, NECK_BASE, HEAD_C, HAIR_MID, HAIR_END, R_SH, R_EL, R_WR, NOCK};
+    private static final float[] BONE_THICK = {0.1f, 0.06f, 0.04f, 0.1f, 0.06f, 0.04f, 0.12f, 0.13f, 0.13f, 0.15f, 0.13f,
+        0.07f, 0.055f, 0.045f, 0.045f, 0.065f, 0.1f, 0.07f, 0.05f, 0.07f, 0.055f, 0.045f, 0.04f};
+    private static final int[] BONE_PART = {LEG, LEG, LEG, LEG, LEG, LEG, LEG, SPINE, SPINE, SPINE, SPINE,
+        LEFT_SHOULDER, LEFT_SHOULDER, LEFT_FORE, LEFT_FORE, NECK, NECK, HAIR, HAIR, RIGHT_SHOULDER, RIGHT_SHOULDER, RIGHT_FORE, RIGHT_FORE};
+
+    /**
+     * How each vertex of a part (its data as modelled, 8 floats each) follows his pose: what it
+     * belongs to, and how much of his chest's turn (lower), his shoulders' (upper), his draw
+     * arm's shoulder and elbow it takes; along the bow (-1 to 1 tip to tip) or the string (0 at
+     * its tip, 1 at the nock). The four weights are kept in 64ths (LEVELS), so each frame works
+     * out each turn once for each 64th rather than once for each vertex.
+     */
+    private static final class Skin {
+        final float[] rest;
+        final byte[] kind;
+        final byte[] lower;
+        final byte[] upper;
+        final byte[] shoulder;
+        final byte[] elbow;
+        final float[] along;
+
+        Skin(float[] rest) {
+            this.rest = rest;
+            int n = rest.length / 8;
+            kind = new byte[n];
+            lower = new byte[n];
+            upper = new byte[n];
+            shoulder = new byte[n];
+            elbow = new byte[n];
+            along = new float[n];
+            float[] spine = normalize(CHEST_C[0] - WAIST[0], CHEST_C[1] - WAIST[1], CHEST_C[2] - WAIST[2]);
+            float chestLevel = dot(sub(CHEST_C, WAIST), spine);
+            float[] rightArm = normalize(R_EL[0] - R_SH[0], R_EL[1] - R_SH[1], R_EL[2] - R_SH[2]);
+            float[] head = normalize(HEAD_C[0] - CHEST_TOP[0], HEAD_C[1] - CHEST_TOP[1], HEAD_C[2] - CHEST_TOP[2]);
+            float[] p = new float[3];
+            for (int i = 0; i < n; i++) {
+                p[0] = rest[i * 8];
+                p[1] = rest[i * 8 + 1];
+                p[2] = rest[i * 8 + 2];
+                // The string and the bow first: thin, each nearest its own line.
+                float d0 = segmentDistance(p, TIP0, NOCK);
+                float d1 = segmentDistance(p, TIP1, NOCK);
+                if (Math.min(d0, d1) < 0.0065f) {
+                    kind[i] = STRING;
+                    along[i] = d0 <= d1 ? segmentT(p, TIP0, NOCK) : segmentT(p, TIP1, NOCK);
+                    lower[i] = level(1f);
+                    upper[i] = level(1f);
+                    continue;
+                }
+                float[] b = onBow(p);
+                if (b[0] < b[2] + 0.006f && distance(p, GRIP) > 0.055f) {
+                    kind[i] = BOW;
+                    along[i] = b[1];
+                    lower[i] = level(1f);
+                    upper[i] = level(1f);
+                    continue;
+                }
+                int best = 0;
+                float gap = Float.MAX_VALUE;
+                for (int k = 0; k < BONE_FROM.length; k++) {
+                    float g = segmentDistance(p, BONE_FROM[k], BONE_TO[k]) - BONE_THICK[k];
+                    if (g < gap) {
+                        gap = g;
+                        best = k;
+                    }
+                }
+                // His chest and collarbones take the turn of his shoulders smoothly: none at the
+                // middle of his chest or below it, all of it out at his shoulders.
+                float level = dot(sub(p, WAIST), spine);
+                float shoulders = smooth((distance(p, CHEST_TOP) - 0.06f) / 0.14f) * smooth((level - chestLevel) / 0.08f);
+                boolean collar = BONE_FROM[best] == CHEST_TOP && BONE_PART[best] != NECK;
+                switch (BONE_PART[best]) {
+                    case LEG:
+                        kind[i] = STILL;
+                        break;
+                    case SPINE:
+                        kind[i] = TRUNK;
+                        lower[i] = level(smooth(level / 0.24f));
+                        upper[i] = level(shoulders);
+                        break;
+                    case NECK:
+                        kind[i] = UPPER_BODY;
+                        lower[i] = level(1f);
+                        upper[i] = level(smooth((dot(sub(p, CHEST_TOP), head) - 0.05f) / 0.15f));
+                        break;
+                    case RIGHT_SHOULDER:
+                    case RIGHT_FORE: {
+                        kind[i] = DRAW_ARM;
+                        lower[i] = level(1f);
+                        upper[i] = level(collar ? shoulders : 1f);
+                        shoulder[i] = level(BONE_PART[best] == RIGHT_FORE ? 1f : smooth((dot(sub(p, R_SH), rightArm) + 0.03f) / 0.09f));
+                        // Round the elbow, between the upper arm and the forearm (pressed close
+                        // in his full draw), by which is nearer.
+                        float toUpper = segmentDistance(p, R_SH, R_EL);
+                        float toFore = Math.min(segmentDistance(p, R_EL, R_WR), segmentDistance(p, R_WR, NOCK));
+                        elbow[i] = level(collar ? 0f : smooth(0.5f + (toUpper - toFore) / 0.04f));
+                        break;
+                    }
+                    default:
+                        kind[i] = UPPER_BODY;
+                        lower[i] = level(1f);
+                        upper[i] = level(collar ? shoulders : 1f);
+                        break;
+                }
+            }
+        }
+    }
+
+    // Each placed archer's own posed body: its meshes, their data, and the pose they were last posed in.
+    private static final class Posed {
+        final ArGl.Mesh[] meshes;
+        final float[][] data;
+        final float[] last = new float[14];
+
+        Posed(Part[] loaded, Skin[] skin) {
+            meshes = new ArGl.Mesh[loaded.length];
+            data = new float[loaded.length][];
+            for (int i = 0; i < loaded.length; i++) {
+                if (skin[i] == null) continue;
+                ShortBuffer source = loaded[i].mesh.indices.duplicate();
+                source.position(0);
+                short[] triangles = new short[source.remaining()];
+                source.get(triangles);
+                data[i] = skin[i].rest.clone();
+                meshes[i] = new ArGl.Mesh(data[i], triangles);
+            }
+            last[0] = Float.NaN;
+        }
+    }
+
+    private static final Map<String, Posed> posedByKey = new HashMap<>();
+
+    /** key's archer's body in pose (meshes for the parts that move, null for the rest). */
+    private static ArGl.Mesh[] posed(String key, Part[] loaded, Pose pose) {
+        Skin[] skin = skins;
+        if (skin == null) return null;
+        Posed posed;
+        synchronized (posedByKey) {
+            posed = posedByKey.get(key);
+            if (posed == null) {
+                if (posedByKey.size() > 6) posedByKey.clear();
+                posed = new Posed(loaded, skin);
+                posedByKey.put(key, posed);
+            }
+        }
+        float[] now = {pose.angle, pose.axis[0], pose.axis[1], pose.axis[2], pose.hand[0], pose.hand[1], pose.hand[2],
+            pose.pole[0], pose.pole[1], pose.pole[2], pose.string[0], pose.string[1], pose.string[2], 0f};
+        if (java.util.Arrays.equals(now, posed.last)) return posed.meshes;
+        System.arraycopy(now, 0, posed.last, 0, now.length);
+        float[][] arm = arm(pose.hand, pose.pole);
+        for (int i = 0; i < loaded.length; i++) {
+            if (skin[i] == null) continue;
+            pose(skin[i], pose, arm, posed.data[i]);
+            FloatBuffer vertices = posed.meshes[i].vertices;
+            vertices.position(0);
+            vertices.put(posed.data[i]).position(0);
+        }
+        return posed.meshes;
+    }
+
+    // How finely the weights are kept (in 64ths).
+    private static final int LEVELS = 64;
+
+    private static byte level(float weight) {
+        return (byte) Math.round(clamp01(weight) * LEVELS);
+    }
+
+    /** The cosines and sines of angle taken in 64ths, 0 to all of it. */
+    private static float[][] steps(float angle) {
+        float[][] out = new float[2][LEVELS + 1];
+        for (int j = 0; j <= LEVELS; j++) {
+            out[0][j] = (float) Math.cos(angle * j / LEVELS);
+            out[1][j] = (float) Math.sin(angle * j / LEVELS);
+        }
+        return out;
+    }
+
+    /** Poses one part: each vertex as modelled, bent by the bow and string, turned by his draw arm, shoulders and chest. */
+    private static void pose(Skin skin, Pose pose, float[][] arm, float[] out) {
+        float[] k = pose.axis;
+        float[][] low = steps(pose.angle * LOWER);
+        float[][] high = steps(pose.angle * UPPER);
+        float[] upperArm = arm[0];
+        float[] forearm = arm[1];
+        float[][] shoulderTurn = steps(upperArm[3]);
+        float[][] elbowTurn = steps(forearm[3]);
+        float flex = clamp01((dot(sub(GRIP, pose.string), AIM) - BRACE) / (DRAWN - BRACE));
+        float[] tips = times(AIM, TIP_FLEX * (1f - flex));
+        float[] pull = sub(pose.string, NOCK);
+        float[] rest = skin.rest;
+        float[] v = new float[6];
+        int n = skin.kind.length;
+        for (int i = 0, o = 0; i < n; i++, o += 8) {
+            byte kind = skin.kind[i];
+            // His legs never move (out already holds them as modelled).
+            if (kind == STILL) continue;
+            System.arraycopy(rest, o, v, 0, 6);
+            if (kind == BOW) {
+                float t2 = skin.along[i] * skin.along[i];
+                v[0] += tips[0] * t2;
+                v[1] += tips[1] * t2;
+                v[2] += tips[2] * t2;
+            } else if (kind == STRING) {
+                float u = skin.along[i];
+                v[0] += tips[0] * (1f - u) + pull[0] * u;
+                v[1] += tips[1] * (1f - u) + pull[1] * u;
+                v[2] += tips[2] * (1f - u) + pull[2] * u;
+            } else if (kind == DRAW_ARM) {
+                turn(v, forearm, elbowTurn, skin.elbow[i], R_EL);
+                turn(v, upperArm, shoulderTurn, skin.shoulder[i], R_SH);
+            }
+            turn(v, k, high, skin.upper[i], CHEST_TOP);
+            turn(v, k, low, skin.lower[i], WAIST);
+            System.arraycopy(v, 0, out, o, 6);
+        }
+    }
+
+    /** Turns v (a point and its normal) about axis through pivot by step 64ths of a turn (its cosines and sines). */
+    private static void turn(float[] v, float[] axis, float[][] turn, int step, float[] pivot) {
+        if (step <= 0) return;
+        float c = turn[0][step];
+        float s = turn[1][step];
+        if (c >= 1f) return;
+        rodrigues(v, 0, axis, c, s, pivot);
+        rodrigues(v, 3, axis, c, s, null);
+    }
+
+    private static void rodrigues(float[] v, int o, float[] k, float c, float s, float[] pivot) {
+        float x = v[o];
+        float y = v[o + 1];
+        float z = v[o + 2];
+        if (pivot != null) {
+            x -= pivot[0];
+            y -= pivot[1];
+            z -= pivot[2];
+        }
+        float d = (k[0] * x + k[1] * y + k[2] * z) * (1f - c);
+        float rx = x * c + (k[1] * z - k[2] * y) * s + k[0] * d;
+        float ry = y * c + (k[2] * x - k[0] * z) * s + k[1] * d;
+        float rz = z * c + (k[0] * y - k[1] * x) * s + k[2] * d;
+        if (pivot != null) {
+            rx += pivot[0];
+            ry += pivot[1];
+            rz += pivot[2];
+        }
+        v[o] = rx;
+        v[o + 1] = ry;
+        v[o + 2] = rz;
+    }
+
+    /** p turned about axis (unit) by angle (radians), about pivot (null: a direction). */
+    private static float[] turned(float[] p, float[] axis, float angle, float[] pivot) {
+        float[] v = {p[0], p[1], p[2]};
+        if (Math.abs(angle) < 1e-6f) return v;
+        rodrigues(v, 0, axis, (float) Math.cos(angle), (float) Math.sin(angle), pivot);
+        return v;
+    }
+
+    /** The turn taking from to the way of to: its axis and angle {x, y, z, radians}. */
+    private static float[] rotation(float[] from, float[] to) {
+        float[] axis = cross(from, to);
+        float sine = length(axis);
+        float angle = (float) Math.atan2(sine, dot(from, to));
+        if (sine < 1e-7f) return new float[] {0f, 0f, 1f, 0f};
+        return new float[] {axis[0] / sine, axis[1] / sine, axis[2] / sine, angle};
+    }
+
+    /** How far along the segment a to b (0 to 1) the nearest point to p is. */
+    private static float segmentT(float[] p, float[] a, float[] b) {
+        float bx = b[0] - a[0];
+        float by = b[1] - a[1];
+        float bz = b[2] - a[2];
+        return clamp01(((p[0] - a[0]) * bx + (p[1] - a[1]) * by + (p[2] - a[2]) * bz) / Math.max(1e-9f, bx * bx + by * by + bz * bz));
+    }
+
+    /** How far p is from the segment a to b. */
+    private static float segmentDistance(float[] p, float[] a, float[] b) {
+        float t = segmentT(p, a, b);
+        float dx = p[0] - a[0] - (b[0] - a[0]) * t;
+        float dy = p[1] - a[1] - (b[1] - a[1]) * t;
+        float dz = p[2] - a[2] - (b[2] - a[2]) * t;
+        return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** How far p is from the bow's line, where along it (-1 to 1, tip to tip), and the bow's thickness there. */
+    private static float[] onBow(float[] p) {
+        float best = Float.MAX_VALUE;
+        float at = 0f;
+        int last = BOW_LINE.length - 1;
+        for (int i = 0; i < last; i++) {
+            float d = segmentDistance(p, BOW_LINE[i], BOW_LINE[i + 1]);
+            if (d < best) {
+                best = d;
+                at = -1f + 2f * (i + segmentT(p, BOW_LINE[i], BOW_LINE[i + 1])) / last;
+            }
+        }
+        return new float[] {best, at, 0.009f + 0.011f * (float) Math.pow(1f - Math.abs(at), 1.5)};
+    }
+
+    /** The bow's line as build_archer.py draws it: from the grip out to each tip, curving back, its ends recurved. */
+    private static float[][] bowLine() {
+        float[][] line = new float[29][3];
+        for (int i = -14; i <= 14; i++) {
+            float t = i / 14f;
+            float k = 0.07f * Math.max(0f, Math.abs(t) - 0.8f) / 0.2f + 0.015f - 0.3f * t * t;
+            for (int c = 0; c < 3; c++) line[i + 14][c] = GRIP[c] + ACROSS[c] * 0.7f * t + AIM[c] * k;
+        }
+        return line;
+    }
+
+    /** The arrows standing in his quiver, their feathers out of its mouth: each one's frame (his frame, before he turns). */
+    private static float[][] quiverArrows() {
+        float[] a = normalize(QUIVER_AXIS[1] * CHEST_X[2] - QUIVER_AXIS[2] * CHEST_X[1], QUIVER_AXIS[2] * CHEST_X[0] - QUIVER_AXIS[0] * CHEST_X[2],
+            QUIVER_AXIS[0] * CHEST_X[1] - QUIVER_AXIS[1] * CHEST_X[0]);
+        float[] b = cross(QUIVER_AXIS, a);
+        float[][] at = {{0.018f, 0.012f, 0.09f}, {-0.016f, 0.016f, 0.075f}, {0.004f, -0.019f, 0.1f}, {-0.012f, -0.006f, 0.082f}};
+        float[][] frames = new float[at.length][];
+        for (int i = 0; i < at.length; i++) {
+            float[] nock = add(add(add(QUIVER_MOUTH, a, at[i][0]), b, at[i][1]), QUIVER_AXIS, at[i][2]);
+            float[] way = add(add(times(QUIVER_AXIS, -1f), a, at[i][0] * 0.8f), b, at[i][1] * 0.8f);
+            frames[i] = alongY(nock, way);
+        }
+        return frames;
+    }
+
+    // ---- Small helpers ----
+
+    private static float[] add(float[] p, float[] d, float k) {
+        return new float[] {p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k};
+    }
+
+    private static float[] sub(float[] a, float[] b) {
+        return new float[] {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    }
+
+    private static float[] times(float[] a, float k) {
+        return new float[] {a[0] * k, a[1] * k, a[2] * k};
+    }
+
+    private static float dot(float[] a, float[] b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    private static float[] cross(float[] a, float[] b) {
+        return new float[] {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    private static float length(float[] a) {
+        return (float) Math.sqrt(dot(a, a));
+    }
+
+    private static float distance(float[] a, float[] b) {
+        return length(sub(a, b));
+    }
+
+    private static float clamp01(float t) {
+        return Math.max(0f, Math.min(1f, t));
+    }
+
+    private static float easeInOut(float t) {
+        return t * t * t * (t * (t * 6f - 15f) + 10f);
+    }
+
+    /** The way from where he looks to p (his frame). */
+    private static float[] towards(float[] p) {
+        return normalize(p[0] - EYE[0], p[1] - EYE[1], p[2] - EYE[2]);
+    }
+
+    /** way, but no further off his modelled aim than cone (radians). */
+    private static float[] within(float[] way, float cone) {
+        float angle = (float) Math.acos(Math.max(-1f, Math.min(1f, dot(AIM, way))));
+        return angle <= cone ? way : slerp(AIM, way, cone / angle);
+    }
+
+    /** From way a towards way b (unit), t of the way round. */
+    private static float[] slerp(float[] a, float[] b, float t) {
+        if (t <= 0f) return a;
+        if (t >= 1f) return b;
+        float c = Math.max(-1f, Math.min(1f, dot(a, b)));
+        float angle = (float) Math.acos(c);
+        float s = (float) Math.sin(angle);
+        if (s < 1e-4f) return t < 0.5f ? a : b;
+        float wa = (float) Math.sin((1f - t) * angle) / s;
+        float wb = (float) Math.sin(t * angle) / s;
+        return normalize(a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb, a[2] * wa + b[2] * wb);
+    }
+
+    /** A smooth curve (Catmull-Rom) through keys, met at the progress values at, at progress p. */
+    private static float[] curve(float[][] keys, float[] at, float p) {
+        int i = 0;
+        while (i < at.length - 2 && p > at[i + 1]) i++;
+        float u = clamp01((p - at[i]) / (at[i + 1] - at[i]));
+        float[] p0 = keys[Math.max(0, i - 1)];
+        float[] p1 = keys[i];
+        float[] p2 = keys[i + 1];
+        float[] p3 = keys[Math.min(keys.length - 1, i + 2)];
+        float[] out = new float[3];
+        for (int c = 0; c < 3; c++) {
+            out[c] = 0.5f * (2f * p1[c] + (p2[c] - p0[c]) * u + (2f * p0[c] - 5f * p1[c] + 4f * p2[c] - p3[c]) * u * u
+                + (3f * p1[c] - p0[c] - 3f * p2[c] + p3[c]) * u * u * u);
+        }
+        return out;
+    }
+
+    /** A way picked evenly over all directions. */
+    private static float[] randomUnit(Random random) {
+        float z = 2f * random.nextFloat() - 1f;
+        float a = (float) (2 * Math.PI * random.nextFloat());
+        float r = (float) Math.sqrt(Math.max(0f, 1f - z * z));
+        return new float[] {r * (float) Math.cos(a), z, r * (float) Math.sin(a)};
+    }
+
+    // ---- QA (ArModelPreview) ----
+
+    /** The first round's shot at the ship in slot: {when he looses, where it strikes (x, y, z, his frame), when the ship set out}. */
+    static float[] qaShot(int slot) {
+        Run run = new Run(slot, 0, 0f);
+        float start = FIRST + slot * APART;
+        float[] hit = run.position(run.hitAt);
+        return new float[] {start + run.hitAge - FLIGHT, hit[0], hit[1], hit[2], start, FLIGHT};
+    }
+
+    /** How long posing his body takes on this phone (ms a frame, over a shot's draw, loose and reload). */
+    static float qaPoseMillis() {
+        Part[] loaded = parts;
+        if (loaded == null) return -1f;
+        float release = qaShot(0)[0];
+        int frames = 120;
+        long start = System.nanoTime();
+        for (int i = 0; i < frames; i++) posed("qa-timing", loaded, pose(release - 1.5f + i / 30f));
+        return (System.nanoTime() - start) / 1e6f / frames;
+    }
+
+    /** Where the first round's ship in slot drops out of warp (his frame). */
+    static float[] qaArrival(int slot) {
+        float[] at = new Run(slot, 0, 0f).position(-ARRIVE);
+        at[1] += 3f;
+        return at;
+    }
+
+    /** The middle of the first round's slot ship's cloud, sinceHit seconds after the strike (his frame). */
+    static float[] qaCloud(int slot, float sinceHit) {
+        Run run = new Run(slot, 0, 0f);
+        float rise = smooth(Math.min(1f, sinceHit / RISE));
+        float[] middle = run.position(run.hitAt + cloudAlong(sinceHit));
+        middle[1] = run.height + (run.cloudHigh - run.height) * rise + 0.15f * run.cloudWide * rise;
+        return middle;
     }
 
     // ---- Shapes ----
@@ -376,6 +1502,16 @@ final class ArSkyArcher {
         Builder a = new Builder();
         buildArrow(a);
         arrow = a.build();
+        Builder q = new Builder();
+        buildQuiver(q);
+        quiver = q.build();
+    }
+
+    /** His quiver, QUIVER_LONG long up +Y from its foot: a bronze case, widening to a rolled rim at its mouth. */
+    private static void buildQuiver(Builder b) {
+        float l = QUIVER_LONG;
+        lathe(b, new float[][] {{0f, 0f}, {0.012f, 0.038f}, {0.06f, 0.044f}, {l - 0.04f, 0.052f}, {l - 0.02f, 0.058f}, {l, 0.055f}},
+            12, 0f, 1f);
     }
 
     /**
@@ -469,7 +1605,7 @@ final class ArSkyArcher {
         }
     }
 
-    /** An arrow 0.8 m long from its nock (the origin) up +Y to its point: shaft, stone head and three feathers. */
+    /** An arrow ARROW_LENGTH long from its nock (the origin) up +Y to its point: shaft, stone head and three feathers. */
     private static void buildArrow(Builder b) {
         float length = ARROW_LENGTH;
         // The shaft (texture v 0.2 to 0.9) and the head (v 0.92 on).
@@ -624,29 +1760,6 @@ final class ArSkyArcher {
             point[0], point[1], point[2], 1f};
     }
 
-    /**
-     * A picture at point turned to the eye but kept upright with the world (its up the sky's,
-     * as far as the eye's angle allows); seen from straight below, its up runs along way instead.
-     */
-    private static float[] upright(float[] point, float[] eye, float[] way, float wide, float high) {
-        float[] normal = normalize(eye[0] - point[0], eye[1] - point[1], eye[2] - point[2]);
-        float[] sky = {0f, 1f, 0f};
-        float lift = sky[0] * normal[0] + sky[1] * normal[1] + sky[2] * normal[2];
-        float[] up = {sky[0] - normal[0] * lift, sky[1] - normal[1] * lift, sky[2] - normal[2] * lift};
-        float upLength = (float) Math.sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
-        float along = way[0] * normal[0] + way[1] * normal[1] + way[2] * normal[2];
-        float[] fallback = {way[0] - normal[0] * along, way[1] - normal[1] * along, way[2] - normal[2] * along};
-        float blend = Math.min(1f, upLength / 0.35f);
-        up = normalize(up[0] * blend + fallback[0] * (1f - blend), up[1] * blend + fallback[1] * (1f - blend),
-            up[2] * blend + fallback[2] * (1f - blend));
-        float[] right = normalize(up[1] * normal[2] - up[2] * normal[1], up[2] * normal[0] - up[0] * normal[2], up[0] * normal[1] - up[1] * normal[0]);
-        return new float[] {
-            right[0] * wide, right[1] * wide, right[2] * wide, 0f,
-            up[0] * high, up[1] * high, up[2] * high, 0f,
-            normal[0], normal[1], normal[2], 0f,
-            point[0], point[1], point[2], 1f};
-    }
-
     /** A beam of light from tail to head, wide across and turned to the eye (its texture's u runs tail to head). */
     private static ArWigwam.Quad beam(float[] tail, float[] head, float wide, float[] eye, String texture, float alpha, float additive) {
         float[] mid = lerp(tail, head, 0.5f);
@@ -682,7 +1795,10 @@ final class ArSkyArcher {
     // ---- Textures ----
 
     static String[] textures() {
-        return new String[] {TEXTURE, WOOD, SAIL, ARROW, CLOUD + 0, CLOUD + 1, CLOUD + 2, STREAK, FLASH, TRAIL};
+        String[] keys = {TEXTURE, WOOD, SAIL, ARROW, QUIVER, STREAK, GLOW, TRAIL, SPARK, CHIP};
+        String[] all = java.util.Arrays.copyOf(keys, keys.length + PUFFS);
+        for (int i = 0; i < PUFFS; i++) all[keys.length + i] = PUFF + i;
+        return all;
     }
 
     /** The ship's planks and canvas tile; the rest are drawn once. */
@@ -698,19 +1814,20 @@ final class ArSkyArcher {
                 return canvas();
             case ARROW:
                 return arrowTexture();
-            case CLOUD + 0:
-                return cumulus(71);
-            case CLOUD + 1:
-                return cumulus(73);
-            case CLOUD + 2:
-                return cumulus(79);
+            case QUIVER:
+                return quiverTexture();
             case STREAK:
                 return beamTexture(Color.rgb(190, 220, 255));
             case TRAIL:
                 return beamTexture(Color.rgb(255, 214, 140));
-            case FLASH:
-                return flash();
+            case SPARK:
+                return spark();
+            case CHIP:
+                return chip();
+            case GLOW:
+                return glow();
             default:
+                if (key.startsWith(PUFF)) return puff(key.charAt(key.length() - 1) - '0');
                 load(resources);
                 BitmapFactory.Options options = new BitmapFactory.Options();
                 options.inScaled = false;
@@ -734,11 +1851,22 @@ final class ArSkyArcher {
         return Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
     }
 
+    /** Reads his mesh (off the GL thread, with his atlas), and works out how his bronze follows his pose; the rock stays still. */
     private static synchronized void load(Resources resources) {
         if (parts != null) return;
         ArMonument.Part[] read = ArMonument.readPacked(resources, MESH_ASSET);
         Part[] own = new Part[read.length];
-        for (int i = 0; i < read.length; i++) own[i] = new Part(read[i].mesh, read[i].shiny);
+        Skin[] skin = new Skin[read.length];
+        for (int i = 0; i < read.length; i++) {
+            own[i] = new Part(read[i].mesh, read[i].shiny);
+            if (!read[i].shiny) continue;
+            FloatBuffer data = read[i].mesh.vertices.duplicate();
+            data.position(0);
+            float[] rest = new float[data.remaining()];
+            data.get(rest);
+            skin[i] = new Skin(rest);
+        }
+        skins = skin;
         parts = own;
     }
 
@@ -819,65 +1947,116 @@ final class ArSkyArcher {
     }
 
     /**
-     * A fair-weather cumulus (512 by 288): heaped, rounded tops, brightest where the sun is (above
-     * and to the left), softly shaded grey-blue towards its flat base; one solid cloud, its edge
-     * soft.
+     * His quiver's bronze (64 round by 256 from its foot to its mouth), cast with him: the warm
+     * dark bronze of his atlas, rubbed brighter in places, a foot cap and a rolled rim, and a band
+     * of incised zigzags under the rim.
      */
-    private static Bitmap cumulus(int seed) {
-        int w = 512;
-        int h = 288;
-        float base = h * 0.8f;
-        Random random = new Random(seed);
-        List<float[]> heaps = new ArrayList<>();
-        // The heaps: big in the middle and low at the ends, all resting on the base.
-        for (int i = 0; i < 34; i++) {
-            float x = w * (0.1f + 0.8f * random.nextFloat());
-            float middle = 1f - Math.abs(x - w / 2f) / (w / 2f);
-            float r = h * (0.08f + 0.2f * middle * middle + 0.06f * random.nextFloat());
-            float y = base - r * (0.55f + 0.35f * random.nextFloat()) - h * 0.28f * middle * middle * random.nextFloat();
-            heaps.add(new float[] {x, y, r});
-        }
-        Bitmap shape = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(shape);
+    private static Bitmap quiverTexture() {
+        int w = 64;
+        int h = 256;
+        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bitmap);
+        Random random = new Random(67);
+        c.drawColor(Color.rgb(74, 62, 44));
         Paint p = paint();
-        // The shaded body first, then each heap's sunlit face over it.
-        for (float[] heap : heaps) {
-            p.setShader(new RadialGradient(heap[0], heap[1] + heap[2] * 0.25f, heap[2] * 1.05f,
-                new int[] {Color.rgb(214, 222, 234), Color.rgb(188, 198, 214)}, null, Shader.TileMode.CLAMP));
-            c.drawCircle(heap[0], heap[1], heap[2], p);
+        for (int i = 0; i < 140; i++) {
+            p.setColor(random.nextBoolean() ? Color.argb(40, 120, 100, 66) : Color.argb(36, 30, 26, 20));
+            float x = random.nextFloat() * w;
+            float y = random.nextFloat() * h;
+            c.drawRect(x, y, x + 1f + 2f * random.nextFloat(), y + 6f + 20f * random.nextFloat(), p);
         }
-        for (float[] heap : heaps) {
-            p.setShader(new RadialGradient(heap[0] - heap[2] * 0.3f, heap[1] - heap[2] * 0.35f, heap[2] * 0.95f,
-                new int[] {Color.argb(255, 255, 255, 255), Color.argb(235, 246, 248, 252), Color.argb(0, 232, 238, 246)},
-                new float[] {0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-            c.drawCircle(heap[0], heap[1], heap[2] * 0.92f, p);
+        // The foot cap and the rim (v 0 the foot, at the top of the picture).
+        p.setColor(Color.rgb(98, 82, 56));
+        c.drawRect(0, 0, w, 12, p);
+        c.drawRect(0, h - 18, w, h, p);
+        p.setColor(Color.rgb(40, 34, 26));
+        c.drawRect(0, 12, w, 14, p);
+        c.drawRect(0, h - 20, w, h - 18, p);
+        // Incised zigzags under the rim.
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.6f);
+        p.setColor(Color.rgb(36, 30, 22));
+        android.graphics.Path zig = new android.graphics.Path();
+        for (int row = 0; row < 2; row++) {
+            float top = h - 46 + row * 12;
+            zig.moveTo(0, top);
+            for (int x = 0; x <= w; x += 8) zig.lineTo(x, top + ((x / 8) % 2 == 0 ? 0 : 8));
         }
-        // The base: flat, and greyer towards it.
-        p.setShader(new LinearGradient(0, base - h * 0.25f, 0, base, Color.argb(0, 160, 172, 192), Color.argb(130, 150, 164, 186),
-            Shader.TileMode.CLAMP));
-        p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
-        c.drawRect(0, 0, w, base, p);
-        p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
-        p.setShader(null);
-        c.drawRect(0, base, w, h, p);
-        p.setXfermode(null);
-        // A soft edge: the whole cloud, blurred a little round its outline.
-        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas oc = new Canvas(out);
-        Paint soft = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        soft.setMaskFilter(new android.graphics.BlurMaskFilter(5f, android.graphics.BlurMaskFilter.Blur.NORMAL));
-        int[] offset = new int[2];
-        Bitmap alpha = shape.extractAlpha(soft, offset);
-        Paint fill = new Paint(Paint.FILTER_BITMAP_FLAG);
-        fill.setShader(new android.graphics.BitmapShader(shape, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        android.graphics.Matrix shift = new android.graphics.Matrix();
-        shift.setTranslate(-offset[0], -offset[1]);
-        fill.getShader().setLocalMatrix(shift);
-        oc.translate(offset[0], offset[1]);
-        oc.drawBitmap(alpha, 0f, 0f, fill);
-        alpha.recycle();
-        shape.recycle();
-        return out;
+        c.drawPath(zig, p);
+        return bitmap;
+    }
+
+    /**
+     * One puff of cloud (256): a soft, lumpy ball of white, its edge broken into wisps, lit from
+     * above like a ball (brighter on top, a little shaded underneath and blue in the shade), so
+     * that heaped together they read as a cloud with depth. Each of the four is its own shape;
+     * the last is flatter.
+     */
+    private static Bitmap puff(int which) {
+        int size = 256;
+        int[] pixels = new int[size * size];
+        float seed = 17.3f * which + 3.1f;
+        float squash = which == 3 ? 0.72f : 1f;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                float u = (x + 0.5f) / size * 2f - 1f;
+                float v = (y + 0.5f) / size * 2f - 1f;
+                float vs = v / squash;
+                float d = (float) Math.sqrt(u * u + vs * vs);
+                if (d >= 1f) continue;
+                float lumps = clamp01((fbm(u * 2.2f + seed, v * 2.2f - seed, 4) - 0.5f) * 1.8f + 0.5f);
+                float fine = fbm(u * 6f - seed * 1.7f, v * 6f + seed, 3);
+                float edge = 0.6f + 0.32f * lumps;
+                float a = (1f - smoothRange(edge - 0.45f, edge, d)) * (0.7f + 0.3f * fine);
+                if (a <= 0.004f) continue;
+                float nz = (float) Math.sqrt(Math.max(0f, 1f - d * d));
+                float lit = clamp01(-0.3f * u - 0.8f * vs + 0.5f * nz);
+                float shade = Math.min(1f, 0.72f + 0.3f * lit + 0.08f * (fine - 0.5f));
+                float blue = (1f - shade) * 0.25f;
+                pixels[y * size + x] = Color.argb(Math.round(255 * a), Math.round(255 * Math.min(1f, shade - blue * 0.3f)),
+                    Math.round(255 * Math.min(1f, shade)), Math.round(255 * Math.min(1f, shade + blue)));
+            }
+        }
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        bitmap.setPixels(pixels, 0, size, 0, 0, size, size);
+        return bitmap;
+    }
+
+    /** Smooth value noise (0 to 1) at x, y. */
+    private static float noise(float x, float y) {
+        int xi = (int) Math.floor(x);
+        int yi = (int) Math.floor(y);
+        float fx = x - xi;
+        float fy = y - yi;
+        float sx = fx * fx * (3f - 2f * fx);
+        float sy = fy * fy * (3f - 2f * fy);
+        float a = hash(xi, yi);
+        float b = hash(xi + 1, yi);
+        float c = hash(xi, yi + 1);
+        float d = hash(xi + 1, yi + 1);
+        return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    }
+
+    private static float hash(int x, int y) {
+        int h = x * 374761393 + y * 668265263;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        h ^= h >>> 16;
+        return (h & 0xffffff) / (float) 0x1000000;
+    }
+
+    /** Value noise in octaves (0 to 1, mostly near the middle). */
+    private static float fbm(float x, float y, int octaves) {
+        float sum = 0f;
+        float amp = 0.5f;
+        float norm = 0f;
+        for (int i = 0; i < octaves; i++) {
+            sum += amp * noise(x, y);
+            norm += amp;
+            x = x * 2.03f + 17.1f;
+            y = y * 2.03f - 9.7f;
+            amp *= 0.5f;
+        }
+        return sum / norm;
     }
 
     /** A beam of light (256 by 32): its colour, brightest at the head (right), fading to nothing at the tail. */
@@ -894,21 +2073,50 @@ final class ArSkyArcher {
         return bitmap;
     }
 
-    /** A flash (256): white at the middle with a blue-white glow and four soft rays. */
-    private static Bitmap flash() {
-        int size = 256;
+    /** A spark (128 by 32, white, tinted as drawn): a bright round head (right) and a fading streak behind it. */
+    private static Bitmap spark() {
+        Bitmap bitmap = Bitmap.createBitmap(128, 32, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bitmap);
+        Paint p = paint();
+        p.setShader(new LinearGradient(0, 0, 112, 0, Color.argb(0, 255, 255, 255), Color.argb(210, 255, 255, 255), Shader.TileMode.CLAMP));
+        c.drawRect(0, 13, 112, 19, p);
+        p.setShader(new RadialGradient(110, 16, 16, new int[] {Color.WHITE, Color.argb(230, 255, 255, 255), Color.argb(0, 255, 255, 255)},
+            new float[] {0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(110, 16, 16, p);
+        p.setShader(null);
+        return bitmap;
+    }
+
+    /** A broken-off piece (64, white, tinted plank-brown, ochre or sailcloth as drawn): ragged, lit from one side. */
+    private static Bitmap chip() {
+        Bitmap bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bitmap);
+        Paint p = paint();
+        android.graphics.Path piece = new android.graphics.Path();
+        piece.moveTo(9, 15);
+        piece.lineTo(30, 4);
+        piece.lineTo(41, 12);
+        piece.lineTo(59, 27);
+        piece.lineTo(50, 44);
+        piece.lineTo(44, 58);
+        piece.lineTo(22, 52);
+        piece.lineTo(5, 38);
+        piece.close();
+        p.setShader(new LinearGradient(0, 0, 64, 64, Color.WHITE, Color.rgb(150, 150, 150), Shader.TileMode.CLAMP));
+        c.drawPath(piece, p);
+        p.setShader(null);
+        return bitmap;
+    }
+
+    /** A soft round glow (128, white, tinted as drawn): no rays, fading smoothly from its middle. */
+    private static Bitmap glow() {
+        int size = 128;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bitmap);
         Paint p = paint();
-        p.setShader(new RadialGradient(128, 128, 128, new int[] {Color.WHITE, Color.argb(200, 200, 225, 255), Color.argb(0, 150, 190, 255)},
-            new float[] {0f, 0.25f, 1f}, Shader.TileMode.CLAMP));
-        c.drawCircle(128, 128, 128, p);
-        p.setShader(new LinearGradient(0, 128, 256, 128, new int[] {Color.argb(0, 255, 255, 255), Color.argb(200, 255, 255, 255),
-            Color.argb(0, 255, 255, 255)}, null, Shader.TileMode.CLAMP));
-        c.drawRect(0, 124, 256, 132, p);
-        p.setShader(new LinearGradient(128, 0, 128, 256, new int[] {Color.argb(0, 255, 255, 255), Color.argb(200, 255, 255, 255),
-            Color.argb(0, 255, 255, 255)}, null, Shader.TileMode.CLAMP));
-        c.drawRect(124, 0, 132, 256, p);
+        p.setShader(new RadialGradient(64, 64, 64, new int[] {Color.WHITE, Color.argb(150, 255, 255, 255), Color.argb(40, 255, 255, 255),
+            Color.argb(0, 255, 255, 255)}, new float[] {0f, 0.25f, 0.6f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(64, 64, 64, p);
         p.setShader(null);
         return bitmap;
     }

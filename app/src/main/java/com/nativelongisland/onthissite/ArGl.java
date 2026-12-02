@@ -47,6 +47,7 @@ final class ArGl {
             + "uniform float u_Alpha;\n"
             + "uniform float u_Premultiplied;\n"
             + "uniform float u_Additive;\n"
+            + "uniform vec3 u_Tint;\n"
             + "uniform sampler2D u_SkyMask;\n"
             + "uniform samplerExternalOES u_SkyCamera;\n"
             + "uniform float u_SkyOnly;\n"
@@ -65,7 +66,7 @@ final class ArGl {
             + "  return label.a * mix(key, max(key, 0.85), label.r);\n"
             + "}\n"
             + "void main() { vec4 c = texture2D(u_Texture, v_TexCoord); float sky = skyHere();"
-            + " gl_FragColor = vec4(c.rgb * mix(1.0, u_Alpha * sky, u_Premultiplied), c.a * u_Alpha * sky * (1.0 - u_Additive)); }\n";
+            + " gl_FragColor = vec4(c.rgb * u_Tint * mix(1.0, u_Alpha * sky, u_Premultiplied), c.a * u_Alpha * sky * (1.0 - u_Additive)); }\n";
 
     // Placed 3D things (flags, banners, arrows): lit from above, both sides shaded
     // alike. With u_Wave above 0 the mesh is a unit cloth blowing from its pole
@@ -310,6 +311,14 @@ final class ArGl {
     int cameraTexture;
     private int backgroundProgram;
     private int quadProgram;
+    // The quad program's uniforms and attributes, found once (hundreds of quads a frame in the sky show).
+    private int quadMvp;
+    private int quadAlpha;
+    private int quadPremultiplied;
+    private int quadAdditive;
+    private int quadTint;
+    private int quadPosition;
+    private int quadTexCoord;
     private int meshProgram;
     private FloatBuffer ndcCoords;
     private FloatBuffer cameraTexCoords;
@@ -331,6 +340,13 @@ final class ArGl {
 
         backgroundProgram = program(BACKGROUND_VERTEX, BACKGROUND_FRAGMENT);
         quadProgram = program(QUAD_VERTEX, QUAD_FRAGMENT);
+        quadMvp = GLES20.glGetUniformLocation(quadProgram, "u_Mvp");
+        quadAlpha = GLES20.glGetUniformLocation(quadProgram, "u_Alpha");
+        quadPremultiplied = GLES20.glGetUniformLocation(quadProgram, "u_Premultiplied");
+        quadAdditive = GLES20.glGetUniformLocation(quadProgram, "u_Additive");
+        quadTint = GLES20.glGetUniformLocation(quadProgram, "u_Tint");
+        quadPosition = GLES20.glGetAttribLocation(quadProgram, "a_Position");
+        quadTexCoord = GLES20.glGetAttribLocation(quadProgram, "a_TexCoord");
         try {
             meshProgram = program(MESH_VERTEX, MESH_FRAGMENT);
         } catch (IllegalStateException error) {
@@ -422,19 +438,29 @@ final class ArGl {
 
     /** skyOnly: shown only where the camera sees sky (setSkyMask), so trees and buildings stand in front of it. */
     void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly) {
+        drawQuad(viewProjection, model, texture, alpha, premultiplied, additive, skyOnly, null);
+    }
+
+    /** tint: the texture's colour multiplied by it (null: as drawn). */
+    void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly,
+                  float[] tint) {
         if (texture == 0 || alpha <= 0.01f) return;
         bindSky(quadProgram, skyOnly);
         GLES20.glBlendFunc(premultiplied ? GLES20.GL_ONE : GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, model, 0);
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(quadProgram, "u_Mvp"), 1, false, mvp, 0);
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(quadProgram, "u_Alpha"), Math.min(1f, alpha));
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(quadProgram, "u_Premultiplied"), premultiplied ? 1f : 0f);
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(quadProgram, "u_Additive"), additive);
+        GLES20.glUniformMatrix4fv(quadMvp, 1, false, mvp, 0);
+        GLES20.glUniform1f(quadAlpha, Math.min(1f, alpha));
+        GLES20.glUniform1f(quadPremultiplied, premultiplied ? 1f : 0f);
+        GLES20.glUniform1f(quadAdditive, additive);
+        if (tint != null) {
+            GLES20.glUniform3f(quadTint, tint[0], tint[1], tint[2]);
+        } else {
+            GLES20.glUniform3f(quadTint, 1f, 1f, 1f);
+        }
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(quadProgram, "u_Texture"), 0);
-        int position = GLES20.glGetAttribLocation(quadProgram, "a_Position");
-        int texCoord = GLES20.glGetAttribLocation(quadProgram, "a_TexCoord");
+        int position = quadPosition;
+        int texCoord = quadTexCoord;
         unitQuad.position(0);
         GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 20, unitQuad);
         unitQuad.position(3);

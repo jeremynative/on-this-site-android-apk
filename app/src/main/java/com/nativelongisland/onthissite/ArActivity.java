@@ -1323,7 +1323,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             for (Draw draw : videoDraws) {
                 if (isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-                gl.drawQuad(videoViewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive);
+                gl.drawQuad(videoViewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, false,
+                    draw.tint);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
         }
@@ -1429,7 +1430,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             for (Draw draw : draws) {
                 if (photo && isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-                gl.drawQuad(viewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, draw.skyOnly);
+                gl.drawQuad(viewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, draw.skyOnly,
+                    draw.tint);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();
@@ -2833,14 +2835,18 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             float now = placeSeconds();
             if (thing.startedAt < 0f) thing.startedAt = now;
             time = (now - thing.startedAt + 600f) % 600f;
+            if (thing.showTime >= 0f && time < thing.showTime - 300f) thing.lapped = true;
+            thing.showTime = time;
+            if (thing.lapped) time += 600f;
         }
-        ArSkyArcher.addMeshes(base, scale, time, gl::hasTexture, meshes);
+        ArSkyArcher.addMeshes(id, base, scale, time, gl::hasTexture, meshes);
         List<ArWigwam.Quad> quads = new ArrayList<>();
         ArSkyArcher.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, gl::hasTexture, quads);
         for (ArWigwam.Quad quad : quads) {
             Draw draw = Draw.of(null, quad.model, quad.texture, quad.alpha, distance(quad.point, cameraPoint));
             draw.additive = quad.additive;
             draw.skyOnly = quad.skyOnly;
+            draw.tint = quad.tint;
             draws.add(draw);
         }
         float[] model = base.clone();
@@ -6985,6 +6991,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean over;
         // Shown only where the camera sees sky (the archer's ships' streaks and flashes, the clouds).
         boolean skyOnly;
+        // Its picture's colour multiplied by this (null: as drawn).
+        float[] tint;
         float[] model;
         float alpha;
         float distance;
