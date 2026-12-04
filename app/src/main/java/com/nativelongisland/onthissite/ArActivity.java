@@ -4071,6 +4071,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         placeButton = button;
         placeIcon = icon;
         placeLabel = label;
+        placeInvite = buildPlaceInvite();
+        LinearLayout.LayoutParams inviteParams = new LinearLayout.LayoutParams(-1, -2);
+        inviteParams.topMargin = dp(10);
+        bottom.addView(placeInvite, inviteParams);
         if (scene.placeInvite && !cameraOnly) pointOutPlace();
 
         placeDrawer = column();
@@ -4220,6 +4224,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             showPlaceTools();
         }
         placeButton.setVisibility(on || cameraOnly ? View.INVISIBLE : View.VISIBLE);
+        updatePlaceInvite();
         hideButton.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
         statusCapsule.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
         showMode();
@@ -4441,6 +4446,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             placeTools.addView(placeTool("Done", "done"));
         }
         placeTools.setVisibility(placeTools.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+        updatePlaceInvite();
     }
 
     private TextView placeTool(String label, String action) {
@@ -4542,7 +4548,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         placeDrawer.postDelayed(() -> {
             placeButton.setVisibility(View.VISIBLE);
             if (scene.placeInvite || new java.io.File(getFilesDir(), "qa-ar-point").exists()) {
-                if (placePulse == null) pointOutPlace();
+                pointOutPlace();
                 return;
             }
             fillPlaceDrawer();
@@ -5463,11 +5469,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     static final String PLACE_SUGGESTION = "place-suggestion";
     private FrameLayout uiRoot;
-    private ImageView placeArrow;
-    private android.animation.ObjectAnimator placeArrowBob;
-    // While the arrow shows: keeps it over the Place button whenever the controls move (the hint's
-    // lines change, the screen turns).
-    private android.view.ViewTreeObserver.OnGlobalLayoutListener placeArrowFollow;
+    // While Place is pointed out: a small card just above the controls, where the drawer opens,
+    // inviting the visitor to set a piece in their space (tap it to open the drawer). It is part of
+    // the controls' own column, so it never covers them, and it steps aside after a while.
+    private LinearLayout placeInvite;
+    private boolean placeInviteShown;
+    private boolean placeInviteDone;
+    private static final long PLACE_INVITE_MS = 15000;
+    private final Runnable placeInviteTimeout = () -> {
+        placeInviteDone = true;
+        updatePlaceInvite();
+    };
     // QA builds: files/qa-ar-suggest shows the suggestion even camera-only, for its pictures.
     private boolean qaSuggestion;
     private final java.util.Map<String, Bitmap> suggestionTiles = new java.util.concurrent.ConcurrentHashMap<>();
@@ -6818,68 +6830,117 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         showPlaceTools();
     }
 
-    /** A gold arrow over the Place button, bobbing to point at it, while the button is pointed out. */
-    private void showPlaceArrow() {
-        if (uiRoot == null || placeButton == null || placeButton.getVisibility() != View.VISIBLE) return;
-        if (placeArrow == null) {
-            placeArrow = new ImageView(this);
-            placeArrow.setImageBitmap(ArCards.downArrow(dp(44), dp(54)));
-            placeArrow.setContentDescription("Place is here");
-            uiRoot.addView(placeArrow, new FrameLayout.LayoutParams(dp(44), dp(54)));
+    /**
+     * The invitation: three of the pieces (a wigwam, Princess Nowedonah and the Shinnecock flag) in
+     * small overlapping circles, what can be placed, and a gold Choose. A thin gold edge ties it to
+     * the gold ring on the Place button below.
+     */
+    private LinearLayout buildPlaceInvite() {
+        LinearLayout card = row();
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable back = rounded(Color.argb(232, 20, 26, 23), 24);
+        back.setStroke(Math.max(2, dp(1) + dp(1) / 2), Color.argb(200, 242, 196, 70));
+        card.setBackground(back);
+        card.setPadding(dp(8), dp(7), dp(8), dp(7));
+        card.setVisibility(View.GONE);
+        card.setClickable(true);
+        card.setOnClickListener(v -> togglePlaceDrawer(true));
+        card.setContentDescription("Set a 3D piece here: a wigwam, Princess Nowedonah, flags and stickers. Opens Place.");
+
+        FrameLayout faces = new FrameLayout(this);
+        String[] ids = {"wigwam", "monument:marsh", ArPlace.FLAG + ":gold"};
+        int shown = 0;
+        for (String id : ids) {
+            ArPlace.Asset asset = ArPlace.asset(id);
+            if (asset == null) continue;
+            ImageView face = new ImageView(this);
+            face.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            GradientDrawable circle = oval(Color.rgb(52, 64, 57));
+            circle.setStroke(dp(2), Color.argb(255, 20, 26, 23));
+            face.setBackground(circle);
+            face.setPadding(dp(4), dp(4), dp(4), dp(4));
+            Bitmap known = suggestionTiles.get(asset.id);
+            if (known != null) {
+                face.setImageBitmap(known);
+            } else {
+                loader.execute(() -> {
+                    try {
+                        Bitmap made = ArPlace.tile(asset, getResources());
+                        suggestionTiles.put(asset.id, made);
+                        runOnUiThread(() -> face.setImageBitmap(made));
+                    } catch (RuntimeException error) {
+                        android.util.Log.w("OnThisSiteAR", "Invitation tile " + asset.id + " failed: " + error);
+                    }
+                });
+            }
+            FrameLayout.LayoutParams faceParams = new FrameLayout.LayoutParams(dp(38), dp(38));
+            faceParams.leftMargin = shown * dp(26);
+            faces.addView(face, faceParams);
+            shown++;
         }
-        if (placeArrowFollow == null) {
-            placeArrowFollow = this::placeArrowOverButton;
-            uiRoot.getViewTreeObserver().addOnGlobalLayoutListener(placeArrowFollow);
+        if (shown > 0) {
+            LinearLayout.LayoutParams facesParams = new LinearLayout.LayoutParams(dp(38) + (shown - 1) * dp(26), dp(38));
+            facesParams.rightMargin = dp(10);
+            card.addView(faces, facesParams);
         }
-        placeArrow.setVisibility(View.INVISIBLE);
-        placeButton.post(() -> {
-            if (placeArrow == null || placeArrowFollow == null) return;
-            placeArrowOverButton();
-            placeArrow.setVisibility(View.VISIBLE);
-            if (placeArrowBob != null) placeArrowBob.cancel();
-            // The bob moves the arrow by its translation, from where its margins put it. (It used to be
-            // put there by setY, which is the translation too, so the bob took it to the screen's top.)
-            placeArrowBob = android.animation.ObjectAnimator.ofFloat(placeArrow, View.TRANSLATION_Y, 0f, dp(10));
-            placeArrowBob.setDuration(600);
-            placeArrowBob.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-            placeArrowBob.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-            placeArrowBob.start();
-        });
+
+        LinearLayout words = column();
+        TextView title = text(14, true, "Set a 3D piece here");
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(title);
+        TextView what = text(12, false, "A wigwam, Princess Nowedonah, flags and stickers");
+        what.setTextColor(Color.rgb(200, 214, 205));
+        what.setMaxLines(2);
+        what.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(what);
+        card.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView choose = text(13, true, "Choose");
+        choose.setTextColor(Color.rgb(32, 26, 10));
+        choose.setBackground(rounded(Color.rgb(242, 196, 70), 16));
+        choose.setPadding(dp(14), dp(7), dp(14), dp(7));
+        choose.setOnClickListener(v -> togglePlaceDrawer(true));
+        LinearLayout.LayoutParams chooseParams = new LinearLayout.LayoutParams(-2, -2);
+        chooseParams.leftMargin = dp(10);
+        card.addView(choose, chooseParams);
+        return card;
     }
 
     /**
-     * The arrow's tip just above the Place icon, set by its layout margins. The icon's place comes from
-     * the button (the icon itself is scaled by its pulse) and is only set when it changes, since setting
-     * it lays out again.
+     * Shows the invitation while Place is pointed out and the controls are free (no drawer, no
+     * aiming, bow or chosen piece, not in Selfie), until it has been up for 15 s.
      */
-    private void placeArrowOverButton() {
-        if (placeArrow == null || placeButton == null || placeIcon == null || placeIcon.getWidth() == 0) return;
-        int[] button = new int[2];
-        int[] rootAt = new int[2];
-        placeButton.getLocationInWindow(button);
-        uiRoot.getLocationInWindow(rootAt);
-        int left = button[0] - rootAt[0] + placeIcon.getLeft() + placeIcon.getWidth() / 2 - dp(22);
-        int top = button[1] - rootAt[1] + placeIcon.getTop() - dp(60);
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) placeArrow.getLayoutParams();
-        if (params.leftMargin == left && params.topMargin == top && params.gravity == (Gravity.TOP | Gravity.LEFT)) return;
-        params.gravity = Gravity.TOP | Gravity.LEFT;
-        params.leftMargin = left;
-        params.topMargin = top;
-        placeArrow.setLayoutParams(params);
-    }
-
-    private void hidePlaceArrow() {
-        if (placeArrowBob != null) placeArrowBob.cancel();
-        placeArrowBob = null;
-        if (placeArrowFollow != null && uiRoot != null) uiRoot.getViewTreeObserver().removeOnGlobalLayoutListener(placeArrowFollow);
-        placeArrowFollow = null;
-        if (placeArrow != null) placeArrow.setVisibility(View.GONE);
+    private void updatePlaceInvite() {
+        if (placeInvite == null) return;
+        boolean show = placePulse != null && !placeInviteDone && !selfieMode
+            && placeButton.getVisibility() == View.VISIBLE
+            && (placeDrawer == null || placeDrawer.getVisibility() != View.VISIBLE)
+            && (placeTools == null || placeTools.getVisibility() != View.VISIBLE);
+        if (show == placeInviteShown) return;
+        placeInviteShown = show;
+        placeInvite.animate().cancel();
+        placeInvite.removeCallbacks(placeInviteTimeout);
+        if (show) {
+            placeInvite.setAlpha(0f);
+            placeInvite.setTranslationY(dp(10));
+            placeInvite.setVisibility(View.VISIBLE);
+            placeInvite.animate().alpha(1f).translationY(0f).setDuration(260)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            placeInvite.postDelayed(placeInviteTimeout, PLACE_INVITE_MS);
+        } else {
+            placeInvite.animate().alpha(0f).translationY(dp(10)).setDuration(200).withEndAction(() -> {
+                if (!placeInviteShown) placeInvite.setVisibility(View.GONE);
+            }).start();
+        }
     }
 
     /** Far from the map: a gold ring on the Place button that gently pulses, and a gold label. */
     private void pointOutPlace() {
+        // Pointed out again (the suggestion walked up to, then opened): the invitation comes back.
+        placeInviteDone = false;
         if (placePulse != null) {
-            showPlaceArrow();
+            updatePlaceInvite();
             return;
         }
         GradientDrawable ring = oval(Color.argb(150, 20, 26, 23));
@@ -6893,14 +6954,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         placePulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
         placePulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
         placePulse.start();
-        showPlaceArrow();
+        updatePlaceInvite();
     }
 
     private void stopPointingOutPlace() {
-        hidePlaceArrow();
         if (placePulse == null) return;
         placePulse.cancel();
         placePulse = null;
+        updatePlaceInvite();
         placeIcon.setScaleX(1f);
         placeIcon.setScaleY(1f);
     }
@@ -6978,6 +7039,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             photoViewer.setVisibility(View.GONE);
         } else if (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE) {
             infoPanel.setVisibility(View.GONE);
+        } else if (placeDrawer != null && placeDrawer.getVisibility() == View.VISIBLE) {
+            togglePlaceDrawer(false);
+        } else if (placeTools != null && placeTools.getVisibility() == View.VISIBLE) {
+            // Aiming a piece: Cancel. The bow out: put it away. A placed piece chosen: Done.
+            placeAction(shootingAsset != null ? "stop-shooting" : placingAsset != null ? "cancel" : "done");
         } else if (selfieMode) {
             setSelfieMode(false);
         } else {

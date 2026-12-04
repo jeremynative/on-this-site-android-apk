@@ -26,32 +26,6 @@ final class ArCards {
         }
     }
 
-    /** A gold arrow pointing down (at the Place button), with a dark edge so it shows on any picture. */
-    static Bitmap downArrow(int width, int height) {
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        android.graphics.Path arrow = new android.graphics.Path();
-        float w = width, h = height, shaft = w * 0.18f;
-        arrow.moveTo(w / 2f - shaft, h * 0.06f);
-        arrow.lineTo(w / 2f + shaft, h * 0.06f);
-        arrow.lineTo(w / 2f + shaft, h * 0.52f);
-        arrow.lineTo(w * 0.92f, h * 0.52f);
-        arrow.lineTo(w / 2f, h * 0.94f);
-        arrow.lineTo(w * 0.08f, h * 0.52f);
-        arrow.lineTo(w / 2f - shaft, h * 0.52f);
-        arrow.close();
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(3f, w * 0.08f));
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setColor(Color.argb(200, 12, 14, 12));
-        canvas.drawPath(arrow, paint);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.rgb(242, 196, 70));
-        canvas.drawPath(arrow, paint);
-        return bitmap;
-    }
-
     /** A small white crosshair (four ticks round an open centre) with a dark edge, for aiming the bow. */
     static Bitmap crosshair(int size) {
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
