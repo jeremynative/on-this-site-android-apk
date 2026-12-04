@@ -195,6 +195,14 @@ class AppBridge {
         activity.runOnUiThread(() -> activity.syncNativeMapCamera(longitude, latitude, zoom, bearing, tilt));
     }
 
+    // The page's 3D map (web PR "app 3D toggle"): while active, the page's own MapLibre map is the map, so the native
+    // map is hidden and every touch goes to the page. The page checks for this method before offering 3D.
+    @JavascriptInterface
+    public void setWebMapTakeover(String token, boolean active) {
+        if (!activity.validBridgeToken(token)) return;
+        activity.runOnUiThread(() -> activity.setWebMapTakeover(active));
+    }
+
     @JavascriptInterface
     public void focusNativeSearchResult(String token, double longitude, double latitude, double zoom, int durationMs) {
         if (!activity.validBridgeToken(token)) return;
