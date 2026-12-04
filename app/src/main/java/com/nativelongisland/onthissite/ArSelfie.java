@@ -27,37 +27,61 @@ import java.util.Collections;
 /**
  * Selfie mode: the front camera, full screen and mirrored like a mirror, with
  * the visitor's name tag ("Jeremy nutusuwis", "Jeremy is my name") floating
- * over it. A tap on the tag writes the name, a drag moves it, and two fingers
- * size and turn it. A photo is the
- * camera image as it was seen with the tag drawn on it, reading the right way
- * round.
+ * over it, and under it, where AR knows the place, a place tag ("Ma's House
+ * nutap", "Ma's House is my current location"). A tap on a tag changes its
+ * words, a drag moves it (off the side of the screen leaves it out of the
+ * photo, with an edge left to drag it back by), and two fingers size and turn
+ * it. A photo is the camera image as it was seen with the tags on the screen
+ * drawn on it, reading the right way round.
  */
 final class ArSelfie extends FrameLayout {
     interface Host {
         /** The name tag was tapped. */
         void editName();
+        /** The place tag was tapped. */
+        void editPlace();
         void failed(String message);
+    }
+
+    /**
+     * One tag: its picture, where its middle sits as a share of the screen across
+     * and down (kept when the screen turns), how much bigger it is pinched, and
+     * how far it is turned (degrees, clockwise).
+     */
+    private static final class Tag {
+        final ImageView view;
+        Bitmap art;
+        float across;
+        float down;
+        float scale = 1f;
+        float turn;
+        // Set while there is something to show (the place tag needs a place).
+        boolean shown = true;
+
+        Tag(ImageView view, float across, float down) {
+            this.view = view;
+            this.across = across;
+            this.down = down;
+        }
     }
 
     private final Host host;
     private final TextureView preview;
-    private final ImageView tag;
-    private Bitmap tagArt;
-    // Where the tag's middle sits, as a share of the screen across and down
-    // (kept when the screen turns); under the face to begin with. Pinched:
-    // how much bigger, and turned how far (degrees, clockwise).
-    private float tagAcross = 0.5f;
-    private float tagDown = 0.62f;
-    private float tagScale = 1f;
-    private float tagTurn;
-    // The gesture under way: one finger on the tag drags it, two fingers
-    // anywhere size and turn it, and a tap on it writes the name.
+    // Under the face to begin with: the name, and the place under it.
+    private final Tag name;
+    private final Tag place;
+    // How much of a tag stays on the screen when it is dragged off the side, to drag it back by.
+    private final float edge;
+    // The gesture under way: one finger on a tag drags it, two fingers size and
+    // turn the tag they started on (or the one nearest them), and a tap on a tag
+    // changes its words.
     private final float slop;
     private float downX;
     private float downY;
     private float fromAcross;
     private float fromDown;
-    private boolean onTag;
+    private Tag touched;
+    private Tag pinching;
     private boolean dragging;
     private boolean pinched;
     private float pinchFromSpacing;
@@ -81,15 +105,27 @@ final class ArSelfie extends FrameLayout {
         setBackgroundColor(Color.BLACK);
         preview = new TextureView(context);
         addView(preview, new LayoutParams(-1, -1));
-        tag = new ImageView(context);
-        tag.setAdjustViewBounds(true);
-        tag.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        addView(tag, new LayoutParams(-2, -2));
-        tag.setOnClickListener(view -> host.editName());
-        slop = 12 * getResources().getDisplayMetrics().density;
+        float density = getResources().getDisplayMetrics().density;
+        slop = 12 * density;
+        edge = 64 * density;
+        // Clear of the hint and the Photo/Video/Selfie switch under them.
+        name = new Tag(tagView(context), 0.5f, 0.58f);
+        name.view.setOnClickListener(view -> host.editName());
+        place = new Tag(tagView(context), 0.5f, 0.68f);
+        place.view.setOnClickListener(view -> host.editPlace());
+        place.shown = false;
+        place.view.setVisibility(GONE);
     }
 
-    // Every touch is the tag's gesture, wherever it starts (a pinch rarely lands on the tag itself).
+    private ImageView tagView(Context context) {
+        ImageView view = new ImageView(context);
+        view.setAdjustViewBounds(true);
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        addView(view, new LayoutParams(-2, -2));
+        return view;
+    }
+
+    // Every touch is a tag's gesture, wherever it starts (a pinch rarely lands on the tag itself).
     @Override
     public boolean onInterceptTouchEvent(MotionEvent event) {
         return true;
@@ -102,45 +138,56 @@ final class ArSelfie extends FrameLayout {
             case MotionEvent.ACTION_DOWN:
                 downX = event.getX();
                 downY = event.getY();
-                fromAcross = tagAcross;
-                fromDown = tagDown;
-                onTag = onTag(downX, downY);
+                touched = tagAt(downX, downY);
+                if (touched != null) {
+                    // The one in hand comes to the front.
+                    touched.view.bringToFront();
+                    fromAcross = touched.across;
+                    fromDown = touched.down;
+                }
                 dragging = false;
                 pinched = false;
+                pinching = null;
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
                 if (event.getPointerCount() == 2) {
+                    pinching = touched != null ? touched
+                        : nearestTag((event.getX(0) + event.getX(1)) / 2f, (event.getY(0) + event.getY(1)) / 2f);
+                    if (pinching == null) return true;
                     pinched = true;
                     dragging = false;
                     pinchFromSpacing = Math.max(1f, ArActivity.fingerSpacing(event));
                     pinchFromAngle = ArActivity.fingerAngle(event);
-                    pinchFromScale = tagScale;
-                    pinchFromTurn = tagTurn;
+                    pinchFromScale = pinching.scale;
+                    pinchFromTurn = pinching.turn;
                 }
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (pinched) {
-                    if (event.getPointerCount() < 2) return true;
-                    tagScale = Math.max(0.4f, Math.min(3f, pinchFromScale * ArActivity.fingerSpacing(event) / pinchFromSpacing));
-                    tagTurn = pinchFromTurn + (float) Math.toDegrees(ArActivity.fingerAngle(event) - pinchFromAngle);
-                    placeTag();
+                    if (event.getPointerCount() < 2 || pinching == null) return true;
+                    pinching.scale = Math.max(0.4f, Math.min(3f, pinchFromScale * ArActivity.fingerSpacing(event) / pinchFromSpacing));
+                    pinching.turn = pinchFromTurn + (float) Math.toDegrees(ArActivity.fingerAngle(event) - pinchFromAngle);
+                    placeTag(pinching);
                     return true;
                 }
-                if (!onTag) return true;
+                if (touched == null) return true;
                 float dx = event.getX() - downX;
                 float dy = event.getY() - downY;
                 if (!dragging && Math.hypot(dx, dy) >= slop) dragging = true;
                 if (dragging) {
-                    tagAcross = Math.max(0f, Math.min(1f, fromAcross + dx / Math.max(1, getWidth())));
-                    tagDown = Math.max(0f, Math.min(1f, fromDown + dy / Math.max(1, getHeight())));
-                    placeTag();
+                    touched.across = fromAcross + dx / Math.max(1, getWidth());
+                    touched.down = fromDown + dy / Math.max(1, getHeight());
+                    keepReachable(touched);
+                    placeTag(touched);
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-                if (onTag && !dragging && !pinched) {
+                if (touched != null && !dragging && !pinched) {
                     performClick();
-                    host.editName();
+                    if (touched == place) host.editPlace();
+                    else host.editName();
                 }
+                if (touched != null) describe(touched);
                 return true;
             default:
                 return true;
@@ -152,22 +199,103 @@ final class ArSelfie extends FrameLayout {
         return super.performClick();
     }
 
-    /** True when a point on the screen is on the tag, as turned and sized (with a finger's slop). */
-    private boolean onTag(float x, float y) {
-        if (tag.getWidth() == 0) return false;
-        float centerX = tag.getX() + tag.getWidth() / 2f;
-        float centerY = tag.getY() + tag.getHeight() / 2f;
-        double turn = Math.toRadians(-tagTurn);
-        float along = (float) ((x - centerX) * Math.cos(turn) - (y - centerY) * Math.sin(turn)) / tagScale;
-        float across = (float) ((x - centerX) * Math.sin(turn) + (y - centerY) * Math.cos(turn)) / tagScale;
-        return Math.abs(along) <= tag.getWidth() / 2f + slop && Math.abs(across) <= tag.getHeight() / 2f + slop;
+    /** The tag under a point on the screen (the one in front first), or null. */
+    private Tag tagAt(float x, float y) {
+        Tag found = null;
+        for (int i = 0; i < getChildCount(); i++) {
+            Tag tag = getChildAt(i) == name.view ? name : getChildAt(i) == place.view ? place : null;
+            if (tag != null && tag.shown && onTag(tag, x, y)) found = tag;
+        }
+        return found;
     }
 
-    /** The tag for this name (blank lines to fill before one is written). */
-    void setName(String name) {
-        tagArt = ArCards.nameTag(name);
-        tag.setImageBitmap(tagArt);
-        tag.setContentDescription(name.isEmpty() ? "Your name tag. Tap to write your name." : name + " nutusuwis: " + name + " is my name. Tap to change it.");
+    /** The shown tag whose middle is nearest a point, for a pinch that starts off both tags. */
+    private Tag nearestTag(float x, float y) {
+        Tag best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Tag tag : new Tag[] {name, place}) {
+            if (!tag.shown || tag.view.getWidth() == 0) continue;
+            double distance = Math.hypot(tag.across * getWidth() - x, tag.down * getHeight() - y);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = tag;
+            }
+        }
+        return best;
+    }
+
+    /** True when a point on the screen is on a tag, as turned and sized (with a finger's slop). */
+    private boolean onTag(Tag tag, float x, float y) {
+        ImageView view = tag.view;
+        if (view.getWidth() == 0) return false;
+        float centerX = view.getX() + view.getWidth() / 2f;
+        float centerY = view.getY() + view.getHeight() / 2f;
+        double turn = Math.toRadians(-tag.turn);
+        float along = (float) ((x - centerX) * Math.cos(turn) - (y - centerY) * Math.sin(turn)) / tag.scale;
+        float across = (float) ((x - centerX) * Math.sin(turn) + (y - centerY) * Math.cos(turn)) / tag.scale;
+        return Math.abs(along) <= view.getWidth() / 2f + slop && Math.abs(across) <= view.getHeight() / 2f + slop;
+    }
+
+    /**
+     * A tag may go off any side of the screen, but an edge of it stays on to drag
+     * it back by. Off far enough that its middle is past the side, it is left out
+     * of the photo, and shows faded.
+     */
+    private void keepReachable(Tag tag) {
+        if (getWidth() == 0 || getHeight() == 0) return;
+        float halfWidth = tag.view.getWidth() * tag.scale / 2f;
+        float halfHeight = tag.view.getHeight() * tag.scale / 2f;
+        // A short tag keeps less of itself on at the top or bottom, so it can still go off there.
+        float edgeUp = Math.min(edge, halfHeight * 0.6f);
+        // At the sides, enough stays on to take hold of beside the phone's edge.
+        float edgeSide = Math.min(edge, halfWidth * 0.6f);
+        float x = tag.across * getWidth();
+        float y = tag.down * getHeight();
+        x = Math.max(edgeSide - halfWidth, Math.min(getWidth() - edgeSide + halfWidth, x));
+        y = Math.max(edgeUp - halfHeight, Math.min(getHeight() - edgeUp + halfHeight, y));
+        tag.across = x / getWidth();
+        tag.down = y / getHeight();
+    }
+
+    /** Off the photo: its middle is past a side of the screen. */
+    private static boolean offPhoto(Tag tag) {
+        return tag.across < 0f || tag.across > 1f || tag.down < 0f || tag.down > 1f;
+    }
+
+    private void describe(Tag tag) {
+        String off = offPhoto(tag) ? " It is off the photo; drag it back in to show it." : "";
+        if (tag == name) {
+            String words = nameText;
+            tag.view.setContentDescription((words.isEmpty() ? "Your name tag. Tap to write your name."
+                : words + " nutusuwis: " + words + " is my name. Tap to change it.") + off);
+        } else {
+            tag.view.setContentDescription((placeText.isEmpty() ? "Your place tag. Tap to write where you are."
+                : placeText + " nutap: " + placeText + " is my current location. Tap to change it.") + off);
+        }
+    }
+
+    private String nameText = "";
+    private String placeText = "";
+
+    /** The name tag for this name (blank lines to fill before one is written). */
+    void setName(String words) {
+        nameText = words == null ? "" : words;
+        name.art = ArCards.nameTag(nameText);
+        name.view.setImageBitmap(name.art);
+        describe(name);
+        requestLayout();
+    }
+
+    /** The place tag for this place; with none (off the map, nothing written), it doesn't show. */
+    void setPlace(String words) {
+        placeText = words == null ? "" : words.trim();
+        place.shown = !placeText.isEmpty();
+        place.view.setVisibility(place.shown ? VISIBLE : GONE);
+        if (place.shown) {
+            place.art = ArCards.placeTag(placeText);
+            place.view.setImageBitmap(place.art);
+            describe(place);
+        }
         requestLayout();
     }
 
@@ -175,23 +303,49 @@ final class ArSelfie extends FrameLayout {
     protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         // About two thirds of the screen's width, but no wider than a name tag on a tablet.
-        tag.getLayoutParams().width = Math.round(Math.min(width * 0.72f, 340 * getResources().getDisplayMetrics().density));
-        post(tag::requestLayout);
+        int tagWidth = Math.round(Math.min(width * 0.72f, 340 * getResources().getDisplayMetrics().density));
+        name.view.getLayoutParams().width = tagWidth;
+        place.view.getLayoutParams().width = tagWidth;
+        post(() -> {
+            name.view.requestLayout();
+            place.view.requestLayout();
+        });
         fitPreview();
     }
 
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        placeTag();
+        placeTag(name);
+        placeTag(place);
     }
 
-    private void placeTag() {
-        tag.setX(tagAcross * getWidth() - tag.getWidth() / 2f);
-        tag.setY(tagDown * getHeight() - tag.getHeight() / 2f);
-        tag.setScaleX(tagScale);
-        tag.setScaleY(tagScale);
-        tag.setRotation(tagTurn);
+    private void placeTag(Tag tag) {
+        ImageView view = tag.view;
+        view.setX(tag.across * getWidth() - view.getWidth() / 2f);
+        view.setY(tag.down * getHeight() - view.getHeight() / 2f);
+        view.setScaleX(tag.scale);
+        view.setScaleY(tag.scale);
+        view.setRotation(tag.turn);
+        view.setAlpha(offPhoto(tag) ? 0.45f : 1f);
+        keepBackGestureOff();
+    }
+
+    /**
+     * With gesture navigation, a swipe that starts at a side of the screen is Back, so a
+     * tag left at the side couldn't be dragged in again (Back ended the selfie instead).
+     * Where the tags are, the side swipe is theirs (Android 10 and later).
+     */
+    private void keepBackGestureOff() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return;
+        java.util.List<android.graphics.Rect> rects = new java.util.ArrayList<>();
+        for (Tag tag : new Tag[] {name, place}) {
+            if (!tag.shown || tag.view.getWidth() == 0) continue;
+            android.graphics.Rect rect = new android.graphics.Rect();
+            tag.view.getHitRect(rect);
+            rects.add(rect);
+        }
+        setSystemGestureExclusionRects(rects);
     }
 
     void start() {
@@ -211,22 +365,25 @@ final class ArSelfie extends FrameLayout {
         closeCamera();
     }
 
-    /** What the screen shows: the mirrored camera image with the name tag on it. */
+    /** What the screen shows: the mirrored camera image with the tags on it (those not dragged off), front one last. */
     Bitmap capture() {
         Bitmap frame = preview.getBitmap();
         if (frame == null) return null;
         Bitmap photo = frame.copy(Bitmap.Config.ARGB_8888, true);
         frame.recycle();
-        if (tagArt != null && tag.getWidth() > 0) {
+        Canvas canvas = new Canvas(photo);
+        float toPhoto = photo.getWidth() / (float) Math.max(1, getWidth());
+        for (int i = 0; i < getChildCount(); i++) {
+            Tag tag = getChildAt(i) == name.view ? name : getChildAt(i) == place.view ? place : null;
+            if (tag == null || !tag.shown || tag.art == null || tag.view.getWidth() == 0 || offPhoto(tag)) continue;
             // As on the screen: at its middle, turned and sized.
-            float toPhoto = photo.getWidth() / (float) Math.max(1, getWidth());
-            float size = tag.getWidth() / (float) tagArt.getWidth() * tagScale * toPhoto;
-            android.graphics.Matrix place = new android.graphics.Matrix();
-            place.setTranslate(-tagArt.getWidth() / 2f, -tagArt.getHeight() / 2f);
-            place.postScale(size, size);
-            place.postRotate(tagTurn);
-            place.postTranslate((tag.getX() + tag.getWidth() / 2f) * toPhoto, (tag.getY() + tag.getHeight() / 2f) * toPhoto);
-            new Canvas(photo).drawBitmap(tagArt, place, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+            float size = tag.view.getWidth() / (float) tag.art.getWidth() * tag.scale * toPhoto;
+            android.graphics.Matrix where = new android.graphics.Matrix();
+            where.setTranslate(-tag.art.getWidth() / 2f, -tag.art.getHeight() / 2f);
+            where.postScale(size, size);
+            where.postRotate(tag.turn);
+            where.postTranslate((tag.view.getX() + tag.view.getWidth() / 2f) * toPhoto, (tag.view.getY() + tag.view.getHeight() / 2f) * toPhoto);
+            canvas.drawBitmap(tag.art, where, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
         }
         return photo;
     }

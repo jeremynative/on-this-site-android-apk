@@ -149,6 +149,38 @@ final class ArCards {
         return label;
     }
 
+    /**
+     * The selfie's place tag, the place said the same way: "Ma's House nutap" over
+     * "(Ma's House is my current location)", edged in gold beside the name tag's green.
+     * AR's place question teaches the word: "_____ nutap" (nuh-dap), your current location.
+     */
+    static Bitmap placeTag(String place) {
+        String where = place == null || place.trim().isEmpty() ? "_______" : place.trim();
+        int width = 760;
+        int pad = 30;
+        int accent = Color.rgb(242, 196, 70);
+        TextPaint placePaint = textPaint(60, Color.WHITE, true);
+        TextPaint meaningPaint = textPaint(34, Color.rgb(236, 224, 190), false);
+        StaticLayout line = centred(where + " nutap", placePaint, width - pad * 2, 3);
+        StaticLayout meaning = centred("(" + where + " is my current location)", meaningPaint, width - pad * 2, 3);
+        int height = pad + line.getHeight() + 8 + meaning.getHeight() + pad;
+        Bitmap label = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(label);
+        Paint background = new Paint(Paint.ANTI_ALIAS_FLAG);
+        background.setColor(Color.argb(215, 24, 21, 14));
+        canvas.drawRoundRect(new RectF(0, 0, width, height), 40, 40, background);
+        Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(5);
+        edge.setColor(accent);
+        canvas.drawRoundRect(new RectF(2.5f, 2.5f, width - 2.5f, height - 2.5f), 38, 38, edge);
+        canvas.translate(pad, pad);
+        line.draw(canvas);
+        canvas.translate(0, line.getHeight() + 8);
+        meaning.draw(canvas);
+        return label;
+    }
+
     static Bitmap promptCard(ArScene.Item item) {
         return promptCard(item, null);
     }
