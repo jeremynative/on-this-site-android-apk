@@ -139,6 +139,8 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private NativeMapController nativeMapController;
+    // True while the page's 3D map is the map (setWebMapTakeover).
+    private boolean webMapTakeover = false;
     private boolean nativeMapEnabled;
     private boolean nativeMapBundleQaEnabled;
     // Debug builds only: behave as if there were no network, to test the
@@ -671,6 +673,8 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 Log.d(LOG_TAG, "WebView page started: " + safeLogUrl(url));
+                // A new page starts on the flat native map.
+                setWebMapTakeover(false);
                 // Give the page its full readiness window. On a busy or cold
                 // device WebView process creation can consume most of a timer
                 // started before loadUrl() reaches the main-frame request.
@@ -1352,10 +1356,22 @@ public class MainActivity extends Activity {
             (float) cssHeight * scaleY,
             (float) Math.max(0.0, cssBottomOcclusion) * scaleY,
             (float) Math.max(0.0, cssRightOcclusion) * scaleX,
-            visible,
+            visible && !webMapTakeover,
             webViewLocation[0],
             webViewLocation[1]
         );
+    }
+
+    // The 3D map (Jeremy, 2026-12-03): MapLibre Native 13.5.0 has no terrain, so while the page shows its 3D map the page's
+    // own MapLibre map takes over. The native map is hidden (a hidden map routes no touches, so the page gets them all)
+    // and comes back where the page left the camera. A page load always starts with the native map.
+    void setWebMapTakeover(boolean active) {
+        if (!nativeMapEnabled || nativeMapController == null) return;
+        if (webMapTakeover == active) return;
+        webMapTakeover = active;
+        Log.d(LOG_TAG, "Web map takeover: " + active);
+        if (active) nativeMapController.setVisible(false);
+        else settleNativeMapViewport();
     }
 
     void syncNativeMapTouchRegions(String regionsJson, double cssViewportWidth, double cssViewportHeight) {
