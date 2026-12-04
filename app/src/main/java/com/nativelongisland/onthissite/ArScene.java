@@ -129,6 +129,9 @@ final class ArScene {
     boolean placeInvite = false;
     // Whether the visitor is logged in to On This Site (arrows are only for them).
     boolean signedIn = false;
+    // The places for the selfie's place tag ("Ma's House nutap"), the one shown first:
+    // where the visitor stands, nearest first. None off the map (the tag then doesn't show).
+    String[] nutap = new String[0];
     final List<Item> items = new ArrayList<>();
 
     /**
@@ -175,6 +178,13 @@ final class ArScene {
         scene.far = root.optBoolean("far", false);
         scene.placeInvite = root.optBoolean("place_invite", false);
         scene.signedIn = root.optBoolean("signed_in", false);
+        JSONArray nutap = root.optJSONArray("nutap");
+        List<String> places = new ArrayList<>();
+        for (int i = 0; nutap != null && i < nutap.length(); i++) {
+            String place = nutap.optString(i, "").trim();
+            if (!place.isEmpty()) places.add(place);
+        }
+        scene.nutap = places.toArray(new String[0]);
         JSONObject here = root.optJSONObject("here");
         if (here != null) {
             scene.hereLat = here.optDouble("lat", Double.NaN);

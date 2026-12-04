@@ -4221,6 +4221,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             placeTools.setVisibility(View.GONE);
             foundPill.setVisibility(View.GONE);
             selfie.setName(selfieName());
+            selfie.setPlace(selfiePlace());
             selfie.setVisibility(View.VISIBLE);
             startAr();
             if (BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-pinch").exists()) selfie.postDelayed(this::qaPinchSelfie, 2500);
@@ -4242,7 +4243,75 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private String selfieHint() {
-        return selfieName().isEmpty() ? "Tap the name tag to write your name" : "Drag the name tag to move it · pinch to size and turn it";
+        if (selfieName().isEmpty()) return "Tap the name tag to write your name";
+        return selfiePlace().isEmpty() ? "Drag the name tag to move it, or off the side to leave it out · pinch to size it"
+            : "Tap a tag to change it · drag it, or off the side to leave it out · pinch to size it";
+    }
+
+    // The place tag's words this visit: null until the visitor chooses or writes one,
+    // when it shows the first place AR knows here (scene.nutap), or nothing off the map.
+    private String selfiePlaceText;
+
+    private String selfiePlace() {
+        if (selfiePlaceText != null) return selfiePlaceText;
+        return scene != null && scene.nutap.length > 0 ? scene.nutap[0] : "";
+    }
+
+    /**
+     * Changing the place tag: AR's places here to pick from (nearest first), or any
+     * place written in. It keeps for this visit (a later AR may be somewhere else).
+     */
+    private void editSelfiePlace() {
+        android.widget.EditText field = new android.widget.EditText(this);
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        field.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(40)});
+        field.setHint("Where you are");
+        field.setText(selfiePlace());
+        field.setSelection(field.getText().length());
+        LinearLayout box = column();
+        box.setPadding(dp(22), dp(6), dp(22), 0);
+        String[] places = scene != null ? scene.nutap : new String[0];
+        for (String choice : places) {
+            // Light on the dark AR dialog, edged in the place tag's gold.
+            TextView row = text(15, true, choice + " nutap");
+            GradientDrawable chip = rounded(Color.argb(40, 255, 255, 255), 12);
+            chip.setStroke(dp(1), Color.rgb(242, 196, 70));
+            row.setBackground(chip);
+            row.setPadding(dp(14), dp(10), dp(14), dp(10));
+            row.setContentDescription("Use " + choice);
+            row.setOnClickListener(v -> {
+                field.setText(choice);
+                field.setSelection(field.getText().length());
+            });
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+            rowParams.bottomMargin = dp(6);
+            box.addView(row, rowParams);
+        }
+        box.addView(field, new LinearLayout.LayoutParams(-1, -2));
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+            .setTitle("_____ nutap")
+            .setMessage("nutap (said nuh-dap): your current location. "
+                + (places.length > 0 ? "Choose where you are, or write it." : "Write where you are.")
+                + " It shows only on the selfies you take.")
+            .setView(box)
+            .setPositiveButton("Done", (shown, which) -> {
+                selfiePlaceText = field.getText().toString().trim().replaceAll("\\s+", " ");
+                selfie.setPlace(selfiePlace());
+                hint.setText(selfieHint());
+            })
+            .setNegativeButton("Cancel", null)
+            .create();
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        field.setOnEditorActionListener((view, action, event) -> {
+            boolean enter = event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER;
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_DONE && !enter) return false;
+            if (!enter || event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            }
+            return true;
+        });
+        dialog.show();
     }
 
     private String selfieName() {
@@ -4293,6 +4362,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return new ArSelfie.Host() {
             @Override public void editName() {
                 editSelfieName();
+            }
+            @Override public void editPlace() {
+                editSelfiePlace();
             }
             @Override public void failed(String message) {
                 hint.setText(message);
