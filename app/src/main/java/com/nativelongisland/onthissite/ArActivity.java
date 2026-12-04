@@ -4534,13 +4534,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /**
      * QA builds: files/qa-ar-drawer opens the Place drawer (even camera-only) to check its layout;
-     * with a far-from-the-map scene (place_invite) it shows the pointed-out Place button instead.
+     * with a far-from-the-map scene (place_invite), or with files/qa-ar-point, it shows the
+     * pointed-out Place button instead.
      */
     private void openQaDrawer() {
         if (!new java.io.File(getFilesDir(), "qa-ar-drawer").exists()) return;
         placeDrawer.postDelayed(() -> {
             placeButton.setVisibility(View.VISIBLE);
-            if (scene.placeInvite) {
+            if (scene.placeInvite || new java.io.File(getFilesDir(), "qa-ar-point").exists()) {
                 if (placePulse == null) pointOutPlace();
                 return;
             }
@@ -5464,6 +5465,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private FrameLayout uiRoot;
     private ImageView placeArrow;
     private android.animation.ObjectAnimator placeArrowBob;
+    // While the arrow shows: keeps it over the Place button whenever the controls move (the hint's
+    // lines change, the screen turns).
+    private android.view.ViewTreeObserver.OnGlobalLayoutListener placeArrowFollow;
     // QA builds: files/qa-ar-suggest shows the suggestion even camera-only, for its pictures.
     private boolean qaSuggestion;
     private final java.util.Map<String, Bitmap> suggestionTiles = new java.util.concurrent.ConcurrentHashMap<>();
@@ -6823,17 +6827,18 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             placeArrow.setContentDescription("Place is here");
             uiRoot.addView(placeArrow, new FrameLayout.LayoutParams(dp(44), dp(54)));
         }
+        if (placeArrowFollow == null) {
+            placeArrowFollow = this::placeArrowOverButton;
+            uiRoot.getViewTreeObserver().addOnGlobalLayoutListener(placeArrowFollow);
+        }
         placeArrow.setVisibility(View.INVISIBLE);
         placeButton.post(() -> {
-            if (placeArrow == null) return;
-            int[] button = new int[2];
-            int[] rootAt = new int[2];
-            placeIcon.getLocationInWindow(button);
-            uiRoot.getLocationInWindow(rootAt);
-            placeArrow.setX(button[0] - rootAt[0] + placeIcon.getWidth() / 2f - dp(22));
-            placeArrow.setY(button[1] - rootAt[1] - dp(60));
+            if (placeArrow == null || placeArrowFollow == null) return;
+            placeArrowOverButton();
             placeArrow.setVisibility(View.VISIBLE);
             if (placeArrowBob != null) placeArrowBob.cancel();
+            // The bob moves the arrow by its translation, from where its margins put it. (It used to be
+            // put there by setY, which is the translation too, so the bob took it to the screen's top.)
             placeArrowBob = android.animation.ObjectAnimator.ofFloat(placeArrow, View.TRANSLATION_Y, 0f, dp(10));
             placeArrowBob.setDuration(600);
             placeArrowBob.setRepeatMode(android.animation.ValueAnimator.REVERSE);
@@ -6842,14 +6847,41 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         });
     }
 
+    /**
+     * The arrow's tip just above the Place icon, set by its layout margins. The icon's place comes from
+     * the button (the icon itself is scaled by its pulse) and is only set when it changes, since setting
+     * it lays out again.
+     */
+    private void placeArrowOverButton() {
+        if (placeArrow == null || placeButton == null || placeIcon == null || placeIcon.getWidth() == 0) return;
+        int[] button = new int[2];
+        int[] rootAt = new int[2];
+        placeButton.getLocationInWindow(button);
+        uiRoot.getLocationInWindow(rootAt);
+        int left = button[0] - rootAt[0] + placeIcon.getLeft() + placeIcon.getWidth() / 2 - dp(22);
+        int top = button[1] - rootAt[1] + placeIcon.getTop() - dp(60);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) placeArrow.getLayoutParams();
+        if (params.leftMargin == left && params.topMargin == top && params.gravity == (Gravity.TOP | Gravity.LEFT)) return;
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.leftMargin = left;
+        params.topMargin = top;
+        placeArrow.setLayoutParams(params);
+    }
+
     private void hidePlaceArrow() {
         if (placeArrowBob != null) placeArrowBob.cancel();
         placeArrowBob = null;
+        if (placeArrowFollow != null && uiRoot != null) uiRoot.getViewTreeObserver().removeOnGlobalLayoutListener(placeArrowFollow);
+        placeArrowFollow = null;
         if (placeArrow != null) placeArrow.setVisibility(View.GONE);
     }
 
     /** Far from the map: a gold ring on the Place button that gently pulses, and a gold label. */
     private void pointOutPlace() {
+        if (placePulse != null) {
+            showPlaceArrow();
+            return;
+        }
         GradientDrawable ring = oval(Color.argb(150, 20, 26, 23));
         ring.setStroke(dp(3), Color.rgb(242, 196, 70));
         placeIcon.setBackground(ring);
