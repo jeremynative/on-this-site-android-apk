@@ -2269,13 +2269,30 @@ public class MainActivity extends Activity {
             String photo = join.photo == null ? null : arJoinPhoto(join.photo);
             JSONObject args = new JSONObject();
             try {
-                args.put("slug", join.slug);
-                if (photo != null) args.put("photo", photo);
+                if (join.story) {
+                    // A map story: the page's story form opens with the photo, placed where it was taken.
+                    if (photo == null) return;
+                    args.put("photo", photo);
+                    if (Double.isFinite(join.latitude) && Double.isFinite(join.longitude)) {
+                        args.put("latitude", join.latitude);
+                        args.put("longitude", join.longitude);
+                    }
+                } else {
+                    args.put("slug", join.slug);
+                    if (photo != null) args.put("photo", photo);
+                }
             } catch (org.json.JSONException error) {
                 return;
             }
-            String script = "window.NLI_AR_JOIN ? window.NLI_AR_JOIN(" + args + ") : false";
-            webView.postDelayed(() -> webView.evaluateJavascript(script, value -> Log.d(LOG_TAG, "AR join: " + value)), 300);
+            String script = join.story
+                ? "window.NLI_AR_STORY ? window.NLI_AR_STORY(" + args + ") : false"
+                : "window.NLI_AR_JOIN ? window.NLI_AR_JOIN(" + args + ") : false";
+            webView.postDelayed(() -> webView.evaluateJavascript(script, value -> {
+                Log.d(LOG_TAG, (join.story ? "AR story: " : "AR join: ") + value);
+                if (join.story && !"true".equals(value)) {
+                    android.widget.Toast.makeText(this, "Your photo is in Photos. Add it to the map with the map's + button.", android.widget.Toast.LENGTH_LONG).show();
+                }
+            }), 300);
         }, "ar-join").start();
     }
 

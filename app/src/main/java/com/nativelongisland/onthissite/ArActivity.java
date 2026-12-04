@@ -224,10 +224,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private ImageView photoSavedImage;
     private TextView photoSavedText;
     private TextView photoShare;
-    // Posts the AR photo to this place's Community Notes ("Visitor experiences").
-    private TextView photoPost;
     private Uri photoSavedUri;
     private String photoSavedType = "image/jpeg";
+    // The picture on the saved card, and where the phone was when it was taken (null without a good fix).
+    private Bitmap photoSavedBitmap;
+    private double[] photoSavedFix;
+    // Share's choices for a photo or selfie: the phone's share sheet, the map as a
+    // 24-hour story, and this place's Community Notes ("Visitor experiences").
+    private FrameLayout shareSheet;
+    private ImageView shareStoryIcon;
+    private TextView shareStoryDetail;
+    private View shareNotes;
     // AR video: the recording while it runs, and in full AR the frame it draws
     // again (GL thread only).
     private volatile ArVideo video;
@@ -436,6 +443,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             runQaCardHooks();
             readQaPlace();
             openQaDrawer();
+            openQaShare();
             renderQaModels();
             renderQaSeal();
             checkQaSound();
@@ -4556,6 +4564,47 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }, 1500);
     }
 
+    /**
+     * QA builds: files/qa-ar-share shows the saved card for a stand-in photo (a drawn picture kept
+     * in the app's cache, never in Photos); if the file says "sheet", Share's choices open too.
+     */
+    private void openQaShare() {
+        java.io.File flag = new java.io.File(getFilesDir(), "qa-ar-share");
+        if (!flag.exists()) return;
+        boolean sheet = flag.length() > 0;
+        photoSaved.postDelayed(() -> new Thread(() -> {
+            Bitmap photo = Bitmap.createBitmap(960, 1280, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(photo);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setShader(new android.graphics.LinearGradient(0, 0, 0, 1280, Color.rgb(127, 179, 216), Color.rgb(231, 217, 176), android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, 960, 1280, paint);
+            paint.setShader(null);
+            paint.setColor(Color.rgb(61, 90, 64));
+            canvas.drawRect(0, 900, 960, 1280, paint);
+            paint.setColor(Color.rgb(242, 196, 70));
+            canvas.drawCircle(480, 560, 150, paint);
+            paint.setColor(Color.WHITE);
+            paint.setTextSize(64);
+            paint.setTextAlign(Paint.Align.CENTER);
+            canvas.drawText("QA stand-in photo", 480, 1120, paint);
+            Uri uri = null;
+            try {
+                uri = CaptureFileProvider.createArPhotoUri(this);
+                try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+                    photo.compress(Bitmap.CompressFormat.JPEG, 88, output);
+                }
+            } catch (Exception error) {
+                android.util.Log.w("OnThisSiteAR", "QA share photo not written: " + error);
+            }
+            Uri shareable = uri;
+            runOnUiThread(() -> {
+                showPhotoSaved(photo, shareable, true);
+                if (sheet) showShareSheet();
+                android.util.Log.i("OnThisSiteAR", "QA share: card shown, sheet " + sheet + ", fix " + (photoSavedFix != null));
+            });
+        }, "qa-share").start(), 2500);
+    }
+
     private static void saveQaShadows(java.io.File out) {
         try {
             saveQaCard(new java.io.File(out, "place-shadow.png"), ArPlace.shadowBlob());
@@ -4855,38 +4904,83 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         savedCard.addView(photoSavedText, matchWrap());
         LinearLayout savedActions = row();
         // Retake throws this photo away (out of Photos too) and goes back to the camera.
-        TextView retake = text(16, true, "Retake");
+        TextView retake = text(16, false, "Retake");
+        retake.setTextColor(Color.rgb(200, 212, 205));
         retake.setGravity(Gravity.CENTER);
-        retake.setPadding(dp(14), dp(12), dp(14), dp(12));
+        retake.setPadding(dp(10), dp(12), dp(10), dp(12));
         retake.setOnClickListener(v -> retakeArPhoto());
         savedActions.addView(retake);
         savedActions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         TextView savedDone = text(16, true, "Done");
         savedDone.setGravity(Gravity.CENTER);
-        savedDone.setPadding(dp(16), dp(12), dp(16), dp(12));
+        savedDone.setBackground(outlined(Color.argb(110, 255, 255, 255), 24));
+        savedDone.setPadding(dp(20), dp(11), dp(20), dp(11));
         savedDone.setOnClickListener(v -> photoSaved.setVisibility(View.GONE));
         savedActions.addView(savedDone);
-        photoPost = text(16, true, "Post");
-        photoPost.setGravity(Gravity.CENTER);
-        photoPost.setPadding(dp(16), dp(12), dp(16), dp(12));
-        photoPost.setContentDescription("Post this photo to the place's Community Notes");
-        photoPost.setVisibility(View.GONE);
-        photoPost.setOnClickListener(v -> {
-            ArScene.Item visitors = visitorsItem();
-            if (visitors != null && photoSavedUri != null) joinConversation(visitors, photoSavedUri);
-        });
-        savedActions.addView(photoPost);
+        // Share: a light pill with the share mark. For a photo or selfie it opens the
+        // choices below; a video goes straight to the phone's share sheet.
         photoShare = text(16, true, "Share");
+        photoShare.setTextColor(Color.rgb(18, 28, 22));
         photoShare.setGravity(Gravity.CENTER);
-        photoShare.setBackground(rounded(Color.rgb(46, 125, 84), 24));
-        photoShare.setPadding(dp(28), dp(12), dp(28), dp(12));
-        photoShare.setOnClickListener(v -> shareArPhoto());
-        savedActions.addView(photoShare);
+        photoShare.setBackground(rounded(Color.rgb(247, 245, 239), 24));
+        photoShare.setPadding(dp(18), dp(11), dp(22), dp(11));
+        photoShare.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            new android.graphics.drawable.BitmapDrawable(getResources(), shareMark(dp(18), 0, Color.rgb(18, 28, 22), 1f)), null, null, null);
+        photoShare.setCompoundDrawablePadding(dp(8));
+        photoShare.setOnClickListener(v -> {
+            if ("video/mp4".equals(photoSavedType)) shareArPhoto();
+            else showShareSheet();
+        });
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(-2, -2);
+        shareParams.setMarginStart(dp(10));
+        savedActions.addView(photoShare, shareParams);
         savedCard.addView(savedActions, matchWrap());
         FrameLayout.LayoutParams savedParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
         savedParams.setMargins(dp(18), 0, dp(18), 0);
         photoSaved.addView(savedCard, savedParams);
         root.addView(photoSaved, new FrameLayout.LayoutParams(-1, -1));
+
+        shareSheet = new FrameLayout(this);
+        shareSheet.setVisibility(View.GONE);
+        shareSheet.setBackgroundColor(Color.argb(110, 0, 0, 0));
+        shareSheet.setClickable(true);
+        shareSheet.setOnClickListener(v -> shareSheet.setVisibility(View.GONE));
+        LinearLayout sheet = column();
+        sheet.setClickable(true);
+        sheet.setBackground(rounded(Color.argb(252, 24, 31, 27), 24));
+        sheet.setPadding(dp(14), dp(18), dp(14), dp(6));
+        TextView sheetTitle = text(18, true, "Share your photo");
+        sheetTitle.setPadding(dp(6), 0, dp(6), dp(12));
+        sheet.addView(sheetTitle, new LinearLayout.LayoutParams(-1, -2));
+        ImageView appsIcon = new ImageView(this);
+        appsIcon.setImageBitmap(shareMark(dp(44), Color.rgb(247, 245, 239), Color.rgb(18, 28, 22), 0.5f));
+        sheet.addView(shareOption(appsIcon, "Share to social media and apps",
+            optionDetail("Instagram, Facebook, Messages, email and more"), v -> {
+                shareSheet.setVisibility(View.GONE);
+                shareArPhoto();
+            }));
+        // The map story's icon is the photo itself, as its marker will look on the map.
+        shareStoryIcon = new ImageView(this);
+        shareStoryDetail = optionDetail("");
+        sheet.addView(shareOption(shareStoryIcon, "Add to the map as a story", shareStoryDetail, v -> shareToMapStory()));
+        ImageView notesIcon = new ImageView(this);
+        notesIcon.setImageBitmap(notesMark(dp(44), Color.rgb(46, 125, 84), Color.WHITE));
+        shareNotes = shareOption(notesIcon, "Post to Community Notes",
+            optionDetail("Kept with this place's visitor experiences"), v -> {
+                ArScene.Item visitors = visitorsItem();
+                if (visitors != null && photoSavedUri != null) joinConversation(visitors, photoSavedUri);
+            });
+        sheet.addView(shareNotes);
+        TextView cancel = text(16, true, "Cancel");
+        cancel.setTextColor(Color.rgb(200, 212, 205));
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setPadding(0, dp(12), 0, dp(12));
+        cancel.setOnClickListener(v -> shareSheet.setVisibility(View.GONE));
+        sheet.addView(cancel, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams sheetParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        sheetParams.setMargins(dp(18), 0, dp(18), 0);
+        shareSheet.addView(sheet, sheetParams);
+        root.addView(shareSheet, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         status.setText("Starting camera…");
     }
@@ -4957,14 +5051,27 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     // ---- Visitor experiences ----
 
-    /** A post AR hands back to the app: the place's slug, and the AR photo to attach (or null). */
+    /**
+     * A post AR hands back to the app: the place's slug, and the AR photo to attach (or null).
+     * A map story is the photo alone, and where it was taken (NaN when AR had no good fix).
+     */
     static final class Join {
         final String slug;
         final Uri photo;
+        final boolean story;
+        final double latitude;
+        final double longitude;
 
         Join(String slug, Uri photo) {
+            this(slug, photo, false, Double.NaN, Double.NaN);
+        }
+
+        Join(String slug, Uri photo, boolean story, double latitude, double longitude) {
             this.slug = slug;
             this.photo = photo;
+            this.story = story;
+            this.latitude = latitude;
+            this.longitude = longitude;
         }
     }
 
@@ -5183,6 +5290,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (isFinishing()) return;
         photoSavedUri = shareable;
         photoSavedType = "image/jpeg";
+        photoSavedBitmap = photo;
+        photoSavedFix = storyFix();
         photoSavedImage.setImageBitmap(photo);
         photoSavedImage.setContentDescription("Your AR photo");
         photoSavedImage.setOnClickListener(null);
@@ -5190,7 +5299,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             : shareable != null ? "This phone didn't let it into your photos, but you can still share it."
             : "The photo couldn't be saved.");
         photoShare.setVisibility(shareable != null ? View.VISIBLE : View.GONE);
-        photoPost.setVisibility(shareable != null && visitorsItem() != null ? View.VISIBLE : View.GONE);
         showSavedCard();
     }
 
@@ -5206,6 +5314,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void retakeArPhoto() {
         Uri discard = photoSavedUri;
         photoSavedUri = null;
+        photoSavedBitmap = null;
+        shareSheet.setVisibility(View.GONE);
         photoSaved.setVisibility(View.GONE);
         photoSavedImage.setImageDrawable(null);
         if (discard == null) return;
@@ -5216,6 +5326,155 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 android.util.Log.w("OnThisSiteAR", "Retaken photo not removed: " + error.getMessage());
             }
         });
+    }
+
+    /** Share's choices for the photo or selfie just taken. */
+    private void showShareSheet() {
+        if (photoSavedUri == null) return;
+        shareStoryIcon.setImageBitmap(photoSavedBitmap == null ? null : storyMarkPreview(photoSavedBitmap, dp(44)));
+        shareStoryDetail.setText(photoSavedFix != null
+            ? "On the On This Site map for 24 hours, where you took it"
+            : "On the On This Site map for 24 hours");
+        shareNotes.setVisibility(visitorsItem() != null ? View.VISIBLE : View.GONE);
+        shareSheet.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Closes AR; the app opens its map story form with this photo attached and placed where
+     * it was taken (MainActivity.onResume). The visitor adds words and submits it there, or logs in first.
+     */
+    private void shareToMapStory() {
+        if (photoSavedUri == null || !"image/jpeg".equals(photoSavedType)) return;
+        double[] at = photoSavedFix;
+        pendingJoin = new Join("", photoSavedUri, true, at == null ? Double.NaN : at[0], at == null ? Double.NaN : at[1]);
+        finish();
+    }
+
+    /** Where a story is placed: the live fix when it is recent and within 75 m, else none (the app then asks). */
+    private double[] storyFix() {
+        double[] current = fix;
+        if (current == null || current[2] > 75 || SystemClock.elapsedRealtime() - current[3] > 120_000) return null;
+        return new double[] {current[0], current[1]};
+    }
+
+    /** The share mark (three joined dots), in ink, on an optional round background; fraction is its share of the size. */
+    private static Bitmap shareMark(int size, int background, int ink, float fraction) {
+        Bitmap mark = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(mark);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if (background != 0) {
+            paint.setColor(background);
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+        }
+        float unit = size * fraction / 24f;
+        float left = size / 2f - 12f * unit;
+        float top = size / 2f - 12f * unit;
+        paint.setColor(ink);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2f * unit);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawLine(left + 6f * unit, top + 12f * unit, left + 18f * unit, top + 5f * unit, paint);
+        canvas.drawLine(left + 6f * unit, top + 12f * unit, left + 18f * unit, top + 19f * unit, paint);
+        paint.setStyle(Paint.Style.FILL);
+        canvas.drawCircle(left + 18f * unit, top + 5f * unit, 3.2f * unit, paint);
+        canvas.drawCircle(left + 6f * unit, top + 12f * unit, 3.2f * unit, paint);
+        canvas.drawCircle(left + 18f * unit, top + 19f * unit, 3.2f * unit, paint);
+        return mark;
+    }
+
+    /** A speech bubble with three dots, for Community Notes. */
+    private static Bitmap notesMark(int size, int background, int ink) {
+        Bitmap mark = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(mark);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(background);
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+        float unit = size / 44f;
+        android.graphics.Path bubble = new android.graphics.Path();
+        bubble.addRoundRect(new android.graphics.RectF(12f * unit, 13f * unit, 32f * unit, 27f * unit), 4f * unit, 4f * unit, android.graphics.Path.Direction.CW);
+        bubble.moveTo(16f * unit, 26f * unit);
+        bubble.lineTo(15f * unit, 32f * unit);
+        bubble.lineTo(22f * unit, 26.5f * unit);
+        bubble.close();
+        paint.setColor(ink);
+        canvas.drawPath(bubble, paint);
+        paint.setColor(background);
+        for (int dot = 0; dot < 3; dot++) canvas.drawCircle((17f + dot * 5f) * unit, 20f * unit, 1.6f * unit, paint);
+        return mark;
+    }
+
+    /**
+     * The photo as its map story marker will show it: centre-cropped round, with a white edge,
+     * in a gold ring with a tail at its lower left (NativeMapController.storyPhotoMarker, and the website's).
+     */
+    private static Bitmap storyMarkPreview(Bitmap source, int size) {
+        Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(output);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        float unit = size / 48f;
+        float cx = 24f * unit;
+        float cy = 22f * unit;
+        float ring = 22f * unit;
+        paint.setColor(Color.argb(82, 120, 88, 12));
+        canvas.drawCircle(cx, cy, ring, paint);
+        paint.setColor(Color.rgb(242, 196, 70));
+        canvas.drawCircle(cx, cy, ring - 0.8f * unit, paint);
+        android.graphics.Path tail = new android.graphics.Path();
+        tail.moveTo(0f, size);
+        tail.lineTo(4.5f * unit, 34.8f * unit);
+        tail.lineTo(13.2f * unit, 43.5f * unit);
+        tail.close();
+        canvas.drawPath(tail, paint);
+        paint.setColor(Color.WHITE);
+        canvas.drawCircle(cx, cy, ring - 2.5f * unit, paint);
+        float inner = ring - 4.5f * unit;
+        int crop = Math.min(source.getWidth(), source.getHeight());
+        android.graphics.Rect cropRect = new android.graphics.Rect(
+            (source.getWidth() - crop) / 2, (source.getHeight() - crop) / 2,
+            (source.getWidth() + crop) / 2, (source.getHeight() + crop) / 2);
+        android.graphics.Path clip = new android.graphics.Path();
+        clip.addCircle(cx, cy, inner, android.graphics.Path.Direction.CW);
+        canvas.save();
+        canvas.clipPath(clip);
+        canvas.drawBitmap(source, cropRect, new android.graphics.RectF(cx - inner, cy - inner, cx + inner, cy + inner), paint);
+        canvas.restore();
+        return output;
+    }
+
+    /** One of Share's choices: its round icon, what it does, and a line under it. */
+    private View shareOption(ImageView icon, String title, TextView detail, View.OnClickListener listener) {
+        LinearLayout option = row();
+        option.setPadding(dp(10), dp(10), dp(12), dp(10));
+        option.setBackground(rounded(Color.argb(255, 37, 47, 41), 16));
+        option.setClickable(true);
+        option.setFocusable(true);
+        option.setOnClickListener(listener);
+        option.setContentDescription(title);
+        option.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout words = column();
+        words.setPadding(dp(14), 0, 0, 0);
+        words.addView(text(16, true, title));
+        words.addView(detail);
+        option.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(8);
+        option.setLayoutParams(params);
+        return option;
+    }
+
+    private TextView optionDetail(String value) {
+        TextView detail = text(13, false, value);
+        detail.setTextColor(Color.rgb(172, 188, 178));
+        detail.setPadding(0, dp(2), 0, 0);
+        return detail;
+    }
+
+    private GradientDrawable outlined(int stroke, int radiusDp) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(Color.TRANSPARENT);
+        drawable.setStroke(Math.max(1, dp(1)), stroke);
+        drawable.setCornerRadius(dp(radiusDp));
+        return drawable;
     }
 
     /** The phone's share sheet: Instagram, Facebook, Messages, email; the visitor picks and posts. */
@@ -5438,8 +5697,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             : "The video couldn't be saved.")
             + (withSound ? "" : "\nNo sound: allow the microphone for On This Site in Settings to record sound."));
         photoShare.setVisibility(shareable != null ? View.VISIBLE : View.GONE);
-        // Community Notes take photos, not videos.
-        photoPost.setVisibility(View.GONE);
+        // Map stories and Community Notes take photos, not videos: Share goes straight to the phone's sheet.
+        photoSavedBitmap = null;
+        photoSavedFix = null;
         showSavedCard();
     }
 
@@ -7031,7 +7291,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Back closes the zoomed photo first, then the card, and only then leaves AR. */
     private void handleBack() {
-        if (photoPanel != null && photoPanel.getVisibility() == View.VISIBLE) {
+        if (shareSheet != null && shareSheet.getVisibility() == View.VISIBLE) {
+            shareSheet.setVisibility(View.GONE);
+        } else if (photoPanel != null && photoPanel.getVisibility() == View.VISIBLE) {
             closePhotoPanel();
         } else if (photoSaved != null && photoSaved.getVisibility() == View.VISIBLE) {
             photoSaved.setVisibility(View.GONE);
