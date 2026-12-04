@@ -29,7 +29,8 @@ import java.util.List;
  * session. The stickers (#LANDBACK, Shinnecock Land, We Are Still Here, You Are
  * On Native Land, and each ancestral community's name) each come in ten looks,
  * three of them neon and two plain block letters, and lie on the wall or ground
- * that was aimed at; the flag, new or tattered,
+ * that was aimed at, as does the Shinnecock flag as a 2D sticker (die-cut, flat
+ * as a flag pinned up, or tattered); the 3D flag, new or tattered,
  * is a 3D pole flying the Shinnecock flag on gold, black, white or silver,
  * planted on the ground with a soft shadow. Each community also has a 3D land
  * banner ("Shinnecock Land", ArBanner) planted the same way, and 3D arrows
@@ -45,6 +46,11 @@ final class ArPlace {
     static final String NATIVE_LAND = "native-land";
     static final String FLAG = "flag";
     static final String TATTERED_FLAG = "flag-tattered";
+    // The Shinnecock flag flat, as a 2D sticker for a wall or the ground (Jeremy's request): a die-cut
+    // sticker, the flag itself pinned flat, or the tattered flag (id, name in the drawer, width in metres).
+    static final String FLAG_STICKER = "flag-sticker";
+    static final String[][] FLAG_STICKER_LOOKS = {{"sticker", "Sticker"}, {"flat", "Flag on the wall"}, {"tattered", "Tattered"}};
+    static final float FLAG_STICKER_WIDTH = 0.45f;
 
     // The flag at scale 1 (metres): a pole, a ball on top, and the cloth near its top.
     static final float POLE_HEIGHT = 2.2f;
@@ -294,6 +300,15 @@ final class ArPlace {
     private static Asset[] catalog() {
         List<Asset> assets = new ArrayList<>();
         for (Phrase phrase : PHRASES) addLooks(assets, phrase, false);
+        // The die-cut sticker is sticker-sized; the flag flat on a wall is the 3D flag's own size. Each width
+        // takes in the drawn margin round the flag (its shadow, and the sticker's white edge).
+        for (String[] look : FLAG_STICKER_LOOKS) {
+            float flag = "sticker".equals(look[0]) ? FLAG_STICKER_WIDTH : FLAG_WIDTH;
+            float drawn = flagStickerWidthPx(look[0]);
+            float art = "tattered".equals(look[0]) ? TATTERED_WIDTH_PX : FLAG_PX;
+            assets.add(new Asset(FLAG_STICKER + ":" + look[0], "Shinnecock flag (sticker)", look[1], Kind.STICKER, false,
+                flag * drawn / art, null, look[0]));
+        }
         for (Phrase phrase : COMMUNITIES) addLooks(assets, phrase, true);
         for (String[] pole : POLES) {
             assets.add(new Asset(FLAG + ":" + pole[0], "Shinnecock flag (3D)", pole[1], Kind.FLAG, false, 0f, null, pole[0]));
@@ -442,6 +457,7 @@ final class ArPlace {
     }
 
     private static Bitmap sticker(Asset asset, Resources resources) {
+        if (asset.id.startsWith(FLAG_STICKER + ":")) return flagSticker(asset.look, resources);
         Phrase phrase = asset.phrase;
         switch (asset.look) {
             case "black":
@@ -941,6 +957,100 @@ final class ArPlace {
             strand.quadTo(point[0] + length * 0.5f, point[1] + drift, point[0] + length, point[1] + drift * 0.4f);
             canvas.drawPath(strand, thread);
         }
+        return bitmap;
+    }
+
+    // The 2D flag stickers' drawing: the bundled flag's width, the tattered cloth's width, and the margins round them (px).
+    static final int FLAG_PX = 960;
+    static final int TATTERED_WIDTH_PX = 1024;
+    private static final int STICKER_CUT = 30;
+    private static final int STICKER_SHADOW = 26;
+    private static final int FLAT_SHADOW = 22;
+
+    /** How wide a 2D flag sticker's drawing is, margins and all (px). */
+    static int flagStickerWidthPx(String look) {
+        if ("sticker".equals(look)) return FLAG_PX + 2 * (STICKER_CUT + STICKER_SHADOW);
+        return ("tattered".equals(look) ? TATTERED_WIDTH_PX : FLAG_PX) + 2 * FLAT_SHADOW;
+    }
+
+    /**
+     * The Shinnecock flag as a flat 2D sticker: die-cut (a rounded white edge, a
+     * soft shadow and a gloss across it), the flag itself pinned flat with the
+     * creases of being folded, or the tattered flag with its torn edges. Each
+     * keeps the flag's 3:2 shape and the seal whole.
+     */
+    static Bitmap flagSticker(String look, Resources resources) {
+        boolean tattered = "tattered".equals(look);
+        boolean sticker = "sticker".equals(look);
+        Bitmap flag = tattered ? tatteredFlagCloth(resources) : flagCloth(resources);
+        int flagWidth = tattered ? TATTERED_WIDTH_PX : FLAG_PX;
+        int flagHeight = Math.round(flagWidth * FLAG_HEIGHT / FLAG_WIDTH);
+        int edge = sticker ? STICKER_CUT : 0;
+        int margin = edge + (sticker ? STICKER_SHADOW : FLAT_SHADOW);
+        Bitmap bitmap = Bitmap.createBitmap(flagWidth + 2 * margin, flagHeight + 2 * margin, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        RectF cloth = new RectF(margin, margin, margin + flagWidth, margin + flagHeight);
+        if (sticker) {
+            RectF cut = new RectF(cloth.left - edge, cloth.top - edge, cloth.right + edge, cloth.bottom + edge);
+            float round = edge * 1.6f;
+            // A soft shadow under it, then the white cut edge with a faint rim.
+            paint.setColor(Color.argb(110, 0, 0, 0));
+            paint.setMaskFilter(new BlurMaskFilter(12f, BlurMaskFilter.Blur.NORMAL));
+            canvas.drawRoundRect(new RectF(cut.left + 5f, cut.top + 9f, cut.right + 5f, cut.bottom + 9f), round, round, paint);
+            paint.setMaskFilter(null);
+            paint.setColor(Color.WHITE);
+            canvas.drawRoundRect(cut, round, round, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2f);
+            paint.setColor(Color.argb(60, 0, 0, 0));
+            canvas.drawRoundRect(cut, round, round, paint);
+            paint.setStyle(Paint.Style.FILL);
+            // The flag, its corners a little rounded, with a gloss across its upper part.
+            Path corners = new Path();
+            corners.addRoundRect(cloth, 10f, 10f, Path.Direction.CW);
+            canvas.save();
+            canvas.clipPath(corners);
+            // Its own paint: the rim's leaves a faint alpha that would wash the flag out.
+            canvas.drawBitmap(flag, null, cloth, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+            Path band = new Path();
+            band.moveTo(cloth.left, cloth.top);
+            band.lineTo(cloth.right, cloth.top);
+            band.lineTo(cloth.right, cloth.top + cloth.height() * 0.22f);
+            band.lineTo(cloth.left, cloth.top + cloth.height() * 0.46f);
+            band.close();
+            paint.setColor(Color.argb(50, 255, 255, 255));
+            canvas.drawPath(band, paint);
+            canvas.restore();
+        } else {
+            // Pinned flat: a soft shadow from its own outline (torn edges and all), then the cloth.
+            Bitmap shape = flag.extractAlpha();
+            Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            shade.setColor(Color.argb(80, 0, 0, 0));
+            shade.setMaskFilter(new BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL));
+            canvas.drawBitmap(shape, null, new RectF(cloth.left + 3f, cloth.top + 6f, cloth.right + 3f, cloth.bottom + 6f), shade);
+            shape.recycle();
+            canvas.drawBitmap(flag, null, cloth, paint);
+            if (!tattered) {
+                // The creases of being folded in thirds and in half, on the cloth only.
+                paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+                float[][] folds = {{1f / 3f, 0f}, {2f / 3f, 0f}, {0.5f, 1f}};
+                for (float[] fold : folds) {
+                    boolean across = fold[1] > 0f;
+                    float at = across ? cloth.top + cloth.height() * fold[0] : cloth.left + cloth.width() * fold[0];
+                    float band = 26f;
+                    int[] colours = {Color.argb(0, 60, 44, 16), Color.argb(30, 60, 44, 16), Color.argb(24, 255, 250, 232), Color.argb(0, 255, 250, 232)};
+                    float[] stops = {0f, 0.46f, 0.56f, 1f};
+                    paint.setShader(across
+                        ? new LinearGradient(0f, at - band, 0f, at + band, colours, stops, Shader.TileMode.CLAMP)
+                        : new LinearGradient(at - band, 0f, at + band, 0f, colours, stops, Shader.TileMode.CLAMP));
+                    canvas.drawRect(cloth, paint);
+                }
+                paint.setShader(null);
+                paint.setXfermode(null);
+            }
+        }
+        flag.recycle();
         return bitmap;
     }
 
