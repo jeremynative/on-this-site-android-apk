@@ -66,6 +66,7 @@ import static org.maplibre.android.style.layers.PropertyFactory.circleRadius;
 import static org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor;
 import static org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth;
 import static org.maplibre.android.style.layers.PropertyFactory.circleTranslate;
+import static org.maplibre.android.style.layers.PropertyFactory.circleTranslateAnchor;
 import static org.maplibre.android.style.layers.PropertyFactory.fillColor;
 import static org.maplibre.android.style.layers.PropertyFactory.fillOpacity;
 import static org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap;
@@ -145,6 +146,17 @@ final class NativeMapController {
     private static final String EVENT_SOURCE_ID = "nli-events";
     private static final String USER_LOCATION_SOURCE_ID = "nli-user-location";
     private static final String COMMUNITY_SOURCE_ID = "nli-community-contributions";
+    // A map story with a photo shows its newest photo, round in a gold ring whose tail
+    // points at the story's spot, as on the website (the web payload's story_photo_url).
+    private static final String STORY_PHOTO_LAYER_ID = "nli-story-photo-markers";
+    private static final String STORY_PHOTO_BADGE_LAYER_ID = "nli-story-photo-count-badges";
+    private static final String STORY_PHOTO_COUNT_LAYER_ID = "nli-story-photo-count-labels";
+    private static final String STORY_PHOTO_IMAGE_PREFIX = "nli-story-photo-";
+    // The marker picture is 48 dp square: the ring's circle is 44 dp across, up and right
+    // of the tail's tip at the picture's lower left corner, which sits on the spot.
+    private static final int STORY_PHOTO_SIZE_DP = 48;
+    // Where the count badge's middle sits from the spot, in dp (the website's top -5, right -6).
+    private static final Float[] STORY_PHOTO_BADGE_OFFSET = { 42.5f, -43.5f };
     private static final String TEMPORARY_SOURCE_ID = "nli-temporary-markers";
     private static final String SEARCH_FOCUS_SOURCE_ID = "nli-search-focus";
     private static final String PROFILE_PATH_SOURCE_ID = "nli-profile-path";
@@ -225,6 +237,10 @@ final class NativeMapController {
     // The photo sites last let into the photo layer; null until the first check after a style load.
     private String siteThumbCrowdedSignature;
     private final java.util.concurrent.ExecutorService siteThumbExecutor = java.util.concurrent.Executors.newFixedThreadPool(2);
+    // Story photos (by story_photo_key) added to the current style, being downloaded, or failed.
+    private final java.util.Set<String> storyPhotosLoaded = new java.util.TreeSet<>();
+    private final java.util.Set<String> storyPhotosPending = new java.util.HashSet<>();
+    private final java.util.Set<String> storyPhotosFailed = new java.util.HashSet<>();
     private boolean profileMode;
     private boolean suggestionMapPickMode;
     private boolean routingGesture;
@@ -866,7 +882,8 @@ final class NativeMapController {
         // without a missing-image warning on every frame.
         mapView.addOnStyleImageMissingListener(id -> {
             Style style = map == null ? null : map.getStyle();
-            if (style == null || id == null || !id.startsWith(SITE_THUMB_IMAGE_PREFIX) || style.getImage(id) != null) return;
+            if (style == null || id == null || style.getImage(id) != null
+                || !(id.startsWith(SITE_THUMB_IMAGE_PREFIX) || id.startsWith(STORY_PHOTO_IMAGE_PREFIX))) return;
             style.addImage(id, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888));
         });
         loadNativeStyle(hasValidatedNetwork());
@@ -877,6 +894,7 @@ final class NativeMapController {
         styleReady = false;
         siteThumbsLoaded.clear();
         siteThumbCrowdedSignature = null;
+        storyPhotosLoaded.clear();
         markStartupVisualChange();
         usingOnlineArchive = preferOnlineArchive;
         lastStateSignature = "";
@@ -1257,13 +1275,43 @@ final class NativeMapController {
             biographyLabelLayer.setMinZoom(8.2f);
             style.addLayer(biographyLabelLayer);
             style.addLayer(new SymbolLayer("nli-story-markers", COMMUNITY_SOURCE_ID)
-                .withFilter(Expression.eq(Expression.get("contribution_kind"), Expression.literal("story")))
+                .withFilter(storyMarkerFilter(false))
                 .withProperties(
                     iconImage("nli-icon-story-bubble"),
                     iconSize(0.58f),
                     iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                     iconAllowOverlap(true),
                     iconIgnorePlacement(true)
+                ));
+            // Stories whose photo has downloaded show it instead of the speech bubble.
+            style.addLayer(new SymbolLayer(STORY_PHOTO_LAYER_ID, COMMUNITY_SOURCE_ID)
+                .withFilter(storyMarkerFilter(true))
+                .withProperties(
+                    iconImage(Expression.concat(Expression.literal(STORY_PHOTO_IMAGE_PREFIX), Expression.get("story_photo_key"))),
+                    iconAnchor(Property.ICON_ANCHOR_BOTTOM_LEFT),
+                    iconAllowOverlap(true),
+                    iconIgnorePlacement(true)
+                ));
+            style.addLayer(new CircleLayer(STORY_PHOTO_BADGE_LAYER_ID, COMMUNITY_SOURCE_ID)
+                .withFilter(storyCountFilter())
+                .withProperties(
+                    circleRadius(8.5f), circleColor("#bc302b"),
+                    circleStrokeColor("#ffffff"), circleStrokeWidth(1.5f),
+                    circleTranslate(STORY_PHOTO_BADGE_OFFSET),
+                    circleTranslateAnchor(Property.CIRCLE_TRANSLATE_ANCHOR_VIEWPORT)
+                ));
+            style.addLayer(new SymbolLayer(STORY_PHOTO_COUNT_LAYER_ID, COMMUNITY_SOURCE_ID)
+                .withFilter(storyCountFilter())
+                .withProperties(
+                    textField(Expression.switchCase(
+                        Expression.gt(Expression.toNumber(Expression.get("story_count")), Expression.literal(99)),
+                        Expression.literal("99+"),
+                        Expression.toString(Expression.get("story_count")))),
+                    textFont(new String[] { "Noto Sans Regular" }),
+                    textSize(10.5f), textColor("#ffffff"),
+                    textTranslate(STORY_PHOTO_BADGE_OFFSET),
+                    textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_VIEWPORT),
+                    textAllowOverlap(true), textIgnorePlacement(true)
                 ));
             style.addLayer(new CircleLayer("nli-plant-markers", COMMUNITY_SOURCE_ID)
                 .withFilter(Expression.eq(Expression.get("contribution_kind"), Expression.literal("plant")))
@@ -1858,6 +1906,7 @@ final class NativeMapController {
             }
             setSource(style, USER_LOCATION_SOURCE_ID, payload.optJSONObject("userLocation"));
             setSource(style, COMMUNITY_SOURCE_ID, payload.optJSONObject("communityContributions"));
+            requestStoryPhotos(payload.optJSONObject("communityContributions"));
             setTemporarySource(style, payload.optJSONObject("temporaryMarkers"));
             if (!baseStateChanged) {
                 Log.d(LOG_TAG, "Applied transient native map state"
@@ -1896,6 +1945,7 @@ final class NativeMapController {
             }
             setSource(style, USER_LOCATION_SOURCE_ID, payload.optJSONObject("userLocation"));
             setSource(style, COMMUNITY_SOURCE_ID, payload.optJSONObject("communityContributions"));
+            requestStoryPhotos(payload.optJSONObject("communityContributions"));
             setTemporarySource(style, payload.optJSONObject("temporaryMarkers"));
             boolean eventsUpdated = payload.has("events");
             if (eventsUpdated) {
@@ -2310,6 +2360,9 @@ final class NativeMapController {
         setLayerVisibility(style, "nli-user-location-outer", !profileMode);
         setLayerVisibility(style, "nli-user-location-inner", !profileMode);
         setLayerVisibility(style, "nli-story-markers", !profileMode);
+        setLayerVisibility(style, STORY_PHOTO_LAYER_ID, !profileMode);
+        setLayerVisibility(style, STORY_PHOTO_BADGE_LAYER_ID, !profileMode);
+        setLayerVisibility(style, STORY_PHOTO_COUNT_LAYER_ID, !profileMode);
         setLayerVisibility(style, "nli-plant-markers", !profileMode);
         setLayerVisibility(style, "nli-plant-marker-icons", !profileMode);
         setLayerVisibility(style, "nli-plant-marker-count-badges", !profileMode);
@@ -2527,7 +2580,8 @@ final class NativeMapController {
             List<Feature> exactPoints = map.queryRenderedFeatures(screenPoint,
                 "nli-suggestion-draft-label", "nli-suggestion-draft-marker", "nli-search-result-marker",
                 "nli-approved-suggestion-labels", "nli-approved-suggestion-markers",
-                "nli-plant-marker-count-labels", "nli-plant-marker-count-badges", "nli-plant-marker-icons", "nli-plant-markers", "nli-story-markers", "nli-selected-site-label",
+                "nli-plant-marker-count-labels", "nli-plant-marker-count-badges", "nli-plant-marker-icons", "nli-plant-markers", "nli-story-markers",
+                STORY_PHOTO_COUNT_LAYER_ID, STORY_PHOTO_BADGE_LAYER_ID, STORY_PHOTO_LAYER_ID, "nli-selected-site-label",
                 "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
                 "nli-calendar-event-labels", "nli-exhibit-circles",
                 "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
@@ -2571,7 +2625,8 @@ final class NativeMapController {
             "nli-profile-point-numbers", "nli-profile-point-circles",
             "nli-suggestion-draft-label", "nli-suggestion-draft-marker", "nli-search-result-marker",
             "nli-approved-suggestion-labels", "nli-approved-suggestion-markers",
-            "nli-plant-marker-count-labels", "nli-plant-marker-count-badges", "nli-plant-marker-icons", "nli-plant-markers", "nli-story-markers", "nli-selected-site-label",
+            "nli-plant-marker-count-labels", "nli-plant-marker-count-badges", "nli-plant-marker-icons", "nli-plant-markers", "nli-story-markers",
+                STORY_PHOTO_COUNT_LAYER_ID, STORY_PHOTO_BADGE_LAYER_ID, STORY_PHOTO_LAYER_ID, "nli-selected-site-label",
             "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
             "nli-calendar-event-labels", "nli-exhibit-circles",
             "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
@@ -2675,6 +2730,10 @@ final class NativeMapController {
             PointF renderedPoint = map.getProjection().toScreenLocation(
                 new LatLng(featurePoint.latitude(), featurePoint.longitude())
             );
+            if (feature.hasProperty("story_photo_key")
+                && storyPhotosLoaded.contains(feature.getStringProperty("story_photo_key"))) {
+                renderedPoint.offset(dp(STORY_PHOTO_SIZE_DP / 2), -dp(STORY_PHOTO_SIZE_DP / 2 + 2));
+            }
             double x = renderedPoint.x - pressedPoint.x;
             double y = renderedPoint.y - pressedPoint.y;
             double distance = x * x + y * y;
@@ -3041,6 +3100,15 @@ final class NativeMapController {
     }
 
     private Bitmap downloadSiteThumb(String url, int size) {
+        Bitmap source = downloadPhoto(url, size);
+        if (source == null) return null;
+        Bitmap thumb = roundSiteThumb(source, size);
+        source.recycle();
+        return thumb;
+    }
+
+    /** A photo downloaded and decoded at about the given size (its shorter side at least that). */
+    private Bitmap downloadPhoto(String url, int size) {
         java.net.HttpURLConnection connection = null;
         try {
             connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
@@ -3069,13 +3137,9 @@ final class NativeMapController {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inSampleSize = 1;
             while (Math.min(bounds.outWidth, bounds.outHeight) / (options.inSampleSize * 2) >= size) options.inSampleSize *= 2;
-            Bitmap source = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-            if (source == null) return null;
-            Bitmap thumb = roundSiteThumb(source, size);
-            source.recycle();
-            return thumb;
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
         } catch (Exception error) {
-            Log.w(LOG_TAG, "Could not load site photo thumbnail " + url + ".", error);
+            Log.w(LOG_TAG, "Could not load map photo " + url + ".", error);
             return null;
         } finally {
             if (connection != null) connection.disconnect();
@@ -3104,6 +3168,123 @@ final class NativeMapController {
         canvas.save();
         canvas.clipPath(clip);
         canvas.drawBitmap(source, cropRect, new RectF(radius - inner, radius - inner, radius + inner, radius + inner), paint);
+        canvas.restore();
+        return output;
+    }
+
+    // ---- Story photos ----
+
+    /** Which story features draw as a photo marker (true) or as the speech bubble (false). */
+    private Expression storyMarkerFilter(boolean withPhoto) {
+        Expression story = Expression.eq(Expression.get("contribution_kind"), Expression.literal("story"));
+        Expression loaded;
+        if (storyPhotosLoaded.isEmpty()) {
+            loaded = Expression.literal(false);
+        } else {
+            List<Expression> matches = new ArrayList<>();
+            for (String key : storyPhotosLoaded) {
+                matches.add(Expression.eq(Expression.get("story_photo_key"), Expression.literal(key)));
+            }
+            loaded = Expression.any(matches.toArray(new Expression[0]));
+        }
+        return Expression.all(story, withPhoto ? loaded : Expression.not(loaded));
+    }
+
+    /** Photo markers standing for more than one story carry the count. */
+    private Expression storyCountFilter() {
+        return Expression.all(storyMarkerFilter(true),
+            Expression.gt(Expression.toNumber(Expression.get("story_count")), Expression.literal(1)));
+    }
+
+    private void applyStoryPhotoFilters(Style style) {
+        Layer bubbles = style.getLayer("nli-story-markers");
+        if (bubbles instanceof SymbolLayer) ((SymbolLayer) bubbles).setFilter(storyMarkerFilter(false));
+        Layer photos = style.getLayer(STORY_PHOTO_LAYER_ID);
+        if (photos instanceof SymbolLayer) ((SymbolLayer) photos).setFilter(storyMarkerFilter(true));
+        Layer badges = style.getLayer(STORY_PHOTO_BADGE_LAYER_ID);
+        if (badges instanceof CircleLayer) ((CircleLayer) badges).setFilter(storyCountFilter());
+        Layer counts = style.getLayer(STORY_PHOTO_COUNT_LAYER_ID);
+        if (counts instanceof SymbolLayer) ((SymbolLayer) counts).setFilter(storyCountFilter());
+    }
+
+    // Each story photo downloads once, two at a time, while the phone is online; until it
+    // arrives (and offline) the story keeps its speech bubble. Stories last 24 hours, so
+    // there are only ever a few.
+    private void requestStoryPhotos(JSONObject collection) {
+        if (collection == null || map == null || profileMode) return;
+        JSONArray features = collection.optJSONArray("features");
+        if (features == null || features.length() == 0) return;
+        Boolean online = null;
+        int size = dp(STORY_PHOTO_SIZE_DP);
+        for (int i = 0; i < features.length(); i++) {
+            JSONObject feature = features.optJSONObject(i);
+            JSONObject properties = feature == null ? null : feature.optJSONObject("properties");
+            if (properties == null || !"story".equals(properties.optString("contribution_kind"))) continue;
+            String key = properties.optString("story_photo_key", "");
+            String url = properties.optString("story_photo_url", "");
+            if (key.isEmpty() || !url.startsWith("https://") || storyPhotosLoaded.contains(key)
+                || storyPhotosFailed.contains(key) || storyPhotosPending.contains(key)) continue;
+            if (online == null) online = hasValidatedNetwork();
+            if (!online) return;
+            storyPhotosPending.add(key);
+            siteThumbExecutor.execute(() -> {
+                Bitmap source = downloadPhoto(url, size);
+                Bitmap marker = source == null ? null : storyPhotoMarker(source, size);
+                if (source != null) source.recycle();
+                mapView.post(() -> {
+                    storyPhotosPending.remove(key);
+                    if (marker == null) {
+                        storyPhotosFailed.add(key);
+                        return;
+                    }
+                    Style style = map == null ? null : map.getStyle();
+                    if (style == null || !styleReady) return;
+                    style.addImage(STORY_PHOTO_IMAGE_PREFIX + key, marker);
+                    storyPhotosLoaded.add(key);
+                    applyStoryPhotoFilters(style);
+                });
+            });
+        }
+    }
+
+    // The website's story photo marker: the photo, centre-cropped in a circle with a white
+    // edge, in a gold ring (#f2c446) with a faint dark rim and a soft shadow, and a gold
+    // tail from the ring's lower left to the picture's corner, where the story is.
+    private static Bitmap storyPhotoMarker(Bitmap source, int size) {
+        Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(output);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        float unit = size / (float) STORY_PHOTO_SIZE_DP;
+        float cx = 24f * unit;
+        float cy = 22f * unit;
+        float ring = 22f * unit;
+        int gold = Color.rgb(242, 196, 70);
+        paint.setColor(Color.argb(56, 22, 33, 26));
+        canvas.drawCircle(cx, cy + 1.6f * unit, ring + 0.6f * unit, paint);
+        paint.setColor(Color.argb(82, 120, 88, 12));
+        canvas.drawCircle(cx, cy, ring, paint);
+        paint.setColor(gold);
+        canvas.drawCircle(cx, cy, ring - 0.8f * unit, paint);
+        Path tail = new Path();
+        tail.moveTo(0f, size);
+        tail.lineTo(4.5f * unit, 34.8f * unit);
+        tail.lineTo(13.2f * unit, 43.5f * unit);
+        tail.close();
+        canvas.drawPath(tail, paint);
+        paint.setColor(Color.WHITE);
+        canvas.drawCircle(cx, cy, ring - 2.5f * unit, paint);
+        float inner = ring - 4.5f * unit;
+        int crop = Math.min(source.getWidth(), source.getHeight());
+        android.graphics.Rect cropRect = new android.graphics.Rect(
+            (source.getWidth() - crop) / 2, (source.getHeight() - crop) / 2,
+            (source.getWidth() + crop) / 2, (source.getHeight() + crop) / 2);
+        Path clip = new Path();
+        clip.addCircle(cx, cy, inner, Path.Direction.CW);
+        canvas.save();
+        canvas.clipPath(clip);
+        paint.setColor(Color.rgb(223, 232, 225));
+        canvas.drawCircle(cx, cy, inner, paint);
+        canvas.drawBitmap(source, cropRect, new RectF(cx - inner, cy - inner, cx + inner, cy + inner), paint);
         canvas.restore();
         return output;
     }
