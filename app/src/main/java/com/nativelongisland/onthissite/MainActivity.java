@@ -3213,10 +3213,38 @@ public class MainActivity extends Activity {
             .setTitle(R.string.exit_app_title)
             .setMessage(R.string.exit_app_message)
             .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(R.string.exit_app_feedback, (dialog, which) -> openFeedbackForm())
             .setPositiveButton(R.string.exit_app_action, (dialog, which) -> finish())
             .create();
         exitConfirmationDialog.setOnDismissListener(dialog -> exitConfirmationDialog = null);
         exitConfirmationDialog.show();
+    }
+
+    // "Have feedback?" in the exit dialog opens the page's own Feedback form, which saves the note and emails Jeremy.
+    // Without the page (it failed to load), the website's Contact page opens instead.
+    private void openFeedbackForm() {
+        if (webView == null) {
+            openContactPage();
+            return;
+        }
+        try {
+            webView.evaluateJavascript(
+                "(function(){var b=document.getElementById('feedback-open-menu')||document.getElementById('feedback-open');if(!b)return false;b.click();return true;})();",
+                opened -> {
+                    if (isFinishing() || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed())) return;
+                    if (!"true".equals(opened)) openContactPage();
+                }
+            );
+        } catch (RuntimeException error) {
+            openContactPage();
+        }
+    }
+
+    private void openContactPage() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://nativelongisland.com/?page=page-contact")));
+        } catch (RuntimeException ignored) {
+        }
     }
 
     @Override
