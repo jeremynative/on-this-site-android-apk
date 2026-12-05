@@ -19,7 +19,7 @@ final class ArScene {
     static final String KIND_NOTE = "note";
     static final String KIND_PHRASE = "phrase";
     static final String KIND_AUDIO = "audio";
-    // The first thing in AR: a red arrow down at the visitor's spot, saying whose land
+    // The first thing in AR: a blue orb ahead of the visitor, saying whose land
     // it is and what is near.
     static final String KIND_HERE = "here";
     // "Visitor experiences": what visitors shared at a place (its Community Notes and
