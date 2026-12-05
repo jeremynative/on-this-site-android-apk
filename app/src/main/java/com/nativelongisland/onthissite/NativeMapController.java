@@ -144,6 +144,12 @@ final class NativeMapController {
     private static final String WATER_LABEL_SOURCE_ID = "nli-water-labels";
     private static final String BIOGRAPHY_PATH_SOURCE_ID = "nli-biography-paths";
     private static final String EVENT_SOURCE_ID = "nli-events";
+    // Zoomed in like the site photos, an event with a promo picture (the web payload's thumb_url) shows it
+    // in place of its date badge: round, in the calendar's green ring, its dates on a tab underneath, left
+    // of its venue's pin, as on the website. The prefix shares the site photos' blank stand-in.
+    private static final String EVENT_PHOTO_LAYER_ID = "nli-event-photos";
+    private static final String EVENT_PHOTO_IMAGE_PREFIX = SITE_THUMB_IMAGE_PREFIX + "event-";
+    private static final int EVENT_PHOTO_SIZE_DP = 40;
     private static final String USER_LOCATION_SOURCE_ID = "nli-user-location";
     private static final String COMMUNITY_SOURCE_ID = "nli-community-contributions";
     // A map story with a photo shows its newest photo, round in a gold ring whose tail
@@ -252,6 +258,10 @@ final class NativeMapController {
     private final java.util.Set<String> storyPhotosLoaded = new java.util.TreeSet<>();
     private final java.util.Set<String> storyPhotosPending = new java.util.HashSet<>();
     private final java.util.Set<String> storyPhotosFailed = new java.util.HashSet<>();
+    // Event photos (by event_key) added to the current style, being downloaded, or failed.
+    private final java.util.Set<String> eventPhotosLoaded = new java.util.TreeSet<>();
+    private final java.util.Set<String> eventPhotosPending = new java.util.HashSet<>();
+    private final java.util.Set<String> eventPhotosFailed = new java.util.HashSet<>();
     private boolean profileMode;
     private boolean suggestionMapPickMode;
     private boolean routingGesture;
@@ -906,6 +916,7 @@ final class NativeMapController {
         siteThumbsLoaded.clear();
         siteThumbCrowdedSignature = null;
         storyPhotosLoaded.clear();
+        eventPhotosLoaded.clear();
         markStartupVisualChange();
         usingOnlineArchive = preferOnlineArchive;
         lastStateSignature = "";
@@ -1575,6 +1586,24 @@ final class NativeMapController {
                     iconTranslate(new Float[] { 12f, -10f }),
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT)
                 ));
+            // Sized like the site photos; its middle stands eventPhotoReachDp to the pin's left.
+            SymbolLayer eventPhotoLayer = new SymbolLayer(EVENT_PHOTO_LAYER_ID, EVENT_SOURCE_ID)
+                .withFilter(eventPhotoFilter())
+                .withProperties(
+                    iconImage(Expression.concat(Expression.literal(EVENT_PHOTO_IMAGE_PREFIX), Expression.get("event_key"))),
+                    iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                        Expression.stop(SITE_THUMB_MIN_ZOOM, 0.78f), Expression.stop(15, 0.95f), Expression.stop(17, 1.1f))),
+                    iconAllowOverlap(true), iconIgnorePlacement(true),
+                    iconTranslate(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                        Expression.stop(SITE_THUMB_MIN_ZOOM, Expression.literal(new Float[] { -eventPhotoReachDp(SITE_THUMB_MIN_ZOOM), 0f })),
+                        Expression.stop(15, Expression.literal(new Float[] { -eventPhotoReachDp(15f), 0f })),
+                        Expression.stop(17, Expression.literal(new Float[] { -eventPhotoReachDp(17f), 0f })))),
+                    iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT),
+                    iconOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                        Expression.stop(SITE_THUMB_MIN_ZOOM, 0f), Expression.stop(SITE_THUMB_MIN_ZOOM + 0.4f, 1f)))
+                );
+            eventPhotoLayer.setMinZoom(SITE_THUMB_MIN_ZOOM);
+            style.addLayer(eventPhotoLayer);
             style.addLayer(new CircleLayer("nli-exhibit-circles", EVENT_SOURCE_ID)
                 .withFilter(Expression.eq(Expression.get("kind"), Expression.literal("exhibit")))
                 .withProperties(
@@ -1930,6 +1959,7 @@ final class NativeMapController {
                 setSource(style, LABEL_SOURCE_ID, withBundledTerritoryLabels(payload.optJSONObject("labels")));
                 setSource(style, BIOGRAPHY_PATH_SOURCE_ID, payload.optJSONObject("biographyPaths"));
                 setSource(style, EVENT_SOURCE_ID, payload.optJSONObject("events"));
+                requestEventPhotos(payload.optJSONObject("events"));
                 setSource(style, PROFILE_PATH_SOURCE_ID, payload.optJSONObject("profilePath"));
                 setSource(style, PROFILE_POINT_SOURCE_ID, payload.optJSONObject("profilePoints"));
                 Log.i(LOG_TAG, "Applied native map base state " + payload.optString("mode", "public")
@@ -1991,6 +2021,7 @@ final class NativeMapController {
             boolean eventsUpdated = payload.has("events");
             if (eventsUpdated) {
                 setSource(style, EVENT_SOURCE_ID, payload.optJSONObject("events"));
+                requestEventPhotos(payload.optJSONObject("events"));
             }
             boolean pointsUpdated = payload.has("sitePoints");
             boolean labelsUpdated = payload.has("labels");
@@ -2395,6 +2426,7 @@ final class NativeMapController {
         setLayerVisibility(style, "nli-biography-path-numbers", !profileMode);
         setLayerVisibility(style, "nli-biography-path-labels", !profileMode);
         setLayerVisibility(style, "nli-calendar-event-labels", !profileMode);
+        setLayerVisibility(style, EVENT_PHOTO_LAYER_ID, !profileMode);
         setLayerVisibility(style, "nli-exhibit-circles", !profileMode);
         setLayerVisibility(style, "nli-site-unread-badges", !profileMode);
         setLayerVisibility(style, "nli-site-unread-counts", !profileMode);
@@ -2628,7 +2660,7 @@ final class NativeMapController {
                 STORY_PHOTO_COUNT_LAYER_ID, STORY_PHOTO_BADGE_LAYER_ID, STORY_PHOTO_LAYER_ID,
                 STORY_PHOTO_SIDE_COUNT_LAYER_ID, STORY_PHOTO_SIDE_BADGE_LAYER_ID, STORY_PHOTO_SIDE_LAYER_ID, "nli-selected-site-label",
                 "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
-                "nli-calendar-event-labels", "nli-exhibit-circles",
+                "nli-calendar-event-labels", "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
                 "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
                 SITE_THUMB_LAYER_ID, "nli-site-point-labels", "nli-site-point-icons", "nli-site-point-circles");
             if (exactPoints == null) exactPoints = Collections.emptyList();
@@ -2674,7 +2706,7 @@ final class NativeMapController {
                 STORY_PHOTO_COUNT_LAYER_ID, STORY_PHOTO_BADGE_LAYER_ID, STORY_PHOTO_LAYER_ID,
                 STORY_PHOTO_SIDE_COUNT_LAYER_ID, STORY_PHOTO_SIDE_BADGE_LAYER_ID, STORY_PHOTO_SIDE_LAYER_ID, "nli-selected-site-label",
             "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
-            "nli-calendar-event-labels", "nli-exhibit-circles",
+            "nli-calendar-event-labels", "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
             "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
             SITE_THUMB_LAYER_ID, "nli-site-point-labels", "nli-site-point-icons", "nli-site-point-circles",
             SITE_LAND_FILL_LAYER_ID, SITE_LAND_SATELLITE_FILL_LAYER_ID, SITE_NON_LAND_FILL_LAYER_ID);
@@ -2781,6 +2813,10 @@ final class NativeMapController {
                 // Measured from the photo's middle: up and right of the point, or (beside a pin) down and right.
                 if (isStorySide(feature)) renderedPoint.offset(dp(26), dp(31));
                 else renderedPoint.offset(dp(STORY_PHOTO_SIZE_DP / 2), -dp(STORY_PHOTO_SIZE_DP / 2 + 2));
+            }
+            if (feature.hasProperty("event_key") && eventPhotosLoaded.contains(feature.getStringProperty("event_key"))
+                && map.getCameraPosition().zoom >= SITE_THUMB_MIN_ZOOM) {
+                renderedPoint.offset(-dp(Math.round(eventPhotoReachDp((float) map.getCameraPosition().zoom))), 0f);
             }
             double x = renderedPoint.x - pressedPoint.x;
             double y = renderedPoint.y - pressedPoint.y;
@@ -3217,6 +3253,133 @@ final class NativeMapController {
         canvas.clipPath(clip);
         canvas.drawBitmap(source, cropRect, new RectF(radius - inner, radius - inner, radius + inner, radius + inner), paint);
         canvas.restore();
+        return output;
+    }
+
+    // ---- Event photos ----
+
+    /** The site photos' scale at a zoom (their layer's icon-size stops). */
+    private static float sitePhotoScale(float zoom) {
+        return zoom <= 15f
+            ? 0.78f + (Math.max(SITE_THUMB_MIN_ZOOM, zoom) - SITE_THUMB_MIN_ZOOM) / (15f - SITE_THUMB_MIN_ZOOM) * (0.95f - 0.78f)
+            : 0.95f + (Math.min(17f, zoom) - 15f) / 2f * (1.1f - 0.95f);
+    }
+
+    /** From the venue's point to the middle of an event photo standing left of the venue's round photo, 4 dp apart. */
+    private static float eventPhotoReachDp(float zoom) {
+        float scale = sitePhotoScale(zoom);
+        return SITE_THUMB_SIZE_DP / 2f * scale + 4f + EVENT_PHOTO_SIZE_DP / 2f * scale;
+    }
+
+    private Expression eventPhotoFilter() {
+        if (eventPhotosLoaded.isEmpty()) return Expression.literal(false);
+        List<Expression> matches = new ArrayList<>();
+        for (String key : eventPhotosLoaded) matches.add(Expression.eq(Expression.get("event_key"), Expression.literal(key)));
+        return Expression.any(matches.toArray(new Expression[0]));
+    }
+
+    // Once its photo is in, an event's date badge gives way to it from the photo zoom on.
+    private void applyEventPhotoFilters(Style style) {
+        Layer photos = style.getLayer(EVENT_PHOTO_LAYER_ID);
+        if (photos instanceof SymbolLayer) ((SymbolLayer) photos).setFilter(eventPhotoFilter());
+        Layer badges = style.getLayer("nli-calendar-event-labels");
+        if (badges instanceof SymbolLayer) {
+            ((SymbolLayer) badges).setProperties(iconOpacity(Expression.step(Expression.zoom(), Expression.literal(1f),
+                Expression.stop(SITE_THUMB_MIN_ZOOM, Expression.switchCase(eventPhotoFilter(), Expression.literal(0f), Expression.literal(1f))))));
+        }
+        Layer circles = style.getLayer("nli-exhibit-circles");
+        if (circles instanceof CircleLayer) {
+            ((CircleLayer) circles).setProperties(circleOpacity(Expression.step(Expression.zoom(), Expression.literal(0.94f),
+                Expression.stop(SITE_THUMB_MIN_ZOOM, Expression.switchCase(eventPhotoFilter(), Expression.literal(0f), Expression.literal(0.94f))))));
+        }
+    }
+
+    // Each event photo downloads once, two at a time, while the phone is online; until it arrives (and offline)
+    // the event keeps its date badge. Only the few current and upcoming events are sent.
+    private void requestEventPhotos(JSONObject collection) {
+        if (collection == null || map == null || profileMode) return;
+        JSONArray features = collection.optJSONArray("features");
+        if (features == null || features.length() == 0) return;
+        Boolean online = null;
+        int size = dp(EVENT_PHOTO_SIZE_DP);
+        for (int i = 0; i < features.length(); i++) {
+            JSONObject feature = features.optJSONObject(i);
+            JSONObject properties = feature == null ? null : feature.optJSONObject("properties");
+            if (properties == null) continue;
+            String key = properties.optString("event_key", "");
+            String url = properties.optString("thumb_url", "");
+            String label = properties.optString("calendar_label", "").trim();
+            if (key.isEmpty() || !url.startsWith("https://") || eventPhotosLoaded.contains(key)
+                || eventPhotosFailed.contains(key) || eventPhotosPending.contains(key)) continue;
+            if (online == null) online = hasValidatedNetwork();
+            if (!online) return;
+            eventPhotosPending.add(key);
+            siteThumbExecutor.execute(() -> {
+                Bitmap source = downloadPhoto(url, size);
+                Bitmap marker = source == null ? null : eventPhotoMarker(source, size, label, dp(1));
+                if (source != null) source.recycle();
+                mapView.post(() -> {
+                    eventPhotosPending.remove(key);
+                    if (marker == null) {
+                        eventPhotosFailed.add(key);
+                        return;
+                    }
+                    Style style = map == null ? null : map.getStyle();
+                    if (style == null || !styleReady) return;
+                    style.addImage(EVENT_PHOTO_IMAGE_PREFIX + key, marker);
+                    eventPhotosLoaded.add(key);
+                    applyEventPhotoFilters(style);
+                });
+            });
+        }
+    }
+
+    // The website's event photo: the photo centre-cropped in a circle with a cream edge, in the calendar's green
+    // ring with a soft shadow, and its dates in cream on a green tab across the ring's foot. The picture is as
+    // tall above the photo as the tab hangs below it, so its middle is the photo's middle.
+    static Bitmap eventPhotoMarker(Bitmap source, int size, String label, int unit) {
+        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        text.setTextSize(unit * 9f);
+        text.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        text.setTextAlign(Paint.Align.CENTER);
+        boolean dated = label != null && !label.isEmpty();
+        float tabWidth = dated ? text.measureText(label) + unit * 8f : 0f;
+        float tabHeight = dated ? unit * 13f : 0f;
+        float hang = dated ? tabHeight - unit * 4f : 0f;
+        int width = (int) Math.ceil(Math.max(size, tabWidth + unit * 2f));
+        int height = (int) Math.ceil(size + hang * 2f);
+        Bitmap output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(output);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        float cx = width / 2f;
+        float cy = height / 2f;
+        float radius = size / 2f - unit;
+        paint.setColor(Color.argb(70, 23, 32, 25));
+        canvas.drawCircle(cx, cy + unit, radius + unit, paint);
+        paint.setColor(Color.parseColor("#315c48"));
+        canvas.drawCircle(cx, cy, radius, paint);
+        paint.setColor(Color.parseColor("#fbf7e9"));
+        canvas.drawCircle(cx, cy, radius - unit * 2f, paint);
+        float inner = radius - unit * 4f;
+        int crop = Math.min(source.getWidth(), source.getHeight());
+        android.graphics.Rect cropRect = new android.graphics.Rect(
+            (source.getWidth() - crop) / 2, (source.getHeight() - crop) / 2,
+            (source.getWidth() + crop) / 2, (source.getHeight() + crop) / 2);
+        Path clip = new Path();
+        clip.addCircle(cx, cy, inner, Path.Direction.CW);
+        canvas.save();
+        canvas.clipPath(clip);
+        canvas.drawBitmap(source, cropRect, new RectF(cx - inner, cy - inner, cx + inner, cy + inner), paint);
+        canvas.restore();
+        if (dated) {
+            float top = cy + size / 2f - unit * 4f;
+            RectF tab = new RectF(cx - tabWidth / 2f, top, cx + tabWidth / 2f, top + tabHeight);
+            paint.setColor(Color.parseColor("#315c48"));
+            canvas.drawRoundRect(tab, unit * 4f, unit * 4f, paint);
+            text.setColor(Color.parseColor("#fbf7e9"));
+            Paint.FontMetrics metrics = text.getFontMetrics();
+            canvas.drawText(label, cx, tab.centerY() - (metrics.ascent + metrics.descent) / 2f, text);
+        }
         return output;
     }
 
