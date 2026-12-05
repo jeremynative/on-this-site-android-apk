@@ -1066,6 +1066,21 @@ final class NativeMapController {
                     Expression.eq(Expression.get("water_class"), Expression.literal("Spring"))
                 ),
                 13.7f, 9.5f, 11f, 12.5f);
+            // A place opened from Nearby sites: a dashed line from the visitor's location to it (the page sends it while
+            // the place's panel is open), under the location dot and the place icons.
+            Expression nearbyDistanceLine = Expression.eq(Expression.get("temporary_kind"), Expression.literal("nearby-distance"));
+            style.addLayer(new LineLayer("nli-nearby-distance-casing", TEMPORARY_SOURCE_ID)
+                .withFilter(nearbyDistanceLine)
+                .withProperties(
+                    lineColor("#ffffff"), lineWidth(6f), lineOpacity(0.85f),
+                    org.maplibre.android.style.layers.PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
+                ));
+            style.addLayer(new LineLayer("nli-nearby-distance-line", TEMPORARY_SOURCE_ID)
+                .withFilter(nearbyDistanceLine)
+                .withProperties(
+                    lineColor("#245f44"), lineWidth(3f), lineOpacity(1f),
+                    lineDasharray(new Float[] { 2f, 1.5f })
+                ));
             // Draw a quiet translucent location target below project icons so
             // nearby site artwork remains legible at the user's exact point.
             style.addLayer(new CircleLayer("nli-user-location-outer", USER_LOCATION_SOURCE_ID).withProperties(
@@ -1455,6 +1470,15 @@ final class NativeMapController {
                 );
             selectedSiteLabelLayer.setMinZoom(8f);
             style.addLayer(selectedSiteLabelLayer);
+            // The distance along that line, at its middle.
+            style.addLayer(new SymbolLayer("nli-nearby-distance-label", TEMPORARY_SOURCE_ID)
+                .withFilter(Expression.eq(Expression.get("temporary_kind"), Expression.literal("nearby-distance-label")))
+                .withProperties(
+                    textField(Expression.get("label")), textFont(new String[] { "Noto Sans Regular" }),
+                    textSize(14f), textColor("#173528"),
+                    textHaloColor("rgba(255,255,255,0.97)"), textHaloWidth(2.4f),
+                    textAllowOverlap(true), textIgnorePlacement(true)
+                ));
             // Contributor progress map: a faint path in stop order, stops
             // colored by their main kind of contribution and sized with zoom,
             // and beside each stop its place, first date and what was done.
