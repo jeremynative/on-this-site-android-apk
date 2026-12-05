@@ -150,6 +150,10 @@ final class NativeMapController {
     private static final String EVENT_PHOTO_LAYER_ID = "nli-event-photos";
     private static final String EVENT_PHOTO_IMAGE_PREFIX = SITE_THUMB_IMAGE_PREFIX + "event-";
     private static final int EVENT_PHOTO_SIZE_DP = 40;
+    // The photo's middle stands this far left of the venue's point, in the photo's own units (scaled with it):
+    // half the site photo (18) + half the event photo (20) + a 4 unit gap. An icon-offset, not an icon-translate,
+    // because MapLibre's tap queries ignore icon-translate.
+    private static final float EVENT_PHOTO_OFFSET = 42f;
     private static final String USER_LOCATION_SOURCE_ID = "nli-user-location";
     private static final String COMMUNITY_SOURCE_ID = "nli-community-contributions";
     // A map story with a photo shows its newest photo, round in a gold ring whose tail
@@ -1586,19 +1590,15 @@ final class NativeMapController {
                     iconTranslate(new Float[] { 12f, -10f }),
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT)
                 ));
-            // Sized like the site photos; its middle stands eventPhotoReachDp to the pin's left.
+            // Sized like the site photos; its middle stands EVENT_PHOTO_OFFSET to the pin's left.
             SymbolLayer eventPhotoLayer = new SymbolLayer(EVENT_PHOTO_LAYER_ID, EVENT_SOURCE_ID)
                 .withFilter(eventPhotoFilter())
                 .withProperties(
                     iconImage(Expression.concat(Expression.literal(EVENT_PHOTO_IMAGE_PREFIX), Expression.get("event_key"))),
                     iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
                         Expression.stop(SITE_THUMB_MIN_ZOOM, 0.78f), Expression.stop(15, 0.95f), Expression.stop(17, 1.1f))),
+                    org.maplibre.android.style.layers.PropertyFactory.iconOffset(new Float[] { -EVENT_PHOTO_OFFSET, 0f }),
                     iconAllowOverlap(true), iconIgnorePlacement(true),
-                    iconTranslate(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                        Expression.stop(SITE_THUMB_MIN_ZOOM, Expression.literal(new Float[] { -eventPhotoReachDp(SITE_THUMB_MIN_ZOOM), 0f })),
-                        Expression.stop(15, Expression.literal(new Float[] { -eventPhotoReachDp(15f), 0f })),
-                        Expression.stop(17, Expression.literal(new Float[] { -eventPhotoReachDp(17f), 0f })))),
-                    iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT),
                     iconOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(),
                         Expression.stop(SITE_THUMB_MIN_ZOOM, 0f), Expression.stop(SITE_THUMB_MIN_ZOOM + 0.4f, 1f)))
                 );
@@ -3265,10 +3265,9 @@ final class NativeMapController {
             : 0.95f + (Math.min(17f, zoom) - 15f) / 2f * (1.1f - 0.95f);
     }
 
-    /** From the venue's point to the middle of an event photo standing left of the venue's round photo, 4 dp apart. */
+    /** From the venue's point to the middle of its event photo, in dp, at a zoom. */
     private static float eventPhotoReachDp(float zoom) {
-        float scale = sitePhotoScale(zoom);
-        return SITE_THUMB_SIZE_DP / 2f * scale + 4f + EVENT_PHOTO_SIZE_DP / 2f * scale;
+        return EVENT_PHOTO_OFFSET * sitePhotoScale(zoom);
     }
 
     private Expression eventPhotoFilter() {
