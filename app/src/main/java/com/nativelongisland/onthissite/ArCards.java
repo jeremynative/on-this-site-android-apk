@@ -1,7 +1,6 @@
 package com.nativelongisland.onthissite;
 
 import android.graphics.Bitmap;
-import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -295,84 +294,43 @@ final class ArCards {
         return bitmap;
     }
 
-    static final int HERE_RED = 0xFFE0352B;
-
-    // The marker's size in its bitmap, and where its head sits as shares of that width:
-    // the middle's depth from the top, and its radius.
+    // The marker's width in its bitmap (drawn HERE_WIDTH_M wide in AR), and its orb's glow
+    // radius: 260 px across in 520, so the orb is the same size as every other bubble's.
     private static final int HERE_WIDTH = 520;
-    static final float HERE_ORB_Y = 176f / HERE_WIDTH;
-    static final float HERE_RING = 92f / HERE_WIDTH;
+    private static final float HERE_GLOW = 130f;
+    // Where the orb sits, as shares of that width: its middle's depth from the top, and the
+    // radius of its white ring.
+    static final float HERE_ORB_Y = HERE_GLOW / HERE_WIDTH;
+    static final float HERE_RING = 0.42f * HERE_GLOW / HERE_WIDTH;
 
     /**
-     * "You are here": a bubble drawn out into a drop that points down at the visitor's spot.
-     * One shape with one white rim, lit from a white core like every orb, in a soft red halo,
-     * with "You are here" and the land's name on a plate like the floating cards. Walked up to
-     * or tapped, it opens into the land's card.
+     * "You are here": the same blue orb as every bubble (Jeremy, 2026-12-05: the red drop was
+     * "absolutely terrible for AR"), with "You are here" and the land's name under it in white,
+     * shadowed like the orbs' own labels. Walked up to or tapped, it opens into the land's card.
      */
     static Bitmap hereMarker(ArScene.Item item) {
         int width = HERE_WIDTH;
         float c = width / 2f;
-        float radius = HERE_RING * width;
-        float cy = HERE_ORB_Y * width;
-        float tipY = cy + radius * 2.5f;
         String land = item.land.isEmpty() ? "Long Island" : item.land.replaceFirst("^On ", "");
-        int textWidth = width - 72;
-        StaticLayout you = centred("You are here", textPaint(40, Color.WHITE, true), textWidth, 1);
-        StaticLayout where = centred(land, textPaint(32, Color.rgb(221, 221, 221), false), textWidth, 2);
-        float plateWidth = Math.max(widest(you), widest(where)) + 64f;
-        float plateHeight = you.getHeight() + 6f + where.getHeight() + 36f;
-        float plateTop = tipY + 26f;
-        Bitmap bitmap = Bitmap.createBitmap(width, Math.round(plateTop + plateHeight) + 8, Bitmap.Config.ARGB_8888);
+        int textWidth = width - 40;
+        TextPaint youPaint = textPaint(42, Color.WHITE, true);
+        youPaint.setShadowLayer(9f, 0f, 2f, Color.argb(230, 0, 0, 0));
+        TextPaint wherePaint = textPaint(33, Color.rgb(236, 240, 238), true);
+        wherePaint.setShadowLayer(8f, 0f, 2f, Color.argb(230, 0, 0, 0));
+        StaticLayout you = centred("You are here", youPaint, textWidth, 1);
+        StaticLayout where = centred(land, wherePaint, textWidth, 2);
+        float textTop = 2 * HERE_GLOW + 4f;
+        Bitmap bitmap = Bitmap.createBitmap(width, Math.round(textTop + you.getHeight() + 4f + where.getHeight() + 16f), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
-        halo.setColor(withAlpha(HERE_RED, 191));
-        halo.setMaskFilter(new BlurMaskFilter(44f, BlurMaskFilter.Blur.NORMAL));
-        canvas.drawPath(hereDrop(c, cy, radius * 1.12f, tipY + 10f), halo);
-        android.graphics.Path drop = hereDrop(c, cy, radius, tipY);
-        Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
-        body.setShader(new RadialGradient(c, cy, radius * 2.3f,
-            new int[] {Color.WHITE, 0xFFFFD7D0, withAlpha(HERE_RED, 245), withAlpha(0xFFB81F1A, 235)},
-            new float[] {0f, 0.2f, 0.42f, 1f}, Shader.TileMode.CLAMP));
-        canvas.drawPath(drop, body);
-        Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(7);
-        rim.setStrokeJoin(Paint.Join.ROUND);
-        rim.setColor(Color.WHITE);
-        canvas.drawPath(drop, rim);
-        RectF plate = new RectF(c - plateWidth / 2f, plateTop, c + plateWidth / 2f, plateTop + plateHeight);
-        Paint background = new Paint(Paint.ANTI_ALIAS_FLAG);
-        background.setColor(Color.argb(225, 18, 24, 22));
-        canvas.drawRoundRect(plate, 28, 28, background);
-        Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
-        edge.setStyle(Paint.Style.STROKE);
-        edge.setStrokeWidth(4);
-        edge.setColor(HERE_RED);
-        canvas.drawRoundRect(new RectF(plate.left + 2, plate.top + 2, plate.right - 2, plate.bottom - 2), 26, 26, edge);
+        canvas.drawBitmap(orb(layerColor(ArScene.LAYER_ARCHIVAL)), null,
+            new RectF(c - HERE_GLOW, 0f, c + HERE_GLOW, 2 * HERE_GLOW), new Paint(Paint.FILTER_BITMAP_FLAG));
         canvas.save();
-        canvas.translate((width - textWidth) / 2f, plateTop + 18f);
+        canvas.translate((width - textWidth) / 2f, textTop);
         you.draw(canvas);
-        canvas.translate(0, you.getHeight() + 6f);
+        canvas.translate(0, you.getHeight() + 4f);
         where.draw(canvas);
         canvas.restore();
         return bitmap;
-    }
-
-    /** A round head of the given radius tapering in smooth curves to a point straight below it. */
-    private static android.graphics.Path hereDrop(float c, float cy, float radius, float tipY) {
-        android.graphics.Path path = new android.graphics.Path();
-        path.moveTo(c, tipY);
-        path.cubicTo(c - radius * 0.18f, tipY - radius * 0.85f, c - radius, cy + radius * 0.8f, c - radius, cy);
-        path.arcTo(new RectF(c - radius, cy - radius, c + radius, cy + radius), 180f, 180f, false);
-        path.cubicTo(c + radius, cy + radius * 0.8f, c + radius * 0.18f, tipY - radius * 0.85f, c, tipY);
-        path.close();
-        return path;
-    }
-
-    private static float widest(StaticLayout layout) {
-        float widest = 0f;
-        for (int line = 0; line < layout.getLineCount(); line++) widest = Math.max(widest, layout.getLineWidth(line));
-        return widest;
     }
 
     /**
