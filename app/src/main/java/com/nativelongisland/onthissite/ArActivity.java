@@ -374,6 +374,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private TextView modeSelfie;
     private View hideButton;
     private View statusCapsule;
+    // What the visitor has opened this visit, in the order they found it: the top capsule
+    // opens it as a list to read each card again (UI thread only).
+    private final java.util.LinkedHashMap<String, ArScene.Item> foundItems = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, Bitmap> foundThumbs = new java.util.HashMap<>();
+    private FrameLayout foundDrawer;
+    private LinearLayout foundList;
+    private TextView foundCount;
+    private View foundChevron;
     private Session session;
     private boolean installRequested;
     private boolean resumed;
@@ -444,6 +452,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             readQaPlace();
             openQaDrawer();
             openQaShare();
+            openQaFound();
             renderQaModels();
             renderQaSeal();
             checkQaSound();
@@ -4775,10 +4784,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         close.setContentDescription("Close AR");
         close.setOnClickListener(v -> finish());
         titleRow.addView(close, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        // A tap on the capsule lists what has been found, to read it again.
+        LinearLayout capsuleRow = row();
+        statusCapsule = capsuleRow;
+        capsuleRow.setBackground(rounded(Color.argb(150, 20, 26, 23), 23));
+        capsuleRow.setPadding(dp(16), dp(7), dp(12), dp(9));
+        capsuleRow.setContentDescription("What you've found. Tap to read them again.");
+        capsuleRow.setForeground(pressRipple(23));
+        capsuleRow.setOnClickListener(v -> openFoundDrawer());
         LinearLayout capsule = column();
-        statusCapsule = capsule;
-        capsule.setBackground(rounded(Color.argb(150, 20, 26, 23), 23));
-        capsule.setPadding(dp(16), dp(7), dp(16), dp(9));
+        capsuleRow.addView(capsule, new LinearLayout.LayoutParams(0, -2, 1f));
+        foundChevron = chevron();
+        foundChevron.setVisibility(View.INVISIBLE);
+        LinearLayout.LayoutParams chevronParams = new LinearLayout.LayoutParams(dp(26), dp(26));
+        chevronParams.leftMargin = dp(8);
+        capsuleRow.addView(foundChevron, chevronParams);
         TextView heading = text(16, true, scene.title);
         heading.setSingleLine(true);
         heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -4798,7 +4818,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         capsule.addView(bar, barParams);
         LinearLayout.LayoutParams capsuleParams = new LinearLayout.LayoutParams(0, -2, 1f);
         capsuleParams.leftMargin = dp(10);
-        titleRow.addView(capsule, capsuleParams);
+        titleRow.addView(capsuleRow, capsuleParams);
         top.addView(titleRow);
         hint = text(14, true);
         hint.setSingleLine(true);
@@ -4866,7 +4886,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // The card a bubble opens into, centred over the dimmed camera view:
         // coloured kicker, title, the whole photo (tap to zoom), readable
         // text and source, and one clear Done button.
-        infoPanel = new FrameLayout(this);
+        infoPanel = new FrameLayout(this) {
+            @Override protected void onVisibilityChanged(View changed, int visibility) {
+                super.onVisibilityChanged(changed, visibility);
+                // A card opened from the found list: closing it, however, brings the list back.
+                if (changed == this && visibility != View.VISIBLE && foundDrawer != null && foundDrawer.getAlpha() < 1f) {
+                    foundDrawer.animate().alpha(1f).setDuration(150).start();
+                }
+            }
+        };
         infoPanel.setVisibility(View.GONE);
         infoPanel.setBackgroundColor(Color.argb(120, 0, 0, 0));
         infoPanel.setClickable(true);
@@ -4948,6 +4976,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         keepAboveNavigationBar(bottom);
+        buildFoundDrawer(root);
         root.addView(infoPanel, new FrameLayout.LayoutParams(-1, -1));
         root.addView(photoViewer, new FrameLayout.LayoutParams(-1, -1));
 
@@ -5058,6 +5087,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void showItem(ArScene.Item item) {
+        rememberFound(item);
         shownItemId = item.id;
         showInfoImage(item);
         infoChoices.removeAllViews();
@@ -5101,19 +5131,23 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** "MEET SOMEONE", "LANGUAGE", "ON THIS SITE"…: what kind of bubble this is, in its colour. */
     private void setCardHeader(ArScene.Item item, String heading) {
-        String kind = !item.kicker.isEmpty() ? item.kicker
-            : ArScene.KIND_PHRASE.equals(item.kind) ? "LANGUAGE"
-            : ArScene.KIND_AUDIO.equals(item.kind) ? "LISTEN"
-            : item.id.startsWith("person-") ? "MEET SOMEONE"
-            : item.id.startsWith("story-") || item.id.startsWith("note-") || item.id.startsWith("plant-")
-                || ArScene.KIND_VISITORS.equals(item.kind) ? "FROM THE COMMUNITY"
-            : "ON THIS SITE";
+        String kind = cardKind(item);
         String far = Double.isNaN(item.distanceM) ? "" : item.distanceM < 1000
             ? String.format(Locale.US, " · %d M AWAY", Math.round(item.distanceM))
             : String.format(Locale.US, " · %.1f KM AWAY", item.distanceM / 1000);
         infoKicker.setText(kind + far);
         infoKicker.setTextColor(ArCards.layerColor(item.layer));
         infoTitle.setText(heading);
+    }
+
+    private static String cardKind(ArScene.Item item) {
+        return !item.kicker.isEmpty() ? item.kicker
+            : ArScene.KIND_PHRASE.equals(item.kind) ? "LANGUAGE"
+            : ArScene.KIND_AUDIO.equals(item.kind) ? "LISTEN"
+            : item.id.startsWith("person-") ? "MEET SOMEONE"
+            : item.id.startsWith("story-") || item.id.startsWith("note-") || item.id.startsWith("plant-")
+                || ArScene.KIND_VISITORS.equals(item.kind) ? "FROM THE COMMUNITY"
+            : "ON THIS SITE";
     }
 
     private void setCredit(ArScene.Item item) {
@@ -7373,6 +7407,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             photoViewer.setVisibility(View.GONE);
         } else if (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE) {
             infoPanel.setVisibility(View.GONE);
+        } else if (foundDrawer != null && foundDrawer.getVisibility() == View.VISIBLE) {
+            foundDrawer.setVisibility(View.GONE);
         } else if (placeDrawer != null && placeDrawer.getVisibility() == View.VISIBLE) {
             togglePlaceDrawer(false);
         } else if (placeTools != null && placeTools.getVisibility() == View.VISIBLE) {
@@ -7436,12 +7472,263 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void onDiscovered(ArScene.Item item) {
+        rememberFound(item);
         lastFreeOpenAt = SystemClock.uptimeMillis();
         if (PLACE_SUGGESTION.equals(item.id) && placeButton.getVisibility() == View.VISIBLE) pointOutPlace();
         vibrateConfirm();
         String name = !item.word.isEmpty() ? item.word : !item.name.isEmpty() ? item.name : item.title.isEmpty() ? "a story" : item.title;
         showFound(item.isHere() ? "📍 " + item.title : "✨ You found " + name.replaceFirst("^(Nearby: |Meet )", ""));
         if (!item.audio.isEmpty()) playAudio(item);
+    }
+
+    // ---- What you've found ----
+
+    /** Keeps an opened bubble (or card, word or sign) for the found list, once, in the order found. */
+    private void rememberFound(ArScene.Item item) {
+        if (item == null || item.id == null || foundItems.containsKey(item.id)) return;
+        foundItems.put(item.id, item);
+        if (foundChevron != null) foundChevron.setVisibility(View.VISIBLE);
+        if (foundDrawer != null && foundDrawer.getVisibility() == View.VISIBLE) fillFoundDrawer();
+    }
+
+    /**
+     * The list the top capsule opens: everything opened this visit, each with its picture (or its
+     * orb), title and a line of what it says. A tap opens the whole card over the list, so Done
+     * comes back here for the next one.
+     */
+    private void buildFoundDrawer(FrameLayout root) {
+        foundDrawer = new FrameLayout(this);
+        foundDrawer.setVisibility(View.GONE);
+        foundDrawer.setBackgroundColor(Color.argb(120, 0, 0, 0));
+        foundDrawer.setClickable(true);
+        foundDrawer.setOnClickListener(v -> foundDrawer.setVisibility(View.GONE));
+        LinearLayout card = column();
+        card.setClickable(true);
+        card.setBackground(rounded(Color.argb(248, 20, 26, 23), 22));
+        card.setPadding(dp(16), dp(14), dp(12), dp(12));
+        LinearLayout header = row();
+        LinearLayout titles = column();
+        titles.addView(text(18, true, "What you've found"));
+        foundCount = text(13, false);
+        foundCount.setTextColor(Color.rgb(200, 214, 205));
+        titles.addView(foundCount);
+        header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView close = text(18, true, "\u2715");
+        close.setGravity(Gravity.CENTER);
+        close.setBackground(oval(Color.argb(170, 40, 52, 46)));
+        close.setContentDescription("Close the list");
+        close.setOnClickListener(v -> foundDrawer.setVisibility(View.GONE));
+        header.addView(close, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        card.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        foundList = column();
+        ScrollView scroller = new ScrollView(this);
+        scroller.setVerticalScrollBarEnabled(true);
+        scroller.addView(foundList, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, -2);
+        scrollParams.topMargin = dp(10);
+        card.addView(scroller, scrollParams);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+        cardParams.setMargins(dp(14), dp(110), dp(14), dp(28));
+        foundDrawer.addView(card, cardParams);
+        root.addView(foundDrawer, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void openFoundDrawer() {
+        if (selfieMode || foundDrawer == null) return;
+        if (placeDrawer != null && placeDrawer.getVisibility() == View.VISIBLE) togglePlaceDrawer(false);
+        fillFoundDrawer();
+        // The list hangs just under the capsule.
+        View card = foundDrawer.getChildAt(0);
+        int[] capsuleAt = new int[2];
+        int[] rootAt = new int[2];
+        statusCapsule.getLocationInWindow(capsuleAt);
+        foundDrawer.getLocationInWindow(rootAt);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
+        params.topMargin = Math.max(dp(40), capsuleAt[1] - rootAt[1] + statusCapsule.getHeight() + dp(8));
+        card.setLayoutParams(params);
+        foundDrawer.setVisibility(View.VISIBLE);
+    }
+
+    private void fillFoundDrawer() {
+        foundList.removeAllViews();
+        int count = foundItems.size();
+        foundCount.setText(count == 0 ? "Nothing opened yet"
+            : count + " opened \u00b7 tap one to read it again");
+        if (count == 0) {
+            TextView empty = text(15, false, "Walk up to a bubble or tap it. Each one you open is kept here to read again.");
+            empty.setTextColor(Color.rgb(232, 238, 233));
+            empty.setLineSpacing(0f, 1.2f);
+            empty.setPadding(dp(4), dp(6), dp(4), dp(10));
+            foundList.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+            return;
+        }
+        for (ArScene.Item item : foundItems.values()) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.bottomMargin = dp(8);
+            foundList.addView(foundRow(item), params);
+        }
+    }
+
+    /** One found thing: its picture or orb, the kind in its colour, the title and a line of it. */
+    private View foundRow(ArScene.Item item) {
+        int color = ArCards.layerColor(item.layer);
+        LinearLayout row = row();
+        row.setBackground(rounded(Color.argb(255, 33, 42, 37), 16));
+        row.setPadding(dp(8), dp(8), dp(12), dp(8));
+        row.setForeground(pressRipple(16));
+        row.setOnClickListener(v -> {
+            // The list steps aside while its card is open, so it doesn't show through.
+            foundDrawer.animate().cancel();
+            foundDrawer.setAlpha(0f);
+            showItem(item);
+        });
+        FrameLayout frame = new FrameLayout(this);
+        ImageView thumb = new ImageView(this);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        frame.addView(thumb, new FrameLayout.LayoutParams(-1, -1));
+        row.addView(frame, new LinearLayout.LayoutParams(dp(64), dp(64)));
+        String source = !item.image.isEmpty() ? item.image : item.figure;
+        Bitmap cached = foundThumbs.get(item.id);
+        if (cached != null) {
+            setFoundThumb(frame, thumb, cached, !source.isEmpty(), color);
+        } else if (source.isEmpty()) {
+            Bitmap orb = ArCards.orb(color);
+            foundThumbs.put(item.id, orb);
+            setFoundThumb(frame, thumb, orb, false, color);
+        } else {
+            loader.execute(() -> {
+                Bitmap picture = decodeImage(source, 256);
+                Bitmap shown = picture != null ? picture : ArCards.orb(color);
+                runOnUiThread(() -> {
+                    foundThumbs.put(item.id, shown);
+                    setFoundThumb(frame, thumb, shown, picture != null, color);
+                });
+            });
+        }
+        LinearLayout words = column();
+        TextView kind = text(11, true, cardKind(item));
+        kind.setLetterSpacing(0.08f);
+        kind.setTextColor(color);
+        kind.setSingleLine(true);
+        kind.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(kind);
+        String heading = foundTitle(item);
+        TextView title = text(16, true, heading);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(title);
+        String line = foundLine(item);
+        if (!line.isEmpty()) {
+            TextView about = text(13, false, line);
+            about.setTextColor(Color.rgb(200, 214, 205));
+            about.setMaxLines(2);
+            about.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(about);
+        }
+        LinearLayout.LayoutParams wordsParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        wordsParams.leftMargin = dp(12);
+        row.addView(words, wordsParams);
+        row.setContentDescription(heading + ". " + line + ". Tap to read it.");
+        return row;
+    }
+
+    /** A picture fills a rounded square edged in the bubble's colour; an orb shows as it floats. */
+    private void setFoundThumb(FrameLayout frame, ImageView thumb, Bitmap bitmap, boolean picture, int color) {
+        if (picture) {
+            frame.setBackground(rounded(color, 14));
+            frame.setPadding(dp(2), dp(2), dp(2), dp(2));
+            thumb.setBackground(rounded(Color.rgb(10, 14, 12), 12));
+            thumb.setClipToOutline(true);
+            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        } else {
+            frame.setBackground(null);
+            frame.setPadding(0, 0, 0, 0);
+            thumb.setBackground(null);
+            thumb.setClipToOutline(false);
+            thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        }
+        thumb.setImageBitmap(bitmap);
+    }
+
+    private static String foundTitle(ArScene.Item item) {
+        String title = !item.title.isEmpty() ? item.title : !item.word.isEmpty() ? item.word : !item.name.isEmpty() ? item.name : "A story";
+        return title.replaceFirst("^Nearby: ", "");
+    }
+
+    /** A line of what the card says; a word not yet answered keeps its meaning for the card. */
+    private String foundLine(ArScene.Item item) {
+        String line;
+        boolean asking = ArScene.KIND_PHRASE.equals(item.kind) && item.choices.length >= 2 && !answered.contains(item.id);
+        if (asking) {
+            line = item.prompt.isEmpty() ? "What does this word mean? Tap to answer." : item.prompt;
+        } else if (!item.word.isEmpty() && !item.word.equals(item.title) && !item.meaning.isEmpty()) {
+            line = item.word + " \u00b7 " + item.meaning;
+        } else if (item.isHere()) {
+            line = "You are here" + (item.nearby.length > 0 ? " \u00b7 near " + String.join(", ", item.nearby) : "");
+        } else {
+            line = !item.caption.isEmpty() ? item.caption : !item.meaning.isEmpty() ? item.meaning
+                : !item.brief.isEmpty() ? item.brief : item.more;
+        }
+        return line.replaceAll("\\s+", " ").trim();
+    }
+
+    /** A small down chevron: the capsule opens a list. */
+    private View chevron() {
+        View view = new View(this) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path path = new android.graphics.Path();
+
+            @Override protected void onDraw(Canvas canvas) {
+                float w = getWidth();
+                float h = getHeight();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.argb(60, 255, 255, 255));
+                canvas.drawCircle(w / 2f, h / 2f, Math.min(w, h) / 2f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(2.2f));
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setColor(Color.WHITE);
+                path.reset();
+                path.moveTo(w * 0.3f, h * 0.42f);
+                path.lineTo(w * 0.5f, h * 0.62f);
+                path.lineTo(w * 0.7f, h * 0.42f);
+                canvas.drawPath(path, paint);
+            }
+        };
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return view;
+    }
+
+    /**
+     * QA builds: files/qa-ar-found counts the first few bubbles (the number in the file, else 5)
+     * as found, so the capsule's list can be checked without walking to each one.
+     */
+    private void openQaFound() {
+        java.io.File flag = new java.io.File(getFilesDir(), "qa-ar-found");
+        if (!BuildConfig.DEBUG || !flag.exists()) return;
+        int wanted = 5;
+        try {
+            String text = new String(java.nio.file.Files.readAllBytes(flag.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+            if (!text.isEmpty()) wanted = Integer.parseInt(text);
+        } catch (Exception ignored) {
+        }
+        int count = wanted;
+        status.postDelayed(() -> {
+            int added = 0;
+            for (ArScene.Item item : scene.items) {
+                if (added >= count) break;
+                if (!inLayers(item)) continue;
+                synchronized (lock) {
+                    discovered.add(item.id);
+                }
+                rememberFound(item);
+                added++;
+            }
+            lastStatusText = "";
+            postStatus(statusText(), hintText());
+            android.util.Log.i("OnThisSiteAR", "QA found " + added);
+        }, 2500);
     }
 
     // ---- Media ----
@@ -7633,6 +7920,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radiusDp));
         return drawable;
+    }
+
+    /** A light flash where a rounded panel is pressed. */
+    private android.graphics.drawable.RippleDrawable pressRipple(int radiusDp) {
+        return new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Color.argb(70, 255, 255, 255)), null, rounded(Color.WHITE, radiusDp));
     }
 
     private GradientDrawable oval(int color) {
