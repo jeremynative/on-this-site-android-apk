@@ -163,10 +163,20 @@ final class NativeMapController {
     private static final String STORY_PHOTO_COUNT_LAYER_ID = "nli-story-photo-count-labels";
     private static final String STORY_PHOTO_IMAGE_PREFIX = "nli-story-photo-";
     // The marker picture is 48 dp square: the ring's circle is 44 dp across, up and right
-    // of the tail's tip at the picture's lower left corner, which sits on the spot.
+    // of the tail's tip at the picture's lower left corner, which sits on the story.
     private static final int STORY_PHOTO_SIZE_DP = 48;
-    // Where the count badge's middle sits from the spot, in dp (the website's top -5, right -6).
-    private static final Float[] STORY_PHOTO_BADGE_OFFSET = { 42.5f, -43.5f };
+    // The page sends each story's point where its photo's middle goes: 24 dp (at full size) up and right of the
+    // story. The picture is moved back by that much, so its tail's tip is on the story, as on the website.
+    private static final Float[] STORY_PHOTO_OFFSET = { -24f, 24f };
+    // Story photos are about a site dot's size with the island in view and grow back to full size close in
+    // (Jeremy, 2026-12-06: "ridiculously big, especially when you're zoomed out"); the page's own map uses the
+    // same curve (mobile-app.js STORY_PHOTO_SCALE_*). Counts show from zoom 12, where the photo is at 0.8.
+    private static final float STORY_PHOTO_SCALE_MIN = 0.2f;
+    private static final float STORY_PHOTO_SCALE_FROM_ZOOM = 9f;
+    private static final float STORY_PHOTO_SCALE_FULL_ZOOM = 13f;
+    private static final float STORY_PHOTO_COUNT_MIN_ZOOM = 12f;
+    // Where the count badge's middle sits from the point, in dp at full size (the website's top -5, right -6).
+    private static final Float[] STORY_PHOTO_BADGE_OFFSET = { 18.5f, -19.5f };
     // A story at a place's pin (the page sends story_side) stands beside the pin, to its right, its tail pointing
     // left at the pin, so the place's name keeps its spot above the pin. Its point is the usual spot, 24 dp right of
     // and above the pin; the side picture's top left goes 4 dp left of and 9 dp below that (the tail's tip 20 dp
@@ -1329,7 +1339,10 @@ final class NativeMapController {
                 .withFilter(storySideFilter(storyMarkerFilter(true), false))
                 .withProperties(
                     iconImage(Expression.concat(Expression.literal(STORY_PHOTO_IMAGE_PREFIX), Expression.get("story_photo_key"))),
+                    iconSize(storyPhotoScale(1f)),
                     iconAnchor(Property.ICON_ANCHOR_BOTTOM_LEFT),
+                    // Multiplied by the icon's size, like the side picture's offset.
+                    org.maplibre.android.style.layers.PropertyFactory.iconOffset(STORY_PHOTO_OFFSET),
                     iconAllowOverlap(true),
                     iconIgnorePlacement(true)
                 ));
@@ -1337,53 +1350,40 @@ final class NativeMapController {
                 .withFilter(storySideFilter(storyMarkerFilter(true), true))
                 .withProperties(
                     iconImage(Expression.concat(Expression.literal(STORY_PHOTO_SIDE_IMAGE_PREFIX), Expression.get("story_photo_key"))),
+                    iconSize(storyPhotoScale(1f)),
                     iconAnchor(Property.ICON_ANCHOR_TOP_LEFT),
                     org.maplibre.android.style.layers.PropertyFactory.iconOffset(STORY_PHOTO_SIDE_OFFSET),
                     iconAllowOverlap(true),
                     iconIgnorePlacement(true)
                 ));
-            style.addLayer(new CircleLayer(STORY_PHOTO_SIDE_BADGE_LAYER_ID, COMMUNITY_SOURCE_ID)
-                .withFilter(storySideFilter(storyCountFilter(), true))
-                .withProperties(
-                    circleRadius(8.5f), circleColor("#bc302b"),
-                    circleStrokeColor("#ffffff"), circleStrokeWidth(1.5f),
-                    circleTranslate(STORY_PHOTO_SIDE_BADGE_OFFSET),
-                    circleTranslateAnchor(Property.CIRCLE_TRANSLATE_ANCHOR_VIEWPORT)
-                ));
-            style.addLayer(new SymbolLayer(STORY_PHOTO_SIDE_COUNT_LAYER_ID, COMMUNITY_SOURCE_ID)
-                .withFilter(storySideFilter(storyCountFilter(), true))
-                .withProperties(
-                    textField(Expression.switchCase(
-                        Expression.gt(Expression.toNumber(Expression.get("story_count")), Expression.literal(99)),
-                        Expression.literal("99+"),
-                        Expression.toString(Expression.get("story_count")))),
-                    textFont(new String[] { "Noto Sans Regular" }),
-                    textSize(10.5f), textColor("#ffffff"),
-                    textTranslate(STORY_PHOTO_SIDE_BADGE_OFFSET),
-                    textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_VIEWPORT),
-                    textAllowOverlap(true), textIgnorePlacement(true)
-                ));
-            style.addLayer(new CircleLayer(STORY_PHOTO_BADGE_LAYER_ID, COMMUNITY_SOURCE_ID)
-                .withFilter(storySideFilter(storyCountFilter(), false))
-                .withProperties(
-                    circleRadius(8.5f), circleColor("#bc302b"),
-                    circleStrokeColor("#ffffff"), circleStrokeWidth(1.5f),
-                    circleTranslate(STORY_PHOTO_BADGE_OFFSET),
-                    circleTranslateAnchor(Property.CIRCLE_TRANSLATE_ANCHOR_VIEWPORT)
-                ));
-            style.addLayer(new SymbolLayer(STORY_PHOTO_COUNT_LAYER_ID, COMMUNITY_SOURCE_ID)
-                .withFilter(storySideFilter(storyCountFilter(), false))
-                .withProperties(
-                    textField(Expression.switchCase(
-                        Expression.gt(Expression.toNumber(Expression.get("story_count")), Expression.literal(99)),
-                        Expression.literal("99+"),
-                        Expression.toString(Expression.get("story_count")))),
-                    textFont(new String[] { "Noto Sans Regular" }),
-                    textSize(10.5f), textColor("#ffffff"),
-                    textTranslate(STORY_PHOTO_BADGE_OFFSET),
-                    textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_VIEWPORT),
-                    textAllowOverlap(true), textIgnorePlacement(true)
-                ));
+            for (boolean side : new boolean[] { true, false }) {
+                Float[] badgeOffset = side ? STORY_PHOTO_SIDE_BADGE_OFFSET : STORY_PHOTO_BADGE_OFFSET;
+                CircleLayer badges = new CircleLayer(side ? STORY_PHOTO_SIDE_BADGE_LAYER_ID : STORY_PHOTO_BADGE_LAYER_ID, COMMUNITY_SOURCE_ID)
+                    .withFilter(storySideFilter(storyCountFilter(), side))
+                    .withProperties(
+                        circleRadius(storyPhotoScale(8.5f)), circleColor("#bc302b"),
+                        circleStrokeColor("#ffffff"), circleStrokeWidth(1.5f),
+                        circleTranslate(storyPhotoBadgeTranslate(badgeOffset)),
+                        circleTranslateAnchor(Property.CIRCLE_TRANSLATE_ANCHOR_VIEWPORT)
+                    );
+                badges.setMinZoom(STORY_PHOTO_COUNT_MIN_ZOOM);
+                style.addLayer(badges);
+                SymbolLayer counts = new SymbolLayer(side ? STORY_PHOTO_SIDE_COUNT_LAYER_ID : STORY_PHOTO_COUNT_LAYER_ID, COMMUNITY_SOURCE_ID)
+                    .withFilter(storySideFilter(storyCountFilter(), side))
+                    .withProperties(
+                        textField(Expression.switchCase(
+                            Expression.gt(Expression.toNumber(Expression.get("story_count")), Expression.literal(99)),
+                            Expression.literal("99+"),
+                            Expression.toString(Expression.get("story_count")))),
+                        textFont(new String[] { "Noto Sans Regular" }),
+                        textSize(storyPhotoScale(10.5f)), textColor("#ffffff"),
+                        textTranslate(storyPhotoBadgeTranslate(badgeOffset)),
+                        textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_VIEWPORT),
+                        textAllowOverlap(true), textIgnorePlacement(true)
+                    );
+                counts.setMinZoom(STORY_PHOTO_COUNT_MIN_ZOOM);
+                style.addLayer(counts);
+            }
             style.addLayer(new CircleLayer("nli-plant-markers", COMMUNITY_SOURCE_ID)
                 .withFilter(Expression.eq(Expression.get("contribution_kind"), Expression.literal("plant")))
                 .withProperties(
@@ -2834,9 +2834,11 @@ final class NativeMapController {
             );
             if (feature.hasProperty("story_photo_key")
                 && storyPhotosLoaded.contains(feature.getStringProperty("story_photo_key"))) {
-                // Measured from the photo's middle: up and right of the point, or (beside a pin) down and right.
-                if (isStorySide(feature)) renderedPoint.offset(dp(26), dp(31));
-                else renderedPoint.offset(dp(STORY_PHOTO_SIZE_DP / 2), -dp(STORY_PHOTO_SIZE_DP / 2 + 2));
+                // Measured from the ring's middle, at the size drawn now: just above the point, or (beside a pin)
+                // down and right of it.
+                float scale = storyPhotoScaleAt((float) map.getCameraPosition().zoom);
+                if (isStorySide(feature)) renderedPoint.offset(dp(26) * scale, dp(31) * scale);
+                else renderedPoint.offset(0f, -dp(2) * scale);
             }
             if (feature.hasProperty("event_key") && eventPhotosLoaded.contains(feature.getStringProperty("event_key"))
                 && map.getCameraPosition().zoom >= SITE_THUMB_MIN_ZOOM) {
@@ -3407,6 +3409,28 @@ final class NativeMapController {
     }
 
     // ---- Story photos ----
+
+    /** The size story photos are drawn at for a zoom: STORY_PHOTO_SCALE_MIN zoomed out, 1 from STORY_PHOTO_SCALE_FULL_ZOOM. */
+    private static float storyPhotoScaleAt(float zoom) {
+        float t = (zoom - STORY_PHOTO_SCALE_FROM_ZOOM) / (STORY_PHOTO_SCALE_FULL_ZOOM - STORY_PHOTO_SCALE_FROM_ZOOM);
+        t = Math.max(0f, Math.min(1f, t));
+        return STORY_PHOTO_SCALE_MIN + (1f - STORY_PHOTO_SCALE_MIN) * t;
+    }
+
+    /** A full-size length (an icon size of 1, a radius, a text size) at the size story photos are drawn at. */
+    private static Expression storyPhotoScale(float full) {
+        return Expression.interpolate(Expression.linear(), Expression.zoom(),
+            Expression.stop(STORY_PHOTO_SCALE_FROM_ZOOM, STORY_PHOTO_SCALE_MIN * full),
+            Expression.stop(STORY_PHOTO_SCALE_FULL_ZOOM, full));
+    }
+
+    /** A count badge's offset from the point, scaled with the photo from the zoom where counts show. */
+    private static Expression storyPhotoBadgeTranslate(Float[] full) {
+        float scale = storyPhotoScaleAt(STORY_PHOTO_COUNT_MIN_ZOOM);
+        return Expression.interpolate(Expression.linear(), Expression.zoom(),
+            Expression.stop(STORY_PHOTO_COUNT_MIN_ZOOM, Expression.literal(new Float[] { full[0] * scale, full[1] * scale })),
+            Expression.stop(STORY_PHOTO_SCALE_FULL_ZOOM, Expression.literal(full)));
+    }
 
     /** Which story features draw as a photo marker (true) or as the speech bubble (false). */
     private Expression storyMarkerFilter(boolean withPhoto) {
