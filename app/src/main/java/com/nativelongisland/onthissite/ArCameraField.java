@@ -309,7 +309,7 @@ final class ArCameraField extends FrameLayout implements SensorEventListener {
         }
     }
 
-    /** The camera image, the bubbles over it and the credit along the bottom. */
+    /** The camera image, the bubbles over it, the credit along the bottom and any story caption. */
     private void recordFrame(ArVideo recording) {
         recording.drawCanvas(canvas -> {
             if (videoFrame == null) videoFrame = Bitmap.createBitmap(recording.width, recording.height, Bitmap.Config.ARGB_8888);
@@ -321,6 +321,12 @@ final class ArCameraField extends FrameLayout implements SensorEventListener {
             drawBubbles(canvas, false);
             canvas.restore();
             canvas.drawBitmap(recording.credit, 0f, recording.height - recording.credit.getHeight(), null);
+            // "Text in video": the place's story, one caption at a time.
+            ArStoryTrack captions = recording.captions;
+            if (captions != null) {
+                captions.drawCaption(canvas, recording.width, recording.height,
+                    android.os.SystemClock.elapsedRealtime() - recording.startedAt);
+            }
         });
     }
 

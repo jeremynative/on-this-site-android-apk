@@ -38,6 +38,10 @@ final class ArVideo {
     final int height;
     final boolean withSound;
     final Bitmap credit;
+    // A story video (AR's Story mode): kept small enough to post on the map, and with the
+    // place's story captions written in when the visitor chose "Text in video".
+    final boolean compact;
+    volatile ArStoryTrack captions;
     final long startedAt = SystemClock.elapsedRealtime();
     private final MediaRecorder recorder;
     private final Surface input;
@@ -47,20 +51,25 @@ final class ArVideo {
     private EGLDisplay eglDisplay;
     private EGLSurface eglSurface;
 
-    private ArVideo(File file, int width, int height, boolean withSound, Bitmap credit, MediaRecorder recorder) {
+    private ArVideo(File file, int width, int height, boolean withSound, boolean compact, Bitmap credit, MediaRecorder recorder) {
         this.file = file;
         this.width = width;
         this.height = height;
         this.withSound = withSound;
+        this.compact = compact;
         this.credit = credit;
         this.recorder = recorder;
         this.input = recorder.getSurface();
     }
 
-    /** Starts recording a view of this size; the credit strip is as wide as the video. */
-    static ArVideo start(Context context, File file, int viewWidth, int viewHeight, boolean withSound,
-                         java.util.function.IntFunction<Bitmap> creditFor) throws IOException {
-        int[] size = videoSize(viewWidth, viewHeight);
+    /**
+     * Starts recording a view of this size; the credit strip (made for the video's width and
+     * height) is as wide as the video. Compact (story videos for the map): at most 1280 on the
+     * long side, about 2 Mbps and 96 kbps sound, so a minute is about 15 MB.
+     */
+    static ArVideo start(Context context, File file, int viewWidth, int viewHeight, boolean withSound, boolean compact,
+                         java.util.function.BiFunction<Integer, Integer, Bitmap> creditFor) throws IOException {
+        int[] size = videoSize(viewWidth, viewHeight, compact);
         MediaRecorder recorder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? new MediaRecorder(context) : new MediaRecorder();
         try {
             if (withSound) recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
@@ -70,15 +79,15 @@ final class ArVideo {
             recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
             recorder.setVideoSize(size[0], size[1]);
             recorder.setVideoFrameRate(30);
-            recorder.setVideoEncodingBitRate(Math.max(2_500_000, Math.round(size[0] * size[1] * 30 * 0.12f)));
+            recorder.setVideoEncodingBitRate(compact ? 2_000_000 : Math.max(2_500_000, Math.round(size[0] * size[1] * 30 * 0.12f)));
             if (withSound) {
                 recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
                 recorder.setAudioSamplingRate(44100);
-                recorder.setAudioEncodingBitRate(128_000);
+                recorder.setAudioEncodingBitRate(compact ? 96_000 : 128_000);
                 recorder.setAudioChannels(1);
             }
             recorder.prepare();
-            ArVideo video = new ArVideo(file, size[0], size[1], withSound, creditFor.apply(size[0]), recorder);
+            ArVideo video = new ArVideo(file, size[0], size[1], withSound, compact, creditFor.apply(size[0], size[1]), recorder);
             recorder.start();
             return video;
         } catch (IOException | RuntimeException error) {
@@ -89,11 +98,11 @@ final class ArVideo {
 
     /**
      * The view's shape at the largest size this phone's encoder takes, up to
-     * 1920 on the long side; both sides a multiple of 16.
+     * 1920 on the long side (1280 compact); both sides a multiple of 16.
      */
-    private static int[] videoSize(int viewWidth, int viewHeight) {
+    private static int[] videoSize(int viewWidth, int viewHeight, boolean compact) {
         int longest = Math.max(1, Math.max(viewWidth, viewHeight));
-        for (int side : new int[] {1920, 1280, 960, 640}) {
+        for (int side : compact ? new int[] {1280, 960, 640} : new int[] {1920, 1280, 960, 640}) {
             float scale = Math.min(1f, side / (float) longest);
             int width = Math.max(16, Math.round(viewWidth * scale / 16f) * 16);
             int height = Math.max(16, Math.round(viewHeight * scale / 16f) * 16);

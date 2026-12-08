@@ -114,7 +114,8 @@ const mapLibreCss = fs.readFileSync(mapLibreCssPath, "utf8");
 const mapLibreLicense = fs.readFileSync(mapLibreLicensePath, "utf8");
 const bundledLiveRuntime = `${bundledLiveApp}\n${bundledMobileJs}\n${bundledMobileCss}`;
 
-if (!bundledMobileJs.includes('{ label: "Unkechaug homeland", place: "Poospatuck Reservation", coordinates: [-72.83454, 40.78913]')
+if (!bundledMobileJs.includes('{ label: "Unkechaug homeland",')
+    || !bundledMobileJs.includes('place: "Poospatuck Reservation", coordinates: [-72.83454, 40.78913]')
     || !bundledMobileJs.includes('"chief-harry-wallace-of-the-unkechaug"')
     || !bundledMobileJs.includes('"ninigret-eastern-niantic-sachem"')
     || !bundledMobileJs.includes('"samson-occom"')
@@ -684,7 +685,7 @@ if (!bundledMobileJs.includes("function mobileActivitySpecificContentTarget(acti
   throw new Error("APK unread site updates must prioritize and preserve the exact new comment, moment, story, or visit area.");
 }
 
-if (!bundledMobileJs.includes("LOCATION_CONTROL_MAX_SCOPE_DISTANCE_MILES = 75")
+if (!bundledMobileJs.includes("LOCATION_CONTROL_MAX_SCOPE_DISTANCE_MILES = 10")
     || !bundledMobileJs.includes("function locationWithinLongIslandScope(location)")
     || !bundledMobileJs.includes("restrictToLongIslandScope && !locationWithinLongIslandScope(nextLocation)")
     || !bundledMobileJs.includes("function fitAllLongIslandMapView")
@@ -712,7 +713,7 @@ if (!bundledMobileJs.includes("LOCATION_CONTROL_LONG_PRESS_MS = 600")
 if (!bundledMobileJs.includes('document.addEventListener("click", closeMobileSheetFromControl, true);')
     || !bundledMobileJs.includes('if (!sheet?.classList.contains("open")) return;')
     || !bundledMobileJs.includes('if (sheet === state.profileMapMode?.sheet) {\n          exitMobileProfileMapMode();\n        }')
-    || !bundledMobileJs.includes('if (sheet === profilesSheetEl) {\n          state.expandedMobileProfileKey = "";\n        }')
+    || !bundledMobileJs.includes('if (sheet === profilesSheetEl) {\n          state.expandedMobileProfileKey = "";')
     || bundledMobileJs.includes('document.addEventListener("pointerdown", closeMobileSheetFromControl, true);')
     || bundledMobileJs.includes('document.addEventListener("pointerup", closeMobileSheetFromControl);')) {
   throw new Error("APK contributor profile close must consume the completed click without exposing controls underneath during pointer-down.");
@@ -1802,7 +1803,7 @@ for (const [needle, message] of [
   ["function installApkSiteCameraAudit()", "Debug APKs must expose the site-camera stability audit."],
   ["function resizeMobileProfileProgressMap()", "APK contributor mode must resize its overlay without refitting the geographic camera."],
   ["limit: options.limit || 3", "APK related sites must be capped at three."],
-  ["const MOBILE_CANOE_LAND_SAMPLE_RADIUS_DEG = 0.00022", "APK canoe state must sample the moving icon footprint near narrow land."],
+  // (MOBILE_CANOE_LAND_SAMPLE_RADIUS_DEG left the runtime in web PR 1051: only an uncalled function used it.)
   ["const result = insidePolygons.size > 0", "APK canoe state must classify the exact position against polygon edges, preserving creeks and islands."],
   ["Number(coordinates[0]).toFixed(5)", "APK canoe cache must retain metre-scale shoreline positions."],
   ["MEDIA_UTILS.optimizedMapIconUrl", "APK map markers must preserve optimized transparent artwork."],

@@ -132,6 +132,10 @@ final class ArScene {
     // The places for the selfie's place tag ("Ma's House nutap"), the one shown first:
     // where the visitor stands, nearest first. None off the map (the tag then doesn't show).
     String[] nutap = new String[0];
+    // At a place: its story for AR video (the page's AR story words), or null. storyVideoMap:
+    // the page can take a story video for the map (NLI_AR_STORY.video).
+    ArStoryTrack story = null;
+    boolean storyVideoMap = false;
     final List<Item> items = new ArrayList<>();
 
     /**
@@ -185,6 +189,12 @@ final class ArScene {
             if (!place.isEmpty()) places.add(place);
         }
         scene.nutap = places.toArray(new String[0]);
+        JSONObject story = root.optJSONObject("story");
+        if (story != null) {
+            scene.story = ArStoryTrack.from(story.optString("title", ""), story.optString("slug", ""),
+                story.optString("lead", ""), story.optString("text", ""));
+        }
+        scene.storyVideoMap = root.optBoolean("story_video_map", false);
         JSONObject here = root.optJSONObject("here");
         if (here != null) {
             scene.hereLat = here.optDouble("lat", Double.NaN);

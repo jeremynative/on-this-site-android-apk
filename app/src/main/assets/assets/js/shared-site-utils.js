@@ -537,9 +537,18 @@
     return pinsOn || shapesOn || (isExhibit && exhibitsOn);
   }
 
+  // Roadside signs, plaques and monuments are places to stand, not exhibits or art spaces:
+  // they keep the plain green dot even when their text names a museum or a gallery.
+  const MARKER_SITE_TYPE_PATTERN = /^(historical marker|monument)$/;
+
+  function isHistoricalMarkerSite(site = {}) {
+    return MARKER_SITE_TYPE_PATTERN.test(normalizeText(site.site_type || ""));
+  }
+
   function isExhibitSite(site = {}) {
     if (siteUsesDefaultBluePin(site)) return false;
     const rawType = normalizeText(site.site_type || "");
+    if (MARKER_SITE_TYPE_PATTERN.test(rawType)) return false;
     return /^(exhibit|exhibit supporter|museum|gallery|public art|cultural center|heritage center|house museum|preservation)$/.test(rawType) ||
       siteLayerTextMatches(site, EXHIBIT_TEXT_PATTERN);
   }
@@ -714,6 +723,7 @@
     featureVisibleInPrimaryLayers,
     siteLocationAccuracy,
     isExhibitSite,
+    isHistoricalMarkerSite,
     isInternalPublicSiteNoteSection,
     siteUsesDefaultBluePin,
     sanitizePublicSiteContent,

@@ -94,7 +94,7 @@
   ]);
 
   const mapStoryFields = fields([
-    "id", "status", "prompt_key", "prompt_label", "caption", "photo",
+    "id", "status", "prompt_key", "prompt_label", "caption", "photo", "video",
     "latitude", "longitude", "location_source", "attached_site", "attached_site_slug", "attached_site_title",
     "ancestral_territory", "ancestral_territory_slug", "ancestral_territory_title", "plant_observation",
     "member_profile", "author_name", "created_at", "expires_at", "expires_original_at",
