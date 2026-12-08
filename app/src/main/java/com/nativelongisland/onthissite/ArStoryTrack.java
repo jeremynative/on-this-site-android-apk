@@ -31,6 +31,11 @@ final class ArStoryTrack {
     static final int MODE_OFF = 0;
     static final int MODE_READ = 1;
     static final int MODE_TEXT = 2;
+    // "Text in video": the caption's middle as a share of the video's height. 68% unless the visitor
+    // drags it; kept clear of the top bar and of the On This Site strip at the foot.
+    static final float CAPTION_AT = 0.68f;
+    static final float CAPTION_AT_MIN = 0.14f;
+    static final float CAPTION_AT_MAX = 0.80f;
     static final long MAX_MS = 60_000;
     private static final long WORD_MS = 400;
     /** A minute's worth of words read aloud, with time to start and finish: 137, as on the page. */
@@ -264,14 +269,14 @@ final class ArStoryTrack {
         return drawn;
     }
 
-    /** Camera-only videos: the caption drawn straight onto the frame, centred at 68% of its height. */
-    void drawCaption(Canvas canvas, int videoWidth, int videoHeight, long elapsedMs) {
+    /** Camera-only videos: the caption drawn straight onto the frame, its middle at `at` of its height. */
+    void drawCaption(Canvas canvas, int videoWidth, int videoHeight, long elapsedMs, float at) {
         int index = blockAt(elapsedMs);
         Bitmap caption = captionFor(index, videoWidth);
         float alpha = alphaAt(elapsedMs, index);
         if (caption == null || alpha <= 0f) return;
         Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         paint.setAlpha(Math.round(alpha * 255));
-        canvas.drawBitmap(caption, (videoWidth - caption.getWidth()) / 2f, videoHeight * 0.68f - caption.getHeight() / 2f, paint);
+        canvas.drawBitmap(caption, (videoWidth - caption.getWidth()) / 2f, videoHeight * at - caption.getHeight() / 2f, paint);
     }
 }
