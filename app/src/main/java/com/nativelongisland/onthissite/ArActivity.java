@@ -5119,7 +5119,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             captionParams.setMargins(dp(14), 0, dp(14), dp(18));
             bottom.addView(storyCaptionView, captionParams);
             bottom.addView(hint, hintParams);
-            // While a video records: a red dot and the time.
+            // While a video records: a red dot and the time left of its minute (white for the last 10 s).
             recordPill = text(14, true, "");
             recordPill.setVisibility(View.GONE);
             recordPill.setBackground(rounded(Color.rgb(196, 40, 40), 16));
@@ -5980,7 +5980,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         vibrateConfirm();
         showShutter();
         modeSwitch.setVisibility(View.INVISIBLE);
-        recordPill.setText("\u25CF 0:00");
+        showTimeLeft(0);
         recordPill.setVisibility(View.VISIBLE);
         videoTicker.postDelayed(videoTick, 250);
         if (story != null) {
@@ -5996,13 +5996,24 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void tickVideo() {
         ArVideo recording = video;
         if (recording == null) return;
-        long seconds = (SystemClock.elapsedRealtime() - recording.startedAt) / 1000;
-        if (recording.failed() || seconds >= ArVideo.MAX_SECONDS) {
+        long elapsedMs = SystemClock.elapsedRealtime() - recording.startedAt;
+        if (recording.failed() || elapsedMs >= ArVideo.MAX_SECONDS * 1000L) {
             stopArVideo();
             return;
         }
-        recordPill.setText(String.format(Locale.US, "\u25CF %d:%02d", seconds / 60, seconds % 60));
+        showTimeLeft(elapsedMs);
         videoTicker.postDelayed(videoTick, 250);
+    }
+
+    /** "● 0:47 left": a video stops itself at a minute. The last 10 seconds are white with red words. */
+    private void showTimeLeft(long elapsedMs) {
+        long left = Math.max(0, (ArVideo.MAX_SECONDS * 1000L - elapsedMs + 999) / 1000);
+        String label = String.format(Locale.US, "\u25CF %d:%02d left", left / 60, left % 60);
+        if (label.contentEquals(recordPill.getText())) return;
+        boolean ending = left <= 10;
+        recordPill.setText(label);
+        recordPill.setTextColor(ending ? Color.rgb(196, 40, 40) : Color.WHITE);
+        recordPill.setBackground(rounded(ending ? Color.WHITE : Color.rgb(196, 40, 40), 16));
     }
 
     /** The shutter tapped again (or a minute up, or leaving AR): stops, saves and shows the video. */
