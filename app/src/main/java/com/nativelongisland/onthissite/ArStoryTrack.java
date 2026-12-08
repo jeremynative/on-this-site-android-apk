@@ -23,7 +23,9 @@ import java.util.regex.Pattern;
  * "Read aloud" shows the whole text on screen to read from (never in the video), and "Text in
  * video" writes timed captions into the video, so the story reads when it is shared with the
  * sound off. Paced as on the page: 0.4 s a word, each caption at least 2.6 s, all within a
- * minute. Every story video ends its frame with "On This Site" and nativelongisland.com.
+ * minute. A story video is at most a minute, so the words are at most a minute's worth read
+ * aloud (MAX_WORDS, whole sentences). Every story video ends its frame with "On This Site"
+ * and nativelongisland.com.
  */
 final class ArStoryTrack {
     static final int MODE_OFF = 0;
@@ -31,6 +33,8 @@ final class ArStoryTrack {
     static final int MODE_TEXT = 2;
     static final long MAX_MS = 60_000;
     private static final long WORD_MS = 400;
+    /** A minute's worth of words read aloud, with time to start and finish: 137, as on the page. */
+    static final int MAX_WORDS = (int) ((MAX_MS - 5000) / WORD_MS);
     private static final int CAPTION_CHARS = 88;
     private static final Pattern SENTENCE = Pattern.compile("[^.!?]+[.!?]+|[^.!?]+$");
 
@@ -66,7 +70,7 @@ final class ArStoryTrack {
     /** The scene's story, or null when it has no words. */
     static ArStoryTrack from(String title, String slug, String lead, String text) {
         String cleanLead = clean(lead);
-        String cleanText = clean(text);
+        String cleanText = withinWords(clean(text), MAX_WORDS - words(cleanLead));
         if (cleanText.isEmpty()) return null;
         List<String> texts = new ArrayList<>();
         if (!cleanLead.isEmpty()) texts.add(cleanLead);
@@ -90,6 +94,24 @@ final class ArStoryTrack {
 
     private static String clean(String value) {
         return value == null ? "" : value.replaceAll("\\s+", " ").trim();
+    }
+
+    /** The text cut after its last whole sentence within this many words (the first sentence is always kept). */
+    static String withinWords(String text, int maxWords) {
+        if (words(text) <= maxWords) return text;
+        StringBuilder kept = new StringBuilder();
+        int count = 0;
+        Matcher matcher = SENTENCE.matcher(text);
+        while (matcher.find()) {
+            String sentence = matcher.group().trim();
+            int length = words(sentence);
+            if (sentence.isEmpty()) continue;
+            if (kept.length() > 0 && count + length > maxWords) break;
+            if (kept.length() > 0) kept.append(' ');
+            kept.append(sentence);
+            count += length;
+        }
+        return kept.toString();
     }
 
     private static int words(String value) {

@@ -6916,6 +6916,22 @@
       color: var(--ink);
     }
 
+    /* While recording, Stop counts down the minute a story video can last ("Stop · 0:47 left"):
+       it gets the wider column, and turns red for the last ten seconds. */
+    .story-overlay.recording + .story-actions {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .story-actions .action.story-ending {
+      border-color: rgba(255, 210, 210, 0.7);
+      background: rgba(178, 38, 38, 0.94);
+    }
+
+    .story-overlay.recording + .story-actions #story-record {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
     .story-save-panel {
       position: absolute;
       right: 16px;

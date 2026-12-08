@@ -1373,7 +1373,12 @@
     // videoId }): its still goes up as the story's photo and the video beside it. Kept only
     // in memory (too large to save as a draft).
     let mapStoryVideoDraft = null;
+    // A story video is at most a minute (STORY_MAX_MS; a little over is allowed for the
+    // recorder's last frames) and 25 MB. A minute from the page is about 14 MB; from the app
+    // 12-19 MB (tablet A's encoder writes 2.5 Mbps whatever it is asked). The CMS refuses
+    // any upload over 25 MB too (FILES_MAX_UPLOAD_SIZE).
     const STORY_VIDEO_MAX_BYTES = 25 * 1024 * 1024;
+    const STORY_VIDEO_GRACE_MS = 2000;
     const STORY_CAMERA_RETURN_KEY = "nli-story-camera-return-v1";
     let storyCameraReturn = null;
 
@@ -1502,6 +1507,11 @@
       video.playsInline = true;
       video.setAttribute("playsinline", "");
       video.preload = "metadata";
+      // The file's own length, checked against the one-minute limit on submit (a recorder's
+      // WebM may not give one; its recorded length is checked then).
+      video.addEventListener("loadedmetadata", () => {
+        if (Number.isFinite(video.duration) && video.duration > 0) draft.measuredMs = Math.round(video.duration * 1000);
+      }, { once: true });
       MEDIA_UTILS.setFilePreview(mapStorySheetEl, video, draft.blob, { key: "_storyVideoPreviewUrl" });
       const note = document.createElement("p");
       note.className = "detail-meta";
@@ -10520,6 +10530,9 @@
           throw new Error(contributorDailyLimitMessage("stories", profile));
         }
         const videoDraft = mapStoryVideoDraft?.blob && String(mapStoryVideoDraft.profileId) === String(profile?.id) ? mapStoryVideoDraft : null;
+        if (videoDraft && Math.max(Number(videoDraft.durationMs) || 0, Number(videoDraft.measuredMs) || 0) > STORY_MAX_MS + STORY_VIDEO_GRACE_MS) {
+          throw new Error("Story videos can be up to one minute long. Record a shorter story and try again.");
+        }
         if (videoDraft && videoDraft.blob.size > STORY_VIDEO_MAX_BYTES) {
           throw new Error("This video is larger than 25 MB. Record a shorter story (a minute or less) and try again.");
         }
@@ -13624,7 +13637,9 @@
       const lead = territory && normalizeText(territory) !== normalizeText(siteName)
         ? `I am on ${territory} at ${siteName}.`
         : (territory ? `I am on ${territory}.` : `I am at ${siteName}.`);
-      const text = HTML_UTILS.storyNarrative(site, { cleanText: publicCleanText, maxWords: 130 });
+      // A minute's worth of speaking in all (STORY_WORDS_MAX), the lead line included.
+      const leadWords = lead.split(/\s+/).filter(Boolean).length;
+      const text = HTML_UTILS.storyNarrative(site, { cleanText: publicCleanText, maxWords: Math.max(40, STORY_WORDS_MAX - leadWords) });
       return { lead, text };
     }
 
@@ -13666,10 +13681,12 @@
       return blocks.filter(Boolean);
     }
 
-    // Story videos stop at a minute (about 15 MB), and the words are paced for reading aloud
-    // at about 150 words a minute.
+    // Story videos stop at a minute (about 14 MB), and the words are paced for reading aloud
+    // at about 150 words a minute. So the story is one minute's worth of speaking: 2 s to
+    // start, 3 s to spare at the end, 137 words in all (the "I am on ..." line included).
     const STORY_MAX_MS = 60000;
     const STORY_WORD_MS = 400;
+    const STORY_WORDS_MAX = Math.floor((STORY_MAX_MS - 5000) / STORY_WORD_MS);
 
     // "Text in video": the words as subtitle-sized blocks, each on screen for as long as it
     // takes to read, all within the minute.
@@ -22556,8 +22573,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
 
     const STORY_MODE_KEY = "nli-story-mode-v1";
     const STORY_MODE_HELP = {
-      read: "Read aloud: tell the story in your own voice. The words scroll here for you to follow (tap them to pause); they stay out of the video.",
-      text: "Text in video: the words are written into the video, so you can walk quietly and the story still reads when shared."
+      read: "Read aloud: tell the story in your own voice. The words scroll here for you to follow (tap them to pause); they stay out of the video. Up to one minute.",
+      text: "Text in video: the words are written into the video, so you can walk quietly and the story still reads when shared. Up to one minute."
     };
 
     function storyMode() {
@@ -22950,6 +22967,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           stopStoryRecording();
           return;
         }
+        showStoryTimeLeft(elapsed);
         state.storyCanvasLoop = requestAnimationFrame(loop);
       };
       loop();
@@ -23013,7 +23031,20 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         }
       });
       state.storyRecorder.start(500);
-      storyRecordBtn.textContent = "Stop";
+      state.storyTextDone = false;
+      state.storyTimeLeftShown = "";
+      showStoryTimeLeft(0);
+    }
+
+    // While a story video records, the Stop button at the bottom counts down the minute it
+    // can last ("Stop · 0:47 left"), and turns red for the last ten seconds.
+    function showStoryTimeLeft(elapsedMs) {
+      const left = Math.max(0, Math.ceil((STORY_MAX_MS - elapsedMs) / 1000));
+      const label = `${state.storyTextDone ? "Stop & save" : "Stop"} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`;
+      if (label === state.storyTimeLeftShown) return;
+      state.storyTimeLeftShown = label;
+      storyRecordBtn.textContent = label;
+      storyRecordBtn.classList.toggle("story-ending", left <= 10);
     }
 
     function stopStoryRecording() {
@@ -23021,6 +23052,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       storyOverlayEl.classList.remove("recording");
       storyPrompterEl?.classList.remove("paused");
       storyRecordBtn.textContent = "Record";
+      storyRecordBtn.classList.remove("story-ending");
+      state.storyTimeLeftShown = "";
       // A recording take keeps drawing until its recorder has handed over the last frames.
       if (state.storyRecorder?.state === "recording") state.storyRecorder.stop();
       else {
@@ -25899,7 +25932,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     storyProgressBarEl.addEventListener("animationend", event => {
       if (event.animationName !== "story-progress") return;
       if (state.storyRecorder?.state === "recording") {
-        storyRecordBtn.textContent = "Stop & save";
+        state.storyTextDone = true;
+        showStoryTimeLeft(performance.now() - state.storyRecordingStartedAt);
         showBanner("Story text finished. Tap Stop & save when ready.");
       }
     });

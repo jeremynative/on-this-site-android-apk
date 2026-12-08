@@ -65,7 +65,9 @@ final class ArVideo {
     /**
      * Starts recording a view of this size; the credit strip (made for the video's width and
      * height) is as wide as the video. Compact (story videos for the map): at most 1280 on the
-     * long side, about 2 Mbps and 96 kbps sound, so a minute is about 15 MB.
+     * long side, 1.6 Mbps asked and 96 kbps sound, so a minute is about 12-15 MB. Some encoders
+     * write more whatever they are asked (tablet A: 2.5 Mbps, 18-19 MB a minute), still under the
+     * 25 MB a map story video may be.
      */
     static ArVideo start(Context context, File file, int viewWidth, int viewHeight, boolean withSound, boolean compact,
                          java.util.function.BiFunction<Integer, Integer, Bitmap> creditFor) throws IOException {
@@ -79,7 +81,7 @@ final class ArVideo {
             recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
             recorder.setVideoSize(size[0], size[1]);
             recorder.setVideoFrameRate(30);
-            recorder.setVideoEncodingBitRate(compact ? 2_000_000 : Math.max(2_500_000, Math.round(size[0] * size[1] * 30 * 0.12f)));
+            recorder.setVideoEncodingBitRate(compact ? 1_600_000 : Math.max(2_500_000, Math.round(size[0] * size[1] * 30 * 0.12f)));
             if (withSound) {
                 recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
                 recorder.setAudioSamplingRate(44100);
