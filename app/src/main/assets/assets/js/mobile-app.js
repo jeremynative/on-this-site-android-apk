@@ -16598,7 +16598,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       storyNarrative: page => {
         const parts = storyPartsFor(page);
         return parts.text ? { lead: parts.lead, text: parts.text } : null;
-      }
+      },
+      // The Shinnecock monument's screens show the events page's events.
+      monumentEvents
     });
 
     // Idle screensaver on the main map (shared-map-idle.js): left open and
@@ -20740,6 +20742,29 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         }).join("") || `<p class="summary">No published events or exhibits yet.</p>`}
         ${isAdminContributor() ? `<a class="action secondary" href="${DIRECTUS}/admin/content/calendar_events/+" target="_blank" rel="noreferrer">Add event</a>` : ""}
       `;
+    }
+
+    // The Shinnecock monument's event slides in the Android app's AR: this events list's current
+    // and upcoming dated events (not the permanent collections), at most six, in its order.
+    // "On view now" goes by the dates (some events on view are still marked "planned").
+    function monumentEvents() {
+      const today = localDateKey();
+      return sortedExhibits()
+        .filter(exhibit => isExhibitCurrentOrUpcoming(exhibit) && !(exhibit.is_permanent || exhibit.on_view_status === "permanent"))
+        .slice(0, 6)
+        .map(exhibit => {
+          const start = String(exhibit.start_datetime || exhibit.start_date || "").slice(0, 10);
+          const end = String(exhibit.end_datetime || exhibit.end_date || "").slice(0, 10) || start;
+          const image = directusAssetUrl(exhibit.cover_image);
+          return {
+            title: publicCleanText(exhibit.title || ""),
+            kicker: start && start <= today && today <= end ? (exhibit.event_type === "exhibit" ? "On view now" : "Happening now") : "Coming up",
+            dates: CALENDAR_UTILS.exhibitDateLabel(exhibit).replace(" - ", " – "),
+            venue: publicCleanText(exhibit.venue || exhibit.address_label || ""),
+            image: image ? `${image}?width=720&quality=82&format=jpg&withoutEnlargement=true` : ""
+          };
+        })
+        .filter(event => event.title);
     }
 
     const activityDateValue = SHARED_UTILS.activityDateValue;

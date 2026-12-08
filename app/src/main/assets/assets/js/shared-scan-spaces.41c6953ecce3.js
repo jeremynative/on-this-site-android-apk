@@ -1195,8 +1195,11 @@
         return iosAr().open(JSON.stringify(ios)).catch(error => ctx.showBanner?.(String(error?.message || "AR could not open.")));
       }
       // story_video_map: this page can take an AR story video for the map (NLI_AR_STORY.video).
+      // monument_events: the events page's events, for the Shinnecock monument's screens.
+      let monumentEvents = [];
+      try { monumentEvents = ctx.monumentEvents?.() || []; } catch (error) { monumentEvents = []; }
       const full = { ...(await withPlacedPhotos(scene).catch(() => scene)), signed_in: Boolean(ctx.state?.profile),
-        nutap: arNutapPlaces(scene), story_video_map: Boolean(window.NLI_AR_STORY?.video) };
+        nutap: arNutapPlaces(scene), story_video_map: Boolean(window.NLI_AR_STORY?.video), monument_events: monumentEvents };
       window.AndroidApp.openArNearby(androidBridgeToken(), JSON.stringify(full));
     }
 
