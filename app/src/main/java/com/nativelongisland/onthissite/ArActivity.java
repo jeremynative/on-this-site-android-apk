@@ -217,6 +217,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private final Object lock = new Object();
     private final ArGl gl = new ArGl();
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
+    // The monument's event slides download their pictures, so they draw on their own thread and
+    // never hold up the artwork (ArBillboard.isFetched).
+    private final ExecutorService fetchLoader = Executors.newSingleThreadExecutor();
     // AR photos: the camera view with its bubbles, saved to Photos and shareable.
     private volatile boolean captureWanted;
     private View flash;
@@ -454,6 +457,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         String nearby = getIntent().getStringExtra(EXTRA_NEARBY);
         try {
             scene = ArScene.fromJson(nearby);
+            ArBillboard.events = scene.monumentEvents;
         } catch (Exception error) {
             Toast.makeText(this, "Nothing to show in AR here yet.", Toast.LENGTH_LONG).show();
             finish();
@@ -1142,6 +1146,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (objects != null) objects.close();
         objects = null;
         loader.shutdownNow();
+        fetchLoader.shutdownNow();
         stopSealRenderer();
         stopAudio();
         if (firePool != null) firePool.release();
@@ -3126,7 +3131,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void placeArtwork(ArPlace.Asset asset) {
         for (String key : asset.textures()) {
             if (gl.hasTexture(key) || !loading.add(key)) continue;
-            loader.execute(() -> {
+            (ArBillboard.isFetched(key) ? fetchLoader : loader).execute(() -> {
                 try {
                     gl.queueTexture(key, ArPlace.texture(asset, key, getResources()), repeats(asset, key));
                 } catch (RuntimeException error) {
