@@ -42,6 +42,8 @@ final class ArVideo {
     // place's story captions written in when the visitor chose "Text in video".
     final boolean compact;
     volatile ArStoryTrack captions;
+    // Where the caption's middle sits, as a share of the video's height (the visitor drags it in Story mode).
+    volatile float captionAt = ArStoryTrack.CAPTION_AT;
     final long startedAt = SystemClock.elapsedRealtime();
     private final MediaRecorder recorder;
     private final Surface input;
