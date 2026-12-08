@@ -73,6 +73,7 @@ final class ArModelPreview {
                     picture.recycle();
                 }
                 if (asset.kind == ArPlace.Kind.MONUMENT) saved += saveMonumentCards(resources, out);
+                if (asset.kind == ArPlace.Kind.BILLBOARD) saved += saveEventSlides(resources, out);
                 if (asset.kind == ArPlace.Kind.ARROW) saved += saveShooting(gl, asset, resources, out);
             }
         } finally {
@@ -80,6 +81,29 @@ final class ArModelPreview {
             EGL14.eglDestroySurface(display, surface);
             EGL14.eglDestroyContext(display, context);
             EGL14.eglTerminate(display);
+        }
+        return saved;
+    }
+
+    /** The monument's event slides flat, as drawn for its screen: model-billboard-event-<n>.png (and without pictures). */
+    private static int saveEventSlides(Resources resources, File out) {
+        int saved = 0;
+        List<ArBillboardEvents.Event> events = ArBillboard.events;
+        for (int i = 0; i < events.size(); i++) {
+            for (boolean offline : new boolean[] {false, true}) {
+                ArBillboardEvents.Event event = events.get(i);
+                Bitmap face = offline
+                    ? ArBillboardEvents.slide(new ArBillboardEvents.Event(event.title, event.kicker, event.dates, event.venue, ""), resources)
+                    : ArBillboardEvents.slide(event, resources);
+                String name = "model-billboard-event-" + (i + 1) + (offline ? "-offline" : "") + ".png";
+                try (FileOutputStream stream = new FileOutputStream(new File(out, name))) {
+                    face.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                    saved++;
+                } catch (Exception error) {
+                    android.util.Log.w("OnThisSiteAR", "QA event slide " + name + " failed: " + error);
+                }
+                face.recycle();
+            }
         }
         return saved;
     }
@@ -462,8 +486,12 @@ final class ArModelPreview {
             views.add(new View("side", new float[] {30f, 6f, 2f}, middle, up, false, 12f));
             views.add(new View("base", new float[] {1.5f, 2.0f, 8.5f}, new float[] {0f, 1.6f, 0f}, up, false, 16f));
             views.add(new View("seal", new float[] {2f, 15.5f, 12f}, new float[] {0f, 16.5f, 0f}, up, false, 20f));
-            for (int i = 6; i < ArBillboard.SLIDES.length; i++) {
-                views.add(new View("slide-" + (i + 1), new float[] {3f, 5f, 28f}, middle, up, false, i * ArBillboard.SLIDE_SECONDS + 1f));
+            // From the sixth slide on: the events' slides (named as saveEventSlides names them), then the rest.
+            List<String> slides = ArBillboard.sequence();
+            for (int i = 5; i < slides.size(); i++) {
+                String[] key = slides.get(i).replace("bb:", "").split(":");
+                String name = key[0] + "-" + (key[0].equals("event") ? Integer.parseInt(key[1]) + 1 : Integer.parseInt(key[1]));
+                views.add(new View(name, new float[] {3f, 5f, 28f}, middle, up, false, i * ArBillboard.SLIDE_SECONDS + 1f));
             }
             return views;
         }

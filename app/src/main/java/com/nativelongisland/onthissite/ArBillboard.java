@@ -30,8 +30,9 @@ import java.util.Locale;
  *
  * Its screens change every eight seconds: the seal on yellow, "Return our
  * stolen sacred Shinnecock Hills", #LANDBACK, On This Site, a visit to Ma's
- * House, and photographs shared by the Shinnecock Portrait Project, each
- * filling the screen (assets/ar/billboard, made by
+ * House, the events page's current and upcoming events (ArBillboardEvents,
+ * from the page), and photographs shared by the Shinnecock Portrait Project,
+ * each filling the screen (assets/ar/billboard, made by
  * research-workflow/ar-billboard-20261129/make_slides.py). The readouts show
  * the phone's time and the temperature near the monuments (Hampton Bays).
  * The screens, seal, lettering and readouts are drawn as decals on the faces
@@ -72,6 +73,13 @@ final class ArBillboard {
     static final String TIME = "bb:time";
     static final String TEMPERATURE = "bb:temperature";
     private static final String SLIDE = "bb:slide:";
+    private static final String EVENT = "bb:event:";
+    // The events come after the first five slides (seal, Return the Hills, #LANDBACK, On This
+    // Site, Visit Ma's House) and before the portraits.
+    private static final int EVENTS_AFTER = 5;
+
+    // The events page's events, as the page sent them with this AR visit (none from older pages).
+    static volatile List<ArBillboardEvents.Event> events = java.util.Collections.emptyList();
     private static final String TILE_ASSET = "ar/billboard/tile.webp";
 
     // The temperature near the monuments ("47°"), once fetched; empty until then.
@@ -92,6 +100,7 @@ final class ArBillboard {
     private static final ArGl.Mesh BRACKET = box(0.22f, 0.16f, 0.42f, 0f, 0f);
 
     static String[] textures() {
+        // The sign's own slides first, the events' (their pictures downloaded) last.
         List<String> keys = new ArrayList<>();
         for (int i = 0; i < SLIDES.length; i++) keys.add(SLIDE + i);
         keys.add(SEAL);
@@ -99,7 +108,13 @@ final class ArBillboard {
         keys.add(LETTERS);
         keys.add(TIME);
         keys.add(TEMPERATURE);
+        for (int i = 0; i < events.size(); i++) keys.add(EVENT + i);
         return keys.toArray(new String[0]);
+    }
+
+    /** An event's slide, whose picture is downloaded as it is drawn. */
+    static boolean isFetched(String key) {
+        return key.startsWith(EVENT);
     }
 
     /** The stone repeats round the base and platform. */
@@ -109,6 +124,12 @@ final class ArBillboard {
 
     static Bitmap texture(String key, Resources resources) {
         if (key.startsWith(SLIDE)) return asset(resources, "ar/billboard/" + SLIDES[Integer.parseInt(key.substring(SLIDE.length()))]);
+        if (key.startsWith(EVENT)) {
+            List<ArBillboardEvents.Event> list = events;
+            int index = Integer.parseInt(key.substring(EVENT.length()));
+            if (index >= list.size()) throw new IllegalArgumentException(key);
+            return ArBillboardEvents.slide(list.get(index), resources);
+        }
         switch (key) {
             case SEAL:
                 return asset(resources, "ar/billboard/seal.jpg");
@@ -154,9 +175,19 @@ final class ArBillboard {
         return String.format(Locale.US, "%d:%02d", hour == 0 ? 12 : hour, now.get(Calendar.MINUTE));
     }
 
+    /** The screen's slides in order: the first five, the events, then the portraits. */
+    static List<String> sequence() {
+        List<String> keys = new ArrayList<>();
+        for (int i = 0; i < EVENTS_AFTER; i++) keys.add(SLIDE + i);
+        for (int i = 0; i < events.size(); i++) keys.add(EVENT + i);
+        for (int i = EVENTS_AFTER; i < SLIDES.length; i++) keys.add(SLIDE + i);
+        return keys;
+    }
+
     /** Which slide shows at this moment. */
-    static int slide(float time) {
-        return (int) Math.floor(Math.max(0f, time) / SLIDE_SECONDS) % SLIDES.length;
+    static String slideKey(float time) {
+        List<String> keys = sequence();
+        return keys.get((int) Math.floor(Math.max(0f, time) / SLIDE_SECONDS) % keys.size());
     }
 
     /**
@@ -202,7 +233,8 @@ final class ArBillboard {
         for (int index = first; index < meshes.size(); index++) {
             meshes.get(index).shadow(foot, up, ArGl.SUN, 26f * scale, 0.4f);
         }
-        String slide = SLIDE + slide(time);
+        // An event's slide still being drawn (its picture downloading) shows the seal meanwhile.
+        String slide = slideKey(time);
         if (!ready.has(slide)) slide = SLIDE + 0;
         for (int face = 0; face < 2; face++) {
             // The back face is the front turned round, so its pictures and words read the right way.

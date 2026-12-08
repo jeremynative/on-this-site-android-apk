@@ -136,6 +136,8 @@ final class ArScene {
     // the page can take a story video for the map (NLI_AR_STORY.video).
     ArStoryTrack story = null;
     boolean storyVideoMap = false;
+    // The events page's current and upcoming events, for the Shinnecock monument's screens.
+    List<ArBillboardEvents.Event> monumentEvents = java.util.Collections.emptyList();
     final List<Item> items = new ArrayList<>();
 
     /**
@@ -195,6 +197,7 @@ final class ArScene {
                 story.optString("lead", ""), story.optString("text", ""));
         }
         scene.storyVideoMap = root.optBoolean("story_video_map", false);
+        scene.monumentEvents = ArBillboardEvents.parse(root.optJSONArray("monument_events"));
         JSONObject here = root.optJSONObject("here");
         if (here != null) {
             scene.hereLat = here.optDouble("lat", Double.NaN);
