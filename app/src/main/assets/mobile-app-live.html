@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://directus.nativelongisland.com">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link href="assets/vendor/maplibre-gl/maplibre-gl.css?v=ab1e70d59ec4" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/mobile-app.css?v=daae8de2e489">
+  <link rel="stylesheet" href="assets/css/mobile-app.css?v=73bcefb9ae2f">
   <link rel="stylesheet" href="assets/css/shared-research-question.css?v=c677a8023a74">
   <link rel="stylesheet" href="assets/css/shared-plant-insights.css?v=70518b5cdce9">
   <link rel="stylesheet" href="assets/css/shared-learning-hub.css?v=6bda318de78d">
@@ -239,6 +239,10 @@
       <span class="mobile-ar-label" aria-hidden="true">AR</span>
       <span class="mobile-activity-unread-badge" data-mobile-ar-badge hidden></span>
     </button>
+    <button class="mobile-3d-button" id="mobile-map-3d" type="button" aria-pressed="false" aria-label="Show the map in 3D" title="3D" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 9.5 8l4 6 2.5-3.5L21 18H3Z"></path></svg>
+      <span class="mobile-ar-label" aria-hidden="true">3D</span>
+    </button>
     <button class="landscape-panel-resizer" id="landscape-panel-resizer" type="button" role="separator" aria-orientation="vertical" aria-label="Resize map and content panels" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42" title="Drag to resize the map and content panels"></button>
     <div class="mobile-view-tabs" role="group" aria-label="Mobile section">
       <button class="mobile-view-tab" id="mobile-tab-timeline" type="button" aria-pressed="false">Timeline</button>
@@ -403,6 +407,7 @@
         <select id="profiles-sort">
           <option value="alpha">Alphabetical</option>
           <option value="points">Leadership points</option>
+          <option value="recent">Recently created</option>
         </select>
       </div>
       <div class="profile-card" id="profiles-list"></div>
@@ -579,18 +584,25 @@
       <button class="close" data-close-sheet type="button" aria-label="Close story overlay">x</button>
     </div>
     <div class="sheet-body">
-      <div class="story-overlay" id="story-overlay">
+      <div class="story-overlay" id="story-overlay" data-mode="text">
         <div class="story-progress" id="story-progress" aria-hidden="true"><span id="story-progress-bar"></span></div>
         <video class="story-video" id="story-video" autoplay playsinline muted></video>
+        <div class="story-mode" role="radiogroup" aria-label="How the story's words are used">
+          <button type="button" role="radio" aria-checked="false" data-story-mode-choice="read">Read aloud</button>
+          <button type="button" role="radio" aria-checked="true" data-story-mode-choice="text">Text in video</button>
+        </div>
+        <p class="story-instructions" id="story-instructions">Text in video: the words are written into the video, so you can walk quietly and the story still reads when shared.</p>
+        <div class="story-prompter" id="story-prompter" aria-label="Story to read aloud"><p id="story-prompter-text"></p></div>
         <div class="story-text" aria-live="polite"><div class="story-marquee" id="story-text"></div></div>
-        <p class="story-instructions" id="story-instructions">Preview the first caption block. Press Record when you are ready; the story will advance like mobile subtitles.</p>
+        <div class="story-brand" aria-hidden="true"><strong>On This Site</strong><span>nativelongisland.com</span></div>
         <p class="story-camera-status" id="story-camera-status" hidden></p>
         <div class="story-save-panel" id="story-save-panel" role="dialog" aria-live="polite" aria-label="Story video saved">
           <strong>Story video saved</strong>
           <p>Your recording is stored in Downloads or Files on Android. Open it there to review or share it with another app.</p>
           <div class="story-save-actions">
-            <a class="action" id="story-download-link" href="#" download="on-this-site-ar-story.webm">Open video</a>
+            <a class="action" id="story-download-link" href="#" download="on-this-site-ar-story.mp4">Open video</a>
             <button class="action secondary" id="story-share" type="button">Share</button>
+            <button class="action story-map-action" id="story-map" type="button">Add to the map (24 hours)</button>
           </div>
         </div>
       </div>
@@ -688,53 +700,53 @@
 
   <div class="banner" id="banner"></div>
 
-  <script>window.NLI_SITE_DETAIL_MANIFEST_URL = "assets/data/native-long-island-site-detail-manifest.adcc8a5cdd89.js";</script>
-<script>window.NLI_WIKI_DETAIL_MANIFEST_URL = "assets/data/native-long-island-wiki-detail-manifest.b5438b3460f2.js";</script>
+  <script>window.NLI_SITE_DETAIL_MANIFEST_URL = "assets/data/native-long-island-site-detail-manifest.c1ac4693fe1c.js";</script>
+<script>window.NLI_WIKI_DETAIL_MANIFEST_URL = "assets/data/native-long-island-wiki-detail-manifest.1747f6275e0b.js";</script>
 <script src="assets/data/mobile-media-map.js?v=4f8cabdb1d14" defer></script>
 <script src="assets/data/place-name-area-overlays.js?v=270bd87f4486" defer></script>
 <script id="maplibre-gl-script" src="assets/vendor/maplibre-gl/maplibre-gl.js?v=45a9b07a9189" async></script>
-  <script src="assets/js/shared-directus-config.js?v=d43884939f2c" defer></script>
+  <script src="assets/js/shared-directus-config.js?v=4e34be46a606" defer></script>
   <script src="assets/js/water-labels.js?v=897e649388c9" defer></script>
-  <script src="assets/js/shared-utils.e778b56d2403.js?v=e778b56d2403" defer></script>
-  <script src="assets/js/shared-site-utils.js?v=c3d920fdd250" defer></script>
-  <script src="assets/js/shared-land-history.c2711f8f93b2.js?v=c2711f8f93b2" defer></script>
-  <script src="assets/js/land-history-data.b389d3087a94.js?v=b389d3087a94" defer></script>
+  <script src="assets/js/shared-utils.4f454bb16e3c.js?v=4f454bb16e3c" defer></script>
+  <script src="assets/js/shared-site-utils.js?v=5050eff00d45" defer></script>
+  <script src="assets/js/shared-land-history.3f05508d2624.js?v=3f05508d2624" defer></script>
+  <script src="assets/js/land-history-data.6c8a058e5ae4.js?v=6c8a058e5ae4" defer></script>
   <script src="assets/js/shared-site-title-utils.js?v=b764a9581872" defer></script>
   <script src="assets/js/shared-search-utils.js?v=1385d821efc8" defer></script>
   <script src="assets/js/shared-lifecycle-utils.js?v=3b8473cbc8a7" defer></script>
-  <script src="assets/js/shared-profile-utils.b7f41fe84504.js?v=b7f41fe84504" defer></script>
-  <script src="assets/js/shared-map-story-utils.ee2c7a910ab1.js?v=ee2c7a910ab1" defer></script>
+  <script src="assets/js/shared-profile-utils.fe706d679737.js?v=fe706d679737" defer></script>
+  <script src="assets/js/shared-map-story-utils.d32d36eb4543.js?v=d32d36eb4543" defer></script>
   <script src="assets/js/shared-learning-card-utils.js?v=61b351e0cc97" defer></script>
   <script src="assets/js/shared-learning-paths.js?v=154b66b70048" defer></script>
   <script src="assets/js/shared-learning-hub.js?v=008750623d0a" defer></script>
   <script src="assets/js/shared-learning-guide.js?v=2b3ac1ed0a2d" defer></script>
-  <script src="assets/js/shared-activity-utils.71a15ed07ba7.js?v=71a15ed07ba7" defer></script>
+  <script src="assets/js/shared-activity-utils.43e182af0ef5.js?v=43e182af0ef5" defer></script>
   <script src="assets/js/shared-comment-utils.ee0d65b0fb03.js?v=ee0d65b0fb03" defer></script>
   <script src="assets/js/shared-quote-comment-utils.js?v=a023f2a30d3c" defer></script>
-  <script src="assets/js/shared-timeline-utils.a6fa35ff9b1a.js?v=a6fa35ff9b1a" defer></script>
-  <script src="assets/js/shared-biography-data.4d43fd5151ae.js?v=4d43fd5151ae" defer></script>
+  <script src="assets/js/shared-timeline-utils.50806bdc1e95.js?v=50806bdc1e95" defer></script>
+  <script src="assets/js/shared-biography-data.cba3c24a8419.js?v=cba3c24a8419" defer></script>
   <script src="assets/js/shared-moderation-utils.js?v=1ad838b0ba73" defer></script>
-  <script src="assets/js/shinnecock-resource-plants.js?v=c69e6c4b79d6" defer></script>
+  <script src="assets/js/shinnecock-resource-plants.js?v=3cd56cd0218a" defer></script>
   <script src="assets/js/shared-plant-utils.js?v=658147abd3ad" defer></script>
   <script src="assets/js/shared-plant-camera.js?v=d9b304f15a7c" defer></script>
   <script src="assets/js/shared-calendar-utils.076d07447395.js?v=076d07447395" defer></script>
-  <script src="assets/js/shared-geometry-utils.b5ffa6df344e.js?v=b5ffa6df344e" defer></script>
+  <script src="assets/js/shared-geometry-utils.f4e7e703099b.js?v=f4e7e703099b" defer></script>
   <script src="assets/js/shared-route-utils.js?v=d9a13190c21a" defer></script>
-  <script src="assets/js/shared-html-utils.29969afac5bd.js?v=29969afac5bd" defer></script>
+  <script src="assets/js/shared-html-utils.e4c48608d0b9.js?v=e4c48608d0b9" defer></script>
   <script src="assets/js/shared-directus-client.5773ef9683cc.js?v=5773ef9683cc" defer></script>
-  <script src="assets/js/shared-scan-spaces.76c1fde1fdc0.js?v=76c1fde1fdc0" defer></script>
-  <script src="assets/js/shared-map-idle.14fad5a02ade.js?v=14fad5a02ade" defer></script>
+  <script src="assets/js/shared-scan-spaces.63986360f583.js?v=63986360f583" defer></script>
+  <script src="assets/js/shared-map-idle.474816b743b4.js?v=474816b743b4" defer></script>
   <script src="assets/js/shared-google-signin.70125ce9cf37.js?v=70125ce9cf37" defer></script>
   <script src="assets/js/shared-media-utils.11a2089c62c0.js?v=11a2089c62c0" defer></script>
   <script src="assets/js/shared-blog-presentation.js?v=d41323c216ac" defer></script>
-  <script src="assets/js/shared-map-utils.4603c5702d92.js?v=4603c5702d92" defer></script>
+  <script src="assets/js/shared-map-utils.e7fe6a371c00.js?v=e7fe6a371c00" defer></script>
   <script src="assets/js/shared-feedback-utils.2dbdff6eec00.js?v=2dbdff6eec00" defer></script>
   <script src="assets/js/support-public-config.js?v=ef1c524e1ffc" defer></script>
-  <script src="assets/js/shared-support-utils.js?v=4b7a2ce25e66" defer></script>
+  <script src="assets/js/shared-support-utils.js?v=2df0fa9b5879" defer></script>
   <script src="assets/js/shared-research-question-utils.js?v=758b6a7afd9f" defer></script>
   <script src="assets/js/language-quiz-words.js?v=b5c7fb3047d4" defer></script>
   <script src="assets/js/userviews-tracker.js?v=c3326553d1b0" defer></script>
-  <script src="assets/js/mobile-app.js?v=26ea3e92593e" defer></script>
+  <script src="assets/js/mobile-app.js?v=884cfd3fff61" defer></script>
   <script src="assets/js/shared-article-contents.js?v=754bc6a2e112" defer></script>
 </body>
 </html>

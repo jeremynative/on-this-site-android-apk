@@ -14,7 +14,10 @@
     monthlyGoalUrl: "",
     adminActivityUrl: "",
     defaultAmounts: [10, 25, 50, 100],
-    defaultAmount: 25
+    defaultAmount: 25,
+    // The book: Edition 2, the only one sold (Jeremy, 2026-11-30; the first edition on Blurb is retired).
+    bookUrl: "https://www.amazon.com/This-Site-Native-Long-Island/dp/B0CG83BZ2M",
+    bookCoverUrl: "https://directus.nativelongisland.com/assets/08dbb74e-8032-4df4-987e-77e95e6ac68f?width=240&format=webp"
   };
   const PLAY_AMOUNTS = [10, 25, 50, 100];
   const PLAY_ONE_TIME_IDS = PLAY_AMOUNTS.map(amount => `support_${amount}`);
@@ -535,6 +538,38 @@
     return window.NLI_STRIPE_JS_PROMISE;
   }
 
+  // The other ways to support, as the monthly goal posts list them (poster/series: the book, a print, adopting a
+  // place); the gift form above is the fourth.
+  function moreWaysHtml(supportConfig, esc) {
+    const book = supportConfig.bookUrl ? `
+          <article class="support-way">
+            ${supportConfig.bookCoverUrl ? `<img src="${esc(supportConfig.bookCoverUrl)}" alt="On This Site: Native Long Island, Edition 2 (book cover)" loading="lazy" decoding="async" width="88" height="88">` : ""}
+            <div>
+              <strong>Buy the book</strong>
+              <span><em>On This Site: Native Long Island</em>, Edition 2, by Jeremy Dennis. A gift and an introduction to the project.</span>
+              <a class="button action secondary" href="${esc(supportConfig.bookUrl)}" target="_blank" rel="noopener">Buy the book</a>
+            </div>
+          </article>` : "";
+    return `
+      <section class="section support-more-ways" data-support-more-ways>
+        <h3>More ways to support</h3>
+        <div class="support-ways">${book}
+          <article class="support-way">
+            <div>
+              <strong>Buy a print</strong>
+              <span>Archival prints of the On This Site photographs, mounted or framed, and posters for classrooms. Open a place and choose “Purchase a print of this artwork.”</span>
+            </div>
+          </article>
+          <article class="support-way">
+            <div>
+              <strong>Adopt a place</strong>
+              <span>Support a place on the map for $25 a month. Open a place and choose “Adopt this place.”</span>
+            </div>
+          </article>
+        </div>
+      </section>`;
+  }
+
   function supportFormHtml(options = {}) {
     const settings = options.settings || {};
     const supportConfig = config();
@@ -622,6 +657,7 @@
         <p class="form-status" data-support-status hidden></p>
         <div class="support-embedded-checkout" data-support-embedded-checkout hidden></div>
       </section>
+      ${adoption || printPurchase ? "" : moreWaysHtml(supportConfig, esc)}
       <section class="section ots-support-strip" ${initialThankYousHtml ? "" : "hidden"}>
         <h3>Community thanks</h3>
         <div data-public-thank-yous>${initialThankYousHtml}</div>

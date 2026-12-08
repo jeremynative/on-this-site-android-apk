@@ -217,9 +217,15 @@
     const LAND_MASK_VERSION = "2026-07-18-compressible-runtime-mask";
     const LONG_ISLAND_BOUNDS = [[-75.15, 39.75], [-70.65, 42.05]];
     const LONG_ISLAND_VIEW_BOUNDS = [[-74.35, 40.32], [-71.48, 41.36]];
-    const LONG_ISLAND_OVERVIEW_BOUNDS = [[-74.10, 40.52], [-71.75, 41.16]];
+    // All of Long Island, from Brooklyn and Queens to Montauk Point, with Fishers Island. The map zooms out as far as
+    // this fits on screen and no farther (Jeremy, 2026-12-04: on a phone held upright it stopped short of the island).
+    const LONG_ISLAND_OVERVIEW_BOUNDS = [[-74.05, 40.54], [-71.85, 41.30]];
+    const LONG_ISLAND_OVERVIEW_PADDING = 12;
     const STARTUP_LOCATION_CENTER_BOUNDS = [[-74.25, 40.45], [-71.65, 41.25]];
-    const LOCATION_CONTROL_MAX_SCOPE_DISTANCE_MILES = 75;
+    // How far past the map's own area the location button still centers on the visitor. It was 75 miles, which took
+    // the map toward Jeremy upstate (2026-12-04: "if … the user is really far away from Long Island, just keep it at
+    // Long Island in the current view, don't center on the user").
+    const LOCATION_CONTROL_MAX_SCOPE_DISTANCE_MILES = 10;
     const LOCATION_CONTROL_LONG_PRESS_MS = 600;
     const FALLBACK_CENTER = [-72.95, 40.86];
     const MOBILE_LONG_ISLAND_START_VIEWS = [
@@ -241,7 +247,7 @@
     const MOBILE_BIOGRAPHY_PATH_PREFERENCE_VERSION = 1;
     const KNOWLEDGEBASE_CATEGORIES = [
       { label: "Language, Words, and Place Names", slugs: ["language", "history-and-place-names"] },
-      { label: "Biography", slugs: ["kevin-sells-setalcott-family-history", "helen-sells-setalcott-history-and-stewardship", "theodore-blue-medicine-green", "mocomanto-shinnecock-sachem-1640", "sagamore-raseokan-ratiocanof-matinnicoke-matinecock", "chief-harry-wallace-of-the-unkechaug", "worison-unkechaug-whaler", "sunksqua-weany-pametsechs", "wuchikittawbut", "quashawam", "elizabeth-thunder-bird-haile-shinnecock", "betty-lewis-cromwell-shinnecock", "sachem-aquash-of-the-montaukett", "jeremiah-pharoah-montaukett-whaler", "sylvester-pharoah", "mary-rebecca-bunn-aunt-becky", "mary-emma-cuffee-bunn", "wickham-cuffee", "princess-sun-tama-ann-harding-murdock", "chief-robert-pharaoh", "donald-treadwell-lone-otter", "anthony-beaman-chief-running-bull", "david-fowler-montaukett", "george-lewis-fowler", "sasarataicko-sassakataka", "charles-sumner-bunn", "alice-bunn-martinez", "charles-martinez", "eliza-fowler-beaman", "elliott-alphonso-kellis", "sachem-warawakmy-of-the-setauket", "chief-mahue-mayhew-of-unkechaug", "peter-john-cuffee", "lois-princess-nowedonah-hunter", "mandush-17th-century-sachem-of-shinnecock", "ninigret-eastern-niantic-sachem", "poggatacut-sachem-of-the-manhassets-of-shelter-island", "momoweta", "paucamp", "wobetom", "william-wallace-tooker", "john-a-strong", "nathan-jeffrey-cuffee", "samson-occom", "wyandanch", "cockenoe", "rev-paul-cuffee", "sachem-tackapousha", "mangwobe-sachem-of-rockaway", "adam-achitteronose", "penhawitz-sachem-of-the-canarsie", "stephen-talkhouse-pharoah", "nasseconset-sachem-of-the-nissequogue", "keeossechok-sachem-of-the-secatogue", "sunksquaws-and-indigenous-womens-leadership", "jeremy-dennis"] },
+      { label: "Biography", slugs: ["kevin-sells-setalcott-family-history", "helen-sells-setalcott-history-and-stewardship", "theodore-blue-medicine-green", "mocomanto-shinnecock-sachem-1640", "sagamore-raseokan-ratiocanof-matinnicoke-matinecock", "chief-harry-wallace-of-the-unkechaug", "worison-unkechaug-whaler", "tobacus-sachem-of-the-unkechaug", "sunksqua-weany-pametsechs", "wuchikittawbut", "quashawam", "elizabeth-thunder-bird-haile-shinnecock", "betty-lewis-cromwell-shinnecock", "sachem-aquash-of-the-montaukett", "jeremiah-pharoah-montaukett-whaler", "sylvester-pharoah", "mary-rebecca-bunn-aunt-becky", "mary-emma-cuffee-bunn", "wickham-cuffee", "princess-sun-tama-ann-harding-murdock", "chief-robert-pharaoh", "donald-treadwell-lone-otter", "anthony-beaman-chief-running-bull", "david-fowler-montaukett", "george-lewis-fowler", "sasarataicko-sassakataka", "charles-sumner-bunn", "alice-bunn-martinez", "charles-martinez", "eliza-fowler-beaman", "elliott-alphonso-kellis", "sachem-warawakmy-of-the-setauket", "chief-mahue-mayhew-of-unkechaug", "peter-john-cuffee", "lois-princess-nowedonah-hunter", "mandush-17th-century-sachem-of-shinnecock", "ninigret-eastern-niantic-sachem", "poggatacut-sachem-of-the-manhassets-of-shelter-island", "momoweta", "paucamp", "wobetom", "william-wallace-tooker", "john-a-strong", "nathan-jeffrey-cuffee", "samson-occom", "wyandanch", "cockenoe", "rev-paul-cuffee", "sachem-tackapousha", "mangwobe-sachem-of-rockaway", "adam-achitteronose", "penhawitz-sachem-of-the-canarsie", "stephen-talkhouse-pharoah", "nasseconset-sachem-of-the-nissequogue", "keeossechok-sachem-of-the-secatogue", "sunksquaws-and-indigenous-womens-leadership", "jeremy-dennis"] },
       { label: "Tribal Nations and Communities", entries: [["wiki", "native-long-island-overview"], ["wiki", "continued-indigenous-presence-today"], ["wiki", "the-tribes-of-long-island"], ["wiki", "western-long-island-native-communities"], ["wiki", "central-long-island-native-communities"], ["wiki", "eastern-long-island-native-communities"], ["wiki", "myth-of-the-thirteen-tribes"], ["site", "montaukett-ancestral-land"], ["site", "shinnecock-indian-reservation"], ["site", "unkechaug-indian-reservation"], ["site", "corchaug-tribe"], ["site", "manhansack-aqua-quash-awamock"], ["site", "setauket-ancestral-land"], ["site", "nissaquogue"], ["site", "matinecock"], ["site", "secatogues"], ["site", "massapequas"], ["site", "merricks"], ["site", "rockaways"], ["site", "canarsie"]] },
       { label: "History", slugs: ["native-long-island-overview", "slavery", "indian-missions-on-long-island", "education-at-shinnecock", "shinnecock-veterans-and-wartime-service", "colonial-descriptions-of-indians", "indian-forts", "13-tribes-of-long-island-david-martine", "early-contact-period-1600-ad-1700-ad", "post-contact", "creation-of-long-island", "land-deeds-and-dispossession", "myth-of-extinction-and-survivance", "myth-of-the-thirteen-tribes", "historic-preservation", "history-and-place-names", "merrick-people-in-early-land-records"] },
       { label: "Sovereignty and Governance", slugs: ["tribal-trustees", "sovereignty-recognition-and-detribalization", "land-deeds-and-dispossession", "continued-indigenous-presence-today"] },
@@ -345,8 +351,8 @@
         mapLabel: "Robert Pharaoh",
         note: "Dated, source-supported public or broad-location places from the biography; the line is a chronology, not a precise travel route.",
         places: [
-          { label: "1989 — North Neck burial-ground rally", place: "North Neck, Montauk (broad location)", coordinates: [-71.948, 41.061], reason: "He joined a public coalition defending a threatened Montaukett burial ground." },
-          { label: "May 3, 1993 — Community leadership meeting", place: "Riverhead (broad public location)", coordinates: [-72.662, 40.917], reason: "He advanced a hereditary leadership claim during a documented community governance debate." },
+          { label: "1989 — North Neck burial-ground rally", place: "North Neck, Montauk", coordinates: [-71.948, 41.061], reason: "He joined a public coalition defending a threatened Montaukett burial ground." },
+          { label: "May 3, 1993 — Community leadership meeting", place: "Riverhead", coordinates: [-72.662, 40.917], reason: "He advanced a hereditary leadership claim during a documented community governance debate." },
           { label: "May 1993 — Cultural gathering", place: "Montauk County Park / Indian Fields", coordinates: [-71.9, 41.073], reason: "He hosted a public gathering centered on cultural education, history, and traditional foods." }
         ]
       },
@@ -355,7 +361,7 @@
         mapLabel: "Donald Treadwell (Lone Otter)",
         note: "The biography’s source-supported activity is shown at one broad public community location, not as a private residence or precise route.",
         places: [
-          { label: "1981–1994 — Writing, leadership, and public-health work", place: "Poospatuck / Unkechaug Reservation (broad location)", coordinates: [-72.83454, 40.78913], reason: "His documented writing, leadership, and clean-water work were centered in the Unkechaug community; the location is intentionally broad." }
+          { label: "1981–1994 — Writing, leadership, and public-health work", place: "Poospatuck / Unkechaug Reservation", coordinates: [-72.83454, 40.78913], reason: "His documented writing, leadership, and clean-water work were centered in the Unkechaug community; the location is intentionally broad." }
         ]
       },
       "anthony-beaman-chief-running-bull": {
@@ -363,9 +369,9 @@
         mapLabel: "Anthony Beaman (Chief Running Bull)",
         note: "Dated, source-supported public or broad-location places from the biography; the line is a chronology, not a precise travel route.",
         places: [
-          { label: "1914 — Shinnecock reservation pageant", place: "Shinnecock Indian Reservation (broad public location)", coordinates: [-72.4301332, 40.8719521], reason: "A ceremony chronology names Running Bull, Anthony Beaman, the Medicine Man, among the people present." },
+          { label: "1914 — Shinnecock reservation pageant", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "A ceremony chronology names Running Bull, Anthony Beaman, the Medicine Man, among the people present." },
           { label: "circa 1934 — Conscience Point photograph", place: "Conscience Point, North Sea", coordinates: [-72.41532, 40.94083], reason: "A group photograph caption identifies him as Chief Running Bull and a tribal medicine man." },
-          { label: "into the 1940s — Medicine practice remembered", place: "Shinnecock Indian Reservation (broad public location)", coordinates: [-72.4301332, 40.8719521], reason: "Community informants remembered Anthony “Did” Beaman as one of two medicine men who practiced into the 1940s." }
+          { label: "into the 1940s — Medicine practice remembered", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "Community informants remembered Anthony “Did” Beaman as one of two medicine men who practiced into the 1940s." }
         ]
       },
       "david-fowler-montaukett": {
@@ -373,12 +379,12 @@
         mapLabel: "David Fowler (Montaukett)",
         note: "Dated, source-supported broad locations from Fowler’s life; the line connects a chronology and is not a precise travel route.",
         places: [
-          { label: "1735–1759 — Montaukett origins", place: "Montaukett homeland, Montauk (broad location)", coordinates: [-71.944, 41.036], reason: "Sources identify Fowler as Montaukett and place his birth and early life at Montauk." },
+          { label: "1735–1759 — Montaukett origins", place: "Montaukett homeland, Montauk", coordinates: [-71.944, 41.036], reason: "Sources identify Fowler as Montaukett and place his birth and early life at Montauk." },
           { label: "1759–1761 — Moor’s Indian Charity School", place: "Lebanon, Connecticut", coordinates: [-72.212, 41.636], reason: "He entered Eleazar Wheelock’s school on April 12, 1759." },
-          { label: "1761–1762 — Work in Oneida country", place: "Oneida country, central New York (broad regional location)", coordinates: [-75.65, 43.10], reason: "He accompanied Samson Occom and later recruited Native students in the region." },
-          { label: "1765–1767 — Canajoharie school and relief journey", place: "Canajoharie, New York (broad public location)", coordinates: [-74.571, 42.905], reason: "He taught at Canajoharie and undertook a documented 400-mile relief journey during the 1767 famine." },
-          { label: "1767–1773 — Return to Montauk", place: "Montaukett homeland, Montauk (broad location)", coordinates: [-71.944, 41.036], reason: "Fowler returned with his family, taught at Montauk, and later helped organize the Brothertown plan." },
-          { label: "1775–1807 — Brothertown community leadership", place: "Brothertown, central New York (broad historical location)", coordinates: [-75.62, 42.98], reason: "He led an early Montaukett group to Brothertown and later served in community political leadership." }
+          { label: "1761–1762 — Work in Oneida country", place: "Oneida country, central New York", coordinates: [-75.65, 43.10], reason: "He accompanied Samson Occom and later recruited Native students in the region." },
+          { label: "1765–1767 — Canajoharie school and relief journey", place: "Canajoharie, New York", coordinates: [-74.571, 42.905], reason: "He taught at Canajoharie and undertook a documented 400-mile relief journey during the 1767 famine." },
+          { label: "1767–1773 — Return to Montauk", place: "Montaukett homeland, Montauk", coordinates: [-71.944, 41.036], reason: "Fowler returned with his family, taught at Montauk, and later helped organize the Brothertown plan." },
+          { label: "1775–1807 — Brothertown community leadership", place: "Brothertown, central New York", coordinates: [-75.62, 42.98], reason: "He led an early Montaukett group to Brothertown and later served in community political leadership." }
         ]
       },
       "george-lewis-fowler": {
@@ -386,7 +392,7 @@
         mapLabel: "George Lewis Fowler",
         note: "Dated, source-supported public or broad locations from Fowler’s life; the connecting line is a chronology, not a reconstruction of his exact route.",
         places: [
-          { label: "circa 1858–1885 — Indian Fields", place: "Indian Fields / Montaukett homeland, Montauk (broad location)", coordinates: [-71.9, 41.073], reason: "Fowler was born and raised within the Montaukett community at Indian Fields." },
+          { label: "circa 1858–1885 — Indian Fields", place: "Indian Fields / Montaukett homeland, Montauk", coordinates: [-71.9, 41.073], reason: "Fowler was born and raised within the Montaukett community at Indian Fields." },
           { label: "1885–1931 — Fowler House in Freetown", place: "Fowler House, East Hampton", coordinates: [-72.17687, 40.97798], reason: "After the 1885 Benson agreement, George and Sarah Melissa Horton Fowler made their home in Freetown; his 1931 will sought to keep the property in the family." }
         ]
       },
@@ -396,7 +402,7 @@
         note: "Two source-supported public or broad locations from the surviving record; the line is a chronology, not a reconstructed route, and the later identity follows Gaynell Stone’s published interpretation.",
         places: [
           { label: "1659 — Cataconacke boundaries", place: "Cataconacke / Old Field, Setauket area", coordinates: [-73.11862, 40.97691], reason: "Strong calls Sasarataicko one of Wyandanch’s advisors, and a 1667 deposition records Sakkatakka and Chekanno marking the tract." },
-          { label: "1702–1703 — Montaukett land agreements", place: "Montaukett homeland, Montauk (broad location)", coordinates: [-71.944, 41.036], reason: "Stone connects the earlier advisor with Sassakatakow or Sassakatoko, named in later records as a Montaukett sachem; the location is intentionally broad." }
+          { label: "1702–1703 — Montaukett land agreements", place: "Montaukett homeland, Montauk", coordinates: [-71.944, 41.036], reason: "Stone connects the earlier advisor with Sassakatakow or Sassakatoko, named in later records as a Montaukett sachem; the location is intentionally broad." }
         ]
       },
       "charles-sumner-bunn": {
@@ -415,10 +421,10 @@
         mapLabel: "Alice Bunn Martinez",
         note: "Source-supported broad public places from Alice's record; the line orders records by date and does not reconstruct her private or exact travel route.",
         places: [
-          { label: "January 30, 1901 — Born at Shinnecock", place: "Shinnecock Indian Reservation (broad public context)", coordinates: [-72.43013, 40.87195], reason: "The ancestor registry gives Alice's birth date, and Stone identifies her as born on the reservation." },
+          { label: "January 30, 1901 — Born at Shinnecock", place: "Shinnecock Indian Reservation", coordinates: [-72.43013, 40.87195], reason: "The ancestor registry gives Alice's birth date, and Stone identifies her as born on the reservation." },
           { label: "circa 1934 — Conscience Point record", place: "Conscience Point, North Sea", coordinates: [-72.41532, 40.94083], reason: "Stone's caption names Alice and Charles Martinez in a community photograph; it does not identify a pageant or performance." },
-          { label: "1939 — Roadside trading post", place: "Shinnecock / Southampton area (broad public context)", coordinates: [-72.43013, 40.87195], reason: "Alice opened what Stone describes as Long Island's first Indian trading post, beginning with a roadside teepee." },
-          { label: "1953 — Permanent trading post", place: "Shinnecock / Southampton area (broad public context)", coordinates: [-72.43013, 40.87195], reason: "After returning from Oklahoma, Alice established the permanent post for Martinez family craftwork." }
+          { label: "1939 — Roadside trading post", place: "Shinnecock / Southampton area", coordinates: [-72.43013, 40.87195], reason: "Alice opened what Stone describes as Long Island's first Indian trading post, beginning with a roadside teepee." },
+          { label: "1953 — Permanent trading post", place: "Shinnecock / Southampton area", coordinates: [-72.43013, 40.87195], reason: "After returning from Oklahoma, Alice established the permanent post for Martinez family craftwork." }
         ]
       },
       "charles-martinez": {
@@ -435,7 +441,7 @@
         mapLabel: "Eliza Fowler Beaman",
         note: "Source-supported public or broad locations from Eliza Fowler Beaman’s documented public life; the connecting line orders records by date and does not reconstruct her exact travel route.",
         places: [
-          { label: "1914 — Shinnecock pageant and teaching record", place: "Shinnecock Indian Reservation (broad public context)", coordinates: [-72.43013, 40.87195], reason: "The pageant record names Elizabeth Fowler Beaman among the participants and identifies her as a teacher in the Southampton School." },
+          { label: "1914 — Shinnecock pageant and teaching record", place: "Shinnecock Indian Reservation", coordinates: [-72.43013, 40.87195], reason: "The pageant record names Elizabeth Fowler Beaman among the participants and identifies her as a teacher in the Southampton School." },
           { label: "September 24, 1944 — Springy Banks gathering", place: "Springy Banks Pow Wow Grounds / Three Mile Harbor", coordinates: [-72.1885914836176, 41.004623009316305], reason: "Stone’s Montauk history places Eliza and other Native participants at the documented intertribal gathering." }
         ]
       },
@@ -444,7 +450,7 @@
         mapLabel: "Elliott Alphonso Kellis",
         note: "Source-supported public or broad places in Kellis's record; the connecting line orders records by date and does not reconstruct his exact travel route or private residence.",
         places: [
-          { label: "April 7, 1908 — First trustee election", place: "Shinnecock Indian Reservation (broad public context)", coordinates: [-72.43013, 40.87195], reason: "Election records identify this as Elliott Kellis's first election as a Shinnecock trustee." },
+          { label: "April 7, 1908 — First trustee election", place: "Shinnecock Indian Reservation", coordinates: [-72.43013, 40.87195], reason: "Election records identify this as Elliott Kellis's first election as a Shinnecock trustee." },
           { label: "circa 1934 — Conscience Point photograph", place: "Conscience Point, North Sea (public marker)", coordinates: [-72.41532, 40.94083], reason: "Stone's photograph caption names Elliot Kellis among the Shinnecock participants at Conscience Point." },
           { label: "1938 — Reservation powwow", place: "Shinnecock Powwow Grounds", coordinates: [-72.42467, 40.86874], reason: "Stone and Martine associate Elliot Kellis and Zella de Milhau with organizing the documented gathering." }
         ]
@@ -485,14 +491,14 @@
           },
           {
             label: "1997 - Cultural-center fundraiser",
-            place: "Southampton / Shinnecock museum fundraiser context",
+            place: "Southampton / Shinnecock Nation Cultural Center and Museum",
             coordinates: [-72.414, 40.887],
             reason: "Strong documents Elizabeth Haile in a December 6, 1997 Shinnecock Nation Cultural Center and Museum fundraiser photograph.",
             event_id: 1429
           },
           {
             label: "1998 - Shinnecock land rights",
-            place: "Shinnecock Hills / Southampton land-rights context",
+            place: "Shinnecock Hills / Southampton",
             coordinates: [-72.441, 40.89],
             reason: "As a Shinnecock Tribal Council member, Haile spoke publicly about recognition of Shinnecock original ownership before the 1859 dispossession.",
             event_id: 1430
@@ -554,8 +560,8 @@
         places: [
           { label: "1964 - Long Island University teaching", place: "Southampton College, Long Island University", coordinates: [-72.427, 40.887], reason: "Strong began teaching at Long Island University in 1964 and later published biographies identify him with Southampton College." },
           { label: "1996-1997 - Hofstra Long Island Studies Institute publications", place: "Hofstra University, Hempstead", coordinates: [-73.601, 40.716], reason: "Hofstra's Long Island Studies Institute published Strong's companion volumes on Long Island Algonquian history and contemporary Native communities." },
-          { label: "2001 - Montaukett history", place: "Montauk / eastern Long Island context", coordinates: [-71.944, 41.036], reason: "Strong's Montaukett history focused on land tenure, recognition, and eastern Long Island Native history." },
-          { label: "2009-2011 - Unkechaug sovereignty and history", place: "Poospatuck Reservation / Unkechaug context", coordinates: [-72.869, 40.787], reason: "Strong's expert-witness work and 2011 book documented Unkechaug community persistence and sovereignty." },
+          { label: "2001 - Montaukett history", place: "Montauk / eastern Long Island", coordinates: [-71.944, 41.036], reason: "Strong's Montaukett history focused on land tenure, recognition, and eastern Long Island Native history." },
+          { label: "2009-2011 - Unkechaug sovereignty and history", place: "Poospatuck Reservation / Unkechaug", coordinates: [-72.869, 40.787], reason: "Strong's expert-witness work and 2011 book documented Unkechaug community persistence and sovereignty." },
           { label: "2018 - Native shore-whaling research", place: "Long Island shore-whaling history", coordinates: [-72.63, 40.94], reason: "America's Early Whalemen examined Native shore-whaling labor on Long Island from 1650 to 1750." }
         ]
       },
@@ -641,6 +647,7 @@
         ]
       },
       "sunksqua-weany-pametsechs": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["sunksqua-weany-pametsechs"] },
+      "tobacus-sachem-of-the-unkechaug": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["tobacus-sachem-of-the-unkechaug"] },
       "chief-mahue-mayhew-of-unkechaug": {
         title: "Mahue/Mayhew associated places",
         note: "Broad places connected with Unkechaug and Setauket records.",
@@ -661,11 +668,11 @@
       },
       "worison-unkechaug-whaler": {
         title: "Worison associated places",
-        note: "Broad places connected with Worison in Unkechaug land and shore-whaling records.",
+        note: "Broad places in Unkechaug country connected with Worison's whaling and land records.",
         places: [
-          { label: "Unkechaug homeland", place: "Poospatuck Reservation", coordinates: [-72.83454, 40.78913], reason: "Worison was Unkechaug; his mapped journey begins in the Unkechaug homeland at Poospatuck before following the surviving whaling and land records." },
-          { label: "Winter 1676-1677 - shore-whaling contracts", place: "Southampton shore-whaling records", coordinates: [-72.389, 40.884], reason: "Worison signed early shore-whaling contracts with John Cooper for a share of the profits." },
-          { label: "1680 - Watchogue Neck residence", place: "Watchogue Neck / East Moriches area", coordinates: [-72.789, 40.762], reason: "A land description places Warishone at a neck of land west of Watchogue and identifies him as Mahue's kinsman." }
+          // The homeland stop is not a moment: no source places the whaling contracts, so that moment stays off the map.
+          { label: "Unkechaug homeland", eventTitle: "Unkechaug homeland", sort_key: 16760000, place: "Poospatuck Reservation", coordinates: [-72.83454, 40.78913], reason: "Worison was Unkechaug, one of the first recorded Unkechaug whalers. In the winter of 1676-1677 he signed shore-whaling contracts with John Cooper for a share of the profits." },
+          { label: "1680 - Areshunk neck, west of Watchogue", eventTitle: "Worison documented west of Watchogue", place: "Areshunk / Center Moriches", coordinates: [-72.796, 40.7905], reason: "A 1680 deed places Warishone on a small neck of land west of Watchogue and names him John Mayhue's kinsman. Tooker identifies the neck as Areshunk, at Center Moriches." }
         ]
       },
       "rev-paul-cuffee": {
@@ -692,7 +699,7 @@
         note: "Broad places connected with Jeremiah Pharoah's whaling life. Indian Fields archaeological and household locations are not pinned.",
         places: [
           { label: "1794 - Nantucket marriage and whaling", place: "Nantucket, Massachusetts", coordinates: [-70.1, 41.283], reason: "Jeremiah Pharoah married Aloosa / Lois Tallman while working as a whaler out of Nantucket." },
-          { label: "1798 - return to Montauk", place: "Montauk / Indian Fields context", coordinates: [-71.944, 41.036], reason: "A transcription records Jeremiah Pharoah returning to Montauk after nine years and five months away sailing out of Nantucket." },
+          { label: "1798 - return to Montauk", place: "Montauk / Indian Fields", coordinates: [-71.944, 41.036], reason: "A transcription records Jeremiah Pharoah returning to Montauk after nine years and five months away sailing out of Nantucket." },
           { label: "late 18th-early 19th century - household material culture", place: "Indian Fields, Montauk", coordinates: [-71.944, 41.036], reason: "Archaeological research at Indian Fields documented household material culture associated with Jeremiah Pharoah, including a scrimshaw knife handle bearing his name." }
         ]
       },
@@ -810,7 +817,8 @@
     const SITE_SUGGESTION_FIELDS = SHARED_FIELDS.siteSuggestion;
     const ACCOUNT_REGISTRATION_FIELDS = [
       "id", "email", "email_normalized", "display_name", "status", "account_enabled", "account_banned",
-      "review_note", "created_at", "reviewed_at"
+      "review_note", "created_at", "reviewed_at", "ban_reason", "member_profile", "directus_user",
+      "email_verified_at", "email_verification_expires_at", "verification_email_sent_at"
     ].join(",");
     const LANGUAGE_PROGRESS_FIELDS = SHARED_FIELDS.languageProgress;
     const LOGIN_REWARD_FIELDS = SHARED_FIELDS.loginReward;
@@ -1194,6 +1202,8 @@
       passwordResetToken: ROUTE_UTILS.passwordResetTokenFromUrl(window.location),
       plantMarkers: new Map(),
       accountRegistrations: [],
+      accountReviewId: "",
+      accountReviewBusy: "",
       lastMobileMapTapAt: 0,
       lastMobileMapTapKey: "",
       lastMobileMapTapFeatureKey: "",
@@ -1249,6 +1259,7 @@
     const territorySubtitleEl = document.getElementById("territory-subtitle");
     const locateBtn = document.getElementById("locate");
     const mobileMapLocateBtn = document.getElementById("mobile-map-locate");
+    const mobileMap3dBtn = document.getElementById("mobile-map-3d");
     const mapStoryOpenBtn = document.getElementById("map-story-open");
     const mapStoryOpenMenuBtn = document.getElementById("map-story-open-menu");
     const loginOpenBtn = document.getElementById("login-open");
@@ -1354,6 +1365,15 @@
     const mapStoryCameraButtonEl = document.getElementById("map-story-camera-button");
     let mapStoryPhotoDraft = null;
     let mapStoryCameraFile = null;
+    // An AR photo's story goes where the photo was taken ([lng, lat]), not where the phone is
+    // when the story is sent; pendingArStory holds it while the visitor logs in.
+    let mapStoryFixedLocation = null;
+    let pendingArStory = null;
+    // An AR story video for the map ({ blob, poster, filename, durationMs, profileId, posterId,
+    // videoId }): its still goes up as the story's photo and the video beside it. Kept only
+    // in memory (too large to save as a draft).
+    let mapStoryVideoDraft = null;
+    const STORY_VIDEO_MAX_BYTES = 25 * 1024 * 1024;
     const STORY_CAMERA_RETURN_KEY = "nli-story-camera-return-v1";
     let storyCameraReturn = null;
 
@@ -1370,7 +1390,7 @@
       storyCameraReturn = {
         savedAt: Date.now(), profileId: currentContributorProfile()?.id,
         caption: mapStoryCaptionEl?.value || "", prompt: mapStoryPromptEl?.value || "",
-        location: state.userLocation || null, awaiting,
+        location: state.userLocation || null, fixedLocation: mapStoryFixedLocation, awaiting,
         photo: photo === undefined ? previous?.photo || null : photo
       };
       try { localStorage.setItem(STORY_CAMERA_RETURN_KEY, JSON.stringify(storyCameraReturn)); return true; }
@@ -1378,13 +1398,14 @@
     }
 
     function clearStoryCameraReturn() {
-      storyCameraReturn = null; mapStoryCameraFile = null;
+      storyCameraReturn = null; mapStoryCameraFile = null; mapStoryFixedLocation = null; mapStoryVideoDraft = null;
       delete mapStorySheetEl?.dataset.cameraReturnReady;
       try { localStorage.removeItem(STORY_CAMERA_RETURN_KEY); } catch {}
     }
 
     function showMapStoryPhoto(file) {
       mapStoryPhotoDraft = null;
+      mapStoryVideoDraft = null;
       if (!mapStoryPhotoPreviewEl) return;
       let image = mapStoryPhotoPreviewEl.querySelector("img");
       if (!image) { image = document.createElement("img"); image.alt = "Selected story photo"; mapStoryPhotoPreviewEl.replaceChildren(image); }
@@ -1399,6 +1420,8 @@
       mapStoryCaptionEl.value = saved.caption || "";
       mapStoryPromptEl.value = saved.prompt || MAP_STORY_PROMPTS[0]?.key || "";
       if (saved.location) state.userLocation = saved.location;
+      mapStoryFixedLocation = Array.isArray(saved.fixedLocation) ? saved.fixedLocation : null;
+      if (mapStoryFixedLocation && mapStoryLocationEl) mapStoryLocationEl.textContent = "Placed where you took the photo.";
       if (saved.photo) {
         mapStoryCameraFile = fileFromBase64(saved.photo.base64, saved.photo.mimeType, saved.photo.filename);
         showMapStoryPhoto(mapStoryCameraFile);
@@ -1430,10 +1453,102 @@
       if (persisted) setMapStoryStatus("Photo ready. Add your story and submit when ready.");
       return true;
     }
+
+    // From AR's "Add to the map as a story" (the Android app, as it comes back from AR): the
+    // story composer opens with the AR photo attached, placed where it was taken.
+    function openArMapStory(args = {}) {
+      const latitude = Number(args.latitude);
+      const longitude = Number(args.longitude);
+      const location = Number.isFinite(latitude) && Number.isFinite(longitude)
+        && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && (latitude || longitude) ? [longitude, latitude] : null;
+      // An AR story video: the app serves the recording at a local address only it answers
+      // (`args.video.url`), with its still as a data URL.
+      if (args?.video?.url) {
+        const poster = /^data:image\/(?:jpeg|png|webp);base64,/.test(String(args.video.poster || "")) ? args.video.poster : "";
+        showBanner("Getting your story video ready...");
+        fetch(String(args.video.url))
+          .then(response => (response.ok ? response.blob() : Promise.reject(new Error(`video ${response.status}`))))
+          .then(async blob => {
+            const posterBlob = poster ? await (await fetch(poster)).blob() : null;
+            const type = String(args.video.mime || blob.type || "video/mp4").split(";")[0];
+            startArMapStory({
+              video: {
+                blob: blob.type === type ? blob : new Blob([blob], { type }),
+                poster: posterBlob,
+                filename: String(args.video.filename || `ar-story-${Date.now()}.${type === "video/webm" ? "webm" : "mp4"}`),
+                durationMs: Number(args.video.durationMs) || 0,
+                caption: String(args.video.caption || ""),
+                siteSlug: String(args.video.slug || "")
+              },
+              location
+            });
+          })
+          .catch(() => showBanner("The story video could not be opened here. It is saved in your Photos, in the On This Site album."));
+        return true;
+      }
+      const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(args?.photo || ""));
+      if (!match) return false;
+      startArMapStory({ photo: { base64: match[2], mimeType: match[1], filename: `ar-photo-${Date.now()}.jpg` }, location });
+      return true;
+    }
+    // The app asks before offering a story video for the map (older pages took photos only).
+    openArMapStory.video = true;
+
+    function showMapStoryVideo(draft) {
+      if (!mapStoryPhotoPreviewEl || !draft?.blob) return;
+      const video = document.createElement("video");
+      video.className = "map-story-preview-video";
+      video.controls = true;
+      video.playsInline = true;
+      video.setAttribute("playsinline", "");
+      video.preload = "metadata";
+      MEDIA_UTILS.setFilePreview(mapStorySheetEl, video, draft.blob, { key: "_storyVideoPreviewUrl" });
+      const note = document.createElement("p");
+      note.className = "detail-meta";
+      const seconds = Math.round((Number(draft.durationMs) || 0) / 1000);
+      note.textContent = [seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} video` : "Story video",
+        `${(draft.blob.size / (1024 * 1024)).toFixed(1)} MB`].join(" · ");
+      mapStoryPhotoPreviewEl.replaceChildren(video, note);
+    }
+
+    function startArMapStory(story) {
+      if (!isApprovedContributor()) {
+        pendingArStory = story;
+        showBanner(story.video ? "Log in to add your story video to the map." : "Log in to add your AR photo to the map as a story.");
+        openSheet(loginSheetEl);
+        return;
+      }
+      pendingArStory = null;
+      if (!contributorCanUseDailyAction("stories", currentContributorProfile())) return;
+      clearStoryCameraReturn();
+      renderMapStoryPrompts();
+      if (mapStoryCaptionEl) mapStoryCaptionEl.value = "";
+      if (mapStoryPhotoEl) mapStoryPhotoEl.value = "";
+      mapStoryFixedLocation = story.location;
+      if (story.video) {
+        mapStoryVideoDraft = { ...story.video, profileId: currentContributorProfile()?.id, posterId: null, videoId: null };
+        showMapStoryVideo(mapStoryVideoDraft);
+        if (mapStoryCaptionEl) mapStoryCaptionEl.value = story.video.caption || "";
+      } else {
+        mapStoryCameraFile = fileFromBase64(story.photo.base64, story.photo.mimeType, story.photo.filename);
+        showMapStoryPhoto(mapStoryCameraFile);
+        saveStoryCameraReturn(false, story.photo);
+      }
+      if (mapStoryLocationEl) {
+        mapStoryLocationEl.textContent = story.location ? (story.video ? "Placed where you recorded the video." : "Placed where you took the photo.")
+          : state.userLocation ? "Using your current location." : "Location will be requested when you submit.";
+      }
+      openSheet(mapStorySheetEl);
+      mapStorySheetEl.dataset.cameraReturnReady = "true";
+      setMapStoryStatus(story.video
+        ? "Your story video is attached. Add a few words, then submit to show it on the map for 24 hours. People see its still picture and play the video only if they tap it."
+        : "Your AR photo is attached. Add a few words, then submit to show it on the map for 24 hours.");
+    }
     const mapStoryPhotoPreviewEl = document.getElementById("map-story-photo-preview");
     const mapStoryLocationEl = document.getElementById("map-story-location");
     const mapStorySubmitEl = document.getElementById("map-story-submit");
     const mapStoryViewEl = document.getElementById("map-story-view");
+    window.NLI_AR_STORY = openArMapStory;
     const mobileActivityOpenBtn = document.getElementById("mobile-activity-open");
     const mobileActivityListEl = document.getElementById("mobile-activity-list");
     const mobileNotificationsOpenBtn = document.getElementById("mobile-notifications-open");
@@ -1507,6 +1622,10 @@
     const storyTextEl = document.getElementById("story-text");
     const storyRecordBtn = document.getElementById("story-record");
     const storyCancelBtn = document.getElementById("story-cancel");
+    const storyInstructionsEl = document.getElementById("story-instructions");
+    const storyPrompterEl = document.getElementById("story-prompter");
+    const storyPrompterTextEl = document.getElementById("story-prompter-text");
+    const storyMapBtn = document.getElementById("story-map");
     const storyCameraStatusEl = document.getElementById("story-camera-status");
     const storySavePanelEl = document.getElementById("story-save-panel");
     const storyDownloadLinkEl = document.getElementById("story-download-link");
@@ -2449,7 +2568,7 @@
         excludeHref: options.excludeHref
       })));
       return `
-        <section class="section${sourceNote ? " has-source" : ""}"${options.introduction ? ` data-site-introduction="section"` : ""}${options.field ? ` data-content-section-field="${escapeHtml(options.field)}"` : ""}>
+        <section class="section${options.className ? ` ${options.className}` : ""}${sourceNote ? " has-source" : ""}"${options.introduction ? ` data-site-introduction="section"` : ""}${options.field ? ` data-content-section-field="${escapeHtml(options.field)}"` : ""}>
           <h3>${escapeHtml(title)}</h3>
           <div class="section-content">${html}</div>
           ${sourceNote ? `
@@ -2525,6 +2644,11 @@
       return MEDIA_UTILS.siteHasHeaderImage(site, { directusAssetUrl });
     }
 
+    // A photo turns a site's dot blue, except on historical markers and monuments, which stay green.
+    function siteShowsBlueDot(site) {
+      return siteHasHeaderImage(site) && !SITE_UTILS.isHistoricalMarkerSite(site);
+    }
+
     function imageErrorAction(fallback) {
       if (isApkSnapshotMode()) return "this.remove()";
       return MEDIA_UTILS.imageErrorAction(fallback, { removeAction: "this.remove()" });
@@ -2536,11 +2660,6 @@
       const fallback = mobileSnapshotImageUrl(icon ? listingCardImage(site) || listingCardImageFallback(site) : listingCardImageFallback(site));
       if (!image) return `<span class="thumb empty">${escapeHtml((site.title || "?").slice(0, 1))}</span>`;
       return `<img class="thumb${icon ? " map-icon" : ""}" src="${escapeHtml(image)}" alt="" loading="lazy" decoding="async" onerror="${imageErrorAction(fallback)}">`;
-    }
-
-    function searchResultThumbHtml(item) {
-      if (item?.resultType !== "wiki") return siteCardThumbHtml(item);
-      return `<span class="thumb empty">${escapeHtml((item.title || "A").slice(0, 1))}</span>`;
     }
 
     const directusAssetUrl = value => SHARED_UTILS.directusAssetUrl(value, DIRECTUS);
@@ -2570,15 +2689,6 @@
 
     function isExhibitCurrentOrUpcoming(exhibit) {
       return CALENDAR_UTILS.isExhibitCurrentOrUpcoming(exhibit, { normalizeText, localDateKey });
-    }
-
-    function exhibitHasSiteMapPin(exhibit) {
-      const linkedSlug = exhibit?.related_site_slug || exhibit?.source_slug || "";
-      const exhibitSlug = exhibit?.slug || "";
-      return state.mapSites.some(site => {
-        if (linkedSlug && site.slug === linkedSlug) return true;
-        return exhibitSlug && site.slug === exhibitSlug && siteDisplayGeometry(site)?.type === "Point";
-      });
     }
 
     function shouldShowExhibitMarker(exhibit) {
@@ -2803,8 +2913,15 @@
       };
     }
 
+    // The day first (a short look at the date label), then the Native-history test of the whole text: both plain tests.
     function timelineEventMatchesToday(event, today = localDateKey()) {
-      return CALENDAR_UTILS.isNativeHistoryMoment(event) && CALENDAR_UTILS.timelineEventMatchesToday(event, today);
+      return CALENDAR_UTILS.timelineEventMatchesToday(event, today) && CALENDAR_UTILS.isNativeHistoryMoment(event);
+    }
+
+    // A story moment of the day: the On This Date notice's own test (TIMELINE_UTILS.onThisDayStory), the day first.
+    function onThisDayStoryToday(event, today = localDateKey()) {
+      return CALENDAR_UTILS.timelineEventMatchesToday(event, today)
+        && TIMELINE_UTILS.onThisDayStory(event, { isNativeHistory: CALENDAR_UTILS.isNativeHistoryMoment });
     }
 
     function activeSiteAttentionEntries(today = localDateKey()) {
@@ -2816,8 +2933,9 @@
           reason: config.reason || "Site of attention"
         });
       }
+      // A place's calendar mark is for a story moment of the day (the same test as the On This Date notice).
       for (const event of state.timelineEvents || []) {
-        if (event.source_type !== "site" || !event.source_slug || !timelineEventMatchesToday(event, today)) continue;
+        if (event.source_type !== "site" || !event.source_slug || !onThisDayStoryToday(event, today)) continue;
         entries.set(event.source_slug, {
           kind: "on-this-day",
           reason: `On this day: ${event.title || event.date_label || "historic moment"}`
@@ -3080,13 +3198,39 @@
       });
     }
 
+    // A page's closing parts: its own "Why ... Matters" section and any reference lists written into its text,
+    // taken out of the body so the page ends with its why section directly above its references.
+    // (A Knowledgebase article's text is its `content`; a place's is its section fields.)
+    function articleEndParts(item) {
+      if (item?.content) {
+        const split = SHARED_UTILS.splitArticleEndSections(item.content);
+        return { content: split.html, sections: [], why: split.why.map(part => ({ ...part, field: "content" })), references: split.references };
+      }
+      return SHARED_UTILS.splitSectionEndParts(contentSections(item), {
+        hasContent: value => stripHtml(value).length > 0
+      });
+    }
+
+    // The conclusion, placed directly above References.
     function whyThisMattersHtml(item, options = {}) {
-      // The article's own "Why ... Matters" section already carries this (no second section).
-      if (SHARED_UTILS.hasOwnWhyMattersSection?.(item, MOBILE_SITE_CONTENT_SECTION_FIELDS, ["content"])) return "";
       const paragraphs = SHARED_UTILS.uniqueTextBlocks(
         [item?.why_this_matters || "", ...legacyWhyThisMattersTexts(item)].filter(Boolean),
         { cleanText: publicCleanText, normalizeText }
       );
+      const ownParts = articleEndParts(item).why;
+      if (ownParts.length) {
+        return ownParts.map(part => {
+          const extra = SHARED_UTILS.whyParagraphsForOwnSection(part, paragraphs.slice(0, 1));
+          return sourceAwareSectionHtml(part.title, `${part.html}${extra.map(text => `<p>${escapeHtml(text)}</p>`).join("")}`, {
+            linked: options.used,
+            excludeHref: options.excludeHref,
+            field: part.field,
+            className: "why-matters-section"
+          });
+        }).join("");
+      }
+      // The article's own "Why ... Matters" section already carries this (no second section).
+      if (SHARED_UTILS.hasOwnWhyMattersSection?.(item, MOBILE_SITE_CONTENT_SECTION_FIELDS, ["content"])) return "";
       return paragraphs.length ? `<section class="section" data-content-section-field="why_this_matters"><h3>Why This Matters</h3>${paragraphs.map(text => `<p>${autoLinkHtml(escapeHtml(text), options)}</p>`).join("")}</section>` : "";
     }
 
@@ -3126,6 +3270,7 @@
     function sourcesEvidenceSection(item) {
       const edited = ACTIVITY_UTILS.editedDateLabel(latestEditedDate(item), { fallback: DEFAULT_LAST_EDITED_LABEL });
       return HTML_UTILS.sourcesEvidenceHtml(item, {
+        contentReferences: articleEndParts(item).references.map(part => ({ title: part.title, html: removeFootnoteReferenceMarkers(cleanHtml(part.html)) })),
         cleanText: publicCleanText,
         escapeHtml,
         editedLabel: edited,
@@ -4177,6 +4322,35 @@
     ];
     let tabletProjectTitleIndex = 0;
     let tabletProjectTitleTimer = null;
+    // Elsewhere (phones) the title itself turns through the names, as the desktop's does (Jeremy, 2026-12-05). Each is
+    // fitted to the title's own space, in smaller type if needed and with its meaning under it, so the buttons stay put.
+    const PHONE_PROJECT_TITLES = [
+      ["On This Site", ""],
+      ["Native Long Island", ""],
+      ["Sewanhacky", "The Isle of Shells"],
+      ["Paumanack", "The Land of Tribute"]
+    ];
+    let phoneProjectTitleIndex = 0;
+
+    function androidTabletTitle() {
+      return document.body.classList.contains("android-device") && document.body.classList.contains("tablet-device");
+    }
+
+    function showPhoneProjectTitle() {
+      const title = document.querySelector(".title-row h1");
+      const name = title?.querySelector(".app-title-name");
+      const gloss = title?.querySelector(".app-title-gloss");
+      if (!name?.firstChild || !gloss?.firstChild) return;
+      const [words, meaning] = PHONE_PROJECT_TITLES[androidTabletTitle() ? 0 : phoneProjectTitleIndex];
+      // The words are given to the existing text nodes, so nothing is inserted into the page.
+      if (name.firstChild.data !== words) name.firstChild.data = words;
+      if (gloss.firstChild.data !== meaning) gloss.firstChild.data = meaning;
+      gloss.hidden = !meaning;
+      title.classList.toggle("is-language-link", Boolean(meaning));
+      let size = 18;
+      name.style.removeProperty("font-size");
+      while (size > 12 && name.scrollWidth > name.clientWidth) name.style.fontSize = `${--size}px`;
+    }
 
     function scheduleTabletProjectTitleRotation() {
       if (tabletProjectTitleTimer || document.hidden) return;
@@ -4185,15 +4359,21 @@
       tabletProjectTitleTimer = window.setTimeout(() => {
         tabletProjectTitleTimer = null;
         if (document.hidden) return;
+        const mainTitle = androidTabletTitle() ? null : document.querySelector(".title-row h1");
         titleEl.classList.add("is-changing");
+        mainTitle?.classList.add("is-changing");
         window.setTimeout(() => {
           if (document.hidden) {
             titleEl.classList.remove("is-changing");
+            mainTitle?.classList.remove("is-changing");
             return;
           }
           tabletProjectTitleIndex = (tabletProjectTitleIndex + 1) % TABLET_PROJECT_TITLES.length;
           titleEl.textContent = TABLET_PROJECT_TITLES[tabletProjectTitleIndex];
+          phoneProjectTitleIndex = (phoneProjectTitleIndex + 1) % PHONE_PROJECT_TITLES.length;
+          showPhoneProjectTitle();
           titleEl.classList.remove("is-changing");
+          mainTitle?.classList.remove("is-changing");
           scheduleTabletProjectTitleRotation();
         }, 420);
       }, 7000);
@@ -4203,6 +4383,15 @@
       const titleRow = document.querySelector(".title-row");
       const mainTitle = titleRow?.querySelector("h1");
       if (!titleRow || !mainTitle) return;
+      if (!mainTitle.querySelector(".app-title-name")) {
+        mainTitle.setAttribute("aria-label", "On This Site");
+        mainTitle.innerHTML = '<span class="app-title-name" aria-hidden="true">On This Site</span><span class="app-title-gloss" aria-hidden="true" hidden> </span>';
+        // A language name opens the article about the names, as the desktop title does.
+        mainTitle.addEventListener("click", () => {
+          if (mainTitle.classList.contains("is-language-link")) openWikiArticle("language", { source: "Project title" });
+        });
+        if (window.ResizeObserver) new ResizeObserver(() => showPhoneProjectTitle()).observe(mainTitle);
+      }
       let titleEl = document.getElementById("tablet-project-title");
       if (!titleEl) {
         titleEl = document.createElement("span");
@@ -4968,12 +5157,56 @@
       return Math.abs(hash) % length;
     }
 
+    // The day's notice is its story moment (Jeremy, 2026-12-07): one that sums up a story the visitor can open, never
+    // a record that only names something or a photograph someone is in. A day without one has no On This Date notice.
     function mobileOnThisDateMoment() {
-      const moments = sortedTimelineEvents().filter(event => (
-        timelineEventMatchesToday(event)
-        && publicCleanText(event.description || event.summary || event.title)
-      ));
-      return moments[mobilePromoDailyIndex(moments.length, "on-this-date")] || null;
+      const today = localDateKey();
+      return TIMELINE_UTILS.onThisDayPick(
+        sortedTimelineEvents().filter(event => onThisDayStoryToday(event, today)),
+        { year: Number(today.slice(0, 4)), isNativeHistory: CALENDAR_UTILS.isNativeHistoryMoment }
+      );
+    }
+
+    // The moments index leaves each moment's text out (cards fetch theirs as they come into view), so a notice asks
+    // for its own moment's: one small request. When it answers, an open notice is redrawn with the story's words.
+    function loadMobilePromoStory(event) {
+      const id = String(event?.id || "");
+      if (!event || event.description !== undefined || !/^\d+$/.test(id) || window.NLI_DISABLE_DIRECTUS_RUNTIME) return Promise.resolve();
+      const requests = state.mobilePromoStoryRequests || (state.mobilePromoStoryRequests = new Map());
+      if (!requests.has(id)) {
+        requests.set(id, fetchJson(`/items/timeline_events?limit=1&filter[id][_in]=${id}&fields=id,description`, {
+          cacheKey: `timeline-descriptions-${id}`,
+          ttl: 600000,
+          fresh: false
+        }).then(response => {
+          const row = (response?.data || []).find(item => String(item.id) === id);
+          if (!row) return;
+          [event, state.timelineById?.get(id)].forEach(item => { if (item) item.description = row.description || ""; });
+          state.mobilePromoPayloadCache = null;
+          if (state.mobilePromoPayload?.event === event && mobileStartupSpotlightEl && !mobileStartupSpotlightEl.hidden) showMobilePromo(state.mobilePromoKind);
+        }).catch(() => { requests.delete(id); }));
+      }
+      return requests.get(id);
+    }
+
+    function mobilePromoStorySummary(event) {
+      return TIMELINE_UTILS.storySummary(event, { cleanText: cleanPlainText, limit: 240 });
+    }
+
+    // "Did you know?" is different each time the app opens (Jeremy, 2026-12-05) and stays the same while it is open: each
+    // opening steps a prime stride through the list, so every item comes up before one repeats.
+    const mobileAppOpening = (() => {
+      try {
+        const count = (Number(localStorage.getItem("nli-app-openings")) || 0) + 1;
+        localStorage.setItem("nli-app-openings", String(count));
+        return count;
+      } catch {
+        return Math.floor(Math.random() * 100000);
+      }
+    })();
+
+    function mobileOpeningIndex(length) {
+      return length ? (mobileAppOpening * 7919) % length : -1;
     }
 
     function mobileDidYouKnowMoment() {
@@ -4981,7 +5214,7 @@
         CALENDAR_UTILS.isNativeHistoryMoment(event) && !timelineEventMatchesToday(event)
         && publicCleanText(event.description || event.summary || event.title)
       ));
-      return moments[mobilePromoDailyIndex(moments.length, "did-you-know")] || null;
+      return moments[mobileOpeningIndex(moments.length)] || null;
     }
 
     let publicEducationFaqPromise = null;
@@ -5005,7 +5238,7 @@
 
     function mobileDidYouKnowFaq() {
       const rows = state.publicEducationFaq;
-      return rows[mobilePromoDailyIndex(rows.length, "public-education-faq")] || null;
+      return rows[mobileOpeningIndex(rows.length)] || null;
     }
 
     function mobileDailyLearningSite() {
@@ -7082,22 +7315,6 @@
       return "normal";
     }
 
-    function restoreMobileBottomPanelState() {
-      let saved = "normal";
-      try {
-        saved = localStorage.getItem(MOBILE_PANEL_STATE_KEY) || "";
-        if (!saved) {
-          const legacy = localStorage.getItem("nli-nearby-panel-state");
-          saved = legacy === "hidden" || legacy === "collapsed"
-            ? "collapsed"
-            : legacy === "expanded" || localStorage.getItem("nli-nearby-expanded") === "1"
-              ? "maximized"
-              : "normal";
-        }
-      } catch {}
-      setMobileBottomPanelState(saved, { persist: false });
-    }
-
     function setMobileBottomPanelState(nextState, options = {}) {
       const panelState = normalizeMobilePanelState(nextState);
       const previous = state.mobilePanelState;
@@ -7149,10 +7366,6 @@
       scheduleMobilePanelMapResize();
     }
 
-    function setNearbyExpanded(expanded) {
-      setMobileBottomPanelState(expanded ? "maximized" : "normal");
-    }
-
     function restoreNearbyPanelHeight() {
       // Preserve the panel that is actually visible through rotation and
       // viewport changes. Re-reading empty storage here reopened a collapsed
@@ -7186,7 +7399,59 @@
       animateMobileSiteMarker(site);
       // Opening a card is a content action. Keep the visitor's exact camera;
       // the separate Map action remains available when they want to reframe.
+      // When we know where the visitor is, the map instead shows the place beside them: a line from their location
+      // and the distance, until the place's panel closes (Jeremy, 2026-12-05).
       openSite(slug, { focus: false });
+      showNearbyDistance(site);
+    }
+
+    // Opened from Nearby sites: a dashed line from the visitor's location to the place, its distance at the middle.
+    function nearbyDistanceFeatures() {
+      const line = state.nearbyDistance;
+      if (!line) return [];
+      const [a, b] = [line.from, line.to].map(mercatorPoint);
+      return [
+        { type: "Feature", geometry: { type: "LineString", coordinates: [line.from, line.to] }, properties: { native_key: line.slug, temporary_kind: "nearby-distance" } },
+        { type: "Feature", geometry: { type: "Point", coordinates: lngLatFromMercator([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) }, properties: { native_key: line.slug, temporary_kind: "nearby-distance-label", label: line.label } }
+      ];
+    }
+
+    function mercatorPoint([lng, lat]) {
+      const sin = Math.sin(lat * Math.PI / 180);
+      return [(lng + 180) / 360, 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)];
+    }
+
+    function lngLatFromMercator([x, y]) {
+      return [x * 360 - 180, 360 / Math.PI * Math.atan(Math.exp(Math.PI - 2 * Math.PI * y)) - 90];
+    }
+
+    // Draws the line to this place (none for null), here and on the app's own map. The label is the list's distance.
+    function setNearbyDistance(site) {
+      const label = site ? distanceLabel(site, { source: "user" }) : "";
+      state.nearbyDistance = label ? { slug: site.slug, from: state.userLocation.slice(0, 2).map(Number), to: site.center.slice(0, 2).map(Number), label } : null;
+      state.map?.getSource?.("mobile-nearby-distance")?.setData?.(nativeMapFeatureCollection(nearbyDistanceFeatures()));
+      scheduleNativeMapTransientStateSync("nearby-distance", 0);
+      return state.nearbyDistance;
+    }
+
+    function showNearbyDistance(site) {
+      const line = setNearbyDistance(site);
+      // After the panel has opened, so the place and the visitor both land in the part of the map left showing.
+      if (line) window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+        if (state.nearbyDistance === line) frameNearbyDistance(line);
+      }));
+    }
+
+    function frameNearbyDistance(line) {
+      const mapRect = document.getElementById("map")?.getBoundingClientRect?.();
+      if (!state.map || !mapRect?.height) return;
+      const padding = mobilePanelMapPadding();
+      // Room round the two ends for the location dot, the place's icon and its name.
+      const width = mapRect.width - padding.left - padding.right - 112;
+      const height = mapRect.height - padding.top - padding.bottom - 130;
+      const [a, b] = [line.from, line.to].map(mercatorPoint);
+      const fit = Math.min(Math.max(1, width) / (Math.abs(a[0] - b[0]) * 512), Math.max(1, height) / (Math.abs(a[1] - b[1]) * 512));
+      focusMobileCoordinateInVisibleMap(lngLatFromMercator([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), { zoom: Math.max(7, Math.min(15, Math.log2(fit))), duration: 700 });
     }
 
     function installMobileBottomPanelDrag() {
@@ -7228,10 +7493,6 @@
           appEl?.classList.remove("mobile-panel-dragging");
         });
       });
-    }
-
-    function installNearbyPanelDrag() {
-      installMobileBottomPanelDrag();
     }
 
     function landscapePanelWidthLimits() {
@@ -7687,7 +7948,7 @@
             opacity: mobilePolygonOpacity(site),
             geometry_refinement: shorelineRefinementNoteForSite(site),
             label_size: polygonLabelSize(site),
-            has_header_image: siteHasHeaderImage(site),
+            has_header_image: siteShowsBlueDot(site),
             blue_pin: FORCE_BLUE_DOT_SITE_SLUGS.has(site.slug),
             has_icon: !!siteMapIconUrl(site),
             icon_key: mobileSiteIconKey(site),
@@ -7804,8 +8065,16 @@
           placeNameAreaLabels: mobilePlaceNameAreaLabelFeatures(placeNameAreas)
         };
         state.mapSourceCacheKey = cacheKey;
+        state.mapSourceUnreadSignature = mobileUnreadPinSignature();
       }
       return state.mapSourceCache;
+    }
+
+    // Which unread updates the pins' red numbers were drawn from (see updateMobileActivityUnreadBadge).
+    function mobileUnreadPinSignature() {
+      return mobileUnreadActivityItems()
+        .map(item => `${ACTIVITY_UTILS.activityItemKey(item)}:${ACTIVITY_UTILS.activityItemWeight(item)}`)
+        .join("|");
     }
 
     function nativeMapStaticPayloadParts(sourceData, profileModel, cacheKey) {
@@ -7849,6 +8118,9 @@
     // Asked several times per moving-marker tick, and each read of the injected Java object
     // is slow. Once the app has injected the bridge and its token, they stay for the page.
     function nativeMapBridgeAvailable() {
+      // While the 3D map is on, this page's own map is the map (see "The 3D map in the app"): everything that would go to
+      // the hidden native map is drawn here instead, as on iPhone and in browsers.
+      if (state.mobileWebMapTakeover) return false;
       if (state.nativeMapBridgeConfirmed) return true;
       state.nativeMapBridgeConfirmed = Boolean(
         isNativeAndroidApp()
@@ -7889,7 +8161,9 @@
               event_key: String(exhibit.slug || exhibit.id || ""),
               title: exhibit.title || "Calendar event",
               kind: calendarLabel ? "calendar" : "exhibit",
-              calendar_label: calendarLabel || ""
+              calendar_label: calendarLabel || "",
+              // Apps that draw event photos show this zoomed in; older ones ignore it.
+              thumb_url: mobileEventThumbnailUrl(exhibit)
             }
           };
         })
@@ -7913,6 +8187,8 @@
       activeMapStories().forEach(story => {
         const coordinates = placements.get(String(story.id))?.map(Number) || [];
         if (coordinates.length < 2 || !coordinates.every(Number.isFinite)) return;
+        // Apps that draw story photos download story_photo_url once per story_photo_key.
+        const photo = mapStoryMarkerPhoto(placements.groups.get(String(story.id)) || [String(story.id)]);
         features.push({
           type: "Feature",
           geometry: { type: "Point", coordinates },
@@ -7920,6 +8196,11 @@
             native_kind: "story",
             native_key: String(story.id || ""),
             contribution_kind: "story",
+            story_photo_url: photo?.url || "",
+            story_photo_key: photo?.key || "",
+            // At a place's pin: apps that know it stand the photo beside the pin, clear of the place's name (the
+            // point stays the usual up-and-right spot, 24 px from the pin, for apps that don't).
+            story_side: Boolean(photo && mapStoryBesideSlug(placements, String(story.id))),
             story_count: placements.groups.get(String(story.id))?.length || 1,
             story_ids: JSON.stringify(placements.groups.get(String(story.id)) || [String(story.id)]),
             title: story.attached_site_title || story.title || "Visitor story"
@@ -8004,6 +8285,8 @@
           }
         });
       }
+      // Apps that draw it show the line and distance to a place opened from Nearby sites; older ones ignore them.
+      features.push(...nearbyDistanceFeatures());
       return features;
     }
 
@@ -8040,7 +8323,19 @@
       } else {
         window.AndroidApp.syncNativeMapCamera(androidBridgeToken(), Number(center.lng), Number(center.lat), zoom);
       }
+      rememberNativeMapCamera([Number(center.lng), Number(center.lat)], zoom, bearing, pitch);
       return true;
+    }
+
+    // The view the native map shows: what it reported after its own moves (gestures, flights; it stops at no bounds,
+    // unlike this map) or what this page last sent it (it doesn't report those). 3D opens from it.
+    function rememberNativeMapCamera(center, zoom, bearing, pitch) {
+      state.nativeMapLastCamera = {
+        center,
+        zoom,
+        bearing: Number.isFinite(bearing) ? bearing : 0,
+        pitch: Number.isFinite(pitch) ? pitch : 0
+      };
     }
 
     function syncNativeMapState(reason = "state") {
@@ -8243,6 +8538,8 @@
           const nextBearing = Number(bearing);
           const nextPitch = Number(pitch);
           if (!state.map || !center.every(Number.isFinite) || !Number.isFinite(nextZoom)) return false;
+          // The hidden native map can't move this one while the 3D map is shown.
+          if (state.mobileWebMapShown) return false;
           state.nativeMapCameraEcho = {
             longitude: center[0],
             latitude: center[1],
@@ -8257,6 +8554,7 @@
             bearing: Number.isFinite(nextBearing) ? nextBearing : state.map.getBearing?.(),
             pitch: Number.isFinite(nextPitch) ? nextPitch : state.map.getPitch?.()
           });
+          rememberNativeMapCamera(center, nextZoom, nextBearing, nextPitch);
           return true;
         },
         gestureChanged(active) {
@@ -8586,6 +8884,10 @@
 
     function mobileProjectedGeometryHitFeatures(event) {
       if ((!landHistoryEnabled() && state.settings.showShapes === false) || !state.map || !event?.point) return [];
+      // On the 3D map every corner of every shape would be projected with the land's height (12 s for one tap on an
+      // Android emulator). The tap's place there is read from the 3D ground itself, so the shapes are tested by place
+      // (mobileGeometryHitFeatures) only.
+      if (state.map.getTerrain?.()) return [];
       const siteFeatures = activeMapSites()
         .filter(site => {
           const geometry = siteDisplayGeometry(site);
@@ -9481,6 +9783,42 @@
         window.clearInterval(state.mobileSiteThumbRecheck);
         state.mobileSiteThumbRecheck = null;
       }
+      // A story photo beside a place's pin moves out with the place's photo (and back).
+      fitMobileStoriesBesidePins();
+      syncMobileEventPhotos();
+    }
+
+    // An event's promo picture (its cover), cropped square and small, for the map.
+    function mobileEventThumbnailUrl(exhibit) {
+      if (!exhibit?.cover_image || isOfflineTextMode()) return "";
+      return MEDIA_UTILS.siteMapThumbnailUrl({ listing_image_file: exhibit.cover_image }, { directusAssetUrl });
+    }
+
+    // Zoomed in as far as the site photos, an event's date badge becomes its promo picture: a round photo ringed in
+    // the calendar's green with its dates under it, left of its venue's pin (a story photo may stand on the right).
+    // Not under the app's native map, which draws its own (Jeremy, 2026-12-04).
+    function syncMobileEventPhotos() {
+      if (!state.map) return;
+      const zoom = state.map.getZoom();
+      const show = zoom >= SITE_THUMBNAIL_MIN_ZOOM && !isApkSnapshotMode() && (!nativeMapBridgeAvailable() || state.mobileWebMapShown);
+      const size = mobileSiteThumbnailSize(zoom) + 4;
+      state.mobileEventPhotosShown = false;
+      for (const marker of state.exhibitMarkers.values()) {
+        const element = marker.getElement();
+        const photo = element.nliEventPhoto;
+        if (!photo) continue;
+        const img = element.querySelector(".mobile-event-photo img");
+        if (show && !img.getAttribute("src")) img.src = photo.url;
+        const on = show && element.classList.contains("is-photo-ready");
+        element.classList.toggle("is-photo", on);
+        element.style.setProperty("--mobile-event-photo-size", `${size}px`);
+        state.mobileEventPhotosShown ||= on;
+        const lift = photo.anchor === "bottom" ? Math.round(size / 2) : 0;
+        const offset = !on ? photo.offset
+          : [photo.besideSlug ? -Math.round(mobileStoryPinHalf(photo.besideSlug) + 4 + size / 2) : 0, lift];
+        const current = marker.getOffset?.();
+        if (!current || current.x !== offset[0] || current.y !== offset[1]) marker.setOffset(offset);
+      }
     }
 
     function prepareMobileSiteIconImage(image) {
@@ -9640,10 +9978,23 @@
           element.style.background = "transparent";
           element.style.boxShadow = "none";
           element.style.padding = "0";
-          element.innerHTML = isCalendarBadge ? CALENDAR_UTILS.calendarBadgeMarkup(exhibit, "calendar-event-badge") : `<img class="mobile-exhibit-artwork" src="${EXHIBIT_MARKER_ICON}" alt="">`;
+          const photoUrl = mobileEventThumbnailUrl(exhibit);
+          const dates = CALENDAR_UTILS.calendarMonthDay(exhibit);
+          element.innerHTML = (isCalendarBadge ? CALENDAR_UTILS.calendarBadgeMarkup(exhibit, "calendar-event-badge") : `<img class="mobile-exhibit-artwork" src="${EXHIBIT_MARKER_ICON}" alt="">`)
+            + (photoUrl ? `<span class="mobile-event-photo" aria-hidden="true"><span class="mobile-event-photo-face"><img alt="" decoding="async"></span>${dates ? `<span class="mobile-event-photo-date">${escapeHtml(dates)}</span>` : ""}</span>` : "");
           element.addEventListener("click", () => openExhibit(exhibit));
-          state.exhibitMarkers.set(key, new mapboxgl.Marker({ element, anchor: isCalendarBadge || attachedSite ? "bottom" : "center", offset: attachedSite ? [23, -6] : [0, 0] }).setLngLat(exhibit.center).addTo(state.map));
+          const anchor = isCalendarBadge || attachedSite ? "bottom" : "center";
+          const offset = attachedSite ? [23, -6] : [0, 0];
+          if (photoUrl) {
+            element.nliEventPhoto = { url: photoUrl, besideSlug: attachedSite?.slug || "", anchor, offset };
+            element.querySelector(".mobile-event-photo img").addEventListener("load", () => {
+              element.classList.add("is-photo-ready");
+              syncMobileEventPhotos();
+            }, { once: true });
+          }
+          state.exhibitMarkers.set(key, new mapboxgl.Marker({ element, anchor, offset }).setLngLat(exhibit.center).addTo(state.map));
         });
+      syncMobileEventPhotos();
       // The first compact native map sync already makes the app usable. While
       // startup is still settling, let event markers coalesce with the deferred
       // detailed-geometry sync instead of serializing the full site payload a
@@ -9731,12 +10082,19 @@
     // slightly drifted device coordinate. The original GPS coordinates remain
     // stored with the story for provenance.
     function mapStoryDisplayCoordinates(story) {
+      return mapStoryDisplayPlace(story).coordinates;
+    }
+
+    // Where a story shows, and the place whose pin it shows at (empty when it shows at its own spot).
+    function mapStoryDisplayPlace(story) {
       const attachedSlug = String(story?.attached_site_slug || "").trim();
       const attachedSite = attachedSlug ? state.siteBySlug.get(attachedSlug) : null;
       const attachedCoordinates = attachedSite && !isBroadTerritory(attachedSite)
         ? (attachedSite.center || geometryCenter(siteDisplayGeometry(attachedSite)))
         : null;
-      return attachedCoordinates || MAP_STORY_UTILS.coordinates(story);
+      return attachedCoordinates
+        ? { coordinates: attachedCoordinates, site: attachedSlug }
+        : { coordinates: MAP_STORY_UTILS.coordinates(story), site: "" };
     }
 
     function storyAttachmentSite(coords) {
@@ -9794,6 +10152,14 @@
       return assignment;
     }
 
+    // The newest photo among the visitor stories a marker stands for (plant ID stories keep
+    // their flower, and removed stories show nothing).
+    function mapStoryMarkerPhoto(ids) {
+      return MAP_STORY_UTILS.markerPhotoStory(ids, state.mapStories, item =>
+        contributionIsModerated(item) || String(item?.prompt_key || "") === "plant_observation" || relationId(item?.plant_observation)
+          ? "" : directusAssetUrl(item.photo));
+    }
+
     function mapStoryMarkerElement(story) {
       const element = document.createElement("button");
       element.type = "button";
@@ -9801,7 +10167,15 @@
       const isPlantStory = String(story?.prompt_key || "") === "plant_observation" || Boolean(relationId(story?.plant_observation));
       element.className = `mobile-story-marker${story.attached_site_slug ? " is-attached" : ""}${isPlantStory ? " is-plant-story" : ""}`;
       element.setAttribute("aria-label", isPlantStory ? "Open plant ID story" : "Open visitor story");
-      if (story.clusterStoryIds?.length > 1) {
+      const photo = mapStoryMarkerPhoto(story.clusterStoryIds || [String(story.id)]);
+      if (photo) {
+        // The newest photo here, round in a gold ring, as places show their header photo.
+        element.classList.add("has-photo");
+        element.innerHTML = MAP_STORY_UTILS.photoMarkerHtml(photo.url, story.clusterStoryIds?.length || 1, photo.video);
+        if (story.clusterStoryIds?.length > 1) element.setAttribute("aria-label", `Open ${story.clusterStoryIds.length} stories`);
+        else if (photo.video) element.setAttribute("aria-label", "Open visitor story video");
+      }
+      else if (story.clusterStoryIds?.length > 1) {
         element.innerHTML = MAP_STORY_UTILS.markerSvg(story.clusterStoryIds.length);
         element.setAttribute("aria-label", `Open ${story.clusterStoryIds.length} stories`);
       }
@@ -9821,16 +10195,29 @@
       return element;
     }
 
+    // Story photos are about a site dot's size with the island in view and grow back to their full 44 px close in
+    // (Jeremy, 2026-12-06: "ridiculously big, especially when you're zoomed out"). The Android app's native map
+    // draws them on the same curve (NativeMapController.STORY_PHOTO_SCALE_*); their counts show from 0.8 (zoom 12) up.
+    const STORY_PHOTO_SCALE_MIN = 0.2;
+    const STORY_PHOTO_SCALE_ZOOMS = [9, 13];
+    const STORY_PHOTO_COUNT_MIN_SCALE = 0.8;
+    function mobileStoryPhotoScale(zoom) {
+      const [from, to] = STORY_PHOTO_SCALE_ZOOMS;
+      const t = Math.min(1, Math.max(0, (Number(zoom) - from) / (to - from)));
+      return Math.round((STORY_PHOTO_SCALE_MIN + (1 - STORY_PHOTO_SCALE_MIN) * t) * 1000) / 1000;
+    }
+
     function mapStoryPlacements() {
       const map = state.map;
       if (!map) return new Map();
       const container = map.getContainer();
       return MAP_STORY_UTILS.placeMarkers(
-        activeMapStories().map(story => ({ id: story.id, coordinates: mapStoryDisplayCoordinates(story) })).filter(story => story.coordinates),
+        activeMapStories().map(story => ({ id: story.id, ...mapStoryDisplayPlace(story) })).filter(story => story.coordinates),
         [],
         coords => map.project(coords),
         point => { const ll = map.unproject([point.x, point.y]); return [ll.lng, ll.lat]; },
-        { width: container.clientWidth, height: container.clientHeight }
+        { width: container.clientWidth, height: container.clientHeight },
+        { offset: 24 * mobileStoryPhotoScale(map.getZoom()) }
       );
     }
 
@@ -9842,12 +10229,80 @@
       state.map.easeTo({ center: coords, zoom, duration, essential: true });
     }
 
+    // The place a story photo marker stands beside (its pin), or "" when it keeps the usual spot.
+    function mapStoryBesideSlug(placements, key) {
+      const beside = placements.beside?.get(key);
+      return beside && mapStoryMarkerPhoto(placements.groups.get(key) || [key]) ? beside.site : "";
+    }
+
     function syncMapStoryMarkers() {
       if (!state.map) return;
+      const photoScale = mobileStoryPhotoScale(state.map.getZoom());
+      const container = state.map.getContainer();
+      container.style.setProperty("--story-photo-scale", String(photoScale));
+      container.classList.toggle("story-photos-small", photoScale < STORY_PHOTO_COUNT_MIN_SCALE);
       const placements = mapStoryPlacements();
-      MAP_STORY_UTILS.syncMarkers(state.storyMarkers, activeMapStories(), placements, (story, coords) =>
-        new mapboxgl.Marker({ element: mapStoryMarkerElement(story), anchor: "center", offset: [0, 0] }).setLngLat(coords).addTo(state.map));
+      // A photo at a place's pin stands beside the pin (fitMobileStoriesBesidePins), so the place's name stays put.
+      const shown = new Map(placements);
+      shown.groups = placements.groups;
+      const besideSlugs = new Map();
+      for (const [key, beside] of placements.beside || []) {
+        const slug = mapStoryBesideSlug(placements, key);
+        if (!slug) continue;
+        besideSlugs.set(key, slug);
+        shown.set(key, beside.coordinates);
+      }
+      for (const [key, marker] of state.storyMarkers) {
+        if ((marker.getElement().dataset.besideSlug || "") === (besideSlugs.get(key) || "")) continue;
+        marker.remove();
+        state.storyMarkers.delete(key);
+      }
+      MAP_STORY_UTILS.syncMarkers(state.storyMarkers, activeMapStories(), shown, (story, coords) => {
+        const element = mapStoryMarkerElement(story);
+        const besideSlug = besideSlugs.get(String(story.id)) || "";
+        if (!besideSlug) return new mapboxgl.Marker({ element, anchor: "center", offset: [0, 0] }).setLngLat(coords).addTo(state.map);
+        element.dataset.besideSlug = besideSlug;
+        element.classList.add("is-beside");
+        const offset = MAP_STORY_UTILS.besideOffset(mobileStoryPinHalf(besideSlug), null, null, 44 * photoScale, photoScale);
+        return new mapboxgl.Marker({ element, anchor: "top-left", offset: [offset.x, offset.y] }).setLngLat(coords).addTo(state.map);
+      });
+      fitMobileStoriesBesidePins();
       scheduleNativeMapStateSync("map-stories", 0);
+    }
+
+    // Half the width of a place's pin as drawn now: its round photo while that shows, else its artwork or its dot.
+    function mobileStoryPinHalf(slug) {
+      if (state.mobileSiteThumbMarkers?.has(slug)) return mobileSiteThumbnailSize(state.map.getZoom()) / 2 + 2;
+      const site = state.siteBySlug.get(slug);
+      return site && siteMapIconUrl(site) ? 14 : 8;
+    }
+
+    // A story photo at a place's pin stands to the pin's right, its tail pointing at the pin, and steps down while
+    // it would cover the place's own name, wherever the map placed it (Jeremy, 2026-12-04).
+    function fitMobileStoriesBesidePins() {
+      if (!state.map || !state.storyMarkers?.size) return;
+      for (const marker of state.storyMarkers.values()) {
+        const element = marker.getElement();
+        const slug = element.dataset.besideSlug;
+        if (!slug) continue;
+        const pin = state.map.project(marker.getLngLat());
+        const scale = mobileStoryPhotoScale(state.map.getZoom());
+        const offset = MAP_STORY_UTILS.besideOffset(mobileStoryPinHalf(slug), null, null, 44 * scale, scale);
+        const reach = 44 * scale + 2;
+        // Right after a camera jump MapLibre's feature index can still be rebuilding and throw; the next sync fits it.
+        for (let step = 0; step < 8; step += 1) {
+          let hits = [];
+          try {
+            hits = state.map.queryRenderedFeatures([[pin.x + offset.x - 2, pin.y + offset.y - 2], [pin.x + offset.x + reach, pin.y + offset.y + reach]], { layers: ["mobile-site-point-labels"] });
+          } catch {
+            break;
+          }
+          if (!hits.some(feature => feature.properties?.slug === slug)) break;
+          offset.y += 8;
+        }
+        const current = marker.getOffset?.();
+        if (!current || current.x !== offset.x || current.y !== offset.y) marker.setOffset([offset.x, offset.y]);
+      }
     }
 
     function toggleStoryPermanence(button) {
@@ -9861,6 +10316,8 @@
       const counts = MAP_STORY_UTILS.storyVoteCounts(story, state.mapStoryVotes);
       const deleted = contributionIsModerated(story);
       const photo = deleted ? "" : directusAssetUrl(story.photo);
+      // A story video shows its still with a play button; the video loads only when played.
+      const video = deleted ? "" : directusAssetUrl(story.video);
       const attached = story.attached_site_slug
         ? `<button class="action secondary" type="button" data-story-origin="${escapeHtml(story.id)}" data-story-site="${escapeHtml(story.attached_site_slug)}">Open ${escapeHtml(story.attached_site_title || "attached site")}</button>`
         : "";
@@ -9869,7 +10326,8 @@
         : "";
       const isPlantStory = String(story.prompt_key || "") === "plant_observation" || Boolean(relationId(story.plant_observation));
       mapStoryViewEl.innerHTML = `
-        ${photo ? `<img class="map-story-photo" src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">` : ""}
+        ${video ? MAP_STORY_UTILS.storyVideoHtml(video, photo ? `${photo}?width=900&quality=78` : "", escapeHtml)
+          : photo ? `<img class="map-story-photo" src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">` : ""}
         <p class="map-story-kicker">${isPlantStory ? "Plant ID Story" : "Visitor Story"}</p>
         <h3>${deleted ? "[deleted]" : `${escapeHtml(MAP_STORY_UTILS.authorName(story))} says:`}</h3>
         <p class="map-story-text">${deleted ? "[deleted]" : escapeHtml(MAP_STORY_UTILS.quotedText(story))}</p>
@@ -10061,7 +10519,14 @@
         if (!contributorCanUseDailyAction("stories", profile)) {
           throw new Error(contributorDailyLimitMessage("stories", profile));
         }
-        const file = mapStoryCameraFile || mapStoryPhotoEl?.files?.[0];
+        const videoDraft = mapStoryVideoDraft?.blob && String(mapStoryVideoDraft.profileId) === String(profile?.id) ? mapStoryVideoDraft : null;
+        if (videoDraft && videoDraft.blob.size > STORY_VIDEO_MAX_BYTES) {
+          throw new Error("This video is larger than 25 MB. Record a shorter story (a minute or less) and try again.");
+        }
+        // A video's still stands in as the story's photo.
+        const file = videoDraft
+          ? (videoDraft.poster ? new File([videoDraft.poster], "story-video-still.jpg", { type: "image/jpeg" }) : null)
+          : mapStoryCameraFile || mapStoryPhotoEl?.files?.[0];
         const assertStoryAccount = () => {
           if (!isApprovedContributor() || String(currentContributorProfile()?.id) !== String(profile?.id)) {
             throw new Error("Account changed. Review your story before submitting.");
@@ -10070,7 +10535,7 @@
         const cachedPhoto = mapStoryPhotoDraft?.file === file && mapStoryPhotoDraft?.profileId === profile?.id
           ? mapStoryPhotoDraft : null;
         const caption = mapStoryCaptionEl?.value.trim() || "";
-        if (!caption && !file) throw new Error("Add story text or an optional photo before submitting.");
+        if (!caption && !file && !videoDraft) throw new Error("Add story text or an optional photo before submitting.");
         const moderation = moderationCheck(caption, "Your story");
         if (!moderation.ok) throw new Error(moderation.message);
         // Camera originals can exceed the upload limit. Check their type now,
@@ -10078,7 +10543,7 @@
         const imageError = file ? validateSuggestionImage(file) : "";
         if (imageError) throw new Error(imageError);
         let preparedPhoto = cachedPhoto?.preparedPhoto || null;
-        if (file && !preparedPhoto) {
+        if (file && !preparedPhoto && !videoDraft?.posterId) {
           setMapStoryStatus("Preparing your photo...");
           preparedPhoto = await compressPlantImage(file);
           if (!preparedPhoto) throw new Error("Could not prepare that photo. Try choosing it again.");
@@ -10087,17 +10552,21 @@
           assertStoryAccount();
           mapStoryPhotoDraft = { file, profileId: profile.id, preparedPhoto, imageId: null };
         }
-        if (!state.userLocation) {
+        const fixedLocation = mapStoryFixedLocation;
+        if (!fixedLocation && !state.userLocation) {
           setMapStoryStatus("Getting your current location...");
           mapStorySubmitEl.textContent = "Getting location...";
           await requestUserLocation({ centerMap: false, silent: false });
         }
-        const coords = state.userLocation;
+        const coords = fixedLocation || state.userLocation;
         if (!coords) throw new Error("Current location is needed for map stories. Enable location access and try again.");
-        const attachedSite = storyAttachmentSite(coords);
+        // A story video tells one place's story: it is attached to that place when recorded within a mile of it.
+        const videoSite = videoDraft?.siteSlug ? activeMapSites().find(site => site?.slug === videoDraft.siteSlug) : null;
+        const videoSiteNear = videoSite && milesBetween(coords, videoSite.center || geometryCenter(siteDisplayGeometry(videoSite))) <= 1;
+        const attachedSite = storyAttachmentSite(coords) || (videoSiteNear ? videoSite : null);
         const prompt = MAP_STORY_UTILS.promptForKey(MAP_STORY_PROMPTS, mapStoryPromptEl?.value);
         assertStoryAccount();
-        let imageId = cachedPhoto?.imageId || null;
+        let imageId = (videoDraft ? videoDraft.posterId : cachedPhoto?.imageId) || null;
         if (preparedPhoto && !imageId) {
           setMapStoryStatus("Uploading your photo...");
           mapStorySubmitEl.textContent = "Uploading photo...";
@@ -10105,6 +10574,19 @@
           if (!imageId) throw new Error("The photo upload did not finish. Please try again.");
           assertStoryAccount();
           if (mapStoryPhotoDraft?.file === file && mapStoryPhotoDraft?.profileId === profile.id) mapStoryPhotoDraft.imageId = imageId;
+          if (videoDraft) videoDraft.posterId = imageId;
+        }
+        let videoId = videoDraft?.videoId || null;
+        if (videoDraft && !videoId) {
+          const megabytes = (videoDraft.blob.size / (1024 * 1024)).toFixed(1);
+          setMapStoryStatus(`Uploading your video (${megabytes} MB)...`);
+          mapStorySubmitEl.textContent = "Uploading video...";
+          const type = String(videoDraft.blob.type || "video/mp4").split(";")[0];
+          const name = String(videoDraft.filename || `story-video.${type === "video/webm" ? "webm" : "mp4"}`);
+          videoId = await uploadDirectusFile(new File([videoDraft.blob], name, { type }), `Map story video - ${prompt.label}`, { requireAuth: true, timeout: 240000 });
+          if (!videoId) throw new Error("The video upload did not finish. Please try again.");
+          assertStoryAccount();
+          videoDraft.videoId = videoId;
         }
         assertStoryAccount();
         setMapStoryStatus("Saving your story...");
@@ -10116,9 +10598,10 @@
           prompt_label: prompt.label,
           caption,
           photo: imageId,
+          ...(videoId ? { video: videoId } : {}),
           latitude: coords[1],
           longitude: coords[0],
-          location_source: "device_current_location",
+          location_source: fixedLocation ? "ar_photo_location" : "device_current_location",
           attached_site: attachedSite?.id || null,
           attached_site_slug: attachedSite?.slug || "",
           attached_site_title: attachedSite?.title || "",
@@ -10129,6 +10612,7 @@
         const created = await postDirectusItem("mobile_map_stories", payload, { requireAuth: true, timeout: 20000 });
         if (!created?.data?.id) throw new Error("Save unconfirmed. Your draft is still here. Check your Stories before retrying.");
         mapStoryPhotoDraft = null;
+        mapStoryVideoDraft = null;
         clearStoryCameraReturn();
         state.mapStories.push({
           id: created.data.id,
@@ -10150,7 +10634,11 @@
         refreshMapStories();
         if (activitySheetEl?.classList.contains("open")) renderMobileActivitySheet();
         updateMobileActivityUnreadBadge();
-        showBanner(attachedSite ? `Story attached to ${attachedSite.title}.` : "Story added to the map.");
+        // An AR photo's story: the map goes to it, so its photo marker is seen where it was taken.
+        if (fixedLocation) focusMapStory(state.mapStories.find(item => String(item.id) === String(created.data.id)), { duration: 1200 });
+        showBanner(fixedLocation
+          ? `Your AR photo is on the map for 24 hours${attachedSite ? `, at ${attachedSite.title}` : ""}.`
+          : attachedSite ? `Story attached to ${attachedSite.title}.` : "Story added to the map.");
       } catch (error) {
         const message = error.name === "AbortError"
           ? "Save timed out. Your draft is still here. Check your Stories before retrying."
@@ -11718,16 +12206,6 @@
       return incoming;
     }
 
-    function plantSubmissionsToday(profile = currentContributorProfile()) {
-      const today = localDateKey();
-      const profileId = Number(profile?.id || 0);
-      return (state.plantObservations || []).filter(record => {
-        if (profileId && Number(relationId(record.member_profile)) !== profileId) return false;
-        const date = String(record.created_at || record.public_submitted_at || "").slice(0, 10);
-        return date === today;
-      }).length;
-    }
-
     function contributorDailyState(kind = "comments", profile = currentContributorProfile()) {
       const stats = mobileProfileStats(profile || {}, { syncRemote: false });
       let records = state.publicComments;
@@ -13136,28 +13614,18 @@
       return territories[0]?.site?.title || "";
     }
 
+    // The AR story's words: "I am on <land> at <place>." and the place's overview from its
+    // page (HTML_UTILS.storyNarrative: no references or citation marks, about a minute
+    // spoken). Read from the page each time, so it follows edits to the article.
     function storyPartsFor(site) {
-      if (!site) {
-        return {
-          lead: "",
-          intro: "Choose a site to create a story overlay.",
-          why: "",
-          visit: "Visit www.nativelongisland.com to learn more about this place."
-        };
-      }
+      if (!site) return { lead: "", text: "Choose a site to create a story overlay." };
       const territory = publicCleanText(storyTerritoryFor(site));
       const siteName = publicCleanText(site.title || "this place");
       const lead = territory && normalizeText(territory) !== normalizeText(siteName)
         ? `I am on ${territory} at ${siteName}.`
         : (territory ? `I am on ${territory}.` : `I am at ${siteName}.`);
-      const intro = publicCleanText(site.introduction_content || site.summary || "");
-      const why = publicCleanText(site.preservation_content || site.history_content || site.oral_history_content || "");
-      return {
-        lead,
-        intro,
-        why,
-        visit: "Visit www.nativelongisland.com to learn more about this place."
-      };
+      const text = HTML_UTILS.storyNarrative(site, { cleanText: publicCleanText, maxWords: 130 });
+      return { lead, text };
     }
 
     function splitStoryCaptionText(text, maxLength = 92) {
@@ -13179,11 +13647,13 @@
           current = value;
           return;
         }
+        // A long sentence is cut into even parts (not a full block and a stub of a few words).
         const words = value.split(/\s+/);
+        const target = value.length / Math.ceil(value.length / maxLength);
         let line = "";
         words.forEach(word => {
           const candidate = line ? `${line} ${word}` : word;
-          if (candidate.length > maxLength && line) {
+          if (line && (candidate.length > maxLength || line.length >= target)) {
             blocks.push(line);
             line = word;
           } else {
@@ -13196,31 +13666,51 @@
       return blocks.filter(Boolean);
     }
 
+    // Story videos stop at a minute (about 15 MB), and the words are paced for reading aloud
+    // at about 150 words a minute.
+    const STORY_MAX_MS = 60000;
+    const STORY_WORD_MS = 400;
+
+    // "Text in video": the words as subtitle-sized blocks, each on screen for as long as it
+    // takes to read, all within the minute.
     function storyCaptionBlocksFor(site) {
       const parts = storyPartsFor(site);
-      const bodyText = [parts.intro, parts.why].filter(Boolean).join(" ");
-      const bodyBlocks = splitStoryCaptionText(bodyText, 88).slice(0, 12);
-      const blocks = [
-        { kicker: "On This Site", text: parts.lead || "Choose a place to begin.", footer: "" },
-        ...bodyBlocks.map(text => ({ kicker: "", text, footer: "" })),
-        { kicker: "", text: "Learn more in the On This Site archive.", footer: "nativelongisland.com" }
-      ].filter(block => block.text);
-      return blocks.length ? blocks : [{ kicker: "On This Site", text: "Choose a site to create a story overlay.", footer: "" }];
+      const texts = [parts.lead, ...splitStoryCaptionText(parts.text, 88)].filter(Boolean);
+      if (!texts.length) texts.push("Choose a place to begin.");
+      let start = 600;
+      const blocks = texts.map(text => {
+        const length = Math.max(2600, text.split(/\s+/).length * STORY_WORD_MS + 700);
+        const block = { text, start, end: start + length };
+        start += length;
+        return block;
+      });
+      const fit = (STORY_MAX_MS - 2000) / start;
+      if (fit < 1) blocks.forEach(block => { block.start *= fit; block.end *= fit; });
+      return blocks;
     }
 
     function storyCaptionDurationMs(blocks = []) {
-      return Math.min(90000, Math.max(18000, (blocks.length || 1) * 4800));
+      return Math.round(blocks[blocks.length - 1]?.end || 18000) + 1000;
     }
 
     function storyCaptionHtmlFor(site) {
       const blocks = storyCaptionBlocksFor(site);
       return blocks.map((block, index) => `
-        <section class="story-caption-block" style="--story-caption-index: ${index}" aria-hidden="${index === 0 ? "false" : "true"}">
-          ${block.kicker ? `<span class="story-caption-kicker">${escapeHtml(block.kicker)}</span>` : ""}
+        <section class="story-caption-block" style="--story-caption-start: ${(block.start / 1000).toFixed(2)}s; --story-caption-length: ${((block.end - block.start) / 1000).toFixed(2)}s" aria-hidden="${index === 0 ? "false" : "true"}">
           <strong class="story-caption-line">${escapeHtml(block.text)}</strong>
-          ${block.footer ? `<span class="story-caption-footer">${escapeHtml(block.footer)}</span>` : ""}
         </section>
       `).join("");
+    }
+
+    // "Read aloud": the words on screen to read from, scrolling at speaking pace; they stay
+    // out of the video.
+    function storyPrompterText(site) {
+      const parts = storyPartsFor(site);
+      return [parts.lead, parts.text].filter(Boolean).join(" ");
+    }
+
+    function storyPrompterDurationMs(text) {
+      return Math.min(STORY_MAX_MS, 2000 + String(text || "").split(/\s+/).filter(Boolean).length * STORY_WORD_MS);
     }
 
     function openExhibit(exhibit, options = {}) {
@@ -13955,30 +14445,20 @@
       return motion.phase === "moving" ? motion.coordinates : null;
     }
 
+    // The start phase along the forward route, given as its segments so the shared picker can keep people apart.
+    function mobileBiographyInitialElapsed(slug, route = []) {
+      const routeDuration = mobileMovingRouteDuration(route);
+      const model = mobileMovingRouteModel(route);
+      const moves = model.total > 0
+        ? model.segments.map(segment => ({ type: "move", start: segment.start, end: segment.end, duration: segment.distance / model.total * routeDuration }))
+        : [{ type: "move", duration: routeDuration }];
+      return TIMELINE_UTILS.biographyInitialElapsed(slug, moves);
+    }
+
     function mobileMovingRouteDuration(route = []) {
       return mobileMovingRouteSegments(route).reduce((total, segment) =>
         total + TIMELINE_UTILS.biographyTravelDuration(segment.start, segment.end), 0)
         || MOBILE_BIOGRAPHY_MARKER_ONE_WAY_MS;
-    }
-
-    const MOBILE_CANOE_LAND_SAMPLE_RADIUS_DEG = 0.00022;
-
-    function mobileMovingLandSamples(coordinates = []) {
-      const lng = Number(coordinates?.[0]);
-      const lat = Number(coordinates?.[1]);
-      if (!Number.isFinite(lng) || !Number.isFinite(lat)) return [];
-      const radius = MOBILE_CANOE_LAND_SAMPLE_RADIUS_DEG;
-      return [
-        [lng, lat],
-        [lng + radius, lat],
-        [lng - radius, lat],
-        [lng, lat + radius],
-        [lng, lat - radius],
-        [lng + radius, lat + radius],
-        [lng + radius, lat - radius],
-        [lng - radius, lat + radius],
-        [lng - radius, lat - radius]
-      ];
     }
 
     function mobileMovingPointIsOnLand(coordinates = []) {
@@ -14188,7 +14668,7 @@
             route,
             person: mobileBiographyPathPersonName(article, slug),
             duration: mobileMovingRouteDuration(route),
-            offset: TIMELINE_UTILS.biographyInitialElapsed(slug, [{ type: "move", duration: mobileMovingRouteDuration(route) }]),
+            offset: mobileBiographyInitialElapsed(slug, route),
             localWander: configuredRoute.length === 1,
             fixedSurfaceIsLand: configuredRoute.length === 1 ? mobileMovingPointIsOnLand(route[0]) : null,
             // A local wander should turn around naturally instead of vanishing
@@ -14280,8 +14760,9 @@
       // can put the displayed person across a shoreline from the route point.
       // Classify that displayed anchor while keeping route geometry unchanged.
       if ((offset[0] || offset[1]) && state.map?.project && state.map?.unproject) {
-        const point = state.map.project(coordinates);
-        const displayed = state.map.unproject([point.x + (Number(offset[0]) || 0), point.y + (Number(offset[1]) || 0)]);
+        const map = mobileMapPixelProjection();
+        const point = map.project(coordinates);
+        const displayed = map.unproject([point.x + (Number(offset[0]) || 0), point.y + (Number(offset[1]) || 0)]);
         if (Number.isFinite(displayed.lng) && Number.isFinite(displayed.lat)) {
           return mobileMovingPointIsOnLand([displayed.lng, displayed.lat]);
         }
@@ -15012,9 +15493,10 @@
       const contentImage = firstContentImage(article.content || "");
       const image = mobileSnapshotImageUrl(contentImage);
       const sourceMediaHero = /^\s*<figure\b[^>]*\bdata-source-media=/i.test(article.content || "");
-      const articleTimelineHtml = article.content && !article.content.includes('class="biography-narrative"')
-        ? sectionTimelineHtml(cleanHtml(article.content)) : "";
-      const rawArticleContentHtml = article.content ? (articleTimelineHtml || cleanHtml(article.content)) : "";
+      const articleText = articleEndParts(article).content || "";
+      const articleTimelineHtml = articleText && !article.content.includes('class="biography-narrative"')
+        ? sectionTimelineHtml(cleanHtml(articleText)) : "";
+      const rawArticleContentHtml = articleText ? (articleTimelineHtml || cleanHtml(articleText)) : "";
       const dedupedArticleContentHtml = removeRepeatedContent(removeFirstContentImageFromHtml(rawArticleContentHtml, contentImage));
       const linked = new Set();
       const excludeHref = `#wiki/${article.slug}`;
@@ -15043,8 +15525,8 @@
         ${image ? `<img class="hero article-sticky-hero${sourceMediaHero ? " source-media-hero" : ""}" src="${escapeHtml(image)}" alt="${escapeHtml(article.title)}" loading="lazy" decoding="async" onerror="${imageErrorAction("")}">` : ""}
         ${showArticleSummary ? `<p class="summary">${autoLinkHtml(escapeHtml(publicCleanText(article.summary)), { used: linked, excludeHref })}</p>` : ""}
         ${articleContentHtml ? `<section class="section"><div class="section-content">${articleContentHtml}</div></section>` : ""}
-        ${whyThisMattersHtml(article, { used: linked, excludeHref })}
         <div data-mobile-wiki-biography-path>${mobileBiographyPathHtml(article, wikiMoments)}</div>
+        ${whyThisMattersHtml(article, { used: linked, excludeHref })}
         ${sourcesEvidenceSection(article)}
         ${plantWikiObservationSitesHtml(article)}
         ${discussionHtml("wiki", article)}
@@ -15240,6 +15722,10 @@
           </article>
         </section>
         <section class="section ots-page-intro">
+          <h3>Where the research comes from</h3>
+          <p>Jeremy Dennis is an artist and photographer, not a trained historian. On This Site brings together what others have recorded: town records and deeds, archaeology reports, newspapers, oral histories and out-of-print books. Many of these sources have not been digitized, or have been hard to find, for decades. Every entry cites its sources so you can read them yourself, and corrections are welcome through Contact.</p>
+        </section>
+        <section class="section ots-page-intro">
           <h3>How to read this map</h3>
           <p>The shaded homelands are broad, and many of them overlap. Long Island’s Native communities were tied together by kinship, marriage and alliance, and their lands were never fenced off from one another. Drawing hard lines between them would repeat what colonial surveyors did when they divided Native land into lots. Each shaded area shows where records, archaeology and community memory connect a people with a place. It is not a legal boundary, and it does not say who owns land today.</p>
           <p>Much of what was written down about Native Long Island comes from deeds, court records and town books kept by colonists. Those records leave many people out, especially women and laborers. The map reads them alongside archaeology, census records and oral history, and cites its sources so you can check them.</p>
@@ -15252,9 +15738,25 @@
           <p>Ask the project first, through Contact, before using the map, its text or its photographs in anything sold or commercial, such as a book, app, advertisement or merchandise, and before republishing whole articles or the map’s data. Jeremy Dennis’s photographs are artworks, so ask before publishing them anywhere beyond a class or presentation. Historical images and quoted sources belong to their own collections and authors; follow the credit given with each one.</p>
           <p>The map is not a legal record. Please don’t use it to settle land claims, property lines or other legal questions.</p>
         </section>
+        <section class="section ots-page-intro ots-about-timeline">
+          <h3>Project timeline</h3>
+          <ul>
+            <li><strong>2016</strong> Running Strong for American Indian Youth names Jeremy Dennis a Dreamstarter, with $10,000 to photograph sacred and historic Native sites on Long Island. Lonnie Graham, his mentor in Penn State’s MFA program, stays his mentor for the project. The title comes from Joel Sternfeld’s book <em>On This Site</em>, and the first site photographed is Sugar Loaf Hill. The first exhibition opens at the Shinnecock Nation Cultural Center and Museum.</li>
+            <li><strong>2017</strong> A residency at The Watermill Center develops the map, a book and an exhibition, and the first book, <em>On This Site</em>, is published. The Suffolk County Historical Society shows <em>Indigenous People of Suffolk County</em>, and Guild Hall shows <em>East Hampton Indigenous</em>.</li>
+            <li><strong>2018</strong> Rogers Memorial Library in Southampton shows <em>Indigenous Histories: Ubiquitous Inquiries</em> in its Hegeler Semerjian Gallery, and Sachem Public Library shows <em>On This Site: The Unkechaug and Setauket</em>.</li>
+            <li><strong>2019</strong> The Hampton Library in Bridgehampton shows <em>On This Site: The Shinnecock Sites</em>, and Stony Brook Southampton shows <em>The Unkechaug and Setauket</em>.</li>
+            <li><strong>2020</strong> The Hudson River Museum collects photographs from the project, and Running Strong’s Dreamstarter GOLD supports its next stage.</li>
+            <li><strong>2021</strong> Guild Hall’s <em>Gather</em> opens with On This Site, and Rogers Memorial Library shows <em>Indigenous Lands</em>.</li>
+            <li><strong>2022</strong> The University of Scranton’s Hope Horn Gallery shows <em>Mapping Shinnecock</em>.</li>
+            <li><strong>2023</strong> <em>The New Yorker</em> profiles the project. The second edition of the book is published, and the Hampton Library shows <em>On This Site - Native Long Island</em> in November.</li>
+            <li><strong>2025</strong> A Blade of Grass supports the project with Field Funds. The John Jermain Library in Sag Harbor shows <em>On This Site</em> in its Rossbach Galleries, and the Santa Fe Art Institute hosts a convening on Native mapping.</li>
+            <li><strong>2026</strong> Jeremy Dennis is named a Monument Lab Fellow, and the project appears in the book <em>Naming and Being</em>. The map is rebuilt as a website and app, with an iPhone app and an Android beta, and the Indigenous Screen Office and Agog support its augmented reality features.</li>
+          </ul>
+        </section>
         <section class="section ots-support-strip">
           <h3>Project support</h3>
-          <p>Running Strong for American Indian Youth supported the project through its Dreamstarter program, and Monument Lab has supported the project through a fellowship. The <a href="https://iso-bea.ca/" target="_blank" rel="noopener noreferrer">Indigenous Screen Office (ISO)</a> and <a href="https://agog.org/" target="_blank" rel="noopener noreferrer">Agog: The Immersive Media Institute</a> are supporting the app and its augmented reality features through the 2026–2027 ISO Immersive Fund Interactive and Immersive Program. Community members, collaborators, and visitors continue to help keep the archive public.</p>
+          <p>Running Strong for American Indian Youth started On This Site with a Dreamstarter grant in 2016 and supported its next stage through Dreamstarter GOLD in 2020, and Monument Lab has supported the project through a fellowship. The <a href="https://iso-bea.ca/" target="_blank" rel="noopener noreferrer">Indigenous Screen Office (ISO)</a> and <a href="https://agog.org/" target="_blank" rel="noopener noreferrer">Agog: The Immersive Media Institute</a> are supporting the app and its augmented reality features through the 2026–2027 ISO Immersive Fund Interactive and Immersive Program.</p>
+          <p>Thank you to Lonnie Graham, Jeremy Dennis’s mentor at Penn State, who mentored the project from its start, and to Pennsylvania State University, where Jeremy earned his MFA in 2016. Thank you also to A Blade of Grass, The Watermill Center and the Fire Island Artist Residency, and to the libraries, museums and historical societies that have shown and hosted the work: Rogers Memorial Library, the Hampton Library, the John Jermain Library, Sachem Public Library, the Shinnecock Nation Cultural Center and Museum, the Suffolk County Historical Society, Guild Hall, the Hudson River Museum, Stony Brook Southampton, the University of Scranton and the Santa Fe Art Institute. Community members, collaborators, and visitors continue to help keep the archive public.</p>
           <div class="ots-support-logos" aria-label="Project supporters">
             <a class="ots-support-logo-link" href="https://indianyouth.org/" target="_blank" rel="noopener noreferrer" aria-label="Visit Running Strong for American Indian Youth">
               <img class="ots-support-logo" src="assets/about/running-strong-logo.png" alt="Running Strong for American Indian Youth" loading="lazy" decoding="async">
@@ -16074,7 +16576,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       openSite, prepareCommentPhotoFile, showBanner, setDetailDrawerState,
       // AR photo anchors: an admin places photos for everyone; saved with their own session.
       isAdmin: isAdminContributor,
-      adminSession: () => directusClient.ensureAuthSession({ requireAuth: true, authExpiredMessage: "Your login expired. Log in again to place photos." })
+      adminSession: () => directusClient.ensureAuthSession({ requireAuth: true, authExpiredMessage: "Your login expired. Log in again to place photos." }),
+      // AR's Story mode: the same words as the page's AR story ("I am on ... at ...", then the overview).
+      storyNarrative: page => {
+        const parts = storyPartsFor(page);
+        return parts.text ? { lead: parts.lead, text: parts.text } : null;
+      }
     });
 
     // Idle screensaver on the main map (shared-map-idle.js): left open and
@@ -16092,6 +16599,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       profileFor: (token, email) => contributorProfileForToken(token, email),
       signIn: (tokens, email) => finishContributorLogin(tokens, email),
       notify: (message, tone) => {
+        // A refused sign-in comes back to the map (Directus drops the page's
+        // address), so the login sheet opens again with the reason in it.
+        if (tone === "error" && !loginSheetEl.classList.contains("open")) openSheet(loginSheetEl);
         showLoginStatus(message, tone);
         showBanner(message);
       }
@@ -16112,6 +16622,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ""),
       openSite: slug => void openSite(slug, { focus: true }),
       escapeHtml,
+      // In How The Land Was Lost the tour keeps to that mode's places and cards.
+      landLoss: () => landHistoryEnabled() ? landHistoryController : null,
       // The card's "Present day: town · ancestral land" line, as on the site page.
       placeOf: site => ({
         presentDay: SITE_UTILS.presentDayLocation?.(site) || "",
@@ -16583,6 +17095,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const selectedMapCenter = slug === WHALING_FEATURE_SLUG
         ? (options.mapCenter || mobileMovingWhaleCenter())
         : (options.mapCenter || site.center);
+      if (state.nearbyDistance && state.nearbyDistance.slug !== slug) setNearbyDistance(null);
       state.selectedSlug = slug;
       state.selectedSite = site;
       landHistoryController?.refreshContext();
@@ -16628,7 +17141,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const image = mobileSnapshotImageUrl(listingImage(site));
       const imageFallback = mobileSnapshotImageUrl(listingImageFallback(site));
       const moments = timelineEventsForSource("site", site.id, site.slug);
-      const sectionEntries = contentSections(site);
+      const sectionEntries = articleEndParts(site).sections;
       const linked = new Set();
       const excludeHref = `#listing/${site.slug}`;
       const introductionPresentation = SITE_UTILS.siteIntroductionPresentation(site, sectionEntries, {
@@ -16675,9 +17188,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         ${siteTagsHtml(site)}
         ${sections}
         ${renderedSiteTimelineSlot ? "" : `<div data-mobile-site-timeline-slot>${historyHtml}</div>`}
-        ${whyThisMattersHtml(site, { used: linked, excludeHref })}
         ${relatedSitesSection(site)}
         ${window.NLI_LAND_HISTORY?.placementHtml(site, window.NLI_LAND_HISTORY_DATA) || ""}
+        ${whyThisMattersHtml(site, { used: linked, excludeHref })}
         <div data-mobile-site-sources-slot>${sourcesEvidenceSection(site)}</div>
         ${mobileAdoptPlaceCtaHtml(site)}
         ${discussionHtml("site", site)}
@@ -16782,6 +17295,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       state.selectedWikiSlug = "";
       clearActiveSiteMapLabel();
       clearMobileBiographyPathOverlay();
+      if (state.nearbyDistance) setNearbyDistance(null);
       syncSitePlantMarkers(null);
       renderList();
       if (!options.skipRoute) clearMobileRoute();
@@ -16804,6 +17318,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         }
         if (sheet === profilesSheetEl) {
           state.expandedMobileProfileKey = "";
+          state.accountReviewId = "";
         }
       }
       if (options.clearRoute !== false && mobileSheetRouteKey(sheet)) clearMobileRoute();
@@ -16954,6 +17469,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       // Avoid turning an early saved-location callback into a second complete
       // 400+ site payload while Android is still preparing the native map.
       scheduleNativeMapTransientStateSync("user-location", 0);
+      // The line follows the visitor as their location updates; the view stays where it is.
+      if (state.nearbyDistance) setNearbyDistance(state.siteBySlug.get(state.nearbyDistance.slug));
       if (!state.map || !state.userLocation || typeof mapboxgl === "undefined") return;
       if (state.userMarker?.setLngLat) {
         state.userMarker.setLngLat(state.userLocation);
@@ -16993,15 +17510,70 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         return;
       }
       state.map.fitBounds(LONG_ISLAND_OVERVIEW_BOUNDS, {
-        padding: { top: 28, right: 24, bottom: 28, left: 24 },
+        padding: LONG_ISLAND_OVERVIEW_PADDING,
         duration: 850,
         essential: true
       });
       refreshAndroidMapAfterSettle(reason);
     }
 
+    // The view that fits the whole island in a map of this size (on MapLibre's 512-pixel tiles): its zoom, centre and
+    // the area it shows.
+    function mobileWholeIslandView(width, height) {
+      const mercatorX = longitude => (longitude + 180) / 360;
+      const mercatorY = latitude => (1 - Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360)) / Math.PI) / 2;
+      const longitudeAt = x => x * 360 - 180;
+      const latitudeAt = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+      const [[west, south], [east, north]] = LONG_ISLAND_OVERVIEW_BOUNDS;
+      const pad = LONG_ISLAND_OVERVIEW_PADDING * 2;
+      const worldSize = Math.min(
+        (width - pad) / (mercatorX(east) - mercatorX(west)),
+        (height - pad) / (mercatorY(south) - mercatorY(north))
+      );
+      const centerX = (mercatorX(west) + mercatorX(east)) / 2;
+      const centerY = (mercatorY(north) + mercatorY(south)) / 2;
+      const halfWidth = width / 2 / worldSize;
+      const halfHeight = height / 2 / worldSize;
+      return {
+        zoom: Math.log2(worldSize / 512),
+        center: [longitudeAt(centerX), latitudeAt(centerY)],
+        bounds: [
+          [longitudeAt(centerX - halfWidth), latitudeAt(centerY + halfHeight)],
+          [longitudeAt(centerX + halfWidth), latitudeAt(centerY - halfHeight)]
+        ]
+      };
+    }
+
+    // The map zooms out until the whole island fits and no farther, and pans over its usual area or as far as that
+    // whole-island view reaches. Before, its fixed area (one degree of latitude tall) stopped an upright phone well
+    // short of the island. Worked out again whenever the map changes size, such as on turning the phone; a map
+    // squeezed small (by the keyboard) keeps the limits it had. In the Android app the native map follows, since this
+    // hidden map takes each of its views and hands back the view it allows.
+    function syncMobileMapZoomLimits() {
+      const map = state.map;
+      const container = map?.getContainer?.();
+      if (!container || typeof map.setMinZoom !== "function" || typeof map.setMaxBounds !== "function") return;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      if (width < 160 || height < 160) return;
+      const whole = mobileWholeIslandView(width, height);
+      if (!Number.isFinite(whole.zoom)) return;
+      const slack = 0.01;
+      const [[viewWest, viewSouth], [viewEast, viewNorth]] = LONG_ISLAND_VIEW_BOUNDS;
+      const bounds = [
+        [Math.min(viewWest, whole.bounds[0][0] - slack), Math.min(viewSouth, whole.bounds[0][1] - slack)],
+        [Math.max(viewEast, whole.bounds[1][0] + slack), Math.max(viewNorth, whole.bounds[1][1] + slack)]
+      ];
+      const key = `${whole.zoom.toFixed(3)}|${bounds.flat().map(value => value.toFixed(3)).join(",")}`;
+      if (key === state.mobileMapZoomLimitsKey) return;
+      state.mobileMapZoomLimitsKey = key;
+      map.setMaxBounds(bounds);
+      map.setMinZoom(whole.zoom);
+    }
+
+    // The map keeps its Long Island view; only the message shows (Jeremy, 2026-07-28: "don't try to go to their
+    // location just have a temporary pop up message"; 2026-12-04: "keep it at Long Island in the current view").
     function showOutOfScopeLocationNotice() {
-      fitAllLongIslandMapView("android-location-outside-long-island");
       showBanner("You are too far from Long Island to recenter this map.", { centered: true });
     }
 
@@ -17035,14 +17607,18 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       return text.length > 128 ? `${text.slice(0, 125).trim()}...` : text;
     }
 
+    const MOBILE_MAP_SIDE_BUTTON_IDS = ["mobile-activity-open", "mobile-notifications-open", "mobile-ar-open", "mobile-map-3d"];
+
     function positionMobileStartupSpotlight() {
       if (!mobileStartupSpotlightEl || mobileStartupSpotlightEl.hidden) return;
       const mapEl = document.getElementById("map");
       const rect = mapEl?.getBoundingClientRect();
       if (!rect?.height) return;
-      const cardHeight = mobileStartupSpotlightEl.offsetHeight || 104;
       const compactNative = isNativeAndroidApp() && window.innerHeight <= 560;
-      const bottomInset = compactNative ? 8 : (isNativeAndroidApp() ? 96 : 58);
+      // The location and notice buttons hide while the card is open, so it only keeps clear of the map's credit
+      // in the bottom corners. Sitting this low keeps it off the buttons down the map's left side (activity,
+      // notices, AR, 3D; at 96 px it covered 3D on the S25, Jeremy 2026-12-05).
+      const bottomInset = compactNative ? 8 : 40;
       const safeTop = rect.top + 8;
       const safeBottom = rect.bottom - bottomInset;
       const availableHeight = Math.max(0, safeBottom - safeTop);
@@ -17050,9 +17626,25 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         hideMobileStartupSpotlight();
         return;
       }
-      const top = Math.max(safeTop, safeBottom - cardHeight);
-      mobileStartupSpotlightEl.style.top = `${Math.round(top)}px`;
+      mobileStartupSpotlightEl.style.removeProperty("left");
       mobileStartupSpotlightEl.style.maxHeight = `${Math.round(availableHeight)}px`;
+      const placeLow = () => {
+        const top = Math.max(safeTop, safeBottom - (mobileStartupSpotlightEl.offsetHeight || 104));
+        mobileStartupSpotlightEl.style.top = `${Math.round(top)}px`;
+        return top;
+      };
+      const top = placeLow();
+      // On a shorter map it can't fit under those buttons, so it moves over beside them.
+      const { left: cardLeft, right: cardRight } = mobileStartupSpotlightEl.getBoundingClientRect();
+      const cardBottom = top + mobileStartupSpotlightEl.offsetHeight;
+      const covered = MOBILE_MAP_SIDE_BUTTON_IDS
+        .map(id => document.getElementById(id)?.getBoundingClientRect())
+        .filter(button => button?.width && button.left < cardRight && button.right > cardLeft && button.top < cardBottom && button.bottom > top);
+      if (!covered.length) return;
+      const besideLeft = Math.ceil(Math.max(...covered.map(button => button.right))) + 8;
+      if (window.innerWidth - besideLeft - 12 < 240) return;
+      mobileStartupSpotlightEl.style.left = `${besideLeft}px`;
+      placeLow();
     }
 
     function hideMobileStartupSpotlight() {
@@ -17060,6 +17652,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       mobileStartupSpotlightEl.hidden = true;
       mobileStartupSpotlightEl.classList.remove("show");
       mobileStartupSpotlightEl.style.removeProperty("top");
+      mobileStartupSpotlightEl.style.removeProperty("left");
       mobileStartupSpotlightEl.style.removeProperty("max-height");
       state.mobileStartupSpotlightSite = null;
       state.mobileStartupSpotlightExhibit = null;
@@ -17088,11 +17681,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         const event = mobileOnThisDateMoment();
         if (!event) return null;
         const hasContent = Boolean(mobileTimelineContentTarget(event));
+        loadMobilePromoStory(event);
         return {
           kind,
           label: `On This Date - ${timelineLabel(event)}`,
           title: timelineTitle(event),
-          summary: timelineTeaser(event),
+          summary: mobilePromoStorySummary(event),
           actionLabel: hasContent ? "Read history" : (mobileTimelineHasMapTarget(event) ? "Show on map" : ""),
           event
         };
@@ -17112,11 +17706,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         const event = mobileDidYouKnowMoment();
         if (!event) return null;
         const hasContent = Boolean(mobileTimelineContentTarget(event));
+        loadMobilePromoStory(event);
         return {
           kind,
           label: "Did You Know?",
           title: timelineTitle(event),
-          summary: timelineTeaser(event),
+          summary: mobilePromoStorySummary(event),
           actionLabel: hasContent ? "Learn more" : (mobileTimelineHasMapTarget(event) ? "Show on map" : ""),
           event
         };
@@ -17191,11 +17786,16 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       // the day, else one of the others at random. It waits for the moments to load, so On This Date isn't missed.
       if (!state.mobileStartupSpotlightShown && !state.mobileStartupPromoScheduled && available.size && state.sortedTimelineEvents?.length) {
         state.mobileStartupPromoScheduled = true;
+        // The day's moment opens with its story's words: its text was asked for when the notices were listed just
+        // above, and a slow answer holds the notice at most 2.5 s more (it is redrawn when the text arrives).
+        const story = loadMobilePromoStory(mobileOnThisDateMoment());
         window.setTimeout(() => {
-          if (state.mobileStartupSpotlightShown || isOfflineTextMode()) return;
-          const kinds = availableMobilePromoKinds().filter(kind => kind !== "question");
-          if (!kinds.length) return;
-          showMobilePromo(kinds.includes("on-this-date") ? "on-this-date" : kinds[Math.floor(Math.random() * kinds.length)]);
+          Promise.race([story, new Promise(resolve => window.setTimeout(resolve, 2500))]).then(() => {
+            if (state.mobileStartupSpotlightShown || isOfflineTextMode()) return;
+            const kinds = availableMobilePromoKinds().filter(kind => kind !== "question");
+            if (!kinds.length) return;
+            showMobilePromo(kinds.includes("on-this-date") ? "on-this-date" : kinds[Math.floor(Math.random() * kinds.length)]);
+          });
         }, 1500);
       }
     }
@@ -17210,7 +17810,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       state.mobileStartupSpotlightShown = true;
       if (mobileStartupSpotlightLabelEl) mobileStartupSpotlightLabelEl.textContent = payload.label;
       if (mobileStartupSpotlightTitleEl) mobileStartupSpotlightTitleEl.textContent = payload.title;
-      if (mobileStartupSpotlightSummaryEl) mobileStartupSpotlightSummaryEl.textContent = payload.summary;
+      if (mobileStartupSpotlightSummaryEl) {
+        mobileStartupSpotlightSummaryEl.textContent = payload.summary;
+        mobileStartupSpotlightSummaryEl.hidden = !payload.summary;
+      }
+      // A moment's notice has room for its story (four lines; the others keep two).
+      mobileStartupSpotlightEl.classList.toggle("is-story", Boolean(payload.event));
       if (mobileStartupSpotlightLearnBtn) {
         mobileStartupSpotlightLearnBtn.textContent = payload.actionLabel;
         mobileStartupSpotlightLearnBtn.hidden = !payload.actionLabel;
@@ -17352,6 +17957,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     }
 
     function locationWithinLongIslandScope(location) {
+      // In 3D the map stays where it has land heights (Jeremy, 2026-12-04, upstate: "keep it at Long Island ... don't
+      // center on the user").
+      if (state.mobileTerrainOn && !mobileTerrainCovers(location)) return false;
       return locationDistanceFromLongIslandScope(location) <= LOCATION_CONTROL_MAX_SCOPE_DISTANCE_MILES;
     }
 
@@ -18457,6 +19065,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           "text-halo-width": 1.5
         }
       });
+      addMobileNearbyDistanceLayers();
       promoteMobileUnreadBadgeLayers();
       state.mapSourceAppliedKey = state.mapSourceCacheKey || "";
       syncMobileBiographyPathLayers();
@@ -18464,6 +19073,43 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       syncMobileSiteAttentionPulseLifecycle();
       ensureMobileMovingFeatureMarkers();
       bindMobileMapLayerEvents();
+    }
+
+    // The line from the visitor to a place opened from Nearby sites: under the place icons, its distance on top.
+    function addMobileNearbyDistanceLayers() {
+      if (!state.map || state.map.getSource("mobile-nearby-distance")) return;
+      state.map.addSource("mobile-nearby-distance", { type: "geojson", data: nativeMapFeatureCollection(nearbyDistanceFeatures()) });
+      const under = state.map.getLayer("mobile-site-point-dots") ? "mobile-site-point-dots" : undefined;
+      const isLine = ["==", ["get", "temporary_kind"], "nearby-distance"];
+      state.map.addLayer({
+        id: "mobile-nearby-distance-casing",
+        type: "line",
+        source: "mobile-nearby-distance",
+        filter: isLine,
+        layout: { "line-cap": "round" },
+        paint: { "line-color": "#ffffff", "line-width": 6, "line-opacity": 0.85 }
+      }, under);
+      state.map.addLayer({
+        id: "mobile-nearby-distance-line",
+        type: "line",
+        source: "mobile-nearby-distance",
+        filter: isLine,
+        paint: { "line-color": "#245f44", "line-width": 3, "line-dasharray": ["literal", [2, 1.5]] }
+      }, under);
+      state.map.addLayer({
+        id: "mobile-nearby-distance-label",
+        type: "symbol",
+        source: "mobile-nearby-distance",
+        filter: ["==", ["get", "temporary_kind"], "nearby-distance-label"],
+        layout: {
+          "text-field": ["get", "label"],
+          "text-size": 14,
+          "text-font": ["Open Sans Semibold", "Arial Unicode MS Bold"],
+          "text-allow-overlap": true,
+          "text-ignore-placement": true
+        },
+        paint: { "text-color": "#173528", "text-halo-color": "rgba(255,255,255,0.97)", "text-halo-width": 2.4 }
+      });
     }
 
     function rebindMobileMapLayerEvent(type, layerId, handler) {
@@ -20442,6 +21088,23 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         }));
     }
 
+    // Accounts that went live in the last week. A request only shows above while it waits on its email link, so one
+    // verified within a minute (Kgal, 2026-12-07) used to come and go before Jeremy opened the app.
+    function joinedMobileAccountNotifications() {
+      if (!isCurrentAdminReviewer()) return [];
+      return (state.accountRegistrations || [])
+        .filter(item => ACTIVITY_UTILS.registrationJoinedRecently(item))
+        .map(item => ({
+          type: "account-joined",
+          slug: String(item.id || ""),
+          title: "New contributor joined",
+          label: "New contributor",
+          preview: activityPreview(item.email || item.email_normalized || "A new contributor account is active."),
+          date: ACTIVITY_UTILS.registrationJoinedDate(item),
+          meta: item.display_name || item.email || item.email_normalized || "New contributor"
+        }));
+    }
+
     function personalMobileNotificationItems() {
       const profile = currentContributorProfile();
       const profileIds = profileIdentityIds(profile);
@@ -20487,7 +21150,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     }
 
     function latestMobileNotifications(limit = 30) {
-      return ACTIVITY_UTILS.mergeRecentActivity([personalMobileNotificationItems(), adminMobileSuggestionNotifications(), pendingMobileAccountNotifications()], { limit });
+      return ACTIVITY_UTILS.mergeRecentActivity([personalMobileNotificationItems(), adminMobileSuggestionNotifications(), pendingMobileAccountNotifications(), joinedMobileAccountNotifications()], { limit });
     }
 
     function mobileNotificationLastSeenKey() {
@@ -20603,9 +21266,10 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       return mobileActivityUnreadTracker.items();
     }
 
-    // Each tab's red number counts only unread items newer than the last time
-    // this profile opened that tab, so opening the tab clears it. Cards, list
-    // rows and pins keep their own red marks until viewed or a week old.
+    // The Site List's and Knowledgebase's red numbers count only unread items
+    // newer than the last time this profile opened that tab, so opening the
+    // tab clears it. Cards, list rows and pins keep their own red marks until
+    // viewed or a week old.
     function mobileUnreadItemsNewSinceTab(tab, items = mobileUnreadActivityItems()) {
       return ACTIVITY_UTILS.itemsNewSince(items, ACTIVITY_UTILS.readTabOpened(tab, mobileActivityReceiptProfileKeys()[0]));
     }
@@ -20615,11 +21279,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       updateMobileActivityUnreadBadge();
     }
 
+    // Community Activity's red number is every unread update on the map, as
+    // the place pins count them (a pin's number is its place's share), so the
+    // two always agree. Opening the panel doesn't clear it: an update stops
+    // counting, on the panel and on its pin together, once its card has been
+    // seen in the panel or its place opened (Jeremy, 2026-12-06: Ma's House's
+    // pin showed 1 while Community Activity showed none).
     function mobileUnreadActivityCount() {
-      // Match the toolbar badge to the number of red-dotted cards the user
-      // can actually see in Community Activity. Grouped updates remain one
-      // card and are acknowledged together.
-      return mobileUnreadActivityItems().length;
+      return mobileActivityUnreadTracker.count();
     }
 
     function mobileContentUnreadCount(type, slug) {
@@ -20766,8 +21433,13 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
 
     function updateMobileActivityUnreadBadge() {
       const badge = document.querySelector("[data-mobile-activity-unread-badge]");
-      if (activitySheetEl?.classList.contains("open")) ACTIVITY_UTILS.markTabOpened("activity", mobileActivityReceiptProfileKeys()[0]);
-      const count = mobileUnreadItemsNewSinceTab("activity").length;
+      const count = mobileUnreadActivityCount();
+      // The pins' numbers are in the map's data. When the unread updates have changed since it was built (the
+      // community data arriving after the map, a week passing), it is rebuilt, so the pins agree with this number.
+      if (state.mapSourceCache && state.mapSourceUnreadSignature !== mobileUnreadPinSignature()) {
+        invalidateMapSourceCache({ nativeBase: false });
+        refreshMobileMapSources({ force: true });
+      }
       if (badge) {
         badge.textContent = count > 99 ? "99+" : String(count);
         badge.hidden = count <= 0;
@@ -21000,11 +21672,46 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       mobileActivityListEl.querySelectorAll(".activity-learning-card.is-unread").forEach(card => state.mobileActivitySeenObserver.observe(card));
     }
 
-    function showFirstUnreadMobileActivityCard() {
-      if (!mobileActivityListEl?.querySelector(".activity-learning-card.is-unread")) return;
+    function showFirstUnreadMobileActivityCard(key = "") {
+      const card = key
+        ? Array.from(mobileActivityListEl?.querySelectorAll("[data-mobile-activity-key]") || []).find(item => item.dataset.mobileActivityKey === key)
+        : mobileActivityListEl?.querySelector(".activity-learning-card.is-unread");
+      if (!card) return;
       const scrollRoot = activitySheetEl?.querySelector(".sheet-body");
       if (scrollRoot) scrollRoot.scrollTop = 0;
       mobileActivityListEl.scrollTop = 0;
+      // A first new update further down the feed (an older one) is brought into view, so opening the panel shows it.
+      const scroller = [scrollRoot, mobileActivityListEl].find(element => element
+        && element.scrollHeight > element.clientHeight + 1
+        && /auto|scroll/.test(getComputedStyle(element).overflowY));
+      if (!scroller) return;
+      const view = scroller.getBoundingClientRect();
+      const rect = card.getBoundingClientRect();
+      if (rect.bottom > view.bottom) scroller.scrollTop += rect.top - view.top - 12;
+    }
+
+    // The sheet is still sliding in as it opens, and the feed can grow above the new update afterwards (the latest comments, pictures).
+    // For two seconds, until the visitor touches the panel, the same update is brought back into view whenever the feed changes size.
+    function followFirstUnreadMobileActivityCard() {
+      state.mobileActivityUnreadFollowStop?.();
+      const key = mobileActivityListEl?.querySelector(".activity-learning-card.is-unread")?.dataset.mobileActivityKey || "";
+      const scrollRoot = activitySheetEl?.querySelector(".sheet-body");
+      if (!key || !scrollRoot || typeof ResizeObserver !== "function") return;
+      const inputs = ["pointerdown", "touchstart", "wheel", "keydown"];
+      const resizeObserver = new ResizeObserver(() => {
+        if (activitySheetEl.classList.contains("open")) showFirstUnreadMobileActivityCard(key);
+        else stop();
+      });
+      const timer = window.setTimeout(stop, 2000);
+      function stop() {
+        window.clearTimeout(timer);
+        resizeObserver.disconnect();
+        inputs.forEach(type => scrollRoot.removeEventListener(type, stop));
+        if (state.mobileActivityUnreadFollowStop === stop) state.mobileActivityUnreadFollowStop = null;
+      }
+      inputs.forEach(type => scrollRoot.addEventListener(type, stop, { passive: true }));
+      resizeObserver.observe(mobileActivityListEl);
+      state.mobileActivityUnreadFollowStop = stop;
     }
 
     // "Latest comments" from Facebook and Instagram (Directus social_comments), above the feed.
@@ -21152,7 +21859,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const activityReady = state.deferredCommunityDataLoaded;
       if (activityReady) renderMobileActivitySheet();
       openSheet(activitySheetEl);
-      markMobileActivityTabOpened("activity");
       showFirstUnreadMobileActivityCard();
       if (!activityReady) {
         state.mobileActivityRenderedSignature = "";
@@ -21170,6 +21876,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       window.requestAnimationFrame(() => {
         showFirstUnreadMobileActivityCard();
         observeVisibleMobileActivityCards();
+        followFirstUnreadMobileActivityCard();
       });
     }
 
@@ -21267,8 +21974,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         if (coords.every(Number.isFinite)) state.map?.flyTo?.({ center: coords, zoom: Math.max(state.map.getZoom?.() || 9, 13), duration: 850 });
         return;
       }
-      if (type === "account-review") {
-        if (slug) window.open(`${DIRECTUS}/admin/content/mobile_account_registrations/${encodeURIComponent(slug)}`, "_blank", "noopener,noreferrer");
+      if (type === "account-review" || type === "account-joined") {
+        // Stays in the app: the request opens as a card at the top of Contributors (it used to open the Directus
+        // admin in the phone's browser, and coming back from there left Jeremy's app half drawn). A new contributor's
+        // card says "Active contributor." with Open profile and Ban.
+        if (slug) openMobileAccountReview(slug);
         return;
       }
       if (type === "comment") {
@@ -21277,6 +21987,224 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         else if (slug) openSite(slug);
       }
       syncMobilePanelAccessibility();
+    }
+
+    // Account requests, for the administrator, without leaving the app: a card at the top of Contributors with who
+    // asked, when, where their email link stands, and Activate now, Resend link, Open profile, Ban and Delete request.
+    function accountReviewRegistration(id = state.accountReviewId) {
+      const key = String(id || "");
+      return key ? (state.accountRegistrations || []).find(item => String(item.id) === key) || null : null;
+    }
+
+    function accountReviewState(registration) {
+      const status = String(registration?.status || "").toLowerCase();
+      if (registration?.account_banned === true || status === "banned") return "banned";
+      if (registration?.account_enabled === true || status === "approved") return "active";
+      if (status === "declined") return "declined";
+      return "pending";
+    }
+
+    // Only a request that was never let in can be deleted: it has no contributions to leave without an author.
+    function accountReviewNeverActivated(registration) {
+      return Boolean(registration) && accountReviewState(registration) !== "active" && !registration.email_verified_at;
+    }
+
+    function accountReviewDay(value) {
+      const time = Date.parse(value || "");
+      return Number.isFinite(time) ? new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+    }
+
+    function mobileAccountReviewCardHtml() {
+      if (!isCurrentAdminReviewer()) return "";
+      const registration = accountReviewRegistration();
+      if (!registration) return "";
+      const id = String(registration.id);
+      const name = registration.display_name || "No name given";
+      const email = registration.email || registration.email_normalized || "";
+      const reviewState = accountReviewState(registration);
+      const profileId = Number(relationId(registration.member_profile)) || 0;
+      const facts = [];
+      const signedUp = accountReviewDay(ACTIVITY_UTILS.registrationDate(registration));
+      if (signedUp) facts.push(`Signed up ${signedUp}`);
+      if (registration.email_verified_at) facts.push(`Email verified ${accountReviewDay(registration.email_verified_at)}`);
+      if (reviewState === "pending") {
+        const sent = accountReviewDay(registration.verification_email_sent_at);
+        if (sent) facts.push(`Last link sent ${sent}`);
+        const expires = Date.parse(registration.email_verification_expires_at || "");
+        if (Number.isFinite(expires)) facts.push(`${expires > Date.now() ? "Link works until" : "Link expired"} ${accountReviewDay(registration.email_verification_expires_at)}`);
+      }
+      if (reviewState === "active" && !registration.email_verified_at && registration.reviewed_at) facts.push(`Activated by you ${accountReviewDay(registration.reviewed_at)}`);
+      const stateLine = {
+        pending: "Hasn't verified their email yet, so they can't log in.",
+        banned: "Banned. Their login is suspended.",
+        active: "Active contributor.",
+        declined: "Declined."
+      }[reviewState];
+      const busy = state.accountReviewBusy === id;
+      const button = (action, label, tone = "secondary") =>
+        `<button class="action ${tone}" type="button" data-account-review-action="${action}" data-account-review-id="${escapeHtml(id)}"${busy ? " disabled" : ""}>${escapeHtml(label)}</button>`;
+      const actions = [];
+      if (reviewState === "pending") actions.push(button("activate", "Activate now", ""), button("resend", "Resend link"));
+      if (reviewState === "active" && profileId) actions.push(button("profile", "Open profile"));
+      if (profileId && reviewState !== "banned") actions.push(button("ban", "Ban", "danger"));
+      if (profileId && reviewState === "banned") actions.push(button("unban", "Unban"));
+      if (accountReviewNeverActivated(registration)) actions.push(button("delete", "Delete request", "danger"));
+      return `<article class="account-review-card" data-account-review-card="${escapeHtml(id)}" aria-label="Account request">`
+        + `<div class="account-review-head"><span class="detail-meta">${reviewState === "active" ? "Contributor account" : "Account request"}</span>`
+        + `<button class="account-review-close" type="button" data-account-review-close aria-label="Close account request">x</button></div>`
+        + `<strong class="account-review-name">${escapeHtml(name)}</strong>`
+        + (email ? `<span>${escapeHtml(email)}</span>` : "")
+        + `<p class="account-review-state">${escapeHtml(stateLine)}</p>`
+        + (facts.length ? `<p class="detail-meta">${facts.map(escapeHtml).join(" - ")}</p>` : "")
+        + (registration.review_note ? `<p class="detail-meta">Note: ${escapeHtml(registration.review_note)}</p>` : "")
+        + (registration.ban_reason && reviewState === "banned" ? `<p class="detail-meta">Ban reason: ${escapeHtml(registration.ban_reason)}</p>` : "")
+        + `<div class="account-review-actions">${actions.join("")}</div></article>`;
+    }
+
+    function openMobileAccountReview(registrationId) {
+      if (!isCurrentAdminReviewer()) {
+        showBanner("Only the administrator can review account requests.");
+        return;
+      }
+      state.accountReviewId = String(registrationId || "");
+      if (!accountReviewRegistration()) {
+        state.accountReviewId = "";
+        showBanner("That account request is no longer waiting.");
+        return;
+      }
+      state.expandedMobileProfileKey = "";
+      if (state.profileMapMode) exitMobileProfileMapMode();
+      // openSheet draws the list with the card first and starts the panel at its top. (Scrolling the card into view
+      // while the panel slid in left it under the panel's header.)
+      if (profilesSheetEl?.classList.contains("open")) {
+        renderProfiles();
+        resetMobilePanelScroll(profilesSheetEl);
+      } else {
+        openSheet(profilesSheetEl);
+      }
+    }
+
+    function closeMobileAccountReview() {
+      state.accountReviewId = "";
+      renderProfiles();
+    }
+
+    async function postAccountModeration(body) {
+      const response = await directusClient.fetchAuthenticated(new URL("account-moderation.php", PUBLIC_ARCHIVE_BASE).href, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      }, { authExpiredMessage: "Your login expired. Please log in again to manage accounts." });
+      const payload = await response.json().catch(() => ({}));
+      if (!payload?.ok) throw new Error(payload?.error || "The account could not be updated.");
+      return payload;
+    }
+
+    function afterMobileAccountReviewChange() {
+      renderProfiles();
+      if (notificationsSheetEl?.classList.contains("open")) renderMobileNotificationsSheet();
+      updateMobileNotificationUnreadBadge();
+    }
+
+    async function deleteMobileAccountRequest(registration) {
+      if (!accountReviewNeverActivated(registration)) {
+        throw new Error("This account was let in at some point, so it may have contributions. Ban it instead.");
+      }
+      const name = registration.display_name || "this person";
+      const email = registration.email || registration.email_normalized || "";
+      const userId = String(relationId(registration.directus_user) || "");
+      if (userId) {
+        let user = null;
+        try {
+          const response = await directusClient.fetchAuthenticated(`${DIRECTUS}/users/${encodeURIComponent(userId)}?fields=id,status,last_access`);
+          user = (await response.json())?.data || null;
+        } catch (error) {
+          if (!/\b404\b|not found/i.test(String(error?.message || ""))) throw error;
+        }
+        if (user && (String(user.status || "").toLowerCase() === "active" || user.last_access)) {
+          throw new Error(`${name} has logged in before, so the account may have contributions. Ban it instead.`);
+        }
+      }
+      const confirmed = window.confirm(`Delete the account request from ${name}${email ? ` (${email})` : ""}?\n\nThis permanently removes the request, its hidden profile and its login. It can't be undone. They can sign up again later.`);
+      if (!confirmed) return false;
+      const profileId = Number(relationId(registration.member_profile)) || 0;
+      if (profileId) await directusClient.deleteItem("mobile_member_profiles", profileId, { requireAuth: true });
+      await directusClient.deleteItem("mobile_account_registrations", registration.id, { requireAuth: true });
+      if (userId) {
+        try {
+          await directusClient.fetchAuthenticated(`${DIRECTUS}/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
+        } catch (error) {
+          if (!/\b404\b|not found/i.test(String(error?.message || ""))) throw error;
+        }
+      }
+      state.accountRegistrations = (state.accountRegistrations || []).filter(item => String(item.id) !== String(registration.id));
+      if (profileId) state.contributorProfiles = state.contributorProfiles.filter(item => Number(relationId(item.id)) !== profileId);
+      state.accountReviewId = "";
+      showBanner(`${name}'s account request is deleted.`);
+      return true;
+    }
+
+    async function runMobileAccountReviewAction(action, registrationId) {
+      const registration = accountReviewRegistration(registrationId);
+      if (!registration) {
+        showBanner("That account request is no longer waiting.");
+        return;
+      }
+      const id = String(registration.id);
+      const name = registration.display_name || "this person";
+      const email = registration.email || registration.email_normalized || "";
+      const profileId = Number(relationId(registration.member_profile)) || 0;
+      if (action === "profile") {
+        state.accountReviewId = "";
+        openMobileContributorProfile(String(profileId));
+        return;
+      }
+      if (action === "ban" || action === "unban") {
+        const profile = state.contributorProfiles.find(item => Number(relationId(item.id)) === profileId)
+          || { id: profileId, display_name: name, role_label: "" };
+        state.accountReviewBusy = id;
+        renderProfiles();
+        try {
+          const changed = await setContributorBanState(profile, action === "ban");
+          if (changed) {
+            Object.assign(registration, action === "ban"
+              ? { status: "banned", account_banned: true, account_enabled: false }
+              : { status: "approved", account_banned: false, account_enabled: true });
+          }
+        } catch (error) {
+          showBanner(error.message || "The account could not be updated.");
+        } finally {
+          state.accountReviewBusy = "";
+          afterMobileAccountReviewChange();
+        }
+        return;
+      }
+      if (action === "activate" && !window.confirm(`Activate ${name}'s account now?\n\n${email ? `They haven't verified ${email}. ` : ""}Their login will work and their contributor profile becomes public.`)) return;
+      if (action === "resend" && !window.confirm(`Send a new verification link${email ? ` to ${email}` : ""}? It works for 7 days.`)) return;
+      state.accountReviewBusy = id;
+      renderProfiles();
+      try {
+        if (action === "delete") {
+          await deleteMobileAccountRequest(registration);
+        } else if (action === "activate") {
+          await postAccountModeration({ action: "activate", registration_id: Number(id) });
+          Object.assign(registration, { status: "approved", account_enabled: true, account_banned: false, reviewed_at: new Date().toISOString() });
+          showBanner(`${name}'s account is active.`);
+          refreshProfileActivityData().catch(() => {});
+        } else if (action === "resend") {
+          const payload = await postAccountModeration({ action: "resend", registration_id: Number(id) });
+          Object.assign(registration, {
+            verification_email_sent_at: payload.verification_email_sent_at || new Date().toISOString(),
+            email_verification_expires_at: payload.email_verification_expires_at || registration.email_verification_expires_at
+          });
+          showBanner(`A new link went to ${email || name}.`);
+        }
+      } catch (error) {
+        showBanner(error.message || "The account could not be updated.");
+      } finally {
+        state.accountReviewBusy = "";
+        afterMobileAccountReviewChange();
+      }
     }
 
     function contributorDirectoryProfiles() {
@@ -21297,13 +22225,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         const stats = mobileProfileStats(profile, { syncRemote: false });
         return { profile, activity, languageWords, stats };
       }).sort((a, b) => {
+        if (state.contributorSortMode === "recent") return PROFILE_UTILS.compareNewestJoined(a.profile, b.profile);
         if (state.contributorSortMode === "points") {
           return Number(b.stats.points || 0) - Number(a.stats.points || 0)
             || String(a.profile.display_name || a.profile.username || "").localeCompare(String(b.profile.display_name || b.profile.username || ""));
         }
         return String(a.profile.display_name || a.profile.username || "").localeCompare(String(b.profile.display_name || b.profile.username || ""));
       });
-      profilesListEl.innerHTML = rows.length ? rows.map(({ profile, activity, languageWords, stats }) => {
+      profilesListEl.innerHTML = mobileAccountReviewCardHtml() + (rows.length ? rows.map(({ profile, activity, languageWords, stats }) => {
         // Point records are private, so signed-out visitors would only see "0 points".
         const totalPoints = state.profile ? `${mobileProfilePointTotal(stats)} points` : "";
         const avatar = directusAssetUrl(profile.avatar);
@@ -21358,7 +22287,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
             </div>
           </article>
         `;
-      }).join("") : `<p class="summary">No public contributor profiles are published yet.</p>`;
+      }).join("") : `<p class="summary">No public contributor profiles are published yet.</p>`);
     }
 
     function openMobileContributorProfile(profileKey) {
@@ -21593,6 +22522,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const maximumTop = mapRect.bottom - controlHeight - edgeGap;
       const safeTop = Math.max(mapRect.top + edgeGap, Math.min(desiredTop, maximumTop));
       appEl?.classList.toggle("mobile-map-actions-hidden", mapRect.height < requiredHeight);
+      // The 3D button is the column's fourth (under AR); it waits until the map is tall enough for it.
+      appEl?.classList.toggle("mobile-map-3d-no-room", mapRect.bottom - safeTop < (compactRow ? 104 : 210));
       document.documentElement.style.setProperty("--mobile-map-actions-top", `${Math.round(safeTop)}px`);
       document.documentElement.style.setProperty("--mobile-map-prompt-bottom", `${Math.round(Math.max(10, window.innerHeight - mapRect.bottom + 10))}px`);
     }
@@ -21623,15 +22554,58 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       });
     }
 
+    const STORY_MODE_KEY = "nli-story-mode-v1";
+    const STORY_MODE_HELP = {
+      read: "Read aloud: tell the story in your own voice. The words scroll here for you to follow (tap them to pause); they stay out of the video.",
+      text: "Text in video: the words are written into the video, so you can walk quietly and the story still reads when shared."
+    };
+
+    function storyMode() {
+      if (!state.storyMode) {
+        let saved = "";
+        try { saved = localStorage.getItem(STORY_MODE_KEY) || ""; } catch {}
+        state.storyMode = saved === "read" ? "read" : "text";
+      }
+      return state.storyMode;
+    }
+
+    function setStoryMode(mode) {
+      if (state.storyRecorder?.state === "recording") return;
+      state.storyMode = mode === "read" ? "read" : "text";
+      try { localStorage.setItem(STORY_MODE_KEY, state.storyMode); } catch {}
+      syncStoryMode();
+    }
+
+    function syncStoryMode() {
+      const mode = storyMode();
+      storyOverlayEl.dataset.mode = mode;
+      storyOverlayEl.querySelectorAll("[data-story-mode-choice]").forEach(button => {
+        button.setAttribute("aria-checked", String(button.dataset.storyModeChoice === mode));
+      });
+      if (storyInstructionsEl) storyInstructionsEl.textContent = STORY_MODE_HELP[mode];
+      const duration = mode === "read" ? state.storyPrompterMs : state.storyCaptionMs;
+      if (duration) storyOverlayEl.style.setProperty("--story-scroll-duration", `${Math.round(duration / 1000)}s`);
+    }
+
+    function storySite() {
+      return state.selectedSite || state.filtered[0] || state.sites[0];
+    }
+
     function updateStoryText() {
-      const site = state.selectedSite || state.filtered[0] || state.sites[0];
+      const site = storySite();
       const blocks = storyCaptionBlocksFor(site);
-      const durationMs = storyCaptionDurationMs(blocks);
-      storyTextEl.innerHTML = site ? storyCaptionHtmlFor(site) : storyCaptionHtmlFor(null);
+      state.storyCaptionMs = storyCaptionDurationMs(blocks);
+      storyTextEl.innerHTML = storyCaptionHtmlFor(site || null);
+      const prompter = storyPrompterText(site);
+      state.storyPrompterMs = storyPrompterDurationMs(prompter);
+      if (storyPrompterTextEl) storyPrompterTextEl.textContent = prompter;
+      if (storyPrompterEl) {
+        storyPrompterEl.scrollTop = 0;
+        storyPrompterEl.classList.remove("paused");
+      }
       storyOverlayEl.classList.remove("recording");
       storySavePanelEl.classList.remove("open");
-      storyOverlayEl.style.setProperty("--story-scroll-duration", `${Math.round(durationMs / 1000)}s`);
-      storyOverlayEl.style.setProperty("--story-block-duration", "4.8s");
+      syncStoryMode();
     }
 
     async function startStoryCamera() {
@@ -21672,9 +22646,23 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
     }
 
+    // The microphone is asked for apart from the camera, so a phone or app that refuses it
+    // still records the picture (silently).
+    async function startStoryMicrophone() {
+      if (state.storyAudioStream) return state.storyAudioStream;
+      try {
+        state.storyAudioStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      } catch {
+        state.storyAudioStream = null;
+      }
+      return state.storyAudioStream;
+    }
+
     function stopStoryCamera() {
       state.storyStream?.getTracks?.().forEach(track => track.stop());
       state.storyStream = null;
+      state.storyAudioStream?.getTracks?.().forEach(track => track.stop());
+      state.storyAudioStream = null;
       storyVideoEl.srcObject = null;
     }
 
@@ -21685,11 +22673,16 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       storyProgressBarEl.style.animation = "none";
       void storyProgressBarEl.offsetWidth;
       storyProgressBarEl.style.animation = "";
+      state.storyDrawingTake = 0;
       if (state.storyCanvasLoop) cancelAnimationFrame(state.storyCanvasLoop);
       state.storyCanvasLoop = null;
       state.storyRecordingStartedAt = 0;
       if (state.storyRecorder?.state === "recording") state.storyRecorder.stop();
       state.storyRecorder = null;
+      if (storyPrompterEl) {
+        storyPrompterEl.scrollTop = 0;
+        storyPrompterEl.classList.remove("paused");
+      }
     }
 
     function closeStoryMode() {
@@ -21771,6 +22764,32 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       context.restore();
     }
 
+    // Every story video carries the project's name and address at the bottom, for whoever
+    // it is shared with.
+    function drawStoryBrand(context, width, height) {
+      const bottom = height * 0.95;
+      const shade = context.createLinearGradient(0, height * 0.78, 0, height);
+      shade.addColorStop(0, "rgba(0,0,0,0)");
+      shade.addColorStop(1, "rgba(0,0,0,.58)");
+      context.save();
+      context.fillStyle = shade;
+      context.fillRect(0, height * 0.78, width, height * 0.22);
+      context.textAlign = "center";
+      context.textBaseline = "alphabetic";
+      context.shadowColor = "rgba(0,0,0,.7)";
+      context.shadowBlur = 8;
+      context.shadowOffsetY = 2;
+      const nameSize = Math.round(width * 0.058);
+      const siteSize = Math.round(width * 0.04);
+      context.fillStyle = "#fff";
+      context.font = `800 ${nameSize}px Inter, system-ui, sans-serif`;
+      context.fillText("On This Site", width / 2, bottom - siteSize * 1.45);
+      context.fillStyle = "rgba(255,255,255,.92)";
+      context.font = `600 ${siteSize}px Inter, system-ui, sans-serif`;
+      context.fillText("nativelongisland.com", width / 2, bottom);
+      context.restore();
+    }
+
     function drawStoryFrame(canvas, context, blocks, startedAt) {
       const width = canvas.width;
       const height = canvas.height;
@@ -21790,12 +22809,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       gradient.addColorStop(1, "rgba(0,0,0,.44)");
       context.fillStyle = gradient;
       context.fillRect(0, 0, width, height);
-      const duration = storyCaptionDurationMs(blocks);
+      drawStoryBrand(context, width, height);
+      // "Read aloud" keeps the words off the video: only the camera and the brand.
+      if (!blocks) return;
       const elapsed = performance.now() - startedAt;
-      const blockMs = duration / Math.max(1, blocks.length);
-      const active = blocks[Math.min(blocks.length - 1, Math.floor(elapsed / blockMs))] || blocks[0] || { text: "" };
-      const progress = (elapsed % blockMs) / blockMs;
-      const fade = Math.min(1, progress / 0.14, (1 - progress) / 0.12);
+      const active = blocks.find(block => elapsed >= block.start && elapsed < block.end);
+      if (!active) return;
+      const progress = (elapsed - active.start) / Math.max(1, active.end - active.start);
+      const fade = Math.min(1, progress / 0.12, (1 - progress) / 0.1);
       context.save();
       context.globalAlpha = Math.max(0, Math.min(1, fade));
       context.textAlign = "center";
@@ -21846,54 +22867,125 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       context.restore();
     }
 
+    // The read-aloud words scroll up at speaking pace after a two-second start; a tap pauses
+    // them (they can then be scrolled by hand) and the next tap goes on from there.
+    function advanceStoryPrompter(frameMs, durationMs) {
+      if (!storyPrompterEl || state.storyPrompterPaused) return;
+      const range = storyPrompterEl.scrollHeight - storyPrompterEl.clientHeight;
+      if (range <= 0) return;
+      state.storyPrompterClock += Math.max(0, Math.min(100, frameMs));
+      const share = Math.max(0, Math.min(1, (state.storyPrompterClock - 2000) / Math.max(1000, durationMs - 2000)));
+      storyPrompterEl.scrollTop = share * range;
+    }
+
+    function toggleStoryPrompter() {
+      if (!storyPrompterEl || state.storyRecorder?.state !== "recording") return;
+      state.storyPrompterPaused = !state.storyPrompterPaused;
+      storyPrompterEl.classList.toggle("paused", state.storyPrompterPaused);
+      if (!state.storyPrompterPaused) {
+        // Go on from wherever the words were left.
+        const range = storyPrompterEl.scrollHeight - storyPrompterEl.clientHeight;
+        const durationMs = storyPrompterDurationMs(storyPrompterTextEl?.textContent || "");
+        if (range > 0) state.storyPrompterClock = 2000 + (storyPrompterEl.scrollTop / range) * Math.max(1000, durationMs - 2000);
+      }
+    }
+
     async function startStoryRecording() {
       const stream = await startStoryCamera();
       if (!stream || typeof MediaRecorder === "undefined") {
         showBanner("Recording is not available yet. Story text is still available to read and scroll.");
         return;
       }
+      const mode = storyMode();
+      const site = storySite();
+      // Read aloud needs the voice; Text in video keeps the place's own sound.
+      const microphone = await startStoryMicrophone();
+      if (!microphone && mode === "read") showBanner("The microphone is off for On This Site, so this video will have no sound.");
       storyOverlayEl.classList.add("recording");
       storySavePanelEl.classList.remove("open");
       storyProgressBarEl.style.animation = "none";
       void storyProgressBarEl.offsetWidth;
       storyProgressBarEl.style.animation = "";
+      // A fixed 720 x 1280 frame keeps the file small enough to share and to put on the map.
       const canvas = state.storyCanvas || document.createElement("canvas");
       state.storyCanvas = canvas;
-      const bounds = storyOverlayEl.getBoundingClientRect();
-      canvas.width = Math.max(720, Math.round(bounds.width * Math.min(2, window.devicePixelRatio || 1)));
-      canvas.height = Math.max(1280, Math.round(bounds.height * Math.min(2, window.devicePixelRatio || 1)));
+      canvas.width = 720;
+      canvas.height = 1280;
       const context = canvas.getContext("2d");
-      const blocks = storyCaptionBlocksFor(state.selectedSite || state.filtered[0] || state.sites[0]);
-      const durationMs = storyCaptionDurationMs(blocks);
+      const blocks = mode === "text" ? storyCaptionBlocksFor(site) : null;
+      const durationMs = mode === "text" ? storyCaptionDurationMs(blocks) : storyPrompterDurationMs(storyPrompterText(site));
       storyOverlayEl.style.setProperty("--story-scroll-duration", `${Math.round(durationMs / 1000)}s`);
+      state.storyLead = storyPartsFor(site).lead;
+      state.storySlug = site?.slug || "";
+      state.storyPosterBlob = null;
+      state.storyPosterPending = false;
+      state.storyPrompterClock = 0;
+      state.storyPrompterPaused = false;
       state.storyRecordingStartedAt = performance.now();
+      // Each take draws only while it is the take being made: an earlier take's frames never
+      // reach this video or its still.
+      if (state.storyCanvasLoop) cancelAnimationFrame(state.storyCanvasLoop);
+      const take = (state.storyTake || 0) + 1;
+      state.storyTake = take;
+      state.storyDrawingTake = take;
+      let lastFrame = state.storyRecordingStartedAt;
       const loop = () => {
+        if (state.storyDrawingTake !== take) return;
+        const now = performance.now();
+        const elapsed = now - state.storyRecordingStartedAt;
         drawStoryFrame(canvas, context, blocks, state.storyRecordingStartedAt);
+        if (mode === "read") advanceStoryPrompter(now - lastFrame, durationMs);
+        lastFrame = now;
+        // The still people see on the map before they choose to play the video.
+        if (!state.storyPosterBlob && !state.storyPosterPending && elapsed > 1200) {
+          state.storyPosterPending = true;
+          canvas.toBlob(blob => {
+            if (state.storyTake !== take) return;
+            state.storyPosterBlob = blob;
+            state.storyPosterPending = false;
+          }, "image/jpeg", 0.84);
+        }
+        if (elapsed >= STORY_MAX_MS) {
+          showBanner("Stopped at one minute, the longest a story video can be.");
+          stopStoryRecording();
+          return;
+        }
         state.storyCanvasLoop = requestAnimationFrame(loop);
       };
       loop();
       state.storyRecordedChunks = [];
       state.storyDiscardRecording = false;
-      const recordingStream = canvas.captureStream(30);
-      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
-      state.storyRecorder = new MediaRecorder(recordingStream, { mimeType });
+      const tracks = [...canvas.captureStream(30).getVideoTracks(), ...(microphone?.getAudioTracks?.() || [])];
+      const recordingStream = new MediaStream(tracks);
+      // MP4 (H.264) where the phone can make it: it plays everywhere it is shared.
+      const mimeType = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4",
+        "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported?.(type)) || "";
+      const container = mimeType.startsWith("video/mp4") ? "video/mp4" : "video/webm";
+      state.storyRecorder = new MediaRecorder(recordingStream, {
+        ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 1800000, audioBitsPerSecond: 64000
+      });
       state.storyRecorder.addEventListener("dataavailable", event => {
         if (event.data?.size) state.storyRecordedChunks.push(event.data);
       });
       state.storyRecorder.addEventListener("stop", () => {
-        if (state.storyCanvasLoop) cancelAnimationFrame(state.storyCanvasLoop);
-        state.storyCanvasLoop = null;
+        if (state.storyDrawingTake === take) {
+          state.storyDrawingTake = 0;
+          if (state.storyCanvasLoop) cancelAnimationFrame(state.storyCanvasLoop);
+          state.storyCanvasLoop = null;
+        }
+        state.storyLastDurationMs = Math.min(STORY_MAX_MS, performance.now() - state.storyRecordingStartedAt);
         if (state.storyDiscardRecording) {
           state.storyRecordedChunks = [];
           state.storyDiscardRecording = false;
           showBanner("Story recording cancelled.");
           return;
         }
-        const blob = new Blob(state.storyRecordedChunks, { type: mimeType });
+        const blob = new Blob(state.storyRecordedChunks, { type: container });
         if (!blob.size) return;
         const url = URL.createObjectURL(blob);
-        const slug = SHARED_UTILS.sanitizeDomKey(state.selectedSite?.slug || "on-this-site-story", { collapse: true });
-        const filename = `${slug}-ar-story.webm`;
+        const slug = SHARED_UTILS.sanitizeDomKey(state.storySlug || "on-this-site-story", { collapse: true });
+        const filename = `${slug}-ar-story.${container === "video/mp4" ? "mp4" : "webm"}`;
+        const mimeType = container;
         showStorySavePanel(blob, url, filename);
         if (window.AndroidStory?.saveVideo) {
           storySavePanelEl.querySelector("p").textContent = "Saving to Movies/On This Site on this Android device...";
@@ -21927,10 +23019,15 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     function stopStoryRecording() {
       state.storyDiscardRecording = false;
       storyOverlayEl.classList.remove("recording");
+      storyPrompterEl?.classList.remove("paused");
       storyRecordBtn.textContent = "Record";
+      // A recording take keeps drawing until its recorder has handed over the last frames.
       if (state.storyRecorder?.state === "recording") state.storyRecorder.stop();
-      else if (state.storyCanvasLoop) cancelAnimationFrame(state.storyCanvasLoop);
-      state.storyCanvasLoop = null;
+      else {
+        state.storyDrawingTake = 0;
+        if (state.storyCanvasLoop) cancelAnimationFrame(state.storyCanvasLoop);
+        state.storyCanvasLoop = null;
+      }
       state.storyRecorder = null;
     }
 
@@ -21957,6 +23054,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const savedBasemap = Object.prototype.hasOwnProperty.call(MOBILE_BASEMAPS, state.settings.basemap) ? state.settings.basemap : "outdoors";
       state.settings.basemap = savedBasemap;
       if (mobileBasemapSelect) mobileBasemapSelect.value = savedBasemap;
+      installMobileTerrainFarMarkers();
       state.map = new mapboxgl.Map({
         container: "map",
         // Android displays its own MapLibre Native map. Keep this hidden
@@ -21970,6 +23068,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         attributionControl: false,
         maplibreLogo: false
       });
+      state.mobileMapZoomLimitsKey = "";
+      syncMobileMapZoomLimits();
+      state.map.on("resize", syncMobileMapZoomLimits);
       MAP_UTILS.bindBiographyScale(state.map);
       state.map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
       state.map.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-right");
@@ -22046,6 +23147,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           syncUserLocationMarker({ centerMap: false });
           bindAndroidMapResizeObserver();
           stabilizeAndroidMapPaint();
+          installMobileMap3dButton();
           state.map.once?.("idle", () => {
             collapseMobileMapAttribution();
             refreshAndroidMapAfterSettle("android-map-idle");
@@ -22058,7 +23160,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           });
           // Photos fade out as soon as the map zooms out past their zoom.
           state.map.on("zoom", () => {
-            if (state.mobileSiteThumbMarkers.size && state.map.getZoom() < SITE_THUMBNAIL_MIN_ZOOM) syncMobileSiteThumbnails();
+            if ((state.mobileSiteThumbMarkers.size || state.mobileEventPhotosShown) && state.map.getZoom() < SITE_THUMBNAIL_MIN_ZOOM) syncMobileSiteThumbnails();
           });
           state.map.on("moveend", () => {
             reprioritizeQueuedMobileSiteIcons();
@@ -22169,6 +23271,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       syncApprovedSuggestionMarkers();
       ensureMobileMovingFeatureMarkers();
       if (state.profileMapMode) renderMobileProfileProgressMap();
+      // A new style (a basemap change) drops the 3D land and buildings.
+      if (state.mobileTerrainOn) addMobileTerrainLayers();
     }
 
     function syncMobileLayerButtons() {
@@ -22366,6 +23470,540 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         finishBasemapMotionPause();
       });
       state.map.setStyle(style, { diff: false });
+    }
+
+    // The 3D map in the app (Jeremy, 2026-12-03: "add the 3D experience from desktop to mobile as a Toggle button").
+    // The 3D button raises the land from the desktop 3D map's elevation tiles (Long Island's cleaned tiles with the sea
+    // floor, assets/terrain/v2, drawn five times as tall), tilts the view, and stands OpenStreetMap's buildings at street
+    // zoom; two fingers turn and tilt it. The Android app's native map can't draw terrain (MapLibre Native 13.5.0), so
+    // there this page's own map takes over while 3D is on: the native map is hidden (AndroidApp.setWebMapTakeover) and
+    // pins, shapes, people and animals are drawn here, as on iPhone and in browsers. Apps without that bridge method
+    // don't show the button. As on the desktop, the flat map is where every visit starts.
+    // 2026-12-04 (Jeremy, from upstate New York): 3D stays on Long Island, never at a visitor far away, and turning it
+    // off must never freeze the app. The page's map keeps its style throughout (the road map is one layer added under
+    // everything and taken away again), and turning 3D off hands the native map back first, then tidies this map.
+    const MOBILE_TERRAIN = {
+      source: "mobile-terrain-elevation",
+      tiles: "assets/terrain/v2/",
+      bounds: [-74.45, 40.35, -71.45, 41.45],
+      exaggeration: 5,
+      // The desktop's opening tilt (Jeremy, 2026-11-28: "make it more overhead").
+      pitch: 35,
+      maxPitch: 80,
+      flatMaxPitch: 60,
+      basemapSource: "mobile-terrain-basemap",
+      buildingsSource: "mobile-terrain-osm",
+      buildingsLayer: "mobile-terrain-buildings",
+      buildingsTileJson: "https://tiles.openfreemap.org/planet",
+      credit: '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Elevation: USGS 3DEP, NOAA and others</a>'
+    };
+    const MOBILE_TERRAIN_SKY = {
+      "sky-color": "#a8d3ea",
+      "horizon-color": "#e6f0eb",
+      "fog-color": "#e6f0eb",
+      "sky-horizon-blend": 0.55,
+      "horizon-fog-blend": 0.7,
+      "fog-ground-blend": 0.92,
+      "atmosphere-blend": 0
+    };
+
+    // The elevation tiles are served beside this page on the site and the app's live address; a page opened from
+    // anywhere else (the app's bundled offline copy) has none, so it keeps the flat map.
+    function mobileTerrainServedHere() {
+      return /^https?:$/.test(location.protocol)
+        && /^(?:(?:www\.)?nativelongisland\.com|directus\.nativelongisland\.com|localhost|127\.0\.0\.1)$/i.test(location.hostname);
+    }
+
+    function mobileTerrainAvailable() {
+      if (!state.map || isOfflineTextMode() || isApkSnapshotMode() || !mobileTerrainServedHere()) return false;
+      if (isNativeAndroidApp()) return Boolean(androidBridgeToken() && typeof window.AndroidApp?.setWebMapTakeover === "function");
+      return true;
+    }
+
+    // Whether a place lies where the 3D map has land heights (Long Island, New York City and the shores across the Sound).
+    function mobileTerrainCovers(point) {
+      const longitude = Number(Array.isArray(point) ? point[0] : point?.lng);
+      const latitude = Number(Array.isArray(point) ? point[1] : point?.lat);
+      const [west, south, east, north] = MOBILE_TERRAIN.bounds;
+      return longitude >= west && longitude <= east && latitude >= south && latitude <= north;
+    }
+
+    // Where 3D opens: the view on screen (in the Android app, the native map's), or Long Island when that view is away
+    // from it (Jeremy, 2026-12-04, upstate: "keep it at Long Island … don't center on the user").
+    function mobileTerrainStartCamera() {
+      const map = state.map;
+      const native = isNativeAndroidApp() ? state.nativeMapLastCamera : null;
+      const shown = native?.center?.every?.(Number.isFinite) && Number.isFinite(native.zoom)
+        ? native
+        : { center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+      if (!mobileTerrainCovers(shown.center)) {
+        return { center: MOBILE_STARTUP_VIEW.center, zoom: MOBILE_STARTUP_VIEW.zoom, bearing: 0, pitch: 0 };
+      }
+      return { center: shown.center, zoom: shown.zoom, bearing: shown.bearing, pitch: shown.pitch };
+    }
+
+    // With the land heights on, MapLibre finds a screen point's place (unproject) by drawing the 3D ground into a
+    // buffer and reading a pixel back from the GPU, a stall each time. Pixel offsets (a person moved off a pin) are
+    // worked out on the flat map instead, projecting both ways on it.
+    function mobileMapPixelProjection() {
+      const map = state.map;
+      const flat = map?.getTerrain?.() ? map.transform : null;
+      if (flat?.locationToScreenPoint && flat.screenPointToLocation && mapboxgl?.LngLat) {
+        return {
+          project: coordinates => flat.locationToScreenPoint(mapboxgl.LngLat.convert(coordinates)),
+          unproject: point => flat.screenPointToLocation(Array.isArray(point) ? { x: point[0], y: point[1] } : point)
+        };
+      }
+      return map;
+    }
+
+    // Distance on the 3D map, as on the desktop's ("Distance in 3D" in shared-terrain-map.js; Jeremy, 2026-12-05: in the
+    // app's 3D, people, badges and animals floated in the sky and far ones didn't fade). A marker at the horizon or past
+    // it, or where MapLibre's fog hazes the ground out, is hidden (fading by the marker's own opacity transition), and
+    // markers are drawn smaller with distance, to half their size. Each marker's placement is wrapped when it is added,
+    // so this runs right after MapLibre places it, in the same frame.
+    const MOBILE_FAR = { horizon: 0.02, haze: 0.25, smallest: 0.5, band: 0.015 };
+    const MOBILE_MARKER_ORIGINS = { center: "50% 50%", top: "50% 0%", bottom: "50% 100%", left: "0% 50%", right: "100% 50%", "top-left": "0% 0%", "top-right": "100% 0%", "bottom-left": "0% 100%", "bottom-right": "100% 100%" };
+
+    // The ground's scale at a screen row against the view's centre; 0 or less is at or past the horizon.
+    function mobileTerrainDepthRatio(map, y) {
+      const t = map.transform;
+      const focal = t.cameraToCenterDistance;
+      if (!(focal > 0)) return 1;
+      return 1 - Math.tan(map.getPitch() * Math.PI / 180) * ((t.centerPoint?.y ?? t.height / 2) - y) / focal;
+    }
+
+    // How hazed the ground is at a marker's place, as MapLibre's fog draws it (0 clear, 1 gone): no fog below a 60-degree
+    // tilt. Its ground height is kept for a second.
+    function mobileTerrainHaze(map, marker) {
+      const pitch = map.getPitch();
+      const opacity = pitch < 60 ? 0 : pitch < 70 ? (pitch - 60) / 10 : 1;
+      const t = map.transform.currentTransform || map.transform;
+      const fog = t._fogMatrix;
+      if (!opacity || !fog) return 0;
+      const place = marker._lngLat;
+      const now = performance.now();
+      let ground = marker._nliGround;
+      if (!ground || ground.lng !== place.lng || ground.lat !== place.lat || now - ground.at > 1000) {
+        const z = map.terrain.getElevationForLngLatZoom(place, Math.min(12, Math.floor(map.getZoom()))) || 0;
+        ground = marker._nliGround = { lng: place.lng, lat: place.lat, at: now, z };
+      }
+      const point = mapboxgl.MercatorCoordinate.fromLngLat(place);
+      const x = point.x * t.worldSize;
+      const y = point.y * t.worldSize;
+      const w = fog[3] * x + fog[7] * y + fog[11] * ground.z + fog[15];
+      if (!(w > 0)) return 1;
+      const depth = (fog[2] * x + fog[6] * y + fog[10] * ground.z + fog[14]) / w * 0.5 + 0.5;
+      if (depth >= 1) return 1;
+      const factor = Math.max(depth - MOBILE_TERRAIN_SKY["fog-ground-blend"], 0) / (1 - MOBILE_TERRAIN_SKY["fog-ground-blend"]);
+      return factor * factor * opacity;
+    }
+
+    function placeMobileMarkerFar(marker) {
+      const map = marker._map;
+      const element = marker._element;
+      if (!map || !element || !marker._pos) return;
+      if (!map.terrain || !state.mobileTerrainOn) {
+        if (marker._nliFar) {
+          marker._nliFar = false;
+          element.classList.remove("nli-far");
+        }
+        return;
+      }
+      marker._nliFar = true;
+      const ratio = mobileTerrainDepthRatio(map, marker._pos.y);
+      // A small dead band, so a marker standing on a line can't switch back and forth.
+      const band = element.classList.contains("nli-far") ? MOBILE_FAR.band : -MOBILE_FAR.band;
+      const hide = !(ratio > MOBILE_FAR.horizon + band) || mobileTerrainHaze(map, marker) >= MOBILE_FAR.haze - band;
+      element.classList.toggle("nli-far", hide);
+      // The visitor's own place, the open place's name and a search result keep their size.
+      const keepSize = marker === state.userMarker || marker === state.activeSiteLabelMarker
+        || marker === state.mobileSearchResultHighlightMarker || marker === state.addressMarker;
+      const scale = hide || keepSize ? 1 : Math.max(MOBILE_FAR.smallest, Math.min(1, Math.round(ratio * 20) / 20));
+      if (scale < 1) {
+        // Scaled about the marker's anchor, which stays on its place.
+        element.style.transformOrigin = MOBILE_MARKER_ORIGINS[marker._anchor] || "50% 50%";
+        element.style.transform += ` scale(${scale})`;
+      }
+    }
+
+    function installMobileTerrainFarMarkers() {
+      const proto = mapboxgl?.Marker?.prototype;
+      if (!proto || proto.nliFarPlacement || typeof proto.addTo !== "function") return;
+      const exactAddTo = proto.addTo;
+      proto.addTo = function (map) {
+        if (!this._nliFarWrapped && typeof this._update === "function") {
+          const exactUpdate = this._update;
+          this._update = event => {
+            exactUpdate(event);
+            placeMobileMarkerFar(this);
+          };
+          this._nliFarWrapped = true;
+        }
+        return exactAddTo.call(this, map);
+      };
+      proto.nliFarPlacement = true;
+    }
+
+    // The same GPU read-back, twice per marker about every 100 ms, is how MapLibre 5.24 checks whether a hill hides a
+    // marker. With the app's pins, people and animals that held the page for 11 s while a place opened (Android
+    // emulator, 2026-12-04). Markers on the 3D map are shown as on the flat map instead (MapLibre's own flat check).
+    // Every touch on the map also got a place worked out that way; while the land heights are on, a touch's place is
+    // worked out when it is first read, in the same handling, so it is the same place (as on the desktop's 3D map).
+    function installMobileTerrainReadBackGuards() {
+      const proto = mapboxgl?.Marker?.prototype;
+      if (proto && !proto.nliFlatOcclusion && typeof proto._updateOpacity === "function") {
+        const exactOpacity = proto._updateOpacity;
+        proto._updateOpacity = function (force) {
+          const map = this._map;
+          if (!map?.terrain || !this._element || typeof map.transform?.isLocationOccluded !== "function") {
+            return exactOpacity.call(this, force);
+          }
+          const covered = map.transform.isLocationOccluded(this._lngLat);
+          const opacity = covered ? this._opacityWhenCovered : this._opacity;
+          if (this._element.style.opacity === opacity) return;
+          this._element.style.opacity = opacity;
+          this._element.classList.toggle("maplibregl-marker-covered", covered);
+        };
+        proto.nliFlatOcclusion = true;
+      }
+      const map = state.map;
+      if (!map || map.nliLazyTouchPlaces) return;
+      const container = map.getCanvasContainer();
+      const exactUnproject = map.unproject;
+      const LAZY_PLACE_EVENTS = new Set(["touchstart", "touchmove", "touchend", "touchcancel", "mousemove", "mousedown", "mouseup", "click", "dblclick", "mouseover", "mouseout", "contextmenu"]);
+      map.unproject = function (point) {
+        const event = window.event;
+        if (!this.terrain || !event || event.currentTarget !== container || !LAZY_PLACE_EVENTS.has(event.type)) {
+          return exactUnproject.call(this, point);
+        }
+        const at = Array.isArray(point) ? [point[0], point[1]] : [point.x, point.y];
+        let place = null;
+        const exact = () => place || (place = exactUnproject.call(map, at));
+        const lazy = Object.create(mapboxgl.LngLat.prototype);
+        Object.defineProperties(lazy, {
+          lng: { enumerable: true, get: () => exact().lng },
+          lat: { enumerable: true, get: () => exact().lat }
+        });
+        return lazy;
+      };
+      map.nliLazyTouchPlaces = true;
+    }
+
+    function syncMobileMap3dButton() {
+      if (!mobileMap3dBtn) return;
+      mobileMap3dBtn.hidden = !mobileTerrainAvailable();
+      const on = Boolean(state.mobileTerrainOn);
+      mobileMap3dBtn.classList.toggle("is-busy", Boolean(state.mobileTerrainBusy));
+      mobileMap3dBtn.setAttribute("aria-pressed", String(on));
+      mobileMap3dBtn.setAttribute("aria-label", on ? "Show the flat map" : "Show the map in 3D");
+    }
+
+    // Adds the land's heights, the sky and the buildings to the map (again after a basemap change).
+    function addMobileTerrainLayers() {
+      const map = state.map;
+      if (!map || !state.mobileTerrainOn) return;
+      installMobileTerrainReadBackGuards();
+      if (!map.getSource(MOBILE_TERRAIN.source)) {
+        map.addSource(MOBILE_TERRAIN.source, {
+          type: "raster-dem",
+          // MapLibre fetches tiles from a worker, so the address must be complete.
+          tiles: [`${new URL(MOBILE_TERRAIN.tiles, document.baseURI).href}{z}/{x}/{y}.webp`],
+          tileSize: 256,
+          minzoom: 5,
+          maxzoom: 12,
+          bounds: MOBILE_TERRAIN.bounds,
+          encoding: "terrarium",
+          attribution: MOBILE_TERRAIN.credit
+        });
+      }
+      map.setTerrain({ source: MOBILE_TERRAIN.source, exaggeration: MOBILE_TERRAIN.exaggeration });
+      map.setSky?.(MOBILE_TERRAIN_SKY);
+      if (!map.getSource(MOBILE_TERRAIN.buildingsSource)) {
+        map.addSource(MOBILE_TERRAIN.buildingsSource, { type: "vector", url: MOBILE_TERRAIN.buildingsTileJson });
+      }
+      if (!map.getLayer(MOBILE_TERRAIN.buildingsLayer)) {
+        // Pale and half see-through, under the labels and pins, as on the desktop (Jeremy, 2026-11-26).
+        const firstSymbol = (map.getStyle()?.layers || []).find(layer => layer.type === "symbol")?.id;
+        map.addLayer({
+          id: MOBILE_TERRAIN.buildingsLayer,
+          type: "fill-extrusion",
+          source: MOBILE_TERRAIN.buildingsSource,
+          "source-layer": "building",
+          minzoom: 13.5,
+          filter: ["!=", ["get", "hide_3d"], true],
+          paint: {
+            "fill-extrusion-color": "#f1ede6",
+            "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
+            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+            "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.2, 0.45],
+            "fill-extrusion-vertical-gradient": true
+          }
+        }, firstSymbol);
+      }
+      // New credits open the credit line across the map's bottom buttons; it stays folded to its (i).
+      collapseMobileMapAttribution();
+      map.once("idle", collapseMobileMapAttribution);
+    }
+
+    function removeMobileTerrainLayers() {
+      const map = state.map;
+      if (!map) return;
+      map.setTerrain(null);
+      if (map.getLayer(MOBILE_TERRAIN.buildingsLayer)) map.removeLayer(MOBILE_TERRAIN.buildingsLayer);
+      if (map.getSource(MOBILE_TERRAIN.buildingsSource)) map.removeSource(MOBILE_TERRAIN.buildingsSource);
+      if (map.getSource(MOBILE_TERRAIN.source)) map.removeSource(MOBILE_TERRAIN.source);
+    }
+
+    // Android: the hidden map keeps a blank background behind the native map. While it is the 3D map it gets the
+    // visitor's road map as one layer just above that background, so nothing else on it has to be rebuilt.
+    function addMobileTakeoverBasemap() {
+      const map = state.map;
+      if (!map || map.getLayer(MOBILE_TERRAIN.basemapSource)) return;
+      const key = Object.prototype.hasOwnProperty.call(MOBILE_BASEMAPS, state.settings.basemap) && MOBILE_BASEMAPS[state.settings.basemap]
+        ? state.settings.basemap
+        : "outdoors";
+      const base = MOBILE_BASEMAPS[key];
+      if (!base?.tileUrl) return;
+      if (!map.getSource(MOBILE_TERRAIN.basemapSource)) {
+        map.addSource(MOBILE_TERRAIN.basemapSource, { type: "raster", tiles: [base.tileUrl], tileSize: 256, attribution: base.attribution });
+      }
+      const layers = map.getStyle()?.layers || [];
+      const above = layers.find(layer => layer.type !== "background")?.id;
+      map.addLayer({
+        id: MOBILE_TERRAIN.basemapSource,
+        type: "raster",
+        source: MOBILE_TERRAIN.basemapSource,
+        paint: { "raster-saturation": key === "satellite" ? 0.08 : -0.24, "raster-brightness-max": key === "satellite" ? 0.9 : 1 }
+      }, above);
+    }
+
+    function removeMobileTakeoverBasemap() {
+      const map = state.map;
+      if (!map) return;
+      if (map.getLayer(MOBILE_TERRAIN.basemapSource)) map.removeLayer(MOBILE_TERRAIN.basemapSource);
+      if (map.getSource(MOBILE_TERRAIN.basemapSource)) map.removeSource(MOBILE_TERRAIN.basemapSource);
+    }
+
+    function waitForMobileMapIdle(map, timeoutMs) {
+      return new Promise(resolve => {
+        const timer = window.setTimeout(resolve, timeoutMs);
+        map.once("idle", () => {
+          window.clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+
+    function waitForMobileMapMoveEnd(map, timeoutMs) {
+      return new Promise(resolve => {
+        const timer = window.setTimeout(resolve, timeoutMs);
+        map.once("moveend", () => {
+          window.clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+
+    // Resolves once the place shapes' source has its tiles (or after timeoutMs).
+    function waitForMobileMapSource(map, sourceId, timeoutMs) {
+      return new Promise(resolve => {
+        const loaded = () => {
+          try {
+            return !map.getSource(sourceId) || map.isSourceLoaded(sourceId);
+          } catch {
+            return true;
+          }
+        };
+        if (loaded()) return resolve();
+        const done = () => {
+          window.clearTimeout(timer);
+          map.off("render", check);
+          map.off("sourcedata", check);
+          resolve();
+        };
+        const check = () => { if (loaded()) done(); };
+        const timer = window.setTimeout(done, timeoutMs);
+        map.on("render", check);
+        map.on("sourcedata", check);
+      });
+    }
+
+    // Resolves once the map has drawn a frame and that frame has had two more frames, and a little more for the app's
+    // own drawing of the WebView, to reach the screen.
+    function waitForMobileMapOnScreen(map, timeoutMs) {
+      return new Promise(resolve => {
+        let finished = false;
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          window.clearTimeout(timer);
+          resolve();
+        };
+        const timer = window.setTimeout(done, timeoutMs);
+        map.once("render", () => window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.setTimeout(done, 32))));
+        map.triggerRepaint();
+      });
+    }
+
+    // Only when the map's box has changed: a resize redraws the whole canvas from blank.
+    function resizeMobileMapIfNeeded(map) {
+      const container = map.getContainer();
+      const canvas = map.getCanvas();
+      if (!container || !canvas) return;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      if (Math.round(parseFloat(canvas.style.width) || 0) !== width || Math.round(parseFloat(canvas.style.height) || 0) !== height) {
+        map.resize();
+      }
+    }
+
+    // How long the 3D map stays over the native map when the flat map comes back: the native map was taken off the
+    // screen while hidden, and is put back and drawn again through the page's viewport answer.
+    const MOBILE_NATIVE_RETURN_MS = 500;
+
+    // Android: this page's map, hidden behind the native one until now, takes the native map's view, gets the road map,
+    // the land, its pins, people and animals. Once its place shapes are drawn it is shown over the native map
+    // (html.nli-web-map-reveal: still see-through around it), and only when that frame is on the screen is the native
+    // map hidden and the page given the touches. Before, the native map went first and the shapes left the screen for
+    // a moment (Jeremy, 2026-12-06: "the polygons disappear and load again").
+    async function startMobileWebMapTakeover() {
+      const map = state.map;
+      const root = document.documentElement;
+      // A return to the flat map still settling: this map still has the land and the road map.
+      window.clearTimeout(state.mobileNativeReturnTimer);
+      state.mobileNativeReturnTimer = 0;
+      state.mobileWebMapTakeover = true;
+      map.jumpTo(mobileTerrainStartCamera());
+      addMobileTakeoverBasemap();
+      addMobileTerrainLayers();
+      syncMarkers();
+      syncUserLocationMarker({ centerMap: false });
+      ensureMobileMovingFeatureMarkers();
+      updateMobileMovingFeatureMarkers(performance.now());
+      resizeMobileMapIfNeeded(map);
+      await waitForMobileMapIdle(map, 2500);
+      await waitForMobileMapSource(map, "mobile-sites", 2000);
+      if (!state.mobileWebMapTakeover) return;
+      root.classList.add("nli-web-map-reveal");
+      await waitForMobileMapOnScreen(map, 1000);
+      if (!state.mobileWebMapTakeover) {
+        root.classList.remove("nli-web-map-reveal");
+        return;
+      }
+      root.classList.remove("nli-native-map", "nli-web-map-reveal");
+      document.body.classList.add("mobile-web-map-takeover");
+      state.mobileWebMapShown = true;
+      window.AndroidApp.setWebMapTakeover(androidBridgeToken(), true);
+    }
+
+    // Back to the native map, first and whatever else happens: it is put at this map's place, flat and facing north,
+    // and shown. This map stays over it for MOBILE_NATIVE_RETURN_MS while it draws again; only then is this map hidden
+    // and cleared of the land, the road map, people and animals.
+    function endMobileWebMapTakeover() {
+      const map = state.map;
+      const root = document.documentElement;
+      const center = map.getCenter();
+      const zoom = map.getZoom();
+      const wasShown = Boolean(state.mobileWebMapShown);
+      state.mobileTerrainOn = false;
+      state.mobileWebMapTakeover = false;
+      state.mobileWebMapShown = false;
+      try {
+        if (center && Number.isFinite(zoom) && typeof window.AndroidApp?.syncNativeMapCameraPose === "function") {
+          window.AndroidApp.syncNativeMapCameraPose(androidBridgeToken(), center.lng, center.lat, zoom, 0, 0);
+          rememberNativeMapCamera([center.lng, center.lat], zoom, 0, 0);
+        }
+      } catch (error) {
+        console.warn("The native map could not take the 3D map's place.", error);
+      }
+      try {
+        window.AndroidApp.setWebMapTakeover(androidBridgeToken(), false);
+      } catch (error) {
+        console.warn("The native map could not be shown again.", error);
+      }
+      if (wasShown) root.classList.add("nli-web-map-reveal");
+      root.classList.add("nli-native-map");
+      document.body.classList.remove("mobile-web-map-takeover");
+      const clear = () => {
+        state.mobileNativeReturnTimer = 0;
+        root.classList.remove("nli-web-map-reveal");
+        try {
+          removeMobileTerrainLayers();
+          removeMobileTakeoverBasemap();
+          map.setMaxPitch?.(MOBILE_TERRAIN.flatMaxPitch);
+          state.nativeMapCameraEcho = { longitude: center.lng, latitude: center.lat, zoom, bearing: 0, pitch: 0, at: performance.now() };
+          map.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
+        } catch (error) {
+          console.warn("The 3D map could not be cleared.", error);
+        }
+        // People and animals go back to the native map; the rest waits a moment so the native map draws first.
+        window.setTimeout(() => {
+          updateMobileMovingFeatureMarkers(performance.now());
+          syncMarkers();
+          scheduleNativeMapStateSync("web-3d-off", 0);
+        }, 60);
+      };
+      window.clearTimeout(state.mobileNativeReturnTimer);
+      if (wasShown) state.mobileNativeReturnTimer = window.setTimeout(clear, MOBILE_NATIVE_RETURN_MS);
+      else clear();
+    }
+
+    async function setMobileTerrain(on) {
+      const map = state.map;
+      if (!map || Boolean(state.mobileTerrainOn) === on) return;
+      // A change that never finished (a lost map event) must not leave the button dead.
+      if (state.mobileTerrainBusy && performance.now() - Number(state.mobileTerrainBusySince || 0) < 8000) return;
+      if (on && !mobileTerrainAvailable()) return;
+      const reduced = (state.reducedMotionQuery ||= window.matchMedia?.("(prefers-reduced-motion: reduce)"))?.matches === true;
+      state.mobileTerrainBusy = true;
+      state.mobileTerrainBusySince = performance.now();
+      syncMobileMap3dButton();
+      try {
+        if (on) {
+          state.mobileTerrainOn = true;
+          if (isNativeAndroidApp()) await startMobileWebMapTakeover();
+          else {
+            const start = mobileTerrainStartCamera();
+            if (!mobileTerrainCovers(map.getCenter().toArray())) map.jumpTo(start);
+            addMobileTerrainLayers();
+          }
+          map.setMaxPitch?.(MOBILE_TERRAIN.maxPitch);
+          map.easeTo({ pitch: Math.max(map.getPitch(), MOBILE_TERRAIN.pitch), duration: reduced ? 0 : 940 });
+        } else if (state.mobileWebMapTakeover) {
+          endMobileWebMapTakeover();
+        } else {
+          if (map.getPitch() > 0.01 || Math.abs(map.getBearing()) > 0.01) {
+            const moved = waitForMobileMapMoveEnd(map, 1500);
+            map.easeTo({ pitch: 0, bearing: 0, duration: reduced ? 0 : 600 });
+            await moved;
+          }
+          state.mobileTerrainOn = false;
+          removeMobileTerrainLayers();
+          map.setMaxPitch?.(MOBILE_TERRAIN.flatMaxPitch);
+        }
+      } catch (error) {
+        console.warn("The 3D map could not change.", error);
+        if (state.mobileWebMapTakeover) endMobileWebMapTakeover();
+        else {
+          state.mobileTerrainOn = false;
+          try { removeMobileTerrainLayers(); } catch {}
+        }
+        if (on) showBanner("The 3D map could not start, so the flat map stays.");
+      }
+      state.mobileTerrainBusy = false;
+      syncMobileMap3dButton();
+    }
+
+    mobileMap3dBtn?.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      markAndroidUiOverlayTap();
+      setMobileTerrain(!state.mobileTerrainOn);
+    });
+
+    function installMobileMap3dButton() {
+      syncMobileMap3dButton();
     }
 
     function cssPixelValue(name, fallback = 0) {
@@ -22639,6 +24277,17 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       activateMobileListTarget(event.target, event);
     });
     profilesListEl.addEventListener("click", event => {
+      const accountReviewAction = event.target.closest("[data-account-review-action]");
+      if (accountReviewAction) {
+        if (!accountReviewAction.disabled) {
+          runMobileAccountReviewAction(accountReviewAction.dataset.accountReviewAction || "", accountReviewAction.dataset.accountReviewId || "");
+        }
+        return;
+      }
+      if (event.target.closest("[data-account-review-close]")) {
+        closeMobileAccountReview();
+        return;
+      }
       const contributorBan = event.target.closest("[data-contributor-ban]");
       if (contributorBan) {
         const key = String(contributorBan.dataset.contributorBan || "");
@@ -22747,7 +24396,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     });
     profilesSortEl?.addEventListener("change", () => {
       exitMobileProfileMapMode();
-      state.contributorSortMode = profilesSortEl.value === "points" ? "points" : "alpha";
+      state.contributorSortMode = ["points", "recent"].includes(profilesSortEl.value) ? profilesSortEl.value : "alpha";
       state.expandedMobileProfileKey = "";
       renderProfiles();
     });
@@ -23701,6 +25350,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     mapStoryPromptEl?.addEventListener("change", () => saveStoryCameraReturn(Boolean(storyCameraReturn?.awaiting)));
     mapStorySubmitEl?.addEventListener("click", () => submitMapStory());
     mapStoryViewEl?.addEventListener("click", event => {
+      const playVideo = event.target.closest("[data-play-story-video]");
+      if (playVideo) {
+        MAP_STORY_UTILS.playStoryVideo(playVideo);
+        return;
+      }
       const permanenceButton = event.target.closest("[data-toggle-story-permanence]");
       if (permanenceButton) {
         toggleStoryPermanence(permanenceButton);
@@ -24110,6 +25764,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       showLoginStatus("Logged in.", "success");
       showBanner("Logged in.");
       if (state.selectedSite?.slug) openSite(state.selectedSite.slug, { focus: false });
+      // An AR photo waiting to become a map story goes on to the story composer.
+      if (pendingArStory) startArMapStory(pendingArStory);
       renderFollowing();
       void awardDailyLoginReward({ silent: true }).then(() => {
         renderProfile();
@@ -24218,6 +25874,28 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
     });
     storyCancelBtn.addEventListener("click", closeStoryMode);
+    storyOverlayEl.querySelectorAll("[data-story-mode-choice]").forEach(button => {
+      button.addEventListener("click", () => setStoryMode(button.dataset.storyModeChoice));
+    });
+    storyPrompterEl?.addEventListener("click", toggleStoryPrompter);
+    // "Add to the map (24 hours)": the video becomes a map story; the map shows its still,
+    // and the video downloads only for someone who plays it.
+    storyMapBtn?.addEventListener("click", () => {
+      if (!state.storyLastBlob) {
+        showBanner("Record a story video first.");
+        return;
+      }
+      const video = {
+        blob: state.storyLastBlob,
+        poster: state.storyPosterBlob || null,
+        filename: storyDownloadLinkEl.download || "on-this-site-ar-story.mp4",
+        durationMs: state.storyLastDurationMs || 0,
+        caption: state.storyLead || "",
+        siteSlug: state.storySlug || ""
+      };
+      closeStoryMode();
+      startArMapStory({ video, location: null });
+    });
     storyProgressBarEl.addEventListener("animationend", event => {
       if (event.animationName !== "story-progress") return;
       if (state.storyRecorder?.state === "recording") {
