@@ -247,6 +247,36 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private TextView recordPill;
     private final android.os.Handler videoTicker = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable videoTick = this::tickVideo;
+    // Story mode (at a place with a story, in Video): No words, Read aloud (the words on
+    // screen to read from, never in the video) or Text in video (captions written in).
+    private static final String PREF_STORY_MODE = "story_mode";
+    private int storyMode = ArStoryTrack.MODE_OFF;
+    private LinearLayout storyChooser;
+    private TextView storyChoiceOff;
+    private TextView storyChoiceRead;
+    private TextView storyChoiceText;
+    private TextView storyHelp;
+    private LinearLayout storyPrompter;
+    private android.widget.ScrollView storyPrompterScroll;
+    private TextView storyPrompterWords;
+    private TextView storyPrompterPaused;
+    private TextView storyCaptionView;
+    private boolean storyPaused;
+    private long storyClock;
+    private long storyTickAt;
+    private final Runnable storyTick = this::tickStory;
+    // The saved story video's still for the map (a JPEG), its length, and that it was a story.
+    private byte[] photoSavedPoster;
+    private long photoSavedDurationMs;
+    private boolean photoSavedStoryVideo;
+    private TextView shareSheetTitle;
+    // "Text in video" in full AR (GL thread only): the caption waiting for its texture, the one
+    // whose texture is up, and their sizes in the video.
+    private ArVideo videoCaptionFor;
+    private int videoCaptionQueued = -1;
+    private int videoCaptionReady = -1;
+    private final int[] videoCaptionQueuedSize = new int[2];
+    private final int[] videoCaptionReadySize = new int[2];
     private Frame videoFrameSource;
     private List<Draw> videoDraws = Collections.emptyList();
     private float[] videoViewProjection;
@@ -452,6 +482,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             readQaPlace();
             openQaDrawer();
             openQaShare();
+            openQaStory();
             openQaFound();
             renderQaModels();
             renderQaSeal();
@@ -1441,7 +1472,46 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Matrix.scaleM(model, 0, 2f, high, 1f);
             gl.drawQuad(IDENTITY, model, gl.texture("video-credit"), 1f);
         }
+        drawVideoCaption(recording);
         gl.endQuads();
+    }
+
+    /**
+     * "Text in video", full AR: the story's caption for this moment, centred at 68% of the
+     * video's height. A new caption's texture is queued here and drawn from the next video
+     * frame on (it is uploaded at the start of the next screen frame).
+     */
+    private void drawVideoCaption(ArVideo recording) {
+        ArStoryTrack captions = recording == null ? null : recording.captions;
+        if (captions == null) return;
+        if (videoCaptionFor != recording) {
+            videoCaptionFor = recording;
+            videoCaptionQueued = -1;
+            videoCaptionReady = -1;
+        }
+        if (videoCaptionQueued >= 0 && videoCaptionReady != videoCaptionQueued) {
+            videoCaptionReady = videoCaptionQueued;
+            videoCaptionReadySize[0] = videoCaptionQueuedSize[0];
+            videoCaptionReadySize[1] = videoCaptionQueuedSize[1];
+        }
+        long elapsed = SystemClock.elapsedRealtime() - recording.startedAt;
+        int index = captions.blockAt(elapsed);
+        if (index >= 0 && index != videoCaptionQueued) {
+            Bitmap caption = captions.captionFor(index, recording.width);
+            if (caption != null) {
+                gl.queueTexture("video-caption", caption);
+                videoCaptionQueued = index;
+                videoCaptionQueuedSize[0] = caption.getWidth();
+                videoCaptionQueuedSize[1] = caption.getHeight();
+            }
+        }
+        float alpha = captions.alphaAt(elapsed, index);
+        if (index < 0 || index != videoCaptionReady || alpha <= 0f || !gl.hasTexture("video-caption")) return;
+        float[] model = new float[16];
+        Matrix.setIdentityM(model, 0);
+        Matrix.translateM(model, 0, 0f, 1f - 2f * 0.68f, 0f);
+        Matrix.scaleM(model, 0, 2f * videoCaptionReadySize[0] / recording.width, 2f * videoCaptionReadySize[1] / recording.height, 1f);
+        gl.drawQuad(IDENTITY, model, gl.texture("video-caption"), alpha);
     }
 
     private void drawFrame() {
@@ -4207,6 +4277,161 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (records) shutter.setImageDrawable(recording ? rounded(VIDEO_RED, 5) : oval(VIDEO_RED));
         else shutter.setImageResource(R.drawable.ic_ar_camera);
         shutter.setContentDescription(selfieMode ? "Take a selfie" : !records ? "Take a photo" : recording ? "Stop recording" : "Record a video");
+        syncStoryUi();
+    }
+
+    // ---- Story mode: the place's story in an AR video ----
+
+    /** The place's story when AR is at a place that has one (none far from the map). */
+    private ArStoryTrack sceneStory() {
+        ArScene current = scene;
+        return current == null || current.far ? null : current.story;
+    }
+
+    /** "No words · Read aloud · Text in video", with a line on what the choice does. */
+    private LinearLayout buildStoryChooser() {
+        storyChooser = column();
+        storyChooser.setGravity(Gravity.CENTER_HORIZONTAL);
+        storyChooser.setVisibility(View.GONE);
+        LinearLayout choices = row();
+        choices.setBackground(rounded(Color.argb(150, 20, 26, 23), 18));
+        choices.setPadding(dp(4), dp(4), dp(4), dp(4));
+        storyChoiceOff = text(13, true, "No words");
+        storyChoiceOff.setContentDescription("Record without the place's story");
+        storyChoiceRead = text(13, true, "Read aloud");
+        storyChoiceRead.setContentDescription("Read the place's story aloud; the words show on screen, not in the video");
+        storyChoiceText = text(13, true, "Text in video");
+        storyChoiceText.setContentDescription("Write the place's story into the video");
+        int[] modes = {ArStoryTrack.MODE_OFF, ArStoryTrack.MODE_READ, ArStoryTrack.MODE_TEXT};
+        TextView[] views = {storyChoiceOff, storyChoiceRead, storyChoiceText};
+        for (int i = 0; i < views.length; i++) {
+            int mode = modes[i];
+            views[i].setGravity(Gravity.CENTER);
+            views[i].setPadding(dp(12), dp(6), dp(12), dp(6));
+            views[i].setOnClickListener(v -> setStoryMode(mode));
+            choices.addView(views[i], new LinearLayout.LayoutParams(-2, -2));
+        }
+        storyChooser.addView(choices, new LinearLayout.LayoutParams(-2, -2));
+        storyHelp = text(12, false, "");
+        storyHelp.setGravity(Gravity.CENTER);
+        storyHelp.setTextColor(Color.rgb(226, 234, 229));
+        storyHelp.setShadowLayer(dp(3), 0f, dp(1), Color.argb(200, 0, 0, 0));
+        storyHelp.setPadding(dp(10), dp(6), dp(10), 0);
+        storyChooser.addView(storyHelp, new LinearLayout.LayoutParams(-2, -2));
+        int saved = getPreferences(MODE_PRIVATE).getInt(PREF_STORY_MODE, ArStoryTrack.MODE_OFF);
+        storyMode = saved == ArStoryTrack.MODE_READ || saved == ArStoryTrack.MODE_TEXT ? saved : ArStoryTrack.MODE_OFF;
+        return storyChooser;
+    }
+
+    /** "Read aloud": the story on screen, scrolling at speaking pace while the video records; a tap pauses it. */
+    private LinearLayout buildStoryPrompter() {
+        storyPrompter = column();
+        storyPrompter.setVisibility(View.GONE);
+        storyPrompter.setBackground(rounded(Color.argb(158, 5, 9, 7), 18));
+        storyPrompter.setPadding(dp(16), dp(10), dp(16), dp(10));
+        storyPrompter.setClickable(true);
+        storyPrompter.setOnClickListener(v -> toggleStoryPause());
+        storyPrompterPaused = text(12, true, "Paused · tap to go on");
+        storyPrompterPaused.setTextColor(Color.rgb(242, 196, 70));
+        storyPrompterPaused.setVisibility(View.GONE);
+        storyPrompter.addView(storyPrompterPaused, matchWrap());
+        storyPrompterScroll = new android.widget.ScrollView(this);
+        storyPrompterScroll.setVerticalScrollBarEnabled(false);
+        storyPrompterWords = text(24, true, "");
+        storyPrompterWords.setTextColor(Color.WHITE);
+        storyPrompterWords.setLineSpacing(0f, 1.18f);
+        storyPrompterWords.setShadowLayer(dp(4), 0f, dp(1), Color.argb(170, 0, 0, 0));
+        storyPrompterWords.setOnClickListener(v -> toggleStoryPause());
+        storyPrompterScroll.addView(storyPrompterWords, new FrameLayout.LayoutParams(-1, -2));
+        storyPrompter.addView(storyPrompterScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        return storyPrompter;
+    }
+
+    private FrameLayout.LayoutParams storyPrompterParams() {
+        int height = Math.round(getResources().getDisplayMetrics().heightPixels * 0.36f);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, height, Gravity.TOP);
+        params.setMargins(dp(14), dp(112), dp(14), 0);
+        return params;
+    }
+
+    private void setStoryMode(int mode) {
+        if (video != null) return;
+        storyMode = mode;
+        getPreferences(MODE_PRIVATE).edit().putInt(PREF_STORY_MODE, mode).apply();
+        if (mode == ArStoryTrack.MODE_READ) askForMicrophoneOnce();
+        syncStoryUi();
+    }
+
+    /** What Story mode shows: the choice in Video before recording, the words to read, the caption going in. */
+    private void syncStoryUi() {
+        if (storyChooser == null) return;
+        ArStoryTrack story = sceneStory();
+        boolean inVideo = story != null && videoMode && !selfieMode;
+        boolean recording = video != null;
+        storyChooser.setVisibility(inVideo && !recording ? View.VISIBLE : View.GONE);
+        TextView active = storyMode == ArStoryTrack.MODE_READ ? storyChoiceRead
+            : storyMode == ArStoryTrack.MODE_TEXT ? storyChoiceText : storyChoiceOff;
+        for (TextView choice : new TextView[] {storyChoiceOff, storyChoiceRead, storyChoiceText}) {
+            choice.setBackground(choice == active ? rounded(Color.rgb(46, 125, 84), 14) : null);
+            choice.setTextColor(choice == active ? Color.WHITE : Color.rgb(200, 214, 205));
+        }
+        storyHelp.setText(storyMode == ArStoryTrack.MODE_READ
+            ? "Read the place's story aloud as it scrolls. The words stay out of the video."
+            : storyMode == ArStoryTrack.MODE_TEXT
+            ? "The story is written into the video, so you can walk quietly."
+            : "Tell this place's story: read it aloud, or put the words in the video.");
+        boolean savedCard = photoSaved != null && photoSaved.getVisibility() == View.VISIBLE;
+        boolean prompter = inVideo && storyMode == ArStoryTrack.MODE_READ && !savedCard;
+        if (prompter && story != null && !story.prompterText().contentEquals(storyPrompterWords.getText())) {
+            storyPrompterWords.setText(story.prompterText());
+        }
+        storyPrompter.setVisibility(prompter ? View.VISIBLE : View.GONE);
+        if (!prompter || !recording) {
+            storyPaused = false;
+            storyPrompterPaused.setVisibility(View.GONE);
+        }
+        boolean caption = inVideo && recording && storyMode == ArStoryTrack.MODE_TEXT;
+        if (!caption) storyCaptionView.setVisibility(View.GONE);
+    }
+
+    /** While a story video records: the read-aloud words scroll, and the caption going in shows. */
+    private void tickStory() {
+        ArVideo recording = video;
+        ArStoryTrack story = sceneStory();
+        if (recording == null || story == null) return;
+        long now = SystemClock.elapsedRealtime();
+        long step = Math.max(0, Math.min(100, now - storyTickAt));
+        storyTickAt = now;
+        if (storyMode == ArStoryTrack.MODE_READ) {
+            if (!storyPaused) storyClock += step;
+            int range = storyPrompterWords.getHeight() - storyPrompterScroll.getHeight();
+            if (range > 0 && !storyPaused) {
+                long duration = story.prompterDurationMs();
+                float share = Math.max(0f, Math.min(1f, (storyClock - 2000) / (float) Math.max(1000, duration - 2000)));
+                storyPrompterScroll.scrollTo(0, Math.round(share * range));
+            }
+        } else if (recording.captions != null) {
+            long elapsed = now - recording.startedAt;
+            int index = story.blockAt(elapsed);
+            String line = index >= 0 ? story.blocks.get(index).text : "";
+            if (!line.contentEquals(storyCaptionView.getText())) storyCaptionView.setText(line);
+            storyCaptionView.setVisibility(line.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+            storyCaptionView.setAlpha(story.alphaAt(elapsed, index));
+        }
+        shutter.postOnAnimation(storyTick);
+    }
+
+    /** A tap on the read-aloud words pauses them, and another goes on from wherever they were left. */
+    private void toggleStoryPause() {
+        if (video == null || storyMode != ArStoryTrack.MODE_READ) return;
+        storyPaused = !storyPaused;
+        storyPrompterPaused.setVisibility(storyPaused ? View.VISIBLE : View.GONE);
+        ArStoryTrack story = sceneStory();
+        if (!storyPaused && story != null) {
+            int range = storyPrompterWords.getHeight() - storyPrompterScroll.getHeight();
+            long duration = story.prompterDurationMs();
+            if (range > 0) storyClock = 2000 + Math.round(storyPrompterScroll.getScrollY() / (float) range * Math.max(1000, duration - 2000));
+        }
     }
 
     /**
@@ -4646,6 +4871,41 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
+     * QA builds: files/qa-ar-story ("read" or "text") picks Video and that Story mode, records
+     * about 7 s, then opens Share's choices for the story video (the emulator's own camera).
+     */
+    private void openQaStory() {
+        java.io.File flag = new java.io.File(getFilesDir(), "qa-ar-story");
+        if (!flag.exists()) return;
+        String wanted = "";
+        try {
+            wanted = new String(java.nio.file.Files.readAllBytes(flag.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+        } catch (Exception ignored) {
+            // An empty flag records with the words in the video.
+        }
+        int mode = "read".equals(wanted) ? ArStoryTrack.MODE_READ : ArStoryTrack.MODE_TEXT;
+        android.util.Log.i("OnThisSiteAR", "QA story: scene story " + (sceneStory() != null) + ", map " + (scene != null && scene.storyVideoMap));
+        shutter.postDelayed(() -> {
+            setCameraMode(true, false);
+            setStoryMode(mode);
+        }, 3000);
+        shutter.postDelayed(this::pressShutter, 5000);
+        shutter.postDelayed(this::pressShutter, 12000);
+        shutter.postDelayed(new Runnable() {
+            int tries;
+            @Override public void run() {
+                if (photoSavedStoryVideo || ++tries > 20) {
+                    android.util.Log.i("OnThisSiteAR", "QA story: saved " + photoSavedStoryVideo + ", poster "
+                        + (photoSavedPoster == null ? 0 : photoSavedPoster.length) + " bytes, " + photoSavedDurationMs + " ms, map " + storyVideoForMap());
+                    if (photoSavedStoryVideo) showShareSheet();
+                    return;
+                }
+                shutter.postDelayed(this, 500);
+            }
+        }, 13000);
+    }
+
+    /**
      * QA builds: files/qa-ar-share shows the saved card for a stand-in photo (a drawn picture kept
      * in the app's cache, never in Photos); if the file says "sheet", Share's choices open too.
      */
@@ -4838,12 +5098,26 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         FrameLayout.LayoutParams foundParams = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL | Gravity.CENTER_VERTICAL);
         foundParams.topMargin = dp(120);
         root.addView(foundPill, foundParams);
+        root.addView(buildStoryPrompter(), storyPrompterParams());
 
         LinearLayout bottom = column();
         bottom.setPadding(dp(12), dp(8), dp(12), dp(28));
         // Bubbles float at eye level, near the top of the view, so the hint
         // sits at the bottom instead of over them.
         {
+            // "Text in video" while recording: the caption the video is showing, so the
+            // visitor sees what goes in.
+            storyCaptionView = text(19, true, "");
+            storyCaptionView.setGravity(Gravity.CENTER);
+            storyCaptionView.setTextColor(Color.WHITE);
+            storyCaptionView.setShadowLayer(dp(4), 0f, dp(1), Color.argb(184, 0, 0, 0));
+            storyCaptionView.setBackground(rounded(Color.argb(168, 5, 9, 7), 14));
+            storyCaptionView.setPadding(dp(16), dp(10), dp(16), dp(10));
+            storyCaptionView.setVisibility(View.GONE);
+            LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(-2, -2);
+            captionParams.gravity = Gravity.CENTER_HORIZONTAL;
+            captionParams.setMargins(dp(14), 0, dp(14), dp(18));
+            bottom.addView(storyCaptionView, captionParams);
             bottom.addView(hint, hintParams);
             // While a video records: a red dot and the time.
             recordPill = text(14, true, "");
@@ -4872,6 +5146,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             // Hide all / Show all, right of the shutter (keeping it centred).
             hideButton = buildHideButton();
             controls.addView(hideButton, new LinearLayout.LayoutParams(dp(68), -2));
+            // At a place with a story, in Video: how to tell it (above the mode switch).
+            LinearLayout.LayoutParams storyParams = new LinearLayout.LayoutParams(-2, -2);
+            storyParams.gravity = Gravity.CENTER_HORIZONTAL;
+            storyParams.topMargin = dp(10);
+            bottom.addView(buildStoryChooser(), storyParams);
             // Photo, Video or Selfie, above the shutter, as on a phone's camera.
             LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-2, -2);
             modeParams.gravity = Gravity.CENTER_HORIZONTAL;
@@ -4985,8 +5264,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         flash.setVisibility(View.GONE);
         root.addView(flash, new FrameLayout.LayoutParams(-1, -1));
 
-        // After a photo: the picture, where it was saved, Share and Done.
-        photoSaved = new FrameLayout(this);
+        // After a photo: the picture, where it was saved, Share and Done. The read-aloud
+        // words step aside while it shows, and come back for the next take.
+        photoSaved = new FrameLayout(this) {
+            @Override
+            protected void onVisibilityChanged(View changedView, int visibility) {
+                super.onVisibilityChanged(changedView, visibility);
+                if (changedView == this) syncStoryUi();
+            }
+        };
         photoSaved.setVisibility(View.GONE);
         photoSaved.setBackgroundColor(Color.argb(150, 0, 0, 0));
         photoSaved.setClickable(true);
@@ -5029,7 +5315,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             new android.graphics.drawable.BitmapDrawable(getResources(), shareMark(dp(18), 0, Color.rgb(18, 28, 22), 1f)), null, null, null);
         photoShare.setCompoundDrawablePadding(dp(8));
         photoShare.setOnClickListener(v -> {
-            if ("video/mp4".equals(photoSavedType)) shareArPhoto();
+            if ("video/mp4".equals(photoSavedType) && !storyVideoForMap()) shareArPhoto();
             else showShareSheet();
         });
         LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(-2, -2);
@@ -5050,9 +5336,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         sheet.setClickable(true);
         sheet.setBackground(rounded(Color.argb(252, 24, 31, 27), 24));
         sheet.setPadding(dp(14), dp(18), dp(14), dp(6));
-        TextView sheetTitle = text(18, true, "Share your photo");
-        sheetTitle.setPadding(dp(6), 0, dp(6), dp(12));
-        sheet.addView(sheetTitle, new LinearLayout.LayoutParams(-1, -2));
+        shareSheetTitle = text(18, true, "Share your photo");
+        shareSheetTitle.setPadding(dp(6), 0, dp(6), dp(12));
+        sheet.addView(shareSheetTitle, new LinearLayout.LayoutParams(-1, -2));
         ImageView appsIcon = new ImageView(this);
         appsIcon.setImageBitmap(shareMark(dp(44), Color.rgb(247, 245, 239), Color.rgb(18, 28, 22), 0.5f));
         sheet.addView(shareOption(appsIcon, "Share to social media and apps",
@@ -5167,6 +5453,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         final boolean story;
         final double latitude;
         final double longitude;
+        // A story video for the map: the saved video, its still (JPEG), length, the caption to
+        // start from (the story's first line) and the file's name.
+        Uri video;
+        byte[] poster;
+        long durationMs;
+        String caption = "";
+        String filename = "";
 
         Join(String slug, Uri photo) {
             this(slug, photo, false, Double.NaN, Double.NaN);
@@ -5178,6 +5471,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             this.story = story;
             this.latitude = latitude;
             this.longitude = longitude;
+        }
+
+        static Join storyVideo(Uri video, byte[] poster, long durationMs, String caption, String slug, String filename,
+                               double latitude, double longitude) {
+            Join join = new Join(slug == null ? "" : slug, null, true, latitude, longitude);
+            join.video = video;
+            join.poster = poster;
+            join.durationMs = durationMs;
+            join.caption = caption == null ? "" : caption;
+            join.filename = filename == null ? "" : filename;
+            return join;
         }
     }
 
@@ -5437,22 +5741,45 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** Share's choices for the photo or selfie just taken. */
     private void showShareSheet() {
         if (photoSavedUri == null) return;
+        boolean isVideo = "video/mp4".equals(photoSavedType);
+        shareSheetTitle.setText(isVideo ? "Share your story video" : "Share your photo");
         shareStoryIcon.setImageBitmap(photoSavedBitmap == null ? null : storyMarkPreview(photoSavedBitmap, dp(44)));
-        shareStoryDetail.setText(photoSavedFix != null
+        shareStoryDetail.setText(isVideo
+            ? "On the On This Site map for 24 hours. People see its still and play it only if they tap it."
+            : photoSavedFix != null
             ? "On the On This Site map for 24 hours, where you took it"
             : "On the On This Site map for 24 hours");
-        shareNotes.setVisibility(visitorsItem() != null ? View.VISIBLE : View.GONE);
+        shareNotes.setVisibility(!isVideo && visitorsItem() != null ? View.VISIBLE : View.GONE);
         shareSheet.setVisibility(View.VISIBLE);
     }
 
+    /** A story video the app page can put on the map (a page that takes them, and its still made). */
+    private boolean storyVideoForMap() {
+        ArScene current = scene;
+        return photoSavedStoryVideo && photoSavedPoster != null && current != null && current.storyVideoMap;
+    }
+
     /**
-     * Closes AR; the app opens its map story form with this photo attached and placed where
-     * it was taken (MainActivity.onResume). The visitor adds words and submits it there, or logs in first.
+     * Closes AR; the app opens its map story form with this photo (or story video) attached and
+     * placed where it was taken (MainActivity.onResume). The visitor adds words and submits it
+     * there, or logs in first.
      */
     private void shareToMapStory() {
-        if (photoSavedUri == null || !"image/jpeg".equals(photoSavedType)) return;
+        if (photoSavedUri == null) return;
         double[] at = photoSavedFix;
-        pendingJoin = new Join("", photoSavedUri, true, at == null ? Double.NaN : at[0], at == null ? Double.NaN : at[1]);
+        double latitude = at == null ? Double.NaN : at[0];
+        double longitude = at == null ? Double.NaN : at[1];
+        if ("video/mp4".equals(photoSavedType)) {
+            if (!storyVideoForMap()) return;
+            ArStoryTrack story = sceneStory();
+            String slug = story == null ? "" : story.slug;
+            pendingJoin = Join.storyVideo(photoSavedUri, photoSavedPoster, photoSavedDurationMs,
+                story == null ? "" : story.lead, slug, (slug.isEmpty() ? "on-this-site" : slug) + "-ar-story.mp4", latitude, longitude);
+            finish();
+            return;
+        }
+        if (!"image/jpeg".equals(photoSavedType)) return;
+        pendingJoin = new Join("", photoSavedUri, true, latitude, longitude);
         finish();
     }
 
@@ -5628,16 +5955,25 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         int width = cameraOnly ? cameraField.getWidth() : viewportWidth;
         int height = cameraOnly ? cameraField.getHeight() : viewportHeight;
         if (width <= 0 || height <= 0) return;
+        // Story mode: a compact video (small enough for the map) ending in "On This Site" and
+        // nativelongisland.com, with the captions written in for "Text in video".
+        ArStoryTrack story = storyMode == ArStoryTrack.MODE_OFF ? null : sceneStory();
         ArVideo started;
         try {
-            started = ArVideo.start(this, CaptureFileProvider.createArVideoFile(this), width, height, microphone, this::creditStrip);
+            started = ArVideo.start(this, CaptureFileProvider.createArVideoFile(this), width, height, microphone, story != null,
+                (videoWidth, videoHeight) -> story != null ? ArStoryTrack.brandStrip(videoWidth, videoHeight) : creditStrip(videoWidth));
         } catch (Exception error) {
             android.util.Log.w("OnThisSiteAR", "AR video did not start: " + error.getMessage());
             toast("This phone couldn't start a video.");
             return;
         }
-        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "AR video started: %dx%d, %s",
-            started.width, started.height, microphone ? "with sound" : "no sound"));
+        if (story != null && storyMode == ArStoryTrack.MODE_TEXT) started.captions = story;
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "AR video started: %dx%d, %s%s",
+            started.width, started.height, microphone ? "with sound" : "no sound",
+            story == null ? "" : storyMode == ArStoryTrack.MODE_TEXT ? ", story in the video" : ", story read aloud"));
+        if (story != null && storyMode == ArStoryTrack.MODE_READ && !microphone) {
+            toast("The microphone is off for On This Site, so this video will have no sound.");
+        }
         video = started;
         if (cameraOnly) cameraField.setVideo(started);
         else gl.queueTexture("video-credit", started.credit);
@@ -5647,6 +5983,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         recordPill.setText("\u25CF 0:00");
         recordPill.setVisibility(View.VISIBLE);
         videoTicker.postDelayed(videoTick, 250);
+        if (story != null) {
+            storyClock = 0;
+            storyPaused = false;
+            storyTickAt = SystemClock.elapsedRealtime();
+            storyPrompterScroll.scrollTo(0, 0);
+            shutter.removeCallbacks(storyTick);
+            shutter.postOnAnimation(storyTick);
+        }
     }
 
     private void tickVideo() {
@@ -5667,18 +6011,24 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (recording == null) return;
         video = null;
         videoTicker.removeCallbacks(videoTick);
+        shutter.removeCallbacks(storyTick);
+        // The read-aloud words start again from the top for the next take.
+        if (storyPrompterScroll != null) storyPrompterScroll.scrollTo(0, 0);
         recordPill.setVisibility(View.GONE);
         showShutter();
         modeSwitch.setVisibility(View.VISIBLE);
         vibrateConfirm();
+        // A story video goes on the map placed where it ended (when AR has a good fix).
+        double[] storyAt = recording.compact ? storyFix() : null;
+        long durationMs = SystemClock.elapsedRealtime() - recording.startedAt;
         if (cameraOnly) {
             cameraField.setVideo(null);
-            loader.execute(() -> saveArVideo(recording));
+            loader.execute(() -> saveArVideo(recording, storyAt, durationMs));
         } else {
             // The GL thread lets go of the video's surface before it is closed.
             surface.queueEvent(() -> {
                 recording.releaseGl();
-                loader.execute(() -> saveArVideo(recording));
+                loader.execute(() -> saveArVideo(recording, storyAt, durationMs));
             });
         }
     }
@@ -5690,17 +6040,57 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return strip;
     }
 
-    private void saveArVideo(ArVideo recording) {
+    private void saveArVideo(ArVideo recording, double[] storyAt, long durationMs) {
         if (!recording.finish()) {
             toast(recording.failed() ? "This phone couldn't record the AR view." : "That video was too short to save.");
             return;
         }
         Bitmap still = videoStill(recording);
+        // A story video's still for the map: a frame 1.2 s in, at most 720 px on the long side.
+        byte[] poster = recording.compact ? storyPoster(recording) : null;
         String name = "on-this-site-ar-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date()) + ".mp4";
         Uri saved = saveVideoToGallery(recording.file, name);
         Uri shareable = saved != null ? saved : CaptureFileProvider.uriFor(recording.file);
         if (saved != null && !recording.file.delete()) recording.file.deleteOnExit();
-        runOnUiThread(() -> showVideoSaved(still, shareable, saved != null, recording.withSound));
+        runOnUiThread(() -> {
+            showVideoSaved(still, shareable, saved != null, recording.withSound);
+            if (recording.compact && poster != null) {
+                photoSavedStoryVideo = true;
+                photoSavedPoster = poster;
+                photoSavedDurationMs = durationMs;
+                photoSavedFix = storyAt;
+                photoSavedBitmap = BitmapFactory.decodeByteArray(poster, 0, poster.length);
+            }
+        });
+    }
+
+    /** A story video's still, as the map shows it before anyone plays the video (JPEG). */
+    private static byte[] storyPoster(ArVideo recording) {
+        android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+        Bitmap frame = null;
+        try {
+            retriever.setDataSource(recording.file.getAbsolutePath());
+            frame = retriever.getFrameAtTime(1_200_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST);
+            if (frame == null) frame = retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+        } catch (RuntimeException error) {
+            android.util.Log.w("OnThisSiteAR", "No still for the story video: " + error.getMessage());
+        } finally {
+            try {
+                retriever.release();
+            } catch (Exception ignored) {
+                // Nothing left to free.
+            }
+        }
+        if (frame == null) return null;
+        float scale = Math.min(1f, 720f / Math.max(frame.getWidth(), frame.getHeight()));
+        Bitmap sized = scale < 1f
+            ? Bitmap.createScaledBitmap(frame, Math.max(1, Math.round(frame.getWidth() * scale)), Math.max(1, Math.round(frame.getHeight() * scale)), true)
+            : frame;
+        java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+        sized.compress(Bitmap.CompressFormat.JPEG, 84, jpeg);
+        if (sized != frame) sized.recycle();
+        frame.recycle();
+        return jpeg.toByteArray();
     }
 
     /** The video's first frame with a play button, for the saved card. */
@@ -5803,9 +6193,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             : "The video couldn't be saved.")
             + (withSound ? "" : "\nNo sound: allow the microphone for On This Site in Settings to record sound."));
         photoShare.setVisibility(shareable != null ? View.VISIBLE : View.GONE);
-        // Map stories and Community Notes take photos, not videos: Share goes straight to the phone's sheet.
+        // A video's Share goes straight to the phone's sheet; a story video (set just after, in
+        // saveArVideo) can also go on the map.
         photoSavedBitmap = null;
         photoSavedFix = null;
+        photoSavedStoryVideo = false;
+        photoSavedPoster = null;
+        photoSavedDurationMs = 0;
         showSavedCard();
     }
 

@@ -631,19 +631,28 @@ public class MainActivity extends Activity {
                     if (request != null) request.deny();
                     return;
                 }
+                // The page's camera (AR story, photos) and, for a story read aloud, the microphone.
+                boolean wantsCamera = false;
+                boolean wantsMicrophone = false;
                 for (String resource : request.getResources()) {
-                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
-                        if (hasCameraPermission()) {
-                            request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
-                            return;
-                        }
-                        pendingCameraRequest = request;
-                        beginRuntimePermissionPrompt();
-                        requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMERA_REQUEST);
-                        return;
-                    }
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) wantsCamera = true;
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) wantsMicrophone = true;
                 }
-                request.deny();
+                if (!wantsCamera && !wantsMicrophone) {
+                    request.deny();
+                    return;
+                }
+                java.util.List<String> missing = new java.util.ArrayList<>();
+                if (wantsCamera && !hasCameraPermission()) missing.add(Manifest.permission.CAMERA);
+                if (wantsMicrophone && !hasMicrophonePermission()) missing.add(Manifest.permission.RECORD_AUDIO);
+                if (missing.isEmpty()) {
+                    grantMediaRequest(request);
+                    return;
+                }
+                if (pendingCameraRequest != null) pendingCameraRequest.deny();
+                pendingCameraRequest = request;
+                beginRuntimePermissionPrompt();
+                requestPermissions(missing.toArray(new String[0]), CAMERA_REQUEST);
             }
 
             @Override
@@ -702,6 +711,8 @@ public class MainActivity extends Activity {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                WebResourceResponse storyVideo = arStoryVideoResponse(request == null ? null : request.getUrl());
+                if (storyVideo != null) return storyVideo;
                 WebResourceResponse bundled = bundledAppResponse(request == null ? null : request.getUrl());
                 return bundled != null ? bundled : super.shouldInterceptRequest(view, request);
             }
@@ -2265,6 +2276,10 @@ public class MainActivity extends Activity {
      * note, with the AR photo (at most 1600 px, as a JPEG data URL) attached.
      */
     private void openArJoin(ArActivity.Join join) {
+        if (join.video != null) {
+            openArStoryVideo(join);
+            return;
+        }
         new Thread(() -> {
             String photo = join.photo == null ? null : arJoinPhoto(join.photo);
             JSONObject args = new JSONObject();
@@ -2294,6 +2309,65 @@ public class MainActivity extends Activity {
                 }
             }), 300);
         }, "ar-join").start();
+    }
+
+    // An AR story video on its way to the page's story form: the page fetches it once from an
+    // address only this app answers (shouldInterceptRequest), so the video never goes through
+    // JavaScript as text. A new story replaces the last.
+    private static final String AR_STORY_VIDEO_PATH = "/app/ar-story-video/";
+    private volatile String arStoryVideoToken;
+    private volatile Uri arStoryVideoUri;
+
+    /** Back from AR's "Add to the map as a story" with a story video: the page's story form opens with it. */
+    private void openArStoryVideo(ArActivity.Join join) {
+        String token = UUID.randomUUID().toString().replace("-", "");
+        arStoryVideoUri = join.video;
+        arStoryVideoToken = token;
+        JSONObject args = new JSONObject();
+        try {
+            JSONObject video = new JSONObject();
+            video.put("url", "https://directus.nativelongisland.com" + AR_STORY_VIDEO_PATH + token + ".mp4");
+            if (join.poster != null) video.put("poster", "data:image/jpeg;base64," + Base64.encodeToString(join.poster, Base64.NO_WRAP));
+            video.put("mime", "video/mp4");
+            video.put("filename", join.filename);
+            video.put("durationMs", join.durationMs);
+            video.put("caption", join.caption);
+            video.put("slug", join.slug);
+            args.put("video", video);
+            if (Double.isFinite(join.latitude) && Double.isFinite(join.longitude)) {
+                args.put("latitude", join.latitude);
+                args.put("longitude", join.longitude);
+            }
+        } catch (org.json.JSONException error) {
+            return;
+        }
+        String script = "window.NLI_AR_STORY && window.NLI_AR_STORY.video ? window.NLI_AR_STORY(" + args + ") : false";
+        webView.postDelayed(() -> webView.evaluateJavascript(script, value -> {
+            Log.d(LOG_TAG, "AR story video: " + value);
+            if (!"true".equals(value)) {
+                android.widget.Toast.makeText(this, "Your story video is in Photos, in the On This Site album.", android.widget.Toast.LENGTH_LONG).show();
+            }
+        }), 300);
+    }
+
+    /** The AR story video the page asked for, once its address matches the one just handed over. */
+    private WebResourceResponse arStoryVideoResponse(Uri uri) {
+        String token = arStoryVideoToken;
+        Uri video = arStoryVideoUri;
+        if (uri == null || token == null || video == null) return null;
+        if (!"directus.nativelongisland.com".equalsIgnoreCase(uri.getHost())) return null;
+        if (!(AR_STORY_VIDEO_PATH + token + ".mp4").equals(uri.getPath())) return null;
+        try {
+            InputStream stream = getContentResolver().openInputStream(video);
+            if (stream == null) return null;
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            WebResourceResponse response = new WebResourceResponse("video/mp4", null, 200, "OK", headers, stream);
+            return response;
+        } catch (Exception error) {
+            Log.w(LOG_TAG, "AR story video not opened: " + error.getMessage());
+            return null;
+        }
     }
 
     private String arJoinPhoto(Uri uri) {
@@ -2963,6 +3037,21 @@ public class MainActivity extends Activity {
         return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private boolean hasMicrophonePermission() {
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Grants the page whichever of the camera and microphone it asked for that Android allows; else denies. */
+    private void grantMediaRequest(PermissionRequest request) {
+        java.util.List<String> granted = new java.util.ArrayList<>();
+        for (String resource : request.getResources()) {
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) && hasCameraPermission()) granted.add(resource);
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource) && hasMicrophonePermission()) granted.add(resource);
+        }
+        if (granted.isEmpty()) request.deny();
+        else request.grant(granted.toArray(new String[0]));
+    }
+
     private boolean hasNotificationPermission() {
         return Build.VERSION.SDK_INT < 33
             || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
@@ -3060,11 +3149,7 @@ public class MainActivity extends Activity {
 
             if (requestCode == CAMERA_REQUEST && pendingCameraRequest != null) {
                 suppressResumeRefreshAfterPermissionPrompt();
-                if (granted) {
-                    pendingCameraRequest.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
-                } else {
-                    pendingCameraRequest.deny();
-                }
+                grantMediaRequest(pendingCameraRequest);
                 pendingCameraRequest = null;
                 return;
             }
