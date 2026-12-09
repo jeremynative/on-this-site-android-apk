@@ -252,23 +252,32 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private final Runnable videoTick = this::tickVideo;
     // Story in the mode switch (Story · Photo · Video · Selfie, where AR has a place's story): a video
     // told with the place's story, Read aloud (the words on screen to read from, never in the video)
-    // or Text in video (captions written in). Before recording, the words can be dragged up or down;
-    // the caption goes into the video where it was left.
+    // or Text in video (subtitles written in). Each choice opens a short helper with a moving
+    // preview. Before recording, the words can be dragged up or down; the subtitles go into the
+    // video at the matching height (lowest, just above On This Site, unless moved).
     private static final String PREF_STORY_MODE = "story_mode";
-    private static final String PREF_STORY_CAPTION_AT = "story_caption_at";
-    private static final String PREF_STORY_PROMPTER_TOP = "story_prompter_top";
+    // Where the subtitles end in the video (a new key: the old one held a middle, not a foot).
+    private static final String PREF_STORY_CAPTION_FOOT = "story_caption_foot";
+    // Where the read-aloud strip sits (a new key: the old one was for the big box it replaced).
+    private static final String PREF_STORY_PROMPTER_TOP = "story_reader_top";
     private boolean storyCamera;
     private int storyMode = ArStoryTrack.MODE_TEXT;
-    private float storyCaptionAt = ArStoryTrack.CAPTION_AT;
+    private float storyCaptionFoot = ArStoryTrack.CAPTION_FOOT;
     private float storyPrompterTop = -1f;
     private TextView modeStory;
     private LinearLayout storyChooser;
-    private TextView storyTitle;
     private View topBar;
     private View bottomBar;
     private TextView storyChoiceRead;
     private TextView storyChoiceText;
-    private TextView storyHelp;
+    private LinearLayout storyHelper;
+    private TextView storyHelperPlace;
+    private TextView storyHelperTitle;
+    private TextView storyHelperText;
+    private ArStoryPreview storyHelperPreview;
+    private final Runnable storyHelperTimeout = () -> hideStoryHelper();
+    // The hint pill is put away while Story is on (it would push the words about), and back after.
+    private boolean storyHidHint;
     private LinearLayout storyPrompter;
     private android.widget.ScrollView storyPrompterScroll;
     private TextView storyPrompterWords;
@@ -1492,8 +1501,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * "Text in video", full AR: the story's caption for this moment, its middle where the visitor
-     * put it (recording.captionAt of the video's height). A new caption's texture is queued here and drawn from the next video
+     * "Text in video", full AR: the story's caption for this moment, its words ending where the
+     * visitor put them (recording.captionFoot of the video's height; subtitles by default). A new caption's texture is queued here and drawn from the next video
      * frame on (it is uploaded at the start of the next screen frame).
      */
     private void drawVideoCaption(ArVideo recording) {
@@ -1524,7 +1533,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (index < 0 || index != videoCaptionReady || alpha <= 0f || !gl.hasTexture("video-caption")) return;
         float[] model = new float[16];
         Matrix.setIdentityM(model, 0);
-        Matrix.translateM(model, 0, 0f, 1f - 2f * recording.captionAt, 0f);
+        // The bitmap's middle, so that its words end at the foot (it has a clear margin round them).
+        float middle = recording.captionFoot - (videoCaptionReadySize[1] / 2f - ArStoryTrack.captionMargin(recording.width)) / recording.height;
+        Matrix.translateM(model, 0, 0f, 1f - 2f * middle, 0f);
         Matrix.scaleM(model, 0, 2f * videoCaptionReadySize[0] / recording.width, 2f * videoCaptionReadySize[1] / recording.height, 1f);
         gl.drawQuad(IDENTITY, model, gl.texture("video-caption"), alpha);
     }
@@ -4005,7 +4016,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         runOnUiThread(() -> {
             status.setText(text);
             hint.setText(hintValue);
-            hint.setVisibility(hintValue.isEmpty() ? View.GONE : View.VISIBLE);
+            if (storyOn()) storyHidHint = !hintValue.isEmpty();
+            else hint.setVisibility(hintValue.isEmpty() ? View.GONE : View.VISIBLE);
             if (progressFill != null) {
                 int total = 0;
                 for (ArScene.Item item : scene.items) if (visible(item)) total++;
@@ -4292,6 +4304,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (storyMode != ArStoryTrack.MODE_READ && storyMode != ArStoryTrack.MODE_TEXT) storyMode = ArStoryTrack.MODE_TEXT;
         showMode();
         askForMicrophoneOnce();
+        showStoryHelper();
     }
 
     /** The story a recording started now would tell, and how; MODE_OFF outside Story. */
@@ -4334,62 +4347,151 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return current == null || current.far ? null : current.story;
     }
 
-    /** "Story of <place>", then "Read aloud · Text in video", with a line on what the choice does. */
+    /** "Read aloud · Text in video": the two ways to tell the story, in a slim pill above the mode switch. */
     private LinearLayout buildStoryChooser() {
-        storyChooser = column();
-        storyChooser.setGravity(Gravity.CENTER_HORIZONTAL);
+        storyChooser = row();
         storyChooser.setVisibility(View.GONE);
-        storyTitle = text(13, true, "");
-        storyTitle.setGravity(Gravity.CENTER);
-        storyTitle.setSingleLine(true);
-        storyTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        storyTitle.setTextColor(Color.rgb(242, 196, 70));
-        storyTitle.setShadowLayer(dp(3), 0f, dp(1), Color.argb(200, 0, 0, 0));
-        storyTitle.setPadding(dp(10), 0, dp(10), dp(6));
-        storyChooser.addView(storyTitle, new LinearLayout.LayoutParams(-2, -2));
-        LinearLayout choices = row();
-        choices.setBackground(rounded(Color.argb(150, 20, 26, 23), 18));
-        choices.setPadding(dp(4), dp(4), dp(4), dp(4));
+        storyChooser.setBackground(rounded(Color.argb(150, 20, 26, 23), 18));
+        storyChooser.setPadding(dp(4), dp(4), dp(4), dp(4));
         storyChoiceRead = text(13, true, "Read aloud");
         storyChoiceRead.setContentDescription("Read the place's story aloud; the words show on screen, not in the video");
         storyChoiceText = text(13, true, "Text in video");
-        storyChoiceText.setContentDescription("Write the place's story into the video");
+        storyChoiceText.setContentDescription("Write the place's story into the video as subtitles");
         int[] modes = {ArStoryTrack.MODE_READ, ArStoryTrack.MODE_TEXT};
         TextView[] views = {storyChoiceRead, storyChoiceText};
         for (int i = 0; i < views.length; i++) {
             int mode = modes[i];
             views[i].setGravity(Gravity.CENTER);
-            views[i].setPadding(dp(14), dp(6), dp(14), dp(6));
+            views[i].setPadding(dp(14), dp(5), dp(14), dp(5));
             views[i].setOnClickListener(v -> setStoryMode(mode));
-            choices.addView(views[i], new LinearLayout.LayoutParams(-2, -2));
+            storyChooser.addView(views[i], new LinearLayout.LayoutParams(-2, -2));
         }
-        storyChooser.addView(choices, new LinearLayout.LayoutParams(-2, -2));
-        storyHelp = text(12, false, "");
-        storyHelp.setGravity(Gravity.CENTER);
-        storyHelp.setTextColor(Color.rgb(226, 234, 229));
-        storyHelp.setShadowLayer(dp(3), 0f, dp(1), Color.argb(200, 0, 0, 0));
-        storyHelp.setPadding(dp(10), dp(6), dp(10), 0);
-        storyChooser.addView(storyHelp, new LinearLayout.LayoutParams(-2, -2));
         android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
         storyMode = prefs.getInt(PREF_STORY_MODE, ArStoryTrack.MODE_TEXT) == ArStoryTrack.MODE_READ
             ? ArStoryTrack.MODE_READ : ArStoryTrack.MODE_TEXT;
-        storyCaptionAt = clampCaptionAt(prefs.getFloat(PREF_STORY_CAPTION_AT, ArStoryTrack.CAPTION_AT));
+        storyCaptionFoot = clampCaptionFoot(prefs.getFloat(PREF_STORY_CAPTION_FOOT, ArStoryTrack.CAPTION_FOOT));
         storyPrompterTop = prefs.getFloat(PREF_STORY_PROMPTER_TOP, -1f);
         return storyChooser;
     }
 
     /**
-     * "Text in video": before recording, the story's first lines where the caption will go in the
-     * video, to drag up or down; while recording, the caption going in.
+     * The helper a Story choice opens: "Story of <place>", the choice, a moving preview of what it
+     * does (on screen and in the video, with the place's own words), one line on it, and Got it.
+     * It goes by itself after 9 s, on a tap, or when recording starts; the controls stay usable.
+     */
+    private LinearLayout buildStoryHelper() {
+        storyHelper = column();
+        storyHelper.setVisibility(View.GONE);
+        storyHelper.setClickable(true);
+        storyHelper.setBackground(rounded(Color.argb(242, 20, 26, 23), 22));
+        storyHelper.setPadding(dp(18), dp(14), dp(18), dp(4));
+        storyHelper.setOnClickListener(v -> hideStoryHelper());
+        storyHelperPlace = text(12, true, "");
+        storyHelperPlace.setTextColor(Color.rgb(242, 196, 70));
+        storyHelperPlace.setLetterSpacing(0.06f);
+        storyHelperPlace.setSingleLine(true);
+        storyHelperPlace.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        storyHelper.addView(storyHelperPlace, new LinearLayout.LayoutParams(-1, -2));
+        storyHelperTitle = text(20, true, "");
+        storyHelperTitle.setPadding(0, dp(2), 0, dp(12));
+        storyHelper.addView(storyHelperTitle, new LinearLayout.LayoutParams(-1, -2));
+        storyHelperPreview = new ArStoryPreview(this);
+        storyHelper.addView(storyHelperPreview, new LinearLayout.LayoutParams(-1, -2));
+        storyHelperText = text(14, false, "");
+        storyHelperText.setTextColor(Color.rgb(226, 234, 229));
+        storyHelperText.setLineSpacing(0f, 1.15f);
+        storyHelperText.setPadding(0, dp(10), 0, 0);
+        storyHelper.addView(storyHelperText, new LinearLayout.LayoutParams(-1, -2));
+        TextView done = text(14, true, "Got it");
+        done.setTextColor(Color.rgb(126, 211, 158));
+        done.setGravity(Gravity.CENTER);
+        done.setPadding(dp(16), dp(10), dp(4), dp(10));
+        done.setOnClickListener(v -> hideStoryHelper());
+        LinearLayout.LayoutParams doneParams = new LinearLayout.LayoutParams(-2, -2);
+        doneParams.gravity = Gravity.END;
+        storyHelper.addView(done, doneParams);
+        return storyHelper;
+    }
+
+    private FrameLayout.LayoutParams storyHelperParams() {
+        int width = Math.min(dp(330), getResources().getDisplayMetrics().widthPixels - dp(32));
+        // Under the top bar (placed when it opens, once the bar's height is known).
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        params.topMargin = dp(110);
+        return params;
+    }
+
+    /** Opens the helper on the current choice (each time Story or a choice is tapped). */
+    private void showStoryHelper() {
+        ArStoryTrack story = sceneStory();
+        if (storyHelper == null || story == null || video != null) return;
+        boolean read = storyMode == ArStoryTrack.MODE_READ;
+        String place = story.title.isEmpty() ? scene.title : story.title;
+        storyHelperPlace.setText(("Story of " + place).toUpperCase(Locale.US));
+        storyHelperTitle.setText(read ? "Read aloud" : "Text in video");
+        storyHelperText.setText(read
+            ? "The story scrolls in a strip near the top of your screen for you to read aloud. Only your voice goes into the video. Drag the strip to move it."
+            : "The story goes into your video as subtitles, low in the frame. Drag the words to move them.");
+        storyHelperPreview.show(storyMode, story);
+        placeStoryHelper();
+        shutter.removeCallbacks(storyHelperTimeout);
+        if (storyHelper.getVisibility() != View.VISIBLE) {
+            storyHelper.setAlpha(0f);
+            storyHelper.setVisibility(View.VISIBLE);
+        }
+        storyHelper.animate().cancel();
+        storyHelper.animate().alpha(1f).setDuration(160).start();
+        shutter.postDelayed(storyHelperTimeout, 9000);
+    }
+
+    /**
+     * The helper sits under the top bar; for Read aloud, under the strip it describes when there is
+     * room above the controls (so the strip stays in sight).
+     */
+    private void placeStoryHelper() {
+        if (storyHelper == null || topBar == null || topBar.getHeight() == 0
+            || !(storyHelper.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) storyHelper.getLayoutParams();
+        int below = topBar.getBottom() - dp(4);
+        View overlay = (View) storyHelper.getParent();
+        if (storyMode == ArStoryTrack.MODE_READ && overlay != null && storyPrompter.getVisibility() == View.VISIBLE
+            && storyPrompter.getHeight() > 0) {
+            int stripBottom = Math.round(storyPrompter.getTop() + storyPrompter.getTranslationY() + storyPrompter.getHeight());
+            storyHelper.measure(View.MeasureSpec.makeMeasureSpec(params.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int lowest = storyRoomBottom(overlay.getHeight()) - storyHelper.getMeasuredHeight();
+            below = Math.max(below, Math.min(stripBottom + dp(6), lowest));
+        }
+        if (params.topMargin != below) {
+            params.topMargin = below;
+            storyHelper.setLayoutParams(params);
+        }
+    }
+
+    private void hideStoryHelper() {
+        if (storyHelper == null) return;
+        shutter.removeCallbacks(storyHelperTimeout);
+        if (storyHelper.getVisibility() != View.VISIBLE) return;
+        storyHelper.animate().cancel();
+        storyHelper.animate().alpha(0f).setDuration(160).withEndAction(() -> storyHelper.setVisibility(View.GONE)).start();
+    }
+
+    /**
+     * "Text in video": the story's subtitles on screen as in the video (white with a slight outline,
+     * nothing behind them, the same size for the width). Before recording the first lines show, to
+     * drag up or down; while recording, the subtitle going in.
      */
     private TextView buildStoryCaption() {
-        storyCaptionView = text(19, true, "");
+        int width = getResources().getDisplayMetrics().widthPixels;
+        storyCaptionView = new ArOutlineText(this);
+        storyCaptionView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(dp(14), width * ArStoryTrack.CAPTION_SIZE));
+        storyCaptionView.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         storyCaptionView.setGravity(Gravity.CENTER);
-        storyCaptionView.setTextColor(Color.WHITE);
-        storyCaptionView.setShadowLayer(dp(4), 0f, dp(1), Color.argb(184, 0, 0, 0));
-        storyCaptionView.setPadding(dp(16), dp(10), dp(16), dp(10));
+        storyCaptionView.setLineSpacing(0f, 1.06f);
+        storyCaptionView.setPadding(dp(10), dp(8), dp(10), dp(8));
+        storyCaptionView.setMaxWidth(Math.round(width * 0.88f) + dp(20));
         storyCaptionView.setVisibility(View.GONE);
-        storyCaptionView.setContentDescription("The story's words in the video. Drag them up or down before recording.");
+        storyCaptionView.setContentDescription("The story's subtitles in the video. Drag them up or down before recording.");
         storyCaptionView.setOnTouchListener((view, event) -> video == null && dragStoryWords(view, event));
         storyCaptionView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (b - t != ob - ot || t != ot) placeStoryWords();
@@ -4397,21 +4499,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return storyCaptionView;
     }
 
-    private static float clampCaptionAt(float at) {
-        return Float.isNaN(at) ? ArStoryTrack.CAPTION_AT : Math.max(ArStoryTrack.CAPTION_AT_MIN, Math.min(ArStoryTrack.CAPTION_AT_MAX, at));
-    }
-
-    /** The story's words, dashed in gold while they can still be dragged. */
-    private GradientDrawable storyWordsBackground(int alpha, int radiusDp, boolean movable) {
-        GradientDrawable background = rounded(Color.argb(alpha, 5, 9, 7), radiusDp);
-        if (movable) background.setStroke(dp(2), Color.argb(220, 242, 196, 70), dp(7), dp(5));
-        return background;
+    private static float clampCaptionFoot(float foot) {
+        return Float.isNaN(foot) ? ArStoryTrack.CAPTION_FOOT
+            : Math.max(ArStoryTrack.CAPTION_FOOT_MIN, Math.min(ArStoryTrack.CAPTION_FOOT_MAX, foot));
     }
 
     private float storyDragDownY;
     private float storyDragFrom;
 
-    /** Dragging the read-aloud box or the caption up or down, before recording. */
+    /** Dragging the read-aloud words or the subtitles up or down, before recording. */
     private boolean dragStoryWords(View view, MotionEvent event) {
         View overlay = (View) view.getParent();
         int height = overlay == null ? 0 : overlay.getHeight();
@@ -4424,7 +4520,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 float top = view.getTop() + storyDragFrom + event.getRawY() - storyDragDownY;
-                if (view == storyCaptionView) storyCaptionAt = clampCaptionAt((top + view.getHeight() / 2f) / height);
+                if (view == storyCaptionView) storyCaptionFoot = captionVideoFoot(top + view.getHeight(), height);
                 else storyPrompterTop = top / height;
                 placeStoryWords();
                 return true;
@@ -4432,13 +4528,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 // Keep where it ended up (inside the room), for this take and the next visit.
-                float top = view.getTop() + view.getTranslationY();
                 android.content.SharedPreferences.Editor prefs = getPreferences(MODE_PRIVATE).edit();
                 if (view == storyCaptionView) {
-                    storyCaptionAt = clampCaptionAt((top + view.getHeight() / 2f) / height);
-                    prefs.putFloat(PREF_STORY_CAPTION_AT, storyCaptionAt);
+                    prefs.putFloat(PREF_STORY_CAPTION_FOOT, storyCaptionFoot);
                 } else {
-                    storyPrompterTop = top / height;
+                    storyPrompterTop = (view.getTop() + view.getTranslationY()) / height;
                     prefs.putFloat(PREF_STORY_PROMPTER_TOP, storyPrompterTop);
                 }
                 prefs.apply();
@@ -4460,8 +4554,30 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * Puts the read-aloud box and the caption where the visitor left them, kept between the top bar
-     * and the controls. While recording the caption stays centred where the video draws it.
+     * Where the subtitles end on screen for where they end in the video. The video's range (from
+     * high up to just above On This Site) is spread over the room between the top bar and the
+     * controls, so the lowest place on screen, just above the controls, is the subtitle place in
+     * the video (which the controls don't cover).
+     */
+    private float captionScreenFoot(float videoFoot, int height) {
+        float high = storyRoomTop() + storyCaptionView.getHeight();
+        float low = storyRoomBottom(height);
+        if (low <= high) return low;
+        float share = (videoFoot - ArStoryTrack.CAPTION_FOOT_MIN) / (ArStoryTrack.CAPTION_FOOT_MAX - ArStoryTrack.CAPTION_FOOT_MIN);
+        return high + Math.max(0f, Math.min(1f, share)) * (low - high);
+    }
+
+    private float captionVideoFoot(float screenFoot, int height) {
+        float high = storyRoomTop() + storyCaptionView.getHeight();
+        float low = storyRoomBottom(height);
+        if (low <= high) return ArStoryTrack.CAPTION_FOOT_MAX;
+        float share = Math.max(0f, Math.min(1f, (screenFoot - high) / (low - high)));
+        return ArStoryTrack.CAPTION_FOOT_MIN + share * (ArStoryTrack.CAPTION_FOOT_MAX - ArStoryTrack.CAPTION_FOOT_MIN);
+    }
+
+    /**
+     * Puts the read-aloud words and the subtitles where the visitor left them, kept between the top
+     * bar and the controls. While recording the subtitles stay where the video draws them.
      */
     private void placeStoryWords() {
         if (storyCaptionView == null || storyPrompter == null) return;
@@ -4469,16 +4585,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         int height = overlay == null ? 0 : overlay.getHeight();
         if (height <= 0) return;
         ArVideo recording = video;
-        float half = storyCaptionView.getHeight() / 2f;
-        if (recording != null) {
-            storyCaptionView.setTranslationY(recording.captionAt * height - half - storyCaptionView.getTop());
-            return;
+        if (storyCaptionView.getVisibility() != View.GONE && storyCaptionView.getHeight() > 0) {
+            float foot = captionScreenFoot(recording != null ? recording.captionFoot : storyCaptionFoot, height);
+            storyCaptionView.setTranslationY(foot - storyCaptionView.getHeight() - storyCaptionView.getTop());
         }
-        if (storyCaptionView.getVisibility() != View.GONE && half > 0) {
-            float center = Math.max(storyRoomTop() + half, Math.min(storyRoomBottom(height) - half, storyCaptionAt * height));
-            storyCaptionView.setTranslationY(center - half - storyCaptionView.getTop());
-        }
-        if (storyPrompter.getVisibility() == View.VISIBLE && storyPrompter.getHeight() > 0) {
+        if (recording == null && storyPrompter.getVisibility() == View.VISIBLE && storyPrompter.getHeight() > 0) {
             int laid = storyPrompter.getTop();
             float wanted = storyPrompterTop >= 0f ? storyPrompterTop * height : laid;
             float top = Math.max(storyRoomTop(), Math.min(storyRoomBottom(height) - storyPrompter.getHeight(), wanted));
@@ -4486,17 +4597,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
-    /** Where the caption is shown now, as a share of the height: where the video will draw it. */
-    private float shownCaptionAt() {
-        View overlay = storyCaptionView == null ? null : (View) storyCaptionView.getParent();
-        int height = overlay == null ? 0 : overlay.getHeight();
-        if (height <= 0 || storyCaptionView.getVisibility() != View.VISIBLE || storyCaptionView.getHeight() == 0) return storyCaptionAt;
-        return clampCaptionAt((storyCaptionView.getTop() + storyCaptionView.getTranslationY() + storyCaptionView.getHeight() / 2f) / height);
-    }
-
     /**
-     * "Read aloud": the story on screen, scrolling at speaking pace while the video records; a tap
-     * pauses it. Before recording, the box can be dragged up or down to where it reads best.
+     * "Read aloud": a strip of three lines just under the top bar, near the camera, so the view
+     * stays clear to frame and the eyes stay near the lens. The words are white with a slight
+     * outline and nothing behind them, faded where more are above or below; they scroll at
+     * speaking pace while the video records, and a tap pauses them. Before recording, the strip
+     * can be dragged up or down.
      */
     private LinearLayout buildStoryPrompter() {
         storyPrompter = new LinearLayout(this) {
@@ -4510,74 +4616,90 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         };
         storyPrompter.setOrientation(LinearLayout.VERTICAL);
         storyPrompter.setVisibility(View.GONE);
-        storyPrompter.setBackground(storyWordsBackground(158, 18, true));
-        storyPrompter.setPadding(dp(16), dp(10), dp(16), dp(10));
+        storyPrompter.setPadding(dp(16), dp(4), dp(16), dp(4));
         storyPrompter.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b - t != ob - ot || t != ot) placeStoryWords();
+            if (b - t != ob - ot || t != ot) {
+                placeStoryWords();
+                if (storyHelper != null && storyHelper.getVisibility() == View.VISIBLE) placeStoryHelper();
+            }
         });
         storyPrompter.setClickable(true);
         storyPrompter.setOnClickListener(v -> toggleStoryPause());
-        storyPrompterPaused = text(12, true, "Paused · tap to go on");
+        storyPrompterPaused = text(13, true, "Paused · tap to go on");
         storyPrompterPaused.setTextColor(Color.rgb(242, 196, 70));
+        storyPrompterPaused.setShadowLayer(dp(3), 0f, dp(1), Color.argb(220, 0, 0, 0));
         storyPrompterPaused.setVisibility(View.GONE);
         storyPrompter.addView(storyPrompterPaused, matchWrap());
         storyPrompterScroll = new android.widget.ScrollView(this);
         storyPrompterScroll.setVerticalScrollBarEnabled(false);
-        storyPrompterWords = text(24, true, "");
-        storyPrompterWords.setTextColor(Color.WHITE);
-        storyPrompterWords.setLineSpacing(0f, 1.18f);
-        storyPrompterWords.setShadowLayer(dp(4), 0f, dp(1), Color.argb(170, 0, 0, 0));
+        storyPrompterScroll.setVerticalFadingEdgeEnabled(true);
+        storyPrompterWords = new ArOutlineText(this);
+        storyPrompterWords.setTextSize(20);
+        storyPrompterWords.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        storyPrompterWords.setLineSpacing(0f, 1.12f);
+        storyPrompterWords.setGravity(Gravity.CENTER_HORIZONTAL);
         storyPrompterWords.setOnClickListener(v -> toggleStoryPause());
+        storyPrompterScroll.setFadingEdgeLength(Math.round(storyPrompterWords.getLineHeight() * 0.6f));
         storyPrompterScroll.addView(storyPrompterWords, new FrameLayout.LayoutParams(-1, -2));
-        storyPrompter.addView(storyPrompterScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        int threeLines = storyPrompterWords.getLineHeight() * 3 + dp(4);
+        storyPrompter.addView(storyPrompterScroll, new LinearLayout.LayoutParams(-1, threeLines));
         return storyPrompter;
     }
 
     private FrameLayout.LayoutParams storyPrompterParams() {
-        int height = Math.round(getResources().getDisplayMetrics().heightPixels * 0.36f);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, height, Gravity.TOP);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         params.setMargins(dp(14), dp(112), dp(14), 0);
         return params;
     }
 
+    /** A Story choice tapped: it is kept for next time, and its helper opens (each time). */
     private void setStoryMode(int mode) {
         if (video != null) return;
         storyMode = mode;
         getPreferences(MODE_PRIVATE).edit().putInt(PREF_STORY_MODE, mode).apply();
         if (mode == ArStoryTrack.MODE_READ) askForMicrophoneOnce();
         syncStoryUi();
+        showStoryHelper();
+    }
+
+    /** Story is on: the mode switch is on Story, AR has a story here, and the back camera is in use. */
+    private boolean storyOn() {
+        return storyCamera && videoMode && !selfieMode && sceneStory() != null;
     }
 
     /**
-     * What Story shows: before recording, the choice and the words to drag into place (the box to
-     * read from, or the caption where it goes in the video); while recording, the words scrolling
-     * or the caption going in.
+     * What Story shows: before recording, the two choices and the words to drag into place (the
+     * words to read from, or the subtitles where they go in the video); while recording, the words
+     * scrolling or the subtitle going in.
      */
     private void syncStoryUi() {
         if (storyChooser == null || storyCaptionView == null) return;
         ArStoryTrack story = sceneStory();
-        boolean inStory = storyCamera && story != null && videoMode && !selfieMode;
+        boolean inStory = storyOn();
         boolean recording = video != null;
         storyChooser.setVisibility(inStory && !recording ? View.VISIBLE : View.GONE);
-        if (story != null) storyTitle.setText("Story of " + (story.title.isEmpty() ? scene.title : story.title));
         TextView active = storyMode == ArStoryTrack.MODE_READ ? storyChoiceRead : storyChoiceText;
         for (TextView choice : new TextView[] {storyChoiceRead, storyChoiceText}) {
             choice.setBackground(choice == active ? rounded(Color.rgb(46, 125, 84), 14) : null);
             choice.setTextColor(choice == active ? Color.WHITE : Color.rgb(200, 214, 205));
         }
-        storyHelp.setText(storyMode == ArStoryTrack.MODE_READ
-            ? "Read it aloud as it scrolls. The words stay out of the video. Drag the box to move it."
-            : "The words go into the video where you see them. Drag them up or down.");
         boolean savedCard = photoSaved != null && photoSaved.getVisibility() == View.VISIBLE;
+        if (!inStory || recording || savedCard) hideStoryHelper();
+        // The hint pill would push the words about: it is put away while Story is on, and back after.
+        if (inStory && hint.getVisibility() == View.VISIBLE) {
+            hint.setVisibility(View.GONE);
+            storyHidHint = true;
+        } else if (!inStory && storyHidHint) {
+            storyHidHint = false;
+            hint.setVisibility(hint.getText().length() > 0 ? View.VISIBLE : View.GONE);
+        }
         boolean prompter = inStory && storyMode == ArStoryTrack.MODE_READ && !savedCard;
         if (prompter && !story.prompterText().contentEquals(storyPrompterWords.getText())) {
             storyPrompterWords.setText(story.prompterText());
         }
         storyPrompter.setVisibility(prompter ? View.VISIBLE : View.GONE);
         if (!prompter || !recording) storyPaused = false;
-        storyPrompterPaused.setText(recording ? "Paused · tap to go on" : "Drag to move it · it scrolls when you record");
-        storyPrompterPaused.setVisibility(prompter && (!recording || storyPaused) ? View.VISIBLE : View.GONE);
-        storyPrompter.setBackground(storyWordsBackground(158, 18, !recording));
+        storyPrompterPaused.setVisibility(prompter && recording && storyPaused ? View.VISIBLE : View.GONE);
         boolean caption = inStory && storyMode == ArStoryTrack.MODE_TEXT && !savedCard;
         if (!caption) {
             storyCaptionView.setVisibility(View.GONE);
@@ -4586,9 +4708,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (!first.contentEquals(storyCaptionView.getText())) storyCaptionView.setText(first);
             storyCaptionView.setAlpha(1f);
             storyCaptionView.setVisibility(View.VISIBLE);
-            storyCaptionView.setBackground(storyWordsBackground(168, 14, true));
-        } else {
-            storyCaptionView.setBackground(storyWordsBackground(168, 14, false));
         }
         placeStoryWords();
     }
@@ -5083,7 +5202,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         } catch (Exception ignored) {
             // An empty flag records with the words in the video.
         }
-        // "text 0.3": the caption placed at 0.3 of the height, as if dragged there.
+        // "text 0.6": the subtitles ending at 0.6 of the video's height, as if dragged there.
+        // "still" anywhere: Story opens with its helper and nothing is recorded.
+        boolean record = !wanted.contains("still");
         String[] parts = wanted.split("\\s+");
         int mode = "read".equals(parts[0]) ? ArStoryTrack.MODE_READ : ArStoryTrack.MODE_TEXT;
         float placeAt = -1f;
@@ -5100,11 +5221,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             setStoryCameraMode();
             setStoryMode(mode);
             if (placed > 0f) {
-                if (mode == ArStoryTrack.MODE_TEXT) storyCaptionAt = clampCaptionAt(placed);
+                if (mode == ArStoryTrack.MODE_TEXT) storyCaptionFoot = clampCaptionFoot(placed);
                 else storyPrompterTop = placed;
                 placeStoryWords();
             }
         }, 3000);
+        if (!record) return;
         shutter.postDelayed(this::pressShutter, 5000);
         shutter.postDelayed(this::pressShutter, 12000);
         shutter.postDelayed(new Runnable() {
@@ -5324,7 +5446,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         LinearLayout bottom = column();
         bottom.setPadding(dp(12), dp(8), dp(12), dp(28));
         bottomBar = bottom;
-        // The story's words stay above the controls as they change (the chooser shows or hides).
+        // The story's words stay above the controls as they change (the choices show or hide).
         bottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (t != ot) placeStoryWords();
         });
@@ -5337,10 +5459,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             recordPill.setVisibility(View.GONE);
             recordPill.setBackground(rounded(Color.rgb(196, 40, 40), 16));
             recordPill.setPadding(dp(12), dp(6), dp(12), dp(6));
-            LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(-2, -2);
-            pillParams.gravity = Gravity.CENTER_HORIZONTAL;
-            pillParams.topMargin = dp(10);
-            bottom.addView(recordPill, pillParams);
             // The shutter: saves what the camera sees, bubbles and all, to
             // Photos, as a photo or a video by the mode switch above it.
             shutter = new ImageView(this);
@@ -5359,11 +5477,18 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             // Hide all / Show all, right of the shutter (keeping it centred).
             hideButton = buildHideButton();
             controls.addView(hideButton, new LinearLayout.LayoutParams(dp(68), -2));
-            // In Story: "Story of <place>" and how to tell it (above the mode switch).
-            LinearLayout.LayoutParams storyParams = new LinearLayout.LayoutParams(-2, -2);
-            storyParams.gravity = Gravity.CENTER_HORIZONTAL;
-            storyParams.topMargin = dp(10);
-            bottom.addView(buildStoryChooser(), storyParams);
+            // Above the mode switch, in one place: Story's two choices before recording, the time
+            // left while a video records (so the story's words above don't jump when it starts).
+            FrameLayout slot = new FrameLayout(this);
+            FrameLayout.LayoutParams chooserParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            chooserParams.topMargin = dp(10);
+            slot.addView(buildStoryChooser(), chooserParams);
+            FrameLayout.LayoutParams pillParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            pillParams.topMargin = dp(10);
+            slot.addView(recordPill, pillParams);
+            LinearLayout.LayoutParams slotParams = new LinearLayout.LayoutParams(-2, -2);
+            slotParams.gravity = Gravity.CENTER_HORIZONTAL;
+            bottom.addView(slot, slotParams);
             // Story, Photo, Video or Selfie, above the shutter, as on a phone's camera.
             LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-2, -2);
             modeParams.gravity = Gravity.CENTER_HORIZONTAL;
@@ -5467,6 +5592,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         photoViewer.addView(photoCaption, captionParams);
 
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        root.addView(buildStoryHelper(), storyHelperParams());
         keepAboveNavigationBar(bottom);
         buildFoundDrawer(root);
         root.addView(infoPanel, new FrameLayout.LayoutParams(-1, -1));
@@ -6173,7 +6299,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // visitor placed them.
         int storyMode = activeStoryMode();
         ArStoryTrack story = storyMode == ArStoryTrack.MODE_OFF ? null : sceneStory();
-        float captionAt = shownCaptionAt();
+        float captionFoot = storyCaptionFoot;
         ArVideo started;
         try {
             started = ArVideo.start(this, CaptureFileProvider.createArVideoFile(this), width, height, microphone, story != null,
@@ -6184,13 +6310,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         if (story != null && storyMode == ArStoryTrack.MODE_TEXT) {
-            started.captionAt = captionAt;
+            started.captionFoot = captionFoot;
             started.captions = story;
         }
         android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "AR video started: %dx%d, %s%s",
             started.width, started.height, microphone ? "with sound" : "no sound",
             story == null ? "" : storyMode == ArStoryTrack.MODE_TEXT
-                ? String.format(Locale.US, ", story in the video at %.2f of the height", captionAt) : ", story read aloud"));
+                ? String.format(Locale.US, ", story subtitles ending at %.2f of the height", captionFoot) : ", story read aloud"));
         if (story != null && storyMode == ArStoryTrack.MODE_READ && !microphone) {
             toast("The microphone is off for On This Site, so this video will have no sound.");
         }
