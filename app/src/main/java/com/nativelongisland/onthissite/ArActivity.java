@@ -371,6 +371,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // Scene state (guarded by lock).
     private ArScene scene;
     private final Map<String, Anchor> discoverAnchors = new HashMap<>();  // itemId -> anchor
+    // Bubbles, signs and the pin put out while ARCore sleeps for the wide lens: points in its
+    // world, anchored as soon as it tracks again at 1x.
+    private final Map<String, Pose> wideBubbles = new HashMap<>();
     private final Map<String, Float> discoverLift = new HashMap<>();
     // Bubbles the visitor moved by hand: how far from their anchor (metres).
     // These open only with a tap, not by coming near.
@@ -1653,10 +1656,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             wasTracking = true;
             Pose cameraPose = camera.getDisplayOrientedPose();
             lastTrackedCamera = cameraPose;
+            if (!wideBubbles.isEmpty()) anchorWideBubbles(current);
             float[] cameraPoint = cameraPose.getTranslation();
             updateLight(frame);
             updateOcclusion(frame, cameraPose);
-            spawnAnywhere(frame, cameraPoint);
+            spawnAnywhere(frame, null, null, cameraPoint);
 
             List<Draw> draws = new ArrayList<>();
             collectFreeDraws(draws, cameraPose);
@@ -1758,7 +1762,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         long waited = SystemClock.uptimeMillis() - wideAskedAt;
         float[] rotation = lens.latestRotation();
         boolean tracking = camera.getTrackingState() == TrackingState.TRACKING;
-        if ((rotation == null || !tracking) && waited < 1500) return;
+        // The lens's surface is made on this thread by a queued event that can come a frame later.
+        if ((rotation == null || !tracking || wideFeed == null) && waited < 1500) return;
         Pose pose = tracking ? camera.getDisplayOrientedPose() : lastTrackedCamera;
         WideWorld world = new WideWorld();
         if (pose != null) world.eye = pose.getTranslation();
@@ -1939,6 +1944,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
         synchronized (lock) {
             float[] cameraPoint = cameraPose.getTranslation();
+            // Bubbles keep coming in the wide view, as points until ARCore wakes.
+            spawnAnywhere(null, cameraPose, viewProjection, cameraPoint);
             List<Draw> draws = new ArrayList<>();
             collectFreeDraws(draws, cameraPose);
             collectSeenThings(draws, cameraPoint);
@@ -2033,9 +2040,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * short wait, spaced from the others. Every bubble stays in front of the
      * nearest wall or object in its direction, so none is out of reach.
      */
-    private void spawnAnywhere(Frame frame, float[] cameraPoint) {
-        Camera camera = frame.getCamera();
-        float[] back = camera.getDisplayOrientedPose().getZAxis();
+    private void spawnAnywhere(Frame frame, Pose wideEye, float[] wideViewProjection, float[] cameraPoint) {
+        // At 1x ARCore's camera; in the wide view (no frame) the sensor-turned view.
+        Pose facingPose = frame != null ? frame.getCamera().getDisplayOrientedPose() : wideEye;
+        float[] back = facingPose.getZAxis();
         float[] forward = {-back[0], -back[1], -back[2]};
         compass.sample(forward);
         lastForward = forward;
@@ -2059,11 +2067,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArScene.Item here = hereItem();
         float[] hereAt = {cameraPoint[0] + (float) Math.sin(facing) * HERE_AHEAD_M, cameraPoint[1] - HERE_BELOW_EYE_M,
             cameraPoint[2] - (float) Math.cos(facing) * HERE_AHEAD_M};
-        if (here != null && visible(here) && !discoverAnchors.containsKey(here.id) && !inWigwam(hereAt, WIGWAM_CLEAR_M)) {
+        if (here != null && visible(here) && !hasBubble(here.id) && !inWigwam(hereAt, WIGWAM_CLEAR_M)) {
             long waited = now - freeStartedAt;
             boolean lookedRound = lookedAround >= Math.toRadians(HERE_LOOK_DEG) && waited >= HERE_MIN_WAIT_MS;
             if (!lookedRound && waited < HERE_MAX_WAIT_MS) return;
-            discoverAnchors.put(here.id, session.createAnchor(Pose.makeTranslation(hereAt[0], hereAt[1], hereAt[2])));
+            setBubbleAt(here.id, hereAt);
             discoverLift.put(here.id, 0f);
             discoverShownAt.put(here.id, now);
             lastFreeSpawnAt = now - FREE_GAP_MS + FREE_FIRST_MS;
@@ -2092,7 +2100,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 item.distanceM = Math.hypot(offset[0], offset[1]);
                 item.bearing = (Math.toDegrees(Math.atan2(offset[0], offset[1])) + 360) % 360;
             }
-            if (discoverAnchors.containsKey(item.id)) {
+            if (hasBubble(item.id)) {
                 // Finds stay at their spots, so they don't hold up new bubbles.
                 if (!discovered.contains(item.id) && !item.hasSpot()) waiting++;
                 continue;
@@ -2122,10 +2130,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         List<float[]> taken = new ArrayList<>();
         List<Double> waitingHeadings = new ArrayList<>();
         float[] pin = null;
-        for (Map.Entry<String, Anchor> entry : discoverAnchors.entrySet()) {
+        Map<String, Pose> out = new HashMap<>(wideBubbles);
+        for (Map.Entry<String, Anchor> entry : discoverAnchors.entrySet()) out.put(entry.getKey(), poseOf(entry.getValue()));
+        for (Map.Entry<String, Pose> entry : out.entrySet()) {
             // The sky signs are far overhead; they don't crowd the bubbles.
             if (skyHeading.containsKey(entry.getKey())) continue;
-            float[] at = poseOf(entry.getValue()).getTranslation();
+            float[] at = entry.getValue().getTranslation();
             if (here != null && here.id.equals(entry.getKey())) {
                 pin = at;
                 continue;
@@ -2156,12 +2166,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (ambient == null || waiting >= FREE_WAITING_MAX) return;
             next = ambient;
         }
-        float[] view = new float[16];
-        float[] projection = new float[16];
-        float[] viewProjection = new float[16];
-        camera.getViewMatrix(view, 0);
-        camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
-        Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
+        float[] viewProjection = wideViewProjection;
+        if (frame != null) {
+            Camera camera = frame.getCamera();
+            float[] view = new float[16];
+            float[] projection = new float[16];
+            viewProjection = new float[16];
+            camera.getViewMatrix(view, 0);
+            camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
+            Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
+        }
         for (int attempt = 0; attempt < (directional ? 10 : 12); attempt++) {
             // Places sharing a direction fan out a little and sit at different distances.
             double fan = 6 + 2.5 * attempt;
@@ -2183,10 +2197,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
             }
             if (!spaced) continue;
-            discoverAnchors.put(next.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
+            setBubbleAt(next.id, point);
             discoverLift.put(next.id, 0f);
             discoverShownAt.put(next.id, now);
-            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s %.1f s after the last, at least %.1f m from the others", next.id, (now - lastFreeSpawnAt) / 1000f, apart));
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s %.1f s after the last, at least %.1f m from the others%s", next.id,
+                (now - lastFreeSpawnAt) / 1000f, apart, frame == null ? " (wide lens)" : ""));
             lastFreeSpawnAt = now;
             return;
         }
@@ -2222,6 +2237,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             discoverNudge.remove(entry.getKey());
             skyHeading.remove(entry.getKey());
         }
+        wideBubbles.entrySet().removeIf(entry -> {
+            if (!inWigwam(entry.getValue().getTranslation(), WIGWAM_CLEAR_M)) return false;
+            discoverLift.remove(entry.getKey());
+            discoverNudge.remove(entry.getKey());
+            skyHeading.remove(entry.getKey());
+            return true;
+        });
     }
 
     /** Whether a point is at least apart metres (along the ground) from every point in others. */
@@ -2255,7 +2277,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void placeSkySigns(float[] cameraPoint, double facing, boolean noCompass, long now) {
         List<ArScene.Item> waiting = new ArrayList<>();
         for (ArScene.Item item : scene.items) {
-            if (item.isSky() && visible(item) && !discoverAnchors.containsKey(item.id)) waiting.add(item);
+            if (item.isSky() && visible(item) && !hasBubble(item.id)) waiting.add(item);
         }
         for (int index = 0; index < waiting.size(); index++) {
             ArScene.Item item = waiting.get(index);
@@ -2268,7 +2290,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 cameraPoint[0] + (float) Math.sin(heading) * SKY_DISTANCE_M,
                 cameraPoint[1] + SKY_HEIGHT_M + tier * SKY_STACK_M,
                 cameraPoint[2] - (float) Math.cos(heading) * SKY_DISTANCE_M};
-            discoverAnchors.put(item.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
+            setBubbleAt(item.id, point);
             discoverLift.put(item.id, 0f);
             skyShownAt.put(item.id, now + index * SKY_STAGGER_MS);
             skyFrom.put(item.id, cameraPoint.clone());
@@ -2351,7 +2373,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void placeAtSpot(ArScene.Item item, float[] point) {
-        discoverAnchors.put(item.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
+        setBubbleAt(item.id, point);
         discoverLift.put(item.id, 0f);
         android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s at its spot, %.0f m at %.0f deg",
             item.id, item.distanceM, item.bearing));
@@ -2406,7 +2428,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float y = (1 - clip[1] / clip[3]) / 2 * viewportHeight;
         if (x < viewportWidth * 0.08f || x > viewportWidth * 0.92f || y < viewportHeight * 0.15f || y > viewportHeight * 0.85f) return -1;
         float nearest = Float.MAX_VALUE;
-        for (HitResult hit : frame.hitTest(x, y)) nearest = Math.min(nearest, hit.getDistance());
+        // In the wide view ARCore sleeps: nothing to measure, so the cautious distance.
+        if (frame != null) {
+            for (HitResult hit : frame.hitTest(x, y)) nearest = Math.min(nearest, hit.getDistance());
+        }
         float room = nearest == Float.MAX_VALUE ? Math.min(want, FREE_UNKNOWN_M) : Math.min(want, nearest - FREE_WALL_GAP_M);
         return room < minimum ? -1 : room;
     }
@@ -2426,14 +2451,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         for (ArScene.Item item : scene.items) {
             if (!visible(item) || item.isHere()) continue;
             if (Double.isNaN(item.bearing)) {
-                if (!discoverAnchors.containsKey(item.id) && !discovered.contains(item.id)) earlierWaiting = true;
+                if (!hasBubble(item.id) && !discovered.contains(item.id)) earlierWaiting = true;
                 continue;
             }
             // As the bubbles come: places in list order, the nearby sites' signs last.
-            if (item.isSky() ? !skyReady() : earlierWaiting && !item.hasSpot() && !discoverAnchors.containsKey(item.id)) continue;
+            if (item.isSky() ? !skyReady() : earlierWaiting && !item.hasSpot() && !hasBubble(item.id)) continue;
             double turn = Math.toDegrees(angleBetween(Math.toRadians(item.bearing), Math.toRadians(facing)));
             // A sky sign is already up there: point to it only while it is out of view.
-            if (discoverAnchors.containsKey(item.id) && !(item.isSky() && Math.abs(turn) > FREE_VIEW_DEG)) continue;
+            if (hasBubble(item.id) && !(item.isSky() && Math.abs(turn) > FREE_VIEW_DEG)) continue;
             String arrow = Math.abs(turn) <= FREE_VIEW_DEG ? "↑" : Math.abs(turn) > 135 ? "↓" : turn > 0 ? "→" : "←";
             String name = !item.name.isEmpty() ? item.name : item.title.replaceFirst("^(Nearby|Meet): ", "").replaceFirst("^Meet ", "");
             String far = Double.isNaN(item.distanceM) ? "" : item.distanceM < 1000
@@ -2458,25 +2483,28 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         for (ArScene.Item item : scene.items) {
             if (!visible(item)) continue;
             Anchor anchor = discoverAnchors.get(item.id);
-            if (anchor == null) continue;
-            // ARCore stops every anchor when it has to restart tracking (fast
-            // movement, a covered camera); those bubbles are placed again.
-            if (trackingOf(anchor) == TrackingState.STOPPED) {
-                stopped.add(item.id);
-                continue;
+            Pose base = anchor == null ? wideBubbles.get(item.id) : null;
+            if (anchor == null && base == null) continue;
+            if (anchor != null) {
+                // ARCore stops every anchor when it has to restart tracking (fast
+                // movement, a covered camera); those bubbles are placed again.
+                if (trackingOf(anchor) == TrackingState.STOPPED) {
+                    stopped.add(item.id);
+                    continue;
+                }
+                // After a tracking loss ARCore can start a new map and leave the
+                // old anchors paused for good; those are placed again too (not while
+                // it sleeps for the wide lens: they wait for 1×).
+                if (trackingOf(anchor) != TrackingState.TRACKING) {
+                    if (wideWorld != null) continue;
+                    Long since = discoverLostSince.get(item.id);
+                    if (since == null) discoverLostSince.put(item.id, now);
+                    else if (now - since > FREE_LOST_MS) stopped.add(item.id);
+                    continue;
+                }
+                discoverLostSince.remove(item.id);
+                base = poseOf(anchor);
             }
-            // After a tracking loss ARCore can start a new map and leave the
-            // old anchors paused for good; those are placed again too (not while
-            // it sleeps for the wide lens: they wait for 1×).
-            if (trackingOf(anchor) != TrackingState.TRACKING) {
-                if (wideWorld != null) continue;
-                Long since = discoverLostSince.get(item.id);
-                if (since == null) discoverLostSince.put(item.id, now);
-                else if (now - since > FREE_LOST_MS) stopped.add(item.id);
-                continue;
-            }
-            discoverLostSince.remove(item.id);
-            Pose base = poseOf(anchor);
             // A slow drift (about 8 s a cycle) while closed; opened cards hold still to be read.
             float bob = discovered.contains(item.id) ? 0f : 0.02f * (float) Math.sin(now / 1300.0 + (item.id.hashCode() & 0xff));
             float[] nudge = discoverNudge.get(item.id);
@@ -2543,11 +2571,41 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
+    /** Whether a bubble, sign or the pin is out: anchored, or put out in the wide view. */
+    private boolean hasBubble(String id) {
+        return discoverAnchors.containsKey(id) || wideBubbles.containsKey(id);
+    }
+
+    /** Puts a bubble, sign or the pin at a point: anchored, or (ARCore asleep for the wide lens) held as a point. */
+    private void setBubbleAt(String id, float[] point) {
+        Pose pose = Pose.makeTranslation(point[0], point[1], point[2]);
+        if (wideWorld != null) wideBubbles.put(id, pose);
+        else discoverAnchors.put(id, session.createAnchor(pose));
+    }
+
+    /** GL thread, ARCore tracking again after the wide lens: what came out there gets its anchors. */
+    private void anchorWideBubbles(Session current) {
+        int anchored = 0;
+        for (Map.Entry<String, Pose> entry : wideBubbles.entrySet()) {
+            try {
+                discoverAnchors.put(entry.getKey(), current.createAnchor(entry.getValue()));
+                anchored++;
+            } catch (RuntimeException error) {
+                // Left out, it comes again like any bubble.
+                discoverLift.remove(entry.getKey());
+                discoverNudge.remove(entry.getKey());
+            }
+        }
+        android.util.Log.i("OnThisSiteAR", "AR wide: anchored " + anchored + " of " + wideBubbles.size() + " put out at the wide lens");
+        wideBubbles.clear();
+    }
+
     /** Forgets a bubble's anchor and how it was placed, so it can be placed again (or not, once dismissed). */
     private void letGo(String id) {
         discoverLostSince.remove(id);
         Anchor anchor = discoverAnchors.remove(id);
         if (anchor != null) anchor.detach();
+        wideBubbles.remove(id);
         discoverLift.remove(id);
         discoverShownAt.remove(id);
         discoverNudge.remove(id);
@@ -2601,10 +2659,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void dismiss(String id) {
         dismissed.add(id);
         Anchor anchor = discoverAnchors.get(id);
+        Pose at = anchor != null ? poseOf(anchor) : wideBubbles.get(id);
         ArScene.Item here = hereItem();
-        if (anchor != null && !skyHeading.containsKey(id) && (here == null || !here.id.equals(id))) {
+        if (at != null && !skyHeading.containsKey(id) && (here == null || !here.id.equals(id))) {
             // Its spot stays taken, and the next bubble waits as if this one had just appeared.
-            dismissedSpots.add(poseOf(anchor).getTranslation());
+            dismissedSpots.add(at.getTranslation());
             if (dismissedSpots.size() > DISMISSED_SPOTS_MAX) dismissedSpots.remove(0);
             lastFreeSpawnAt = SystemClock.uptimeMillis();
         }
@@ -4193,7 +4252,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Draw picked = pick(drag[1], drag[2], draws, viewProjection);
             // Pressing on a ✕ and dragging moves what it sits on.
             String id = picked == null ? null : picked.itemId.startsWith(DISMISS) ? picked.itemId.substring(DISMISS.length()) : picked.itemId;
-            dragId = id == null || !discoverAnchors.containsKey(id) ? null : id;
+            dragId = id == null || !hasBubble(id) ? null : id;
             dragFromY = drag[3];
             dragFromDistance = picked == null ? 0f : picked.distance;
             dragTo = Float.NaN;
