@@ -4488,8 +4488,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         storyCaptionView.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         storyCaptionView.setGravity(Gravity.CENTER);
         storyCaptionView.setLineSpacing(0f, 1.06f);
+        // Lines broken as the video's subtitles are (no hyphens), so the screen shows the same two lines.
+        storyCaptionView.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE); // 0, inlined (any API)
+        storyCaptionView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         storyCaptionView.setPadding(dp(10), dp(8), dp(10), dp(8));
-        storyCaptionView.setMaxWidth(Math.round(width * 0.88f) + dp(20));
+        storyCaptionView.setMaxWidth(Math.round(width * ArStoryTrack.CAPTION_WIDTH) + dp(20));
         storyCaptionView.setVisibility(View.GONE);
         storyCaptionView.setContentDescription("The story's subtitles in the video. Drag them up or down before recording.");
         storyCaptionView.setOnTouchListener((view, event) -> video == null && dragStoryWords(view, event));
@@ -5191,7 +5194,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /**
      * QA builds: files/qa-ar-story ("read" or "text", then optionally where the words go as a share
      * of the height, "text 0.3") picks Story and that way of telling it, records
-     * about 7 s, then opens Share's choices for the story video (the emulator's own camera).
+     * about 7 s ("long": 22 s), logs every subtitle, then opens Share's choices for the story video (the emulator's own camera).
      */
     private void openQaStory() {
         java.io.File flag = new java.io.File(getFilesDir(), "qa-ar-story");
@@ -5217,6 +5220,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         float placed = placeAt;
         android.util.Log.i("OnThisSiteAR", "QA story: scene story " + (sceneStory() != null) + ", map " + (scene != null && scene.storyVideoMap));
+        ArStoryTrack qaTrack = sceneStory();
+        if (qaTrack != null) {
+            for (int i = 0; i < qaTrack.blocks.size(); i++) {
+                ArStoryTrack.Block block = qaTrack.blocks.get(i);
+                android.util.Log.i("OnThisSiteAR", "QA story subtitle " + (i + 1) + " (" + block.start + "-" + block.end + " ms): " + block.text);
+            }
+        }
+        // "long" anywhere: about 22 s, to see more of the subtitles go by.
+        long stopAt = wanted.contains("long") ? 27000 : 12000;
         shutter.postDelayed(() -> {
             setStoryCameraMode();
             setStoryMode(mode);
@@ -5228,7 +5240,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }, 3000);
         if (!record) return;
         shutter.postDelayed(this::pressShutter, 5000);
-        shutter.postDelayed(this::pressShutter, 12000);
+        shutter.postDelayed(this::pressShutter, stopAt);
         shutter.postDelayed(new Runnable() {
             int tries;
             @Override public void run() {
@@ -5240,7 +5252,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
                 shutter.postDelayed(this, 500);
             }
-        }, 13000);
+        }, stopAt + 1000);
     }
 
     /**

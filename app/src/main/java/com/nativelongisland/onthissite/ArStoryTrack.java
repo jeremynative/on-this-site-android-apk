@@ -40,10 +40,20 @@ final class ArStoryTrack {
     private static final long WORD_MS = 400;
     /** A minute's worth of words read aloud, with time to start and finish: 137, as on the page. */
     static final int MAX_WORDS = (int) ((MAX_MS - 5000) / WORD_MS);
-    // Subtitle words are 4.7% of the video's width; about two lines across a portrait video.
-    static final float CAPTION_SIZE = 0.047f;
-    private static final int CAPTION_CHARS = 64;
+    // Subtitle words are 5.4% of the video's width (about 30 letters a line across a portrait
+    // video), and each subtitle fills two lines.
+    static final float CAPTION_SIZE = 0.054f;
+    static final int CAPTION_LINES = 2;
+    // Subtitles are drawn 92% of the width across; they are measured at 90%, so a subtitle
+    // measured as two lines never wraps to a third.
+    static final float CAPTION_WIDTH = 0.92f;
+    private static final float CAPTION_MEASURE_WIDTH = 0.90f;
     private static final Pattern SENTENCE = Pattern.compile("[^.!?]+[.!?]+|[^.!?]+$");
+    private static final Pattern SENTENCE_END = Pattern.compile("[.!?][\"'”’)\\]]*$");
+    private static final Pattern CLAUSE_END = Pattern.compile("([,;:]|—|–)[\"'”’)\\]]*$|^[—–-]$");
+    // Small words a subtitle should not end on (they go to the next one with the words they lead into).
+    private static final Pattern LEADING_WORD = Pattern.compile("(?i)a|an|the|and|or|but|nor|of|on|in|to|at|by|for|with|from|as|into|than|its|their|his|her|our|your|my|this|that");
+    private static final Pattern ABBREVIATION = Pattern.compile("^(St|Rev|Mr|Mrs|Ms|Dr|Jr|Sr|ca|c|Mt|Ft|No|vs|p|pp)\\.$", Pattern.CASE_INSENSITIVE);
 
     static final class Block {
         final String text;
@@ -80,8 +90,9 @@ final class ArStoryTrack {
         String cleanText = withinWords(clean(text), MAX_WORDS - words(cleanLead));
         if (cleanText.isEmpty()) return null;
         List<String> texts = new ArrayList<>();
-        if (!cleanLead.isEmpty()) texts.add(cleanLead);
-        texts.addAll(split(cleanText, CAPTION_CHARS));
+        // The "I am on ..." line is its own subtitle (two if it is longer than two lines).
+        texts.addAll(captionBlocks(cleanLead));
+        texts.addAll(captionBlocks(cleanText));
         List<Block> blocks = new ArrayList<>();
         long start = 600;
         for (String line : texts) {
@@ -126,45 +137,78 @@ final class ArStoryTrack {
         return trimmed.isEmpty() ? 0 : trimmed.split(" ").length;
     }
 
-    /** Subtitle-sized lines: whole sentences where they fit, long ones cut into even parts. */
-    static List<String> split(String text, int maxLength) {
+    /**
+     * Subtitles that each fill two lines at the video's caption size: words are added while they
+     * still fit in two lines. A full subtitle ends after a sentence when one ends in its last
+     * third, else after a comma, semicolon, colon or dash in its last fifth, else at its last
+     * word (not a small word such as "and" or "the"), so few subtitles open on a sentence's
+     * last words. Lines are measured at the caption's
+     * size for its width, which is the same for any video or screen width.
+     */
+    static List<String> captionBlocks(String text) {
         List<String> out = new ArrayList<>();
         String cleaned = clean(text);
         if (cleaned.isEmpty()) return out;
-        List<String> sentences = new ArrayList<>();
-        Matcher matcher = SENTENCE.matcher(cleaned);
-        while (matcher.find()) sentences.add(matcher.group());
-        if (sentences.isEmpty()) sentences.add(cleaned);
-        String current = "";
-        for (String sentence : sentences) {
-            String value = sentence.trim();
-            if (value.isEmpty()) continue;
-            String next = current.isEmpty() ? value : current + " " + value;
-            if (next.length() <= maxLength) {
-                current = next;
-                continue;
-            }
-            if (!current.isEmpty()) out.add(current);
-            if (value.length() <= maxLength) {
-                current = value;
-                continue;
-            }
-            String[] parts = value.split("\\s+");
-            double target = value.length() / Math.ceil(value.length() / (double) maxLength);
-            String line = "";
-            for (String word : parts) {
-                String candidate = line.isEmpty() ? word : line + " " + word;
-                if (!line.isEmpty() && (candidate.length() > maxLength || line.length() >= target)) {
-                    out.add(line);
-                    line = word;
-                } else {
-                    line = candidate;
-                }
-            }
-            current = line;
+        TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        paint.setTextSize(100f);
+        int width = Math.round(100f * CAPTION_MEASURE_WIDTH / CAPTION_SIZE);
+        List<String> current = new ArrayList<>();
+        for (String word : cleaned.split(" ")) {
+            current.add(word);
+            if (current.size() == 1 || lineCount(String.join(" ", current), paint, width) <= CAPTION_LINES) continue;
+            current.remove(current.size() - 1);
+            int cut = breakAt(current, word);
+            out.add(String.join(" ", current.subList(0, cut)));
+            current = new ArrayList<>(current.subList(cut, current.size()));
+            current.add(word);
         }
-        if (!current.isEmpty()) out.add(current);
+        if (!current.isEmpty()) out.add(String.join(" ", current));
         return out;
+    }
+
+    private static int lineCount(String text, TextPaint paint, int width) {
+        return StaticLayout.Builder.obtain(text, 0, text.length(), paint, width)
+            .setIncludePad(false)
+            .build()
+            .getLineCount();
+    }
+
+    /**
+     * How many of a full subtitle's words to keep: up to a sentence's end in its last third, or a
+     * clause's in its last fifth, else all but the start of a name that goes on in the next
+     * word and a trailing "and", "of", "the" and the like.
+     */
+    private static int breakAt(List<String> words, String next) {
+        int total = String.join(" ", words).length();
+        int tail = 0;
+        int clause = -1;
+        for (int i = words.size() - 1; i > 0; i--) {
+            tail += words.get(i).length() + 1;
+            if (tail > total / 3f) break;
+            String last = words.get(i - 1);
+            if (SENTENCE_END.matcher(last).find() && !ABBREVIATION.matcher(last).matches()) return i;
+            if (clause < 0 && tail <= total / 5f && CLAUSE_END.matcher(last).find()) clause = i;
+        }
+        if (clause > 0) return clause;
+        int keep = words.size();
+        // A name is not split between subtitles: "the Shinnecock Indian | Reservation" goes on whole.
+        if (capitalized(next)) {
+            while (keep > 3 && keep > words.size() - 3 && capitalized(words.get(keep - 1))
+                && !SENTENCE_END.matcher(words.get(keep - 1)).find() && !CLAUSE_END.matcher(words.get(keep - 1)).find()) keep--;
+        }
+        int named = keep;
+        while (keep > 3 && keep > named - 2 && LEADING_WORD.matcher(words.get(keep - 1)).matches()) keep--;
+        return keep;
+    }
+
+    private static boolean capitalized(String word) {
+        for (int i = 0; i < word.length(); i++) {
+            char c = word.charAt(i);
+            if (Character.isLetter(c)) return Character.isUpperCase(c);
+            if (Character.isDigit(c)) return false;
+        }
+        return false;
     }
 
     /** "Read aloud": the whole story, as it is read. */
@@ -205,7 +249,7 @@ final class ArStoryTrack {
         paint.setColor(Color.WHITE);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setTextSize(fontSize);
-        int textWidth = Math.max(1, Math.round(videoWidth * 0.88f));
+        int textWidth = Math.max(1, Math.round(videoWidth * CAPTION_WIDTH));
         StaticLayout layout = StaticLayout.Builder.obtain(line, 0, line.length(), paint, textWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setLineSpacing(0f, 1.06f)
