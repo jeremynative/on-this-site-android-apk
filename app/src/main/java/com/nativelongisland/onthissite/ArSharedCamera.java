@@ -1,0 +1,372 @@
+package com.nativelongisland.onthissite;
+
+import android.content.Context;
+import android.graphics.SurfaceTexture;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
+import android.hardware.camera2.params.OutputConfiguration;
+import android.hardware.camera2.params.SessionConfiguration;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Surface;
+
+import com.google.ar.core.Session;
+import com.google.ar.core.SharedCamera;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executor;
+
+/**
+ * Full AR through ARCore's shared camera, on phones whose back camera has an ultrawide beside the
+ * main lens (ArWideLens). The app opens the camera and makes its capture session: ARCore's
+ * pictures from the main lens (1×), and the ultrawide's own picture beside them, so ARCore keeps
+ * tracking whichever the screen shows. ARCore runs (Session.resume) once the session is going,
+ * and sleeps (Session.pause) before the camera closes. Camera callbacks run on its own thread.
+ */
+@android.annotation.TargetApi(Build.VERSION_CODES.Q)
+final class ArSharedCamera {
+    private static final String TAG = "OnThisSiteAR";
+
+    /** Told on the UI thread. */
+    interface Listener {
+        /** ARCore is running. */
+        void running();
+
+        /** The ultrawide can't stream beside ARCore's pictures on this phone: AR goes on at 1×. */
+        void noWide(String why);
+
+        /** The camera couldn't be opened or set up. */
+        void failed(String why);
+    }
+
+    private final Context context;
+    private final Session session;
+    private final SharedCamera shared;
+    final String cameraId;
+    private final ArWideLens.Lens wide;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private HandlerThread thread;
+    private Handler handler;
+    private Executor runHere;
+    private Listener listener;
+    // Bumped by each open and close: callbacks from an earlier opening are let go.
+    private volatile int generation;
+    private volatile boolean closed = true;
+    private volatile boolean running;
+    private volatile CameraDevice camera;
+    private volatile CameraCaptureSession capture;
+    private boolean wideRefused;
+    private boolean appSurfacesSet;
+    private Surface wideSurface;
+    private int retries;
+    private long openedAt;
+    private boolean resultLogged;
+
+    /** The ultrawide's picture, made detached here; the GL thread attaches it to its texture. Null without one. */
+    volatile SurfaceTexture feed;
+    /** A new picture is waiting in feed. */
+    volatile boolean frameNew;
+    /** Pictures no longer streamed, for the GL thread to let go (detach and release). */
+    final ConcurrentLinkedQueue<SurfaceTexture> retired = new ConcurrentLinkedQueue<>();
+
+    ArSharedCamera(Context context, Session session, ArWideLens.Lens wide) {
+        this.context = context.getApplicationContext();
+        this.session = session;
+        this.shared = session.getSharedCamera();
+        this.cameraId = session.getCameraConfig().getCameraId();
+        this.wide = wide != null && wide.cameraId.equals(cameraId) ? wide : null;
+    }
+
+    /** Whether the ultrawide streams beside ARCore's pictures. */
+    boolean hasWide() {
+        return wide != null && !wideRefused;
+    }
+
+    private void ensureThread() {
+        if (thread != null) return;
+        thread = new HandlerThread("ar-shared-camera");
+        thread.start();
+        handler = new Handler(thread.getLooper());
+        runHere = handler::post;
+    }
+
+    /** Opens the camera; ARCore runs once its session is going (listener.running). UI thread. */
+    void open(Listener listener) {
+        if (!closed) return;
+        closed = false;
+        running = false;
+        this.listener = listener;
+        retries = 0;
+        int opening = ++generation;
+        openedAt = SystemClock.uptimeMillis();
+        ensureThread();
+        handler.post(() -> {
+            prepareWide();
+            openCamera(opening);
+        });
+    }
+
+    /** Camera thread: the ultrawide's picture, and ARCore told to ask for it in its own requests. */
+    private void prepareWide() {
+        if (wide == null || wideRefused) return;
+        SurfaceTexture texture = new SurfaceTexture(false);
+        texture.setDefaultBufferSize(wide.size.getWidth(), wide.size.getHeight());
+        texture.setOnFrameAvailableListener(t -> frameNew = true, handler);
+        wideSurface = new Surface(texture);
+        feed = texture;
+        shared.setAppSurfaces(cameraId, Collections.singletonList(wideSurface));
+        appSurfacesSet = true;
+    }
+
+    /** Camera thread: no ultrawide picture from here on. */
+    private void dropWide() {
+        SurfaceTexture old = feed;
+        feed = null;
+        frameNew = false;
+        if (old != null) retired.add(old);
+        if (wideSurface != null) wideSurface.release();
+        wideSurface = null;
+        if (appSurfacesSet) {
+            try {
+                shared.setAppSurfaces(cameraId, Collections.emptyList());
+            } catch (RuntimeException error) {
+                android.util.Log.w(TAG, "AR camera: ARCore's extra pictures not cleared: " + error);
+            }
+            appSurfacesSet = false;
+        }
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private void openCamera(int opening) {
+        if (closed || opening != generation) return;
+        CameraManager manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+        try {
+            manager.openCamera(cameraId, shared.createARDeviceStateCallback(new CameraDevice.StateCallback() {
+                @Override public void onOpened(CameraDevice device) {
+                    if (closed || opening != generation) {
+                        device.close();
+                        return;
+                    }
+                    camera = device;
+                    makeSession(device, opening, wideSurface != null);
+                }
+
+                @Override public void onDisconnected(CameraDevice device) {
+                    device.close();
+                    if (camera == device) camera = null;
+                    retryOrFail(opening, "the camera was taken");
+                }
+
+                @Override public void onError(CameraDevice device, int error) {
+                    device.close();
+                    if (camera == device) camera = null;
+                    // Just after Selfie the front camera may still be closing.
+                    retryOrFail(opening, "camera error " + error);
+                }
+            }, handler), handler);
+        } catch (Exception error) {
+            retryOrFail(opening, error.getClass().getSimpleName());
+        }
+    }
+
+    /** Camera thread: the capture session, ARCore's pictures and (withWide) the ultrawide's. */
+    private void makeSession(CameraDevice device, int opening, boolean withWide) {
+        try {
+            List<Surface> targets = new ArrayList<>(shared.getArCoreSurfaces());
+            List<OutputConfiguration> outputs = new ArrayList<>();
+            for (Surface surface : targets) outputs.add(new OutputConfiguration(surface));
+            if (withWide) {
+                OutputConfiguration lens = new OutputConfiguration(wideSurface);
+                lens.setPhysicalCameraId(wide.physicalId);
+                List<OutputConfiguration> both = new ArrayList<>(outputs);
+                both.add(lens);
+                Boolean supported = supported(device, both);
+                if (Boolean.FALSE.equals(supported)) {
+                    refuseWide("the camera can't stream it beside ARCore's pictures");
+                    withWide = false;
+                } else {
+                    outputs = both;
+                    targets.add(wideSurface);
+                }
+            }
+            boolean wideIn = withWide;
+            CameraCaptureSession.StateCallback callback = shared.createARSessionStateCallback(new CameraCaptureSession.StateCallback() {
+                @Override public void onConfigured(CameraCaptureSession session) {
+                    if (closed || opening != generation) {
+                        session.close();
+                        return;
+                    }
+                    capture = session;
+                    try {
+                        // As ARCore's guide does: a request of the app's own until ARCore runs.
+                        CaptureRequest.Builder request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+                        for (Surface surface : targets) request.addTarget(surface);
+                        session.setRepeatingRequest(request.build(), null, handler);
+                    } catch (Exception error) {
+                        retryOrFail(opening, error.getClass().getSimpleName());
+                    }
+                }
+
+                @Override public void onActive(CameraCaptureSession session) {
+                    if (closed || opening != generation || running) return;
+                    running = true;
+                    ui.post(() -> resumeAr(opening, wideIn));
+                }
+
+                @Override public void onConfigureFailed(CameraCaptureSession session) {
+                    if (closed || opening != generation) return;
+                    if (wideIn) {
+                        // Without the ultrawide, at 1×.
+                        refuseWide("its stream was refused");
+                        makeSession(device, opening, false);
+                        return;
+                    }
+                    retryOrFail(opening, "streams refused");
+                }
+            }, handler);
+            device.createCaptureSession(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outputs, runHere, callback));
+        } catch (Exception error) {
+            retryOrFail(opening, error.getClass().getSimpleName());
+        }
+    }
+
+    private void refuseWide(String why) {
+        wideRefused = true;
+        dropWide();
+        android.util.Log.i(TAG, "AR wide lens: " + why + "; AR at 1x only");
+        Listener told = listener;
+        ui.post(() -> {
+            if (told != null) told.noWide(why);
+        });
+    }
+
+    /** Whether the camera says it can stream these at once; null when it can't say. */
+    private Boolean supported(CameraDevice device, List<OutputConfiguration> outputs) {
+        try {
+            return device.isSessionConfigurationSupported(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outputs, runHere,
+                new CameraCaptureSession.StateCallback() {
+                    @Override public void onConfigured(CameraCaptureSession session) {
+                    }
+
+                    @Override public void onConfigureFailed(CameraCaptureSession session) {
+                    }
+                }));
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    /** UI thread: the session is going, so ARCore runs. */
+    private void resumeAr(int opening, boolean withWide) {
+        if (closed || opening != generation) return;
+        try {
+            session.resume();
+        } catch (Exception error) {
+            running = false;
+            android.util.Log.w(TAG, "AR camera: ARCore didn't start: " + error);
+            Listener told = listener;
+            if (told != null) told.failed(error.getClass().getSimpleName());
+            return;
+        }
+        android.util.Log.i(TAG, "AR start: camera opened in " + (SystemClock.uptimeMillis() - openedAt) + " ms (shared"
+            + (withWide ? ", with the ultrawide" : "") + ")");
+        if (!resultLogged) {
+            shared.setCaptureCallback(new CameraCaptureSession.CaptureCallback() {
+                private int seen;
+
+                @Override public void onCaptureCompleted(CameraCaptureSession session, CaptureRequest request, TotalCaptureResult result) {
+                    if (resultLogged || ++seen < 30) return;
+                    resultLogged = true;
+                    logResult(result);
+                }
+            }, handler);
+        }
+        Listener told = listener;
+        if (told != null) told.running();
+    }
+
+    /** Once: how ARCore's requests treat the pictures (distortion correction straightens the ultrawide's). */
+    @SuppressWarnings("deprecation")
+    private void logResult(TotalCaptureResult result) {
+        StringBuilder line = new StringBuilder("AR camera: distortion correction ");
+        line.append(result.get(CaptureResult.DISTORTION_CORRECTION_MODE));
+        line.append(", zoom ").append(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? result.get(CaptureResult.CONTROL_ZOOM_RATIO) : null);
+        try {
+            for (Map.Entry<String, CaptureResult> one : result.getPhysicalCameraResults().entrySet()) {
+                line.append(" | lens ").append(one.getKey()).append(": distortion correction ")
+                    .append(one.getValue().get(CaptureResult.DISTORTION_CORRECTION_MODE));
+            }
+        } catch (RuntimeException error) {
+            line.append(" | lenses unread");
+        }
+        android.util.Log.i(TAG, line.toString());
+    }
+
+    private void retryOrFail(int opening, String why) {
+        if (closed || opening != generation) return;
+        if (retries++ < 6) {
+            closeDevice();
+            running = false;
+            handler.postDelayed(() -> openCamera(opening), 300);
+            return;
+        }
+        android.util.Log.w(TAG, "AR camera didn't open: " + why);
+        Listener told = listener;
+        ui.post(() -> {
+            if (!closed && opening == generation && told != null) told.failed(why);
+        });
+    }
+
+    /** Camera thread: the capture session and the camera closed. */
+    private void closeDevice() {
+        CameraCaptureSession session = capture;
+        capture = null;
+        try {
+            if (session != null) session.close();
+        } catch (RuntimeException ignored) {
+            // Closed with the camera.
+        }
+        CameraDevice device = camera;
+        camera = null;
+        if (device != null) device.close();
+    }
+
+    /** ARCore sleeps and the camera closes (the scene stays as it is). UI thread. */
+    void close() {
+        if (closed) return;
+        closed = true;
+        generation++;
+        if (running) {
+            try {
+                session.pause();
+            } catch (RuntimeException error) {
+                android.util.Log.w(TAG, "AR camera: ARCore didn't pause: " + error);
+            }
+        }
+        running = false;
+        if (handler == null) return;
+        handler.removeCallbacksAndMessages(null);
+        handler.post(() -> {
+            closeDevice();
+            dropWide();
+        });
+    }
+
+    /** Closed for good (the activity is going). UI thread. */
+    void release() {
+        close();
+        if (thread != null) thread.quitSafely();
+        thread = null;
+    }
+}
