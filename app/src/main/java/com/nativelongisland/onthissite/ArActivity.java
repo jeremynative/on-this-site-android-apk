@@ -1721,7 +1721,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] eye = new float[3];
         // Sensor world (Z up, turned to Y up) to ARCore's world: a turn about the vertical.
         float[] align = {1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f};
-        final Map<Anchor, Pose> poses = new java.util.IdentityHashMap<>();
+        // Keyed by equality, not identity: getAllAnchors() hands back new Anchor objects, equal
+        // (same native handle) to the ones the scene holds.
+        final Map<Anchor, Pose> poses = new java.util.HashMap<>();
     }
 
     /** An anchor's tracking: in the wide view, as it was when ARCore went to sleep. */
@@ -1768,9 +1770,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         } catch (RuntimeException error) {
             android.util.Log.w("OnThisSiteAR", "AR wide: anchors unread: " + error);
         }
+        int bubbles = 0;
+        for (Anchor anchor : discoverAnchors.values()) {
+            if (world.poses.containsKey(anchor)) bubbles++;
+        }
         wideAsked = false;
         wideWorld = world;
-        android.util.Log.i("OnThisSiteAR", "AR wide: scene kept after " + waited + " ms (" + world.poses.size() + " anchors"
+        android.util.Log.i("OnThisSiteAR", "AR wide: scene kept after " + waited + " ms (" + world.poses.size() + " anchors, "
+            + bubbles + " of " + discoverAnchors.size() + " bubbles and signs"
             + (tracking ? "" : ", ARCore not tracking") + (rotation == null ? ", no motion reading" : "") + ")");
         runOnUiThread(this::openWide);
     }
@@ -4295,7 +4302,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (wideWorld != null) {
             if (bubblesHidden || selectedPlace != null) return "";
-            if (SystemClock.uptimeMillis() - wideShownAt < 6000) return "Wide lens: stay where you are. Tap 1× to walk around or place things";
+            if (SystemClock.uptimeMillis() - wideShownAt < 6000) return "Wide lens: stay put. 1× to walk or place";
             return discovered.isEmpty() ? "Tap a bubble to open it" : "";
         }
         if (shootingAsset != null) {
