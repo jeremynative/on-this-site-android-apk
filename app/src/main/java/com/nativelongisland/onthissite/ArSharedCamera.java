@@ -75,8 +75,8 @@ final class ArSharedCamera {
 
     /** The ultrawide's picture, made detached here; the GL thread attaches it to its texture. Null without one. */
     volatile SurfaceTexture feed;
-    /** A new picture is waiting in feed. */
-    volatile boolean frameNew;
+    /** Pictures waiting in feed, oldest first (the GL thread takes them in turn). */
+    final java.util.concurrent.atomic.AtomicInteger framesWaiting = new java.util.concurrent.atomic.AtomicInteger();
     /** Pictures no longer streamed, for the GL thread to let go (detach and release). */
     final ConcurrentLinkedQueue<SurfaceTexture> retired = new ConcurrentLinkedQueue<>();
 
@@ -122,7 +122,8 @@ final class ArSharedCamera {
         if (wide == null || wideRefused) return;
         SurfaceTexture texture = new SurfaceTexture(false);
         texture.setDefaultBufferSize(wide.size.getWidth(), wide.size.getHeight());
-        texture.setOnFrameAvailableListener(t -> frameNew = true, handler);
+        framesWaiting.set(0);
+        texture.setOnFrameAvailableListener(t -> framesWaiting.incrementAndGet(), handler);
         wideSurface = new Surface(texture);
         feed = texture;
         shared.setAppSurfaces(cameraId, Collections.singletonList(wideSurface));
@@ -133,7 +134,7 @@ final class ArSharedCamera {
     private void dropWide() {
         SurfaceTexture old = feed;
         feed = null;
-        frameNew = false;
+        framesWaiting.set(0);
         if (old != null) retired.add(old);
         if (wideSurface != null) wideSurface.release();
         wideSurface = null;
@@ -209,10 +210,8 @@ final class ArSharedCamera {
                     }
                     capture = session;
                     try {
-                        // As ARCore's guide does: a request of the app's own until ARCore runs.
-                        CaptureRequest.Builder request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
-                        for (Surface surface : targets) request.addTarget(surface);
-                        session.setRepeatingRequest(request.build(), null, handler);
+                        // ARCore makes no requests of its own: this one feeds it all along.
+                        session.setRepeatingRequest(request(device, targets, wideIn), null, handler);
                     } catch (Exception error) {
                         retryOrFail(opening, error.getClass().getSimpleName());
                     }
@@ -239,6 +238,30 @@ final class ArSharedCamera {
         } catch (Exception error) {
             retryOrFail(opening, error.getClass().getSimpleName());
         }
+    }
+
+    /**
+     * The camera's request, as ARCore's guide has it (the video template), set up for AR: no
+     * video or optical stabilization (either would move the picture against where ARCore has the
+     * phone), and the ultrawide's whole picture asked for by name (else a camera may crop it to the
+     * main lens's view, as at 1×).
+     */
+    private CaptureRequest request(CameraDevice device, List<Surface> targets, boolean withWide) throws Exception {
+        boolean physical = withWide && wide.activeArray != null;
+        CaptureRequest.Builder request = physical
+            ? device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD, Collections.singleton(wide.physicalId))
+            : device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+        for (Surface surface : targets) request.addTarget(surface);
+        request.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
+        request.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF);
+        if (physical) {
+            String lens = wide.physicalId;
+            request.setPhysicalCameraKey(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF, lens);
+            request.setPhysicalCameraKey(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF, lens);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) request.setPhysicalCameraKey(CaptureRequest.CONTROL_ZOOM_RATIO, 1f, lens);
+            request.setPhysicalCameraKey(CaptureRequest.SCALER_CROP_REGION, wide.activeArray, lens);
+        }
+        return request.build();
     }
 
     private void refuseWide(String why) {
@@ -296,21 +319,38 @@ final class ArSharedCamera {
         if (told != null) told.running();
     }
 
-    /** Once: how ARCore's requests treat the pictures (distortion correction straightens the ultrawide's). */
-    @SuppressWarnings("deprecation")
+    /**
+     * Once: what the camera did with the request (the main lens's and the ultrawide's crop, zoom,
+     * stabilization, which lens feeds ARCore, and how far apart the two pictures' times are).
+     */
     private void logResult(TotalCaptureResult result) {
-        StringBuilder line = new StringBuilder("AR camera: distortion correction ");
-        line.append(result.get(CaptureResult.DISTORTION_CORRECTION_MODE));
-        line.append(", zoom ").append(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? result.get(CaptureResult.CONTROL_ZOOM_RATIO) : null);
+        StringBuilder line = new StringBuilder("AR camera result: ");
+        describe(line, result);
+        line.append(", feeding ARCore ").append(result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID));
+        line.append(", fps ").append(result.get(CaptureResult.CONTROL_AE_TARGET_FPS_RANGE));
+        line.append(", focus mode ").append(result.get(CaptureResult.CONTROL_AF_MODE));
+        Long time = result.get(CaptureResult.SENSOR_TIMESTAMP);
         try {
             for (Map.Entry<String, CaptureResult> one : result.getPhysicalCameraResults().entrySet()) {
-                line.append(" | lens ").append(one.getKey()).append(": distortion correction ")
-                    .append(one.getValue().get(CaptureResult.DISTORTION_CORRECTION_MODE));
+                CaptureResult lens = one.getValue();
+                line.append(" | lens ").append(one.getKey()).append(": ");
+                describe(line, lens);
+                float[] intrinsics = lens.get(CaptureResult.LENS_INTRINSIC_CALIBRATION);
+                if (intrinsics != null) line.append(", intrinsics ").append(java.util.Arrays.toString(intrinsics));
+                Long lensTime = lens.get(CaptureResult.SENSOR_TIMESTAMP);
+                if (time != null && lensTime != null) line.append(String.format(java.util.Locale.US, ", %.1f ms after the main lens's", (lensTime - time) / 1e6));
             }
         } catch (RuntimeException error) {
             line.append(" | lenses unread");
         }
         android.util.Log.i(TAG, line.toString());
+    }
+
+    private static void describe(StringBuilder line, CaptureResult result) {
+        line.append("crop ").append(result.get(CaptureResult.SCALER_CROP_REGION));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) line.append(", zoom ").append(result.get(CaptureResult.CONTROL_ZOOM_RATIO));
+        line.append(", video stabilization ").append(result.get(CaptureResult.CONTROL_VIDEO_STABILIZATION_MODE));
+        line.append(", optical stabilization ").append(result.get(CaptureResult.LENS_OPTICAL_STABILIZATION_MODE));
     }
 
     private void retryOrFail(int opening, String why) {
