@@ -35,6 +35,8 @@ import android.widget.Toast;
 import com.google.ar.core.Anchor;
 import com.google.ar.core.ArCoreApk;
 import com.google.ar.core.Camera;
+import com.google.ar.core.CameraConfig;
+import com.google.ar.core.CameraConfigFilter;
 import com.google.ar.core.Config;
 import com.google.ar.core.DepthPoint;
 import com.google.ar.core.Frame;
@@ -1177,6 +1179,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             wideLens = ArWideLens.find(this, session.getCameraConfig().getCameraId(), screenAspect);
         } catch (RuntimeException error) {
             wideLens = null;
+        }
+        // ARCore's camera choices and the one in use, for the shared-camera check (ArWideLens.probeBothLenses).
+        try {
+            CameraConfig using = session.getCameraConfig();
+            ArWideLens.arTextureSize = using.getTextureSize();
+            ArWideLens.arImageSize = using.getImageSize();
+            StringBuilder configs = new StringBuilder();
+            for (CameraConfig config : session.getSupportedCameraConfigs(new CameraConfigFilter(session))) {
+                configs.append(" | camera ").append(config.getCameraId()).append(' ').append(config.getTextureSize()).append(" texture ")
+                    .append(config.getImageSize()).append(" image ").append(config.getFpsRange()).append(" fps depth ")
+                    .append(config.getDepthSensorUsage()).append(" stereo ").append(config.getStereoCameraUsage());
+            }
+            android.util.Log.i("OnThisSiteAR", "AR camera: using " + using.getCameraId() + ' ' + using.getTextureSize() + " texture "
+                + using.getImageSize() + " image; ARCore offers" + configs);
+        } catch (RuntimeException error) {
+            android.util.Log.w("OnThisSiteAR", "AR camera: configs unread: " + error);
         }
         android.util.Log.i("OnThisSiteAR", "AR wide lens: " + (wideLens == null ? "none" : wideLens.toString()));
         showLens();

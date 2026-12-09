@@ -1,6 +1,7 @@
 package com.nativelongisland.onthissite;
 
 import android.content.Context;
+import android.graphics.ImageFormat;
 import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
 import android.hardware.Sensor;
@@ -12,7 +13,10 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.OutputConfiguration;
+import android.hardware.camera2.params.SessionConfiguration;
 import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.ImageReader;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -22,7 +26,10 @@ import android.util.Size;
 import android.util.SizeF;
 import android.view.Surface;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * The phone's wider lens in AR (".6" on a Galaxy S25, ".5" on a Pixel), beside the main one (1×).
@@ -219,6 +226,12 @@ final class ArWideLens implements SensorEventListener {
         void failed(String why);
     }
 
+    // ARCore's picture sizes (its GPU texture and CPU image), for the once-a-run check of whether
+    // the camera could stream them and the ultrawide's own picture at once (probeBothLenses).
+    static volatile Size arTextureSize;
+    static volatile Size arImageSize;
+    private static boolean probed;
+
     final Lens lens;
     private final Context context;
     private final SensorManager sensors;
@@ -284,7 +297,12 @@ final class ArWideLens implements SensorEventListener {
                         return;
                     }
                     camera = device;
-                    startStream(device, failed);
+                    if (!probed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        probed = true;
+                        probeBothLenses(device, () -> startStream(device, failed));
+                    } else {
+                        startStream(device, failed);
+                    }
                 }
 
                 @Override public void onDisconnected(CameraDevice device) {
@@ -344,6 +362,158 @@ final class ArWideLens implements SensorEventListener {
             }, handler);
         } catch (Exception error) {
             retryOrFail(failed, error.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Once a run, logs only: whether this logical camera could stream ARCore's two pictures (at 1x)
+     * and its widest physical lens's own picture at the same time, the way ARCore's shared camera
+     * would need for a .6 view that ARCore still tracks. Asks the camera, then streams the three
+     * for a moment and counts each one's frames. Then goes on (next).
+     */
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
+    private void probeBothLenses(CameraDevice device, Runnable next) {
+        List<ImageReader> readers = new ArrayList<>();
+        Runnable finish = () -> {
+            for (ImageReader reader : readers) reader.close();
+            if (!closed && camera == device) next.run();
+        };
+        try {
+            CameraManager manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+            CameraCharacteristics logical = manager.getCameraCharacteristics(device.getId());
+            java.util.Set<String> physical = logical.getPhysicalCameraIds();
+            StringBuilder about = new StringBuilder("AR probe: camera " + device.getId() + " lenses " + physical);
+            String widest = null;
+            float widestTan = 0f;
+            for (String id : physical) {
+                CameraCharacteristics one = manager.getCameraCharacteristics(id);
+                float[] tan = tangents(one);
+                float[] focal = one.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+                float[] at = one.get(CameraCharacteristics.LENS_POSE_TRANSLATION);
+                float[] turn = one.get(CameraCharacteristics.LENS_POSE_ROTATION);
+                Integer reference = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? one.get(CameraCharacteristics.LENS_POSE_REFERENCE) : null;
+                about.append(String.format(Locale.US, " | %s: %.1f mm, %s, at %s turn %s ref %s", id,
+                    focal == null || focal.length == 0 ? 0f : focal[0],
+                    tan == null ? "?" : String.format(Locale.US, "%.1f by %.1f deg", Math.toDegrees(2 * Math.atan(tan[0])), Math.toDegrees(2 * Math.atan(tan[1]))),
+                    java.util.Arrays.toString(at), java.util.Arrays.toString(turn), reference));
+                if (tan != null && tan[0] > widestTan) {
+                    widestTan = tan[0];
+                    widest = id;
+                }
+            }
+            android.util.Log.i(TAG, about.toString());
+            Size texture = arTextureSize != null ? arTextureSize : new Size(1920, 1080);
+            Size image = arImageSize != null ? arImageSize : new Size(640, 480);
+            if (widest == null) {
+                android.util.Log.i(TAG, "AR probe: no physical lenses to try");
+                finish.run();
+                return;
+            }
+            StreamConfigurationMap wideMap = manager.getCameraCharacteristics(widest).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+            Size wideSize = wideMap == null ? null : streamSize(wideMap.getOutputSizes(ImageFormat.PRIVATE), 2.17f);
+            if (wideSize == null) wideSize = new Size(1920, 1080);
+            ImageReader arTexture = counted(ImageReader.newInstance(texture.getWidth(), texture.getHeight(), ImageFormat.PRIVATE, 4), readers);
+            ImageReader arImage = counted(ImageReader.newInstance(image.getWidth(), image.getHeight(), ImageFormat.YUV_420_888, 4), readers);
+            ImageReader wide = counted(ImageReader.newInstance(wideSize.getWidth(), wideSize.getHeight(), ImageFormat.PRIVATE, 4), readers);
+            OutputConfiguration wideOut = new OutputConfiguration(wide.getSurface());
+            wideOut.setPhysicalCameraId(widest);
+            List<OutputConfiguration> three = new ArrayList<>();
+            three.add(new OutputConfiguration(arTexture.getSurface()));
+            three.add(new OutputConfiguration(arImage.getSurface()));
+            three.add(wideOut);
+            List<OutputConfiguration> two = new ArrayList<>();
+            two.add(new OutputConfiguration(arTexture.getSurface()));
+            two.add(wideOut);
+            String header = String.format(Locale.US, "AR probe: ARCore %dx%d + %dx%d, lens %s %dx%d", texture.getWidth(), texture.getHeight(),
+                image.getWidth(), image.getHeight(), widest, wideSize.getWidth(), wideSize.getHeight());
+            java.util.concurrent.Executor run = handler::post;
+            String says3 = supported(device, three, run);
+            String says2 = supported(device, two, run);
+            android.util.Log.i(TAG, header + ": three streams " + says3 + ", texture and lens " + says2);
+            long started = SystemClock.uptimeMillis();
+            device.createCaptureSession(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, three, run, new CameraCaptureSession.StateCallback() {
+                @Override public void onConfigured(CameraCaptureSession session) {
+                    try {
+                        CaptureRequest.Builder request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+                        for (ImageReader reader : readers) request.addTarget(reader.getSurface());
+                        session.setRepeatingRequest(request.build(), null, handler);
+                    } catch (Exception error) {
+                        android.util.Log.i(TAG, "AR probe: request refused: " + error);
+                        session.close();
+                        finish.run();
+                        return;
+                    }
+                    handler.postDelayed(() -> {
+                        long seconds = SystemClock.uptimeMillis() - started;
+                        android.util.Log.i(TAG, String.format(Locale.US, "AR probe: streamed %d ms: ARCore texture %d frames, ARCore image %d, lens %s %d; lens minus texture %.1f ms",
+                            seconds, frames(arTexture), frames(arImage), "" + wideSizeLabel(wide), frames(wide), (stamp(wide) - stamp(arTexture)) / 1e6));
+                        try {
+                            session.close();
+                        } catch (RuntimeException ignored) {
+                            // Closed with the camera.
+                        }
+                        // The next session replaces this one once it has closed.
+                        handler.postDelayed(finish, 150);
+                    }, 1500);
+                }
+
+                @Override public void onConfigureFailed(CameraCaptureSession session) {
+                    android.util.Log.i(TAG, "AR probe: the three streams were refused when configured");
+                    finish.run();
+                }
+            }));
+        } catch (Exception error) {
+            android.util.Log.i(TAG, "AR probe: " + error);
+            finish.run();
+        }
+    }
+
+    // Frame counts and the newest timestamp of each probe reader, by reader.
+    private final java.util.Map<ImageReader, long[]> probeCounts = new java.util.IdentityHashMap<>();
+
+    private ImageReader counted(ImageReader reader, List<ImageReader> readers) {
+        long[] count = new long[2];
+        probeCounts.put(reader, count);
+        readers.add(reader);
+        reader.setOnImageAvailableListener(r -> {
+            try (android.media.Image picture = r.acquireLatestImage()) {
+                if (picture == null) return;
+                count[0]++;
+                count[1] = picture.getTimestamp();
+            } catch (RuntimeException ignored) {
+                // Closed.
+            }
+        }, handler);
+        return reader;
+    }
+
+    private long frames(ImageReader reader) {
+        long[] count = probeCounts.get(reader);
+        return count == null ? 0 : count[0];
+    }
+
+    private long stamp(ImageReader reader) {
+        long[] count = probeCounts.get(reader);
+        return count == null ? 0 : count[1];
+    }
+
+    private static String wideSizeLabel(ImageReader reader) {
+        return reader.getWidth() + "x" + reader.getHeight();
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
+    private static String supported(CameraDevice device, List<OutputConfiguration> outputs, java.util.concurrent.Executor run) {
+        try {
+            return device.isSessionConfigurationSupported(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outputs, run,
+                new CameraCaptureSession.StateCallback() {
+                    @Override public void onConfigured(CameraCaptureSession session) {
+                    }
+
+                    @Override public void onConfigureFailed(CameraCaptureSession session) {
+                    }
+                })) ? "supported" : "NOT supported";
+        } catch (Exception error) {
+            return "unknown (" + error.getClass().getSimpleName() + ")";
         }
     }
 
