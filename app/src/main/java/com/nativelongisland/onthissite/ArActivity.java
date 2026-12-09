@@ -36,7 +36,6 @@ import com.google.ar.core.Anchor;
 import com.google.ar.core.ArCoreApk;
 import com.google.ar.core.Camera;
 import com.google.ar.core.CameraConfig;
-import com.google.ar.core.CameraConfigFilter;
 import com.google.ar.core.Config;
 import com.google.ar.core.DepthPoint;
 import com.google.ar.core.Frame;
@@ -305,6 +304,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private Frame videoFrameSource;
     private List<Draw> videoDraws = Collections.emptyList();
     private float[] videoViewProjection;
+    // The bow's view in the video: always the main lens's (at .6 it stays as big as at 1×).
+    private float[] videoBowViewProjection;
     private final ConcurrentLinkedQueue<float[]> taps = new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<float[]> drags = new ConcurrentLinkedQueue<>();
     private final Random random = new Random();
@@ -373,9 +374,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // Scene state (guarded by lock).
     private ArScene scene;
     private final Map<String, Anchor> discoverAnchors = new HashMap<>();  // itemId -> anchor
-    // Bubbles, signs and the pin put out while ARCore sleeps for the wide lens: points in its
-    // world, anchored as soon as it tracks again at 1x.
-    private final Map<String, Pose> wideBubbles = new HashMap<>();
     private final Map<String, Float> discoverLift = new HashMap<>();
     // Bubbles the visitor moved by hand: how far from their anchor (metres).
     // These open only with a tap, not by coming near.
@@ -426,28 +424,39 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // Selfie mode: the front camera and the visitor's name tag, in place of AR.
     private ArSelfie selfie;
     private boolean selfieMode;
-    // The wide lens (".6 | 1×" above the mode switch), on phones with a wider back lens: ARCore
-    // sleeps and the scene stays where it is, turned by the motion sensors (ArWideLens).
-    private ArWideLens.Lens wideLens;
-    private boolean wideLensChecked;
-    private ArWideLens wide;
-    // UI thread: the wide lens is chosen.
-    private boolean wideOn;
-    private volatile long wideAskedAt;
-    private long wideShownAt;
-    // The GL thread takes the scene's last poses on its next frame, then the lens opens.
-    private volatile boolean wideAsked;
-    // While the view is wide: where the visitor stands, how the sensors turn into the AR world,
-    // and where each anchor was (ARCore reads them as paused while it sleeps).
-    private volatile WideWorld wideWorld;
-    private volatile SurfaceTexture wideFeed;
-    private volatile boolean wideFrameNew;
+    // The ultrawide (".6 | 1×" above the mode switch), on phones whose back camera has one beside
+    // the main lens: ARCore runs through its shared camera (ArSharedCamera) and keeps tracking
+    // through the main lens while the screen shows the ultrawide's own picture (ArWideLens), so
+    // walking, placing and everything else work at .6 as at 1×.
+    private volatile ArSharedCamera sharedCamera;
+    private volatile ArWideLens.Lens wideLens;
+    // The shared camera failed on this phone before AR first ran: ARCore opens the camera itself.
+    private boolean sharedRefused;
+    private boolean sharedRan;
+    // The ultrawide is chosen (UI thread); the GL thread shows it once its pictures come.
+    private volatile boolean wideOn;
+    private volatile boolean wideCame;
+    private long wideOnAt;
+    // GL thread: the ultrawide's picture attached to this GL context, its newest picture's time
+    // and texture transform, the screen's corners on it, the half-angle tangents the screen shows
+    // of it (across, up), and whether this frame showed it.
+    private SurfaceTexture glFeed;
+    private long wideStamp;
     private final float[] wideTexMatrix = new float[16];
     private final float[] wideCorners = new float[8];
-    private long wideStamp;
-    private boolean videoWide;
-    // GL thread: the camera's last tracked pose, for lining up the wide view.
-    private Pose lastTrackedCamera;
+    private final float[] wideVisible = new float[2];
+    private volatile boolean videoWide;
+    private boolean wideShownLogged;
+    // GL thread: ARCore's recent camera poses by picture time (Camera.getPose and
+    // getDisplayOrientedPose), to draw over each ultrawide picture from where it was taken.
+    private static final int POSES_KEPT = 8;
+    private final long[] poseTimes = new long[POSES_KEPT];
+    private final Pose[] posesTaken = new Pose[POSES_KEPT];
+    private final Pose[] posesShown = new Pose[POSES_KEPT];
+    private int poseHead;
+    // GL thread: this frame's views, the screen's (ultrawide at .6) and the main lens's.
+    private float[] shownViewProjection;
+    private float[] mainViewProjection;
     private LinearLayout lensSwitch;
     private TextView lensWide;
     private TextView lensNormal;
@@ -785,7 +794,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void dropSeenNearSeal() {
         for (java.util.Iterator<SeenThing> it = seenThings.iterator(); it.hasNext(); ) {
             SeenThing seen = it.next();
-            if (seen.anchor != null && nearSeal(poseOf(seen.anchor).getTranslation())) {
+            if (seen.anchor != null && nearSeal(seen.anchor.getPose().getTranslation())) {
                 seen.anchor.detach();
                 it.remove();
             }
@@ -1140,14 +1149,32 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     return;
                 }
                 long making = SystemClock.uptimeMillis();
-                session = new Session(this);
+                ArWideLens.Lens lens = sharedRefused ? null : ArWideLens.find(this, screenAspect());
+                Session made = null;
+                if (lens != null) {
+                    try {
+                        made = new Session(this, java.util.EnumSet.of(Session.Feature.SHARED_CAMERA));
+                    } catch (Exception error) {
+                        android.util.Log.w("OnThisSiteAR", "AR camera: no shared camera: " + error);
+                        lens = null;
+                    }
+                }
+                session = made != null ? made : new Session(this);
+                textureBound = false;
                 configureSession();
-                android.util.Log.i("OnThisSiteAR", "AR start: session made in " + (SystemClock.uptimeMillis() - making) + " ms");
-                findWideLens();
+                android.util.Log.i("OnThisSiteAR", "AR start: session made in " + (SystemClock.uptimeMillis() - making) + " ms"
+                    + (made != null ? " (shared camera)" : ""));
+                if (made != null) startShared(lens);
             } catch (Exception error) {
                 showFatal("AR isn't available on this device. (" + error.getClass().getSimpleName() + ")");
                 return;
             }
+        }
+        if (sharedCamera != null) {
+            // The app opens the camera; ARCore runs once it is going (sharedListener.running).
+            sharedCamera.open(sharedListener);
+            surface.onResume();
+            return;
         }
         long resuming = SystemClock.uptimeMillis();
         try {
@@ -1168,53 +1195,81 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         resolvePlacedPhotos();
     }
 
-    /** The phone's wider back lens beside ARCore's camera, once per visit (the ".6" switch shows if there is one). */
-    private void findWideLens() {
-        if (wideLensChecked || session == null) return;
-        wideLensChecked = true;
+    /** The screen's long side over its short side. */
+    private float screenAspect() {
         android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
-        float screenAspect = (float) Math.max(metrics.widthPixels, metrics.heightPixels)
-            / Math.max(1, Math.min(metrics.widthPixels, metrics.heightPixels));
-        try {
-            wideLens = ArWideLens.find(this, session.getCameraConfig().getCameraId(), screenAspect);
-        } catch (RuntimeException error) {
-            wideLens = null;
-        }
-        // ARCore's camera choices and the one in use, for the shared-camera check (ArWideLens.probeBothLenses).
+        return (float) Math.max(metrics.widthPixels, metrics.heightPixels) / Math.max(1, Math.min(metrics.widthPixels, metrics.heightPixels));
+    }
+
+    /** ARCore through its shared camera, with the ultrawide beside it where the camera allows. */
+    private void startShared(ArWideLens.Lens lens) {
+        sharedCamera = new ArSharedCamera(this, session, lens);
+        wideLens = sharedCamera.hasWide() ? lens : null;
+        String config = "";
         try {
             CameraConfig using = session.getCameraConfig();
-            ArWideLens.arTextureSize = using.getTextureSize();
-            ArWideLens.arImageSize = using.getImageSize();
-            StringBuilder configs = new StringBuilder();
-            for (CameraConfig config : session.getSupportedCameraConfigs(new CameraConfigFilter(session))) {
-                configs.append(" | camera ").append(config.getCameraId()).append(' ').append(config.getTextureSize()).append(" texture ")
-                    .append(config.getImageSize()).append(" image ").append(config.getFpsRange()).append(" fps depth ")
-                    .append(config.getDepthSensorUsage()).append(" stereo ").append(config.getStereoCameraUsage());
-            }
-            android.util.Log.i("OnThisSiteAR", "AR camera: using " + using.getCameraId() + ' ' + using.getTextureSize() + " texture "
-                + using.getImageSize() + " image; ARCore offers" + configs);
+            config = "; ARCore uses camera " + using.getCameraId() + " " + using.getTextureSize() + " texture " + using.getImageSize()
+                + " image, depth " + session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
+                + ", scene labels " + session.isSemanticModeSupported(Config.SemanticMode.ENABLED);
         } catch (RuntimeException error) {
-            android.util.Log.w("OnThisSiteAR", "AR camera: configs unread: " + error);
+            // Only for the log.
         }
-        android.util.Log.i("OnThisSiteAR", "AR wide lens: " + (wideLens == null ? "none" : wideLens.toString()));
+        android.util.Log.i("OnThisSiteAR", "AR wide lens: " + (wideLens == null ? "none" : wideLens.toString()) + config);
         showLens();
+    }
+
+    private final ArSharedCamera.Listener sharedListener = new ArSharedCamera.Listener() {
+        @Override public void running() {
+            sharedRan = true;
+            resumeRetries = 0;
+            resolvePlacedPhotos();
+        }
+
+        @Override public void noWide(String why) {
+            wideLens = null;
+            if (wideOn) setWide(false);
+            showLens();
+        }
+
+        @Override public void failed(String why) {
+            if (sharedRan || session == null) {
+                showFatal("The camera is busy in another app. Close it and try again.");
+                return;
+            }
+            // Before AR first ran: ARCore opens the camera itself, at 1× only.
+            android.util.Log.w("OnThisSiteAR", "AR camera: the shared camera failed (" + why + "); ARCore opens the camera itself");
+            surface.onPause();
+            ArSharedCamera old = sharedCamera;
+            sharedCamera = null;
+            if (old != null) old.release();
+            session.close();
+            session = null;
+            sealImages = null;
+            sharedRefused = true;
+            wideLens = null;
+            wideOn = false;
+            showLens();
+            startAr();
+        }
+    };
+
+    /** ARCore sleeps and lets the back camera go (the scene stays where it is). */
+    private void pauseBackCamera() {
+        surface.onPause();
+        if (sharedCamera != null) sharedCamera.close();
+        else session.pause();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         stopArVideo();
-        // The motion sensors' turn starts afresh after a pause, so a wide view comes back at 1×.
-        leaveWide(false);
         resumed = false;
         compass.stop(sensors);
         if (locations != null) locations.removeUpdates(fixListener);
         if (cameraField != null) cameraField.stop();
         if (selfie != null) selfie.stop();
-        if (session != null && !selfieMode) {
-            surface.onPause();
-            session.pause();
-        }
+        if (session != null && !selfieMode) pauseBackCamera();
         stopAudio();
         stopSealRenderer();
         stopFireSound();
@@ -1226,8 +1281,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (backCallback != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
         }
-        if (wide != null) wide.close();
-        wide = null;
+        if (sharedCamera != null) sharedCamera.release();
+        sharedCamera = null;
         if (session != null) session.close();
         session = null;
         if (objects != null) objects.close();
@@ -1479,7 +1534,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 + " pictures (" + how + " in " + (SystemClock.uptimeMillis() - start) + " ms, at " + sinceOpened() + " ms)");
             runOnUiThread(() -> {
                 sealImagesLoading = false;
-                if (ready == null || session != forSession) return;
+                if (ready == null || session != forSession) {
+                    // The session was made again (the shared camera failed): its own pictures.
+                    if (session != null && session != forSession && sealImages == null) loadSealImages();
+                    return;
+                }
                 sealImages = ready;
                 try {
                     configureSession();
@@ -1497,12 +1556,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         GLES20.glClearColor(0f, 0f, 0f, 1f);
         gl.init();
         textureBound = false;
-        // A new GL context: the wide lens's texture is made again when next wanted.
-        SurfaceTexture oldFeed = wideFeed;
-        wideFeed = null;
-        if (oldFeed != null) {
-            oldFeed.release();
-            runOnUiThread(() -> leaveWide(true));
+        if (glFeed != null) {
+            // The ultrawide's texture went with the old GL context: the camera opens again with a new picture.
+            glFeed = null;
+            runOnUiThread(this::reopenCamera);
         }
         synchronized (lock) {
             loading.clear();
@@ -1559,9 +1616,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
         }
         gl.endQuads();
-        if (videoViewProjection != null && !videoBow.isEmpty()) {
+        if (videoBowViewProjection != null && !videoBow.isEmpty()) {
             GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
-            drawMeshes(videoViewProjection, videoEye, videoBow);
+            drawMeshes(videoBowViewProjection, videoEye, videoBow);
         }
         gl.beginQuads();
         ArVideo recording = video;
@@ -1621,12 +1678,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private void drawFrame() {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
-        WideWorld wideNow = wideWorld;
-        if (wideNow != null) {
-            drawWideFrame(wideNow);
-            return;
-        }
-        videoWide = false;
         Session current = session;
         if (current == null) return;
         if (!textureBound) {
@@ -1642,15 +1693,26 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         Camera camera = frame.getCamera();
-        if (wideAsked) takeWideWorld(current, camera);
-        gl.drawBackground(frame);
+        boolean wide = latchWide();
+        if (wide) {
+            gl.syncBackground(frame);
+            gl.drawWideBackground(wideCorners);
+        } else {
+            gl.drawBackground(frame);
+        }
         if (!cameraShown && frame.getTimestamp() != 0) cameraReady();
         updateSkyMask(frame);
+        // The sky mask and the depth are the main lens's view, not the ultrawide's.
+        if (wide) gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
+        videoWide = wide;
         videoFrameSource = frame;
         videoDraws = Collections.emptyList();
         videoMeshes = Collections.emptyList();
         videoBow = Collections.emptyList();
         videoViewProjection = null;
+        videoBowViewProjection = null;
+        shownViewProjection = null;
+        mainViewProjection = null;
         synchronized (lock) {
             if (camera.getTrackingState() != TrackingState.TRACKING) {
                 if (wasTracking) android.util.Log.i("OnThisSiteAR", "Tracking lost: " + camera.getTrackingFailureReason());
@@ -1673,12 +1735,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (!wasTracking) android.util.Log.i("OnThisSiteAR", "Tracking");
             wasTracking = true;
             Pose cameraPose = camera.getDisplayOrientedPose();
-            lastTrackedCamera = cameraPose;
-            if (!wideBubbles.isEmpty()) anchorWideBubbles(current);
             float[] cameraPoint = cameraPose.getTranslation();
+            if (sharedCamera != null) keepPose(frame.getTimestamp(), camera.getPose(), cameraPose);
+            // What the screen shows: the main lens's view, or at .6 the ultrawide's.
+            float[] shown = wide ? wideViewProjection(camera) : viewProjection;
+            mainViewProjection = viewProjection;
+            shownViewProjection = shown;
             updateLight(frame);
-            updateOcclusion(frame, cameraPose);
-            spawnAnywhere(frame, null, null, cameraPoint);
+            if (wide) gl.occlusionOff();
+            else updateOcclusion(frame, cameraPose);
+            spawnAnywhere(frame, cameraPoint);
 
             List<Draw> draws = new ArrayList<>();
             collectFreeDraws(draws, cameraPose);
@@ -1688,7 +1754,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             placeQaAssets(frame, cameraPose);
             settleArrows(frame, viewProjection, cameraPoint);
             fireNear = null;
-            collectPlaced(frame, cameraPose, true, draws, meshes, cameraPoint);
+            collectPlaced(frame, draws, meshes, cameraPoint);
             updateFireSound(cameraPose);
             collectPhotos(current, draws, cameraPose);
             collectSeal(frame, draws, cameraPoint);
@@ -1696,236 +1762,110 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Float loose;
             while ((loose = looses.poll()) != null) fire(frame, cameraPose, loose);
             float[] tap;
-            while ((tap = taps.poll()) != null) handleTap(frame, tap[0], tap[1], draws, viewProjection, cameraPose);
+            while ((tap = taps.poll()) != null) handleTap(frame, tap[0], tap[1], draws, shown, cameraPose);
             float[] drag;
-            while ((drag = drags.poll()) != null) handleDrag(drag, draws, viewProjection, cameraPoint);
-            drawCollected(draws, meshes, viewProjection, cameraPose);
+            while ((drag = drags.poll()) != null) handleDrag(drag, draws, shown, cameraPoint);
+
+            Collections.sort(draws, (a, b) -> Float.compare(b.distance, a.distance));
+            videoDraws = draws;
+            videoMeshes = meshes;
+            videoEye = cameraPoint;
+            videoViewProjection = shown;
+            videoBowViewProjection = viewProjection;
+            drawMeshes(shown, cameraPoint, meshes);
+            gl.beginQuads();
+            // The ✕ badges stay out of a photo being taken from this frame.
+            boolean photo = captureWanted;
+            for (Draw draw : draws) {
+                if (photo && isDismiss(draw)) continue;
+                if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+                gl.drawQuad(shown, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, draw.skyOnly,
+                    draw.tint);
+                if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            }
+            gl.endQuads();
+            // The bow last, over everything in the scene (nothing placed can hide it),
+            // so it is in photos and videos too. Held in the hand, it is drawn in the main
+            // lens's view at .6 too, the same size as at 1×.
+            List<ArGl.MeshDraw> bow = bowMeshes(cameraPose);
+            videoBow = bow;
+            if (!bow.isEmpty()) {
+                GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
+                gl.occlusionOff();
+                drawMeshes(viewProjection, cameraPoint, bow);
+            }
+
+            postStatus(statusText(), hintText());
         }
     }
 
-    /** The scene's draws, far to near, its 3D things, and the bow over everything (full AR and the wide view). */
-    private void drawCollected(List<Draw> draws, List<ArGl.MeshDraw> meshes, float[] viewProjection, Pose cameraPose) {
-        float[] cameraPoint = cameraPose.getTranslation();
-        Collections.sort(draws, (a, b) -> Float.compare(b.distance, a.distance));
-        videoDraws = draws;
-        videoMeshes = meshes;
-        videoEye = cameraPoint;
-        videoViewProjection = viewProjection;
-        drawMeshes(viewProjection, cameraPoint, meshes);
-        gl.beginQuads();
-        // The ✕ badges stay out of a photo being taken from this frame.
-        boolean photo = captureWanted;
-        for (Draw draw : draws) {
-            if (photo && isDismiss(draw)) continue;
-            if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-            gl.drawQuad(viewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, draw.skyOnly,
-                draw.tint);
-            if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
-        }
-        gl.endQuads();
-        // The bow last, over everything in the scene (nothing placed can hide it),
-        // so it is in photos and videos too.
-        List<ArGl.MeshDraw> bow = bowMeshes(cameraPose);
-        videoBow = bow;
-        if (!bow.isEmpty()) {
-            GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
-            gl.occlusionOff();
-            drawMeshes(viewProjection, cameraPoint, bow);
-        }
-
-        postStatus(statusText(), hintText());
-    }
-
-    // ---- The wide lens ----
-
-    /** The wide view's world: where the visitor stands, the sensors' turn into ARCore's world, the anchors' last poses. */
-    private static final class WideWorld {
-        float[] eye = new float[3];
-        // Sensor world (Z up, turned to Y up) to ARCore's world: a turn about the vertical.
-        float[] align = {1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f};
-        // Keyed by equality, not identity: getAllAnchors() hands back new Anchor objects, equal
-        // (same native handle) to the ones the scene holds.
-        final Map<Anchor, Pose> poses = new java.util.HashMap<>();
-    }
-
-    /** An anchor's tracking: in the wide view, as it was when ARCore went to sleep. */
-    private TrackingState trackingOf(Anchor anchor) {
-        WideWorld world = wideWorld;
-        if (world != null) return world.poses.containsKey(anchor) ? TrackingState.TRACKING : TrackingState.PAUSED;
-        return anchor.getTrackingState();
-    }
-
-    /** An anchor's pose: in the wide view, where it was when ARCore went to sleep. */
-    private Pose poseOf(Anchor anchor) {
-        WideWorld world = wideWorld;
-        if (world != null) {
-            Pose kept = world.poses.get(anchor);
-            if (kept != null) return kept;
-        }
-        return anchor.getPose();
-    }
+    // ---- The ultrawide ----
 
     /**
-     * GL thread, ARCore's last frame before the wide lens: where the visitor stands, every
-     * anchor's pose, and how the motion sensors line up with ARCore's world (a turn about the
-     * vertical: both know which way is down). Waits a moment for the sensors' first reading and
-     * for ARCore to know where it is; then the lens opens (openWide).
+     * GL thread: the ultrawide's newest picture, attached to this GL context (and earlier
+     * pictures let go). Every frame, so the camera always has room for the next picture. True
+     * when it is shown this frame: chosen, and a picture has come. Sets the screen's corners on
+     * it and how much of it the screen shows (wideCorners, wideVisible).
      */
-    private void takeWideWorld(Session current, Camera camera) {
-        ArWideLens lens = wide;
-        if (lens == null) {
-            wideAsked = false;
-            return;
-        }
-        long waited = SystemClock.uptimeMillis() - wideAskedAt;
-        float[] rotation = lens.latestRotation();
-        boolean tracking = camera.getTrackingState() == TrackingState.TRACKING;
-        // The lens's surface is made on this thread by a queued event that can come a frame later.
-        if ((rotation == null || !tracking || wideFeed == null) && waited < 1500) return;
-        Pose pose = tracking ? camera.getDisplayOrientedPose() : lastTrackedCamera;
-        WideWorld world = new WideWorld();
-        if (pose != null) world.eye = pose.getTranslation();
-        if (pose != null && rotation != null) world.align = wideAlignment(pose, rotation);
-        try {
-            for (Anchor anchor : current.getAllAnchors()) {
-                if (anchor.getTrackingState() == TrackingState.TRACKING) world.poses.put(anchor, anchor.getPose());
+    private boolean latchWide() {
+        ArSharedCamera camera = sharedCamera;
+        if (camera == null) return false;
+        SurfaceTexture old;
+        while ((old = camera.retired.poll()) != null) {
+            if (old == glFeed) {
+                try {
+                    old.detachFromGLContext();
+                } catch (RuntimeException ignored) {
+                    // Its context is gone.
+                }
+                glFeed = null;
+                wideStamp = 0;
             }
-        } catch (RuntimeException error) {
-            android.util.Log.w("OnThisSiteAR", "AR wide: anchors unread: " + error);
+            old.release();
         }
-        int bubbles = 0;
-        for (Anchor anchor : discoverAnchors.values()) {
-            if (world.poses.containsKey(anchor)) bubbles++;
-        }
-        wideAsked = false;
-        wideWorld = world;
-        android.util.Log.i("OnThisSiteAR", "AR wide: scene kept after " + waited + " ms (" + world.poses.size() + " anchors, "
-            + bubbles + " of " + discoverAnchors.size() + " bubbles and signs"
-            + (tracking ? "" : ", ARCore not tracking") + (rotation == null ? ", no motion reading" : "") + ")");
-        runOnUiThread(this::openWide);
-    }
-
-    /** The phone's axes in the sensor's world, turned to Y up: rows of a 3×3 matrix. */
-    private static float[] sensorToYUp(float[] r) {
-        return new float[] {r[0], r[1], r[2], r[6], r[7], r[8], -r[3], -r[4], -r[5]};
-    }
-
-    /** The turn about the vertical that takes the sensor's view onto ARCore's at the same moment. */
-    private static float[] wideAlignment(Pose arCamera, float[] rotation) {
-        float[] s = sensorToYUp(rotation);
-        float[] arForward = arCamera.getZAxis();
-        for (int i = 0; i < 3; i++) arForward[i] = -arForward[i];
-        float[] sensorForward = {-s[2], -s[5], -s[8]};
-        // Pointed nearly straight up or down, the top edge's direction says which way it faces.
-        float[] arVector = arForward;
-        float[] sensorVector = sensorForward;
-        if (Math.hypot(arForward[0], arForward[2]) < 0.3) {
-            arVector = arCamera.getYAxis();
-            sensorVector = new float[] {s[1], s[4], s[7]};
-        }
-        double turn = Math.atan2(arVector[0], arVector[2]) - Math.atan2(sensorVector[0], sensorVector[2]);
-        float c = (float) Math.cos(turn);
-        float n = (float) Math.sin(turn);
-        return new float[] {c, 0f, n, 0f, 1f, 0f, -n, 0f, c};
-    }
-
-    /** The wide view's camera (camera to world, 4×4 column-major) for a sensor reading. */
-    private static float[] wideCamera(WideWorld world, float[] rotation) {
-        float[] s = sensorToYUp(rotation);
-        float[] a = world.align;
-        float[] m = new float[16];
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                m[col * 4 + row] = a[row * 3] * s[col] + a[row * 3 + 1] * s[3 + col] + a[row * 3 + 2] * s[6 + col];
+        SurfaceTexture feed = camera.feed;
+        if (feed == null) return false;
+        if (feed != glFeed) {
+            if (glFeed != null) {
+                try {
+                    glFeed.detachFromGLContext();
+                } catch (RuntimeException ignored) {
+                    // Its context is gone.
+                }
             }
+            glFeed = null;
+            wideStamp = 0;
+            try {
+                gl.attachWide(feed);
+            } catch (RuntimeException error) {
+                android.util.Log.w("OnThisSiteAR", "AR wide: the ultrawide's picture can't be shown: " + error);
+                return false;
+            }
+            glFeed = feed;
         }
-        m[12] = world.eye[0];
-        m[13] = world.eye[1];
-        m[14] = world.eye[2];
-        m[15] = 1f;
-        return m;
-    }
-
-    /** A rotation's quaternion (x, y, z, w) from a 4×4 column-major matrix. */
-    private static float[] quaternionOf(float[] m) {
-        float m00 = m[0], m01 = m[4], m02 = m[8];
-        float m10 = m[1], m11 = m[5], m12 = m[9];
-        float m20 = m[2], m21 = m[6], m22 = m[10];
-        float trace = m00 + m11 + m22;
-        float x, y, z, w;
-        if (trace > 0f) {
-            float t = (float) Math.sqrt(trace + 1f) * 2f;
-            w = 0.25f * t;
-            x = (m21 - m12) / t;
-            y = (m02 - m20) / t;
-            z = (m10 - m01) / t;
-        } else if (m00 > m11 && m00 > m22) {
-            float t = (float) Math.sqrt(1f + m00 - m11 - m22) * 2f;
-            w = (m21 - m12) / t;
-            x = 0.25f * t;
-            y = (m01 + m10) / t;
-            z = (m02 + m20) / t;
-        } else if (m11 > m22) {
-            float t = (float) Math.sqrt(1f + m11 - m00 - m22) * 2f;
-            w = (m02 - m20) / t;
-            x = (m01 + m10) / t;
-            y = 0.25f * t;
-            z = (m12 + m21) / t;
-        } else {
-            float t = (float) Math.sqrt(1f + m22 - m00 - m11) * 2f;
-            w = (m10 - m01) / t;
-            x = (m02 + m20) / t;
-            y = (m12 + m21) / t;
-            z = 0.25f * t;
-        }
-        float length = (float) Math.sqrt(x * x + y * y + z * z + w * w);
-        return new float[] {x / length, y / length, z / length, w / length};
-    }
-
-    /** GL thread: the wide lens's texture, attached to this GL context. */
-    private void makeWideFeed() {
-        if (wideFeed != null) return;
-        SurfaceTexture feed = new SurfaceTexture(gl.wideTexture);
-        feed.setOnFrameAvailableListener(texture -> wideFrameNew = true);
-        wideFeed = feed;
-    }
-
-    /**
-     * The wide view's frame: the lens's newest picture filling the screen, and the scene drawn as
-     * it was left, from where the visitor stands, turned as the phone was when that picture was
-     * taken. Bubbles and cards open with a tap; nothing new is placed, found or aimed here.
-     */
-    private void drawWideFrame(WideWorld world) {
-        gl.processUploads();
-        SurfaceTexture feed = wideFeed;
-        if (feed != null && wideFrameNew) {
-            wideFrameNew = false;
+        if (camera.frameNew) {
+            camera.frameNew = false;
             try {
                 feed.updateTexImage();
                 feed.getTransformMatrix(wideTexMatrix);
-                if (wideStamp == 0) android.util.Log.i("OnThisSiteAR", "AR wide: first picture "
-                    + (SystemClock.uptimeMillis() - wideShownAt) + " ms after ARCore went to sleep");
                 wideStamp = feed.getTimestamp();
             } catch (RuntimeException error) {
-                return;
+                return false;
             }
         }
-        ArWideLens lens = wide;
-        float[] rotation = lens == null || wideStamp == 0 ? null : lens.rotationAt(wideStamp);
-        if (rotation == null || viewportWidth <= 0 || viewportHeight <= 0) {
-            // Until the lens's first picture: ARCore's last, held still.
-            gl.drawLastCamera();
-            return;
-        }
-        ArWideLens.Lens optics = lens.lens;
-        // Upright on a portrait screen, the picture's width is the sensor's short side.
-        float tanWidth = optics.tanShort;
-        float tanHeight = optics.tanLong;
+        ArWideLens.Lens lens = wideLens;
+        if (!wideOn || lens == null || wideStamp == 0 || viewportWidth <= 0 || viewportHeight <= 0) return false;
+        // Upright on the portrait screen, the picture's width is the sensor's short side; the
+        // screen shows its middle, filled along its length.
+        float tanWidth = lens.tanShort;
+        float tanHeight = lens.tanLong;
         float screenAspect = (float) viewportWidth / viewportHeight;
         float visibleWidth = tanWidth;
         float visibleHeight = tanHeight;
         if (screenAspect < tanWidth / tanHeight) visibleWidth = tanHeight * screenAspect;
         else visibleHeight = tanWidth / screenAspect;
+        wideVisible[0] = visibleWidth;
+        wideVisible[1] = visibleHeight;
         float cropU = visibleWidth / tanWidth;
         float cropV = visibleHeight / tanHeight;
         float[] corner = new float[4];
@@ -1941,46 +1881,91 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             wideCorners[i * 2] = out[0];
             wideCorners[i * 2 + 1] = out[1];
         }
-        gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
-        gl.occlusionOff();
-        gl.drawWideBackground(wideCorners);
-        videoWide = true;
-        videoFrameSource = null;
-        videoDraws = Collections.emptyList();
-        videoMeshes = Collections.emptyList();
-        videoBow = Collections.emptyList();
-        videoViewProjection = null;
+        if (!wideShownLogged) {
+            wideShownLogged = true;
+            wideCame = true;
+            android.util.Log.i("OnThisSiteAR", "AR wide: the ultrawide shown " + (SystemClock.uptimeMillis() - wideOnAt) + " ms after .6 was chosen");
+        }
+        return true;
+    }
 
-        float[] cameraMatrix = wideCamera(world, rotation);
-        Pose cameraPose = new Pose(new float[] {cameraMatrix[12], cameraMatrix[13], cameraMatrix[14]}, quaternionOf(cameraMatrix));
+    /** GL thread: ARCore's camera at a picture's time (its own and as shown on the screen), kept a few frames. */
+    private void keepPose(long time, Pose taken, Pose shown) {
+        poseTimes[poseHead] = time;
+        posesTaken[poseHead] = taken;
+        posesShown[poseHead] = shown;
+        poseHead = (poseHead + 1) % POSES_KEPT;
+    }
+
+    /**
+     * GL thread: the ultrawide's view of this frame: from where ARCore had the phone when the
+     * shown picture was taken (the main lens's picture nearest it in time, or the newest), moved
+     * to the ultrawide's spot and turn on the phone, with the ultrawide's field of view.
+     */
+    private float[] wideViewProjection(Camera camera) {
+        Pose taken = null;
+        Pose shown = null;
+        long bestGap = 50_000_000L;
+        for (int i = 0; i < POSES_KEPT; i++) {
+            if (posesTaken[i] == null) continue;
+            long gap = Math.abs(poseTimes[i] - wideStamp);
+            if (gap < bestGap) {
+                bestGap = gap;
+                taken = posesTaken[i];
+                shown = posesShown[i];
+            }
+        }
+        if (taken == null) {
+            taken = camera.getPose();
+            shown = camera.getDisplayOrientedPose();
+        }
+        ArWideLens.Lens lens = wideLens;
+        Pose ultrawide = lens == null ? shown : taken.compose(lens.offset).compose(taken.inverse().compose(shown));
+        float[] cameraMatrix = new float[16];
+        ultrawide.toMatrix(cameraMatrix, 0);
         float[] view = new float[16];
         Matrix.invertM(view, 0, cameraMatrix, 0);
         float near = 0.05f;
         float[] projection = new float[16];
-        Matrix.frustumM(projection, 0, -visibleWidth * near, visibleWidth * near, -visibleHeight * near, visibleHeight * near, near, FAR);
+        Matrix.frustumM(projection, 0, -wideVisible[0] * near, wideVisible[0] * near, -wideVisible[1] * near, wideVisible[1] * near, near, FAR);
         float[] viewProjection = new float[16];
         Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
-        synchronized (lock) {
-            float[] cameraPoint = cameraPose.getTranslation();
-            // Bubbles keep coming in the wide view, as points until ARCore wakes.
-            spawnAnywhere(null, cameraPose, viewProjection, cameraPoint);
-            List<Draw> draws = new ArrayList<>();
-            collectFreeDraws(draws, cameraPose);
-            collectSeenThings(draws, cameraPoint);
-            List<ArGl.MeshDraw> meshes = new ArrayList<>();
-            fireNear = null;
-            collectPlaced(null, cameraPose, true, draws, meshes, cameraPoint);
-            updateFireSound(cameraPose);
-            collectPhotos(null, draws, cameraPose);
-            looses.clear();
-            float[] tap;
-            while ((tap = taps.poll()) != null) {
-                if (placingAsset == null && shootingAsset == null) handleTap(null, tap[0], tap[1], draws, viewProjection, cameraPose);
-            }
-            float[] drag;
-            while ((drag = drags.poll()) != null) handleDrag(drag, draws, viewProjection, cameraPoint);
-            drawCollected(draws, meshes, viewProjection, cameraPose);
+        return viewProjection;
+    }
+
+    /**
+     * GL thread: a point on the screen as the main lens's view has it, for ARCore's hit tests
+     * (at .6 the screen shows the ultrawide): along the same line of sight, 2 m out.
+     */
+    private float[] mainScreenPoint(float x, float y) {
+        float[] shown = shownViewProjection;
+        float[] main = mainViewProjection;
+        if (!videoWide || shown == null || main == null || shown == main || viewportWidth <= 0 || viewportHeight <= 0) return new float[] {x, y};
+        float[] inverse = new float[16];
+        if (!Matrix.invertM(inverse, 0, shown, 0)) return new float[] {x, y};
+        float ndcX = 2f * x / viewportWidth - 1f;
+        float ndcY = 1f - 2f * y / viewportHeight;
+        float[] near = new float[4];
+        float[] far = new float[4];
+        Matrix.multiplyMV(near, 0, inverse, 0, new float[] {ndcX, ndcY, -1f, 1f}, 0);
+        Matrix.multiplyMV(far, 0, inverse, 0, new float[] {ndcX, ndcY, 1f, 1f}, 0);
+        for (int i = 0; i < 3; i++) {
+            near[i] /= near[3];
+            far[i] /= far[3];
         }
+        float[] way = normalize3(far[0] - near[0], far[1] - near[1], far[2] - near[2]);
+        float[] point = {near[0] + way[0] * 2f, near[1] + way[1] * 2f, near[2] + way[2] * 2f, 1f};
+        float[] clip = new float[4];
+        Matrix.multiplyMV(clip, 0, main, 0, point, 0);
+        if (clip[3] <= 0f) return new float[] {x, y};
+        return new float[] {(clip[0] / clip[3] + 1f) / 2f * viewportWidth, (1f - clip[1] / clip[3]) / 2f * viewportHeight};
+    }
+
+    /** UI thread: the back camera opens again (a new GL context lost the ultrawide's texture). */
+    private void reopenCamera() {
+        if (sharedCamera == null || !resumed || selfieMode || session == null) return;
+        pauseBackCamera();
+        startAr();
     }
 
     // ---- Markers and rooms ----
@@ -2058,10 +2043,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * short wait, spaced from the others. Every bubble stays in front of the
      * nearest wall or object in its direction, so none is out of reach.
      */
-    private void spawnAnywhere(Frame frame, Pose wideEye, float[] wideViewProjection, float[] cameraPoint) {
-        // At 1x ARCore's camera; in the wide view (no frame) the sensor-turned view.
-        Pose facingPose = frame != null ? frame.getCamera().getDisplayOrientedPose() : wideEye;
-        float[] back = facingPose.getZAxis();
+    private void spawnAnywhere(Frame frame, float[] cameraPoint) {
+        Camera camera = frame.getCamera();
+        float[] back = camera.getDisplayOrientedPose().getZAxis();
         float[] forward = {-back[0], -back[1], -back[2]};
         compass.sample(forward);
         lastForward = forward;
@@ -2085,11 +2069,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArScene.Item here = hereItem();
         float[] hereAt = {cameraPoint[0] + (float) Math.sin(facing) * HERE_AHEAD_M, cameraPoint[1] - HERE_BELOW_EYE_M,
             cameraPoint[2] - (float) Math.cos(facing) * HERE_AHEAD_M};
-        if (here != null && visible(here) && !hasBubble(here.id) && !inWigwam(hereAt, WIGWAM_CLEAR_M)) {
+        if (here != null && visible(here) && !discoverAnchors.containsKey(here.id) && !inWigwam(hereAt, WIGWAM_CLEAR_M)) {
             long waited = now - freeStartedAt;
             boolean lookedRound = lookedAround >= Math.toRadians(HERE_LOOK_DEG) && waited >= HERE_MIN_WAIT_MS;
             if (!lookedRound && waited < HERE_MAX_WAIT_MS) return;
-            setBubbleAt(here.id, hereAt);
+            discoverAnchors.put(here.id, session.createAnchor(Pose.makeTranslation(hereAt[0], hereAt[1], hereAt[2])));
             discoverLift.put(here.id, 0f);
             discoverShownAt.put(here.id, now);
             lastFreeSpawnAt = now - FREE_GAP_MS + FREE_FIRST_MS;
@@ -2118,7 +2102,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 item.distanceM = Math.hypot(offset[0], offset[1]);
                 item.bearing = (Math.toDegrees(Math.atan2(offset[0], offset[1])) + 360) % 360;
             }
-            if (hasBubble(item.id)) {
+            if (discoverAnchors.containsKey(item.id)) {
                 // Finds stay at their spots, so they don't hold up new bubbles.
                 if (!discovered.contains(item.id) && !item.hasSpot()) waiting++;
                 continue;
@@ -2148,12 +2132,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         List<float[]> taken = new ArrayList<>();
         List<Double> waitingHeadings = new ArrayList<>();
         float[] pin = null;
-        Map<String, Pose> out = new HashMap<>(wideBubbles);
-        for (Map.Entry<String, Anchor> entry : discoverAnchors.entrySet()) out.put(entry.getKey(), poseOf(entry.getValue()));
-        for (Map.Entry<String, Pose> entry : out.entrySet()) {
+        for (Map.Entry<String, Anchor> entry : discoverAnchors.entrySet()) {
             // The sky signs are far overhead; they don't crowd the bubbles.
             if (skyHeading.containsKey(entry.getKey())) continue;
-            float[] at = entry.getValue().getTranslation();
+            float[] at = entry.getValue().getPose().getTranslation();
             if (here != null && here.id.equals(entry.getKey())) {
                 pin = at;
                 continue;
@@ -2184,16 +2166,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (ambient == null || waiting >= FREE_WAITING_MAX) return;
             next = ambient;
         }
-        float[] viewProjection = wideViewProjection;
-        if (frame != null) {
-            Camera camera = frame.getCamera();
-            float[] view = new float[16];
-            float[] projection = new float[16];
-            viewProjection = new float[16];
-            camera.getViewMatrix(view, 0);
-            camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
-            Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
-        }
+        float[] view = new float[16];
+        float[] projection = new float[16];
+        float[] viewProjection = new float[16];
+        camera.getViewMatrix(view, 0);
+        camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
+        Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
         for (int attempt = 0; attempt < (directional ? 10 : 12); attempt++) {
             // Places sharing a direction fan out a little and sit at different distances.
             double fan = 6 + 2.5 * attempt;
@@ -2215,11 +2193,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
             }
             if (!spaced) continue;
-            setBubbleAt(next.id, point);
+            discoverAnchors.put(next.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
             discoverLift.put(next.id, 0f);
             discoverShownAt.put(next.id, now);
-            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s %.1f s after the last, at least %.1f m from the others%s", next.id,
-                (now - lastFreeSpawnAt) / 1000f, apart, frame == null ? " (wide lens)" : ""));
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s %.1f s after the last, at least %.1f m from the others", next.id, (now - lastFreeSpawnAt) / 1000f, apart));
             lastFreeSpawnAt = now;
             return;
         }
@@ -2231,9 +2208,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** Whether a point (world) is in a placed wigwam, or within pad metres of one. */
     private boolean inWigwam(float[] point, float pad) {
         for (ArPlace.Placed thing : placed) {
-            if (thing.removed || thing.asset.kind != ArPlace.Kind.WIGWAM || trackingOf(thing.anchor) != TrackingState.TRACKING) continue;
+            if (thing.removed || thing.asset.kind != ArPlace.Kind.WIGWAM || thing.anchor.getTrackingState() != TrackingState.TRACKING) continue;
             float[] base = new float[16];
-            poseOf(thing.anchor).toMatrix(base, 0);
+            thing.anchor.getPose().toMatrix(base, 0);
             Matrix.rotateM(base, 0, (float) Math.toDegrees(thing.turn), 0f, 1f, 0f);
             if (ArWigwam.inside(base, thing.scale, point, pad)) return true;
         }
@@ -2247,21 +2224,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (!any) return;
         for (java.util.Iterator<Map.Entry<String, Anchor>> it = discoverAnchors.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, Anchor> entry = it.next();
-            if (trackingOf(entry.getValue()) != TrackingState.TRACKING) continue;
-            if (!inWigwam(poseOf(entry.getValue()).getTranslation(), WIGWAM_CLEAR_M)) continue;
+            if (entry.getValue().getTrackingState() != TrackingState.TRACKING) continue;
+            if (!inWigwam(entry.getValue().getPose().getTranslation(), WIGWAM_CLEAR_M)) continue;
             entry.getValue().detach();
             it.remove();
             discoverLift.remove(entry.getKey());
             discoverNudge.remove(entry.getKey());
             skyHeading.remove(entry.getKey());
         }
-        wideBubbles.entrySet().removeIf(entry -> {
-            if (!inWigwam(entry.getValue().getTranslation(), WIGWAM_CLEAR_M)) return false;
-            discoverLift.remove(entry.getKey());
-            discoverNudge.remove(entry.getKey());
-            skyHeading.remove(entry.getKey());
-            return true;
-        });
     }
 
     /** Whether a point is at least apart metres (along the ground) from every point in others. */
@@ -2295,7 +2265,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void placeSkySigns(float[] cameraPoint, double facing, boolean noCompass, long now) {
         List<ArScene.Item> waiting = new ArrayList<>();
         for (ArScene.Item item : scene.items) {
-            if (item.isSky() && visible(item) && !hasBubble(item.id)) waiting.add(item);
+            if (item.isSky() && visible(item) && !discoverAnchors.containsKey(item.id)) waiting.add(item);
         }
         for (int index = 0; index < waiting.size(); index++) {
             ArScene.Item item = waiting.get(index);
@@ -2308,7 +2278,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 cameraPoint[0] + (float) Math.sin(heading) * SKY_DISTANCE_M,
                 cameraPoint[1] + SKY_HEIGHT_M + tier * SKY_STACK_M,
                 cameraPoint[2] - (float) Math.cos(heading) * SKY_DISTANCE_M};
-            setBubbleAt(item.id, point);
+            discoverAnchors.put(item.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
             discoverLift.put(item.id, 0f);
             skyShownAt.put(item.id, now + index * SKY_STAGGER_MS);
             skyFrom.put(item.id, cameraPoint.clone());
@@ -2391,7 +2361,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void placeAtSpot(ArScene.Item item, float[] point) {
-        setBubbleAt(item.id, point);
+        discoverAnchors.put(item.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
         discoverLift.put(item.id, 0f);
         android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s at its spot, %.0f m at %.0f deg",
             item.id, item.distanceM, item.bearing));
@@ -2446,10 +2416,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float y = (1 - clip[1] / clip[3]) / 2 * viewportHeight;
         if (x < viewportWidth * 0.08f || x > viewportWidth * 0.92f || y < viewportHeight * 0.15f || y > viewportHeight * 0.85f) return -1;
         float nearest = Float.MAX_VALUE;
-        // In the wide view ARCore sleeps: nothing to measure, so the cautious distance.
-        if (frame != null) {
-            for (HitResult hit : frame.hitTest(x, y)) nearest = Math.min(nearest, hit.getDistance());
-        }
+        for (HitResult hit : frame.hitTest(x, y)) nearest = Math.min(nearest, hit.getDistance());
         float room = nearest == Float.MAX_VALUE ? Math.min(want, FREE_UNKNOWN_M) : Math.min(want, nearest - FREE_WALL_GAP_M);
         return room < minimum ? -1 : room;
     }
@@ -2469,14 +2436,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         for (ArScene.Item item : scene.items) {
             if (!visible(item) || item.isHere()) continue;
             if (Double.isNaN(item.bearing)) {
-                if (!hasBubble(item.id) && !discovered.contains(item.id)) earlierWaiting = true;
+                if (!discoverAnchors.containsKey(item.id) && !discovered.contains(item.id)) earlierWaiting = true;
                 continue;
             }
             // As the bubbles come: places in list order, the nearby sites' signs last.
-            if (item.isSky() ? !skyReady() : earlierWaiting && !item.hasSpot() && !hasBubble(item.id)) continue;
+            if (item.isSky() ? !skyReady() : earlierWaiting && !item.hasSpot() && !discoverAnchors.containsKey(item.id)) continue;
             double turn = Math.toDegrees(angleBetween(Math.toRadians(item.bearing), Math.toRadians(facing)));
             // A sky sign is already up there: point to it only while it is out of view.
-            if (hasBubble(item.id) && !(item.isSky() && Math.abs(turn) > FREE_VIEW_DEG)) continue;
+            if (discoverAnchors.containsKey(item.id) && !(item.isSky() && Math.abs(turn) > FREE_VIEW_DEG)) continue;
             String arrow = Math.abs(turn) <= FREE_VIEW_DEG ? "↑" : Math.abs(turn) > 135 ? "↓" : turn > 0 ? "→" : "←";
             String name = !item.name.isEmpty() ? item.name : item.title.replaceFirst("^(Nearby|Meet): ", "").replaceFirst("^Meet ", "");
             String far = Double.isNaN(item.distanceM) ? "" : item.distanceM < 1000
@@ -2501,28 +2468,23 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         for (ArScene.Item item : scene.items) {
             if (!visible(item)) continue;
             Anchor anchor = discoverAnchors.get(item.id);
-            Pose base = anchor == null ? wideBubbles.get(item.id) : null;
-            if (anchor == null && base == null) continue;
-            if (anchor != null) {
-                // ARCore stops every anchor when it has to restart tracking (fast
-                // movement, a covered camera); those bubbles are placed again.
-                if (trackingOf(anchor) == TrackingState.STOPPED) {
-                    stopped.add(item.id);
-                    continue;
-                }
-                // After a tracking loss ARCore can start a new map and leave the
-                // old anchors paused for good; those are placed again too (not while
-                // it sleeps for the wide lens: they wait for 1×).
-                if (trackingOf(anchor) != TrackingState.TRACKING) {
-                    if (wideWorld != null) continue;
-                    Long since = discoverLostSince.get(item.id);
-                    if (since == null) discoverLostSince.put(item.id, now);
-                    else if (now - since > FREE_LOST_MS) stopped.add(item.id);
-                    continue;
-                }
-                discoverLostSince.remove(item.id);
-                base = poseOf(anchor);
+            if (anchor == null) continue;
+            // ARCore stops every anchor when it has to restart tracking (fast
+            // movement, a covered camera); those bubbles are placed again.
+            if (anchor.getTrackingState() == TrackingState.STOPPED) {
+                stopped.add(item.id);
+                continue;
             }
+            // After a tracking loss ARCore can start a new map and leave the
+            // old anchors paused for good; those are placed again too.
+            if (anchor.getTrackingState() != TrackingState.TRACKING) {
+                Long since = discoverLostSince.get(item.id);
+                if (since == null) discoverLostSince.put(item.id, now);
+                else if (now - since > FREE_LOST_MS) stopped.add(item.id);
+                continue;
+            }
+            discoverLostSince.remove(item.id);
+            Pose base = anchor.getPose();
             // A slow drift (about 8 s a cycle) while closed; opened cards hold still to be read.
             float bob = discovered.contains(item.id) ? 0f : 0.02f * (float) Math.sin(now / 1300.0 + (item.id.hashCode() & 0xff));
             float[] nudge = discoverNudge.get(item.id);
@@ -2589,41 +2551,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
-    /** Whether a bubble, sign or the pin is out: anchored, or put out in the wide view. */
-    private boolean hasBubble(String id) {
-        return discoverAnchors.containsKey(id) || wideBubbles.containsKey(id);
-    }
-
-    /** Puts a bubble, sign or the pin at a point: anchored, or (ARCore asleep for the wide lens) held as a point. */
-    private void setBubbleAt(String id, float[] point) {
-        Pose pose = Pose.makeTranslation(point[0], point[1], point[2]);
-        if (wideWorld != null) wideBubbles.put(id, pose);
-        else discoverAnchors.put(id, session.createAnchor(pose));
-    }
-
-    /** GL thread, ARCore tracking again after the wide lens: what came out there gets its anchors. */
-    private void anchorWideBubbles(Session current) {
-        int anchored = 0;
-        for (Map.Entry<String, Pose> entry : wideBubbles.entrySet()) {
-            try {
-                discoverAnchors.put(entry.getKey(), current.createAnchor(entry.getValue()));
-                anchored++;
-            } catch (RuntimeException error) {
-                // Left out, it comes again like any bubble.
-                discoverLift.remove(entry.getKey());
-                discoverNudge.remove(entry.getKey());
-            }
-        }
-        android.util.Log.i("OnThisSiteAR", "AR wide: anchored " + anchored + " of " + wideBubbles.size() + " put out at the wide lens");
-        wideBubbles.clear();
-    }
-
     /** Forgets a bubble's anchor and how it was placed, so it can be placed again (or not, once dismissed). */
     private void letGo(String id) {
         discoverLostSince.remove(id);
         Anchor anchor = discoverAnchors.remove(id);
         if (anchor != null) anchor.detach();
-        wideBubbles.remove(id);
         discoverLift.remove(id);
         discoverShownAt.remove(id);
         discoverNudge.remove(id);
@@ -2677,11 +2609,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void dismiss(String id) {
         dismissed.add(id);
         Anchor anchor = discoverAnchors.get(id);
-        Pose at = anchor != null ? poseOf(anchor) : wideBubbles.get(id);
         ArScene.Item here = hereItem();
-        if (at != null && !skyHeading.containsKey(id) && (here == null || !here.id.equals(id))) {
+        if (anchor != null && !skyHeading.containsKey(id) && (here == null || !here.id.equals(id))) {
             // Its spot stays taken, and the next bubble waits as if this one had just appeared.
-            dismissedSpots.add(at.getTranslation());
+            dismissedSpots.add(anchor.getPose().getTranslation());
             if (dismissedSpots.size() > DISMISSED_SPOTS_MAX) dismissedSpots.remove(0);
             lastFreeSpawnAt = SystemClock.uptimeMillis();
         }
@@ -2705,7 +2636,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final long LOOK_EVERY_MS = 1000;
 
     /** A thing the camera recognized (null: a look that found nothing), labeled where the middle of the view met it. */
-    private final class SeenThing {
+    private static final class SeenThing {
         final ArObjects.Thing thing;
         final float[] point;
         // Where the phone was when it looked.
@@ -2719,7 +2650,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] heldAt;
 
         float[] where() {
-            return heldAt != null ? heldAt : poseOf(anchor).getTranslation();
+            return heldAt != null ? heldAt : anchor.getPose().getTranslation();
         }
 
         SeenThing(ArObjects.Thing thing, float[] point) {
@@ -2863,7 +2794,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // Nothing is labelled while the seal plays, or on the seal (its painting is the sea and a beach).
         if (session == null || sealPlaying() || nearSeal(found.point)) return;
         for (SeenThing other : seenThings) {
-            float[] at = poseOf(other.anchor).getTranslation();
+            float[] at = other.anchor.getPose().getTranslation();
             float apart = distance(at, found.point);
             if (apart < 1.5f || (other.thing == found.thing && apart < 5f)) return;
             if (viewAngle(found.eye, at, found.point) < Math.toRadians(14)) return;
@@ -2901,12 +2832,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void collectSeenThings(List<Draw> draws, float[] cameraPoint) {
         if (bubblesOff() || inWigwam(cameraPoint, 0f)) return;
         seenThings.removeIf(seen -> {
-            if (trackingOf(seen.anchor) != TrackingState.STOPPED) return false;
+            if (seen.anchor.getTrackingState() != TrackingState.STOPPED) return false;
             seen.anchor.detach();
             return true;
         });
         for (SeenThing seen : seenThings) {
-            if (dismissed.contains(seen.item.id) || trackingOf(seen.anchor) != TrackingState.TRACKING) continue;
+            if (dismissed.contains(seen.item.id) || seen.anchor.getTrackingState() != TrackingState.TRACKING) continue;
             float[] point = seen.where();
             String key = "seen:" + seen.item.id;
             ensureTexture(seen.item, key);
@@ -3045,7 +2976,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             // What stands on the ground is settled onto the floor as it is seen better
             // (settleGround): the line it was aimed along, unless it is on a detected
             // floor already; one held ahead with no ground found waits for a floor under it.
-            float[] at = poseOf(anchor).getTranslation();
+            float[] at = anchor.getPose().getTranslation();
             thing.measuredFrom = distance(at, cameraPoint);
             if (aim != null && aim.trackable instanceof Plane) {
                 thing.settled = true;
@@ -3083,14 +3014,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * Null if it has never been seen.
      */
     private Pose keptPose(ArPlace.Placed thing, boolean cameraTracking) {
-        TrackingState state = trackingOf(thing.anchor);
+        TrackingState state = thing.anchor.getTrackingState();
         if (state == TrackingState.TRACKING) {
-            thing.lastPose = poseOf(thing.anchor);
+            thing.lastPose = thing.anchor.getPose();
             thing.pausedSince = 0;
             return thing.lastPose;
         }
         if (thing.lastPose == null || !cameraTracking) return null;
-        if (wideWorld != null) return thing.lastPose;
         long now = SystemClock.uptimeMillis();
         if (thing.pausedSince == 0) thing.pausedSince = now;
         Session current = session;
@@ -3111,9 +3041,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /** Placed stickers, flags, banners and arrows, and while aiming, where the chosen one would go. */
-    /** The wide view passes no frame: nothing is aimed or placed there. */
-    private void collectPlaced(Frame frame, Pose camera, boolean cameraTracking, List<Draw> draws, List<ArGl.MeshDraw> meshes,
-        float[] cameraPoint) {
+    private void collectPlaced(Frame frame, List<Draw> draws, List<ArGl.MeshDraw> meshes, float[] cameraPoint) {
+        boolean cameraTracking = frame.getCamera().getTrackingState() == TrackingState.TRACKING;
+        Pose camera = frame.getCamera().getDisplayOrientedPose();
         cameraRight = camera.getXAxis();
         cameraUp = camera.getYAxis();
         for (java.util.Iterator<ArPlace.Placed> it = placed.iterator(); it.hasNext(); ) {
@@ -3146,7 +3076,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 thing == selectedPlace, cameraPoint, draws, meshes);
         }
         addMisses(meshes);
-        if (frame == null) return;
         ArPlace.Asset shooting = shootingAsset;
         if (shooting != null) {
             aimFound = aim(frame, viewportWidth / 2f, viewportHeight / 2f, shooting, cameraPoint) != null;
@@ -3662,16 +3591,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 it.remove();
                 continue;
             }
-            if (photo.anchor == null || trackingOf(photo.anchor) != TrackingState.TRACKING) continue;
+            if (photo.anchor == null || photo.anchor.getTrackingState() != TrackingState.TRACKING) continue;
             float aspect = gl.aspect(photo.texture());
             if (aspect <= 0f) continue;
-            Pose pose = poseOf(photo.anchor);
+            Pose pose = photo.anchor.getPose();
             float[] model = new float[16];
             pose.toMatrix(model, 0);
             Matrix.scaleM(model, 0, photo.width, photo.width * aspect, 1f);
             draws.add(Draw.of(photo.drawId, model, photo.texture(), photo.alpha, distance(pose.getTranslation(), cameraPoint)));
         }
-        if (current == null) return;
         ArScene.AdminPhoto held = holdingPhoto;
         if (held != null) {
             // Upright at eye height, straight ahead, facing the holder.
@@ -4157,7 +4085,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // Shooting, a press draws the bow and letting go looses it (releaseDraw), not taps.
         if (shootingAsset != null) return;
         if (placingAsset != null) {
-            placeChosen(frame, x, y, cameraPose);
+            float[] main = mainScreenPoint(x, y);
+            placeChosen(frame, main[0], main[1], cameraPose);
             return;
         }
         // Lining up or saving a photo: the panel's buttons do the work.
@@ -4270,7 +4199,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Draw picked = pick(drag[1], drag[2], draws, viewProjection);
             // Pressing on a ✕ and dragging moves what it sits on.
             String id = picked == null ? null : picked.itemId.startsWith(DISMISS) ? picked.itemId.substring(DISMISS.length()) : picked.itemId;
-            dragId = id == null || !hasBubble(id) ? null : id;
+            dragId = id == null || !discoverAnchors.containsKey(id) ? null : id;
             dragFromY = drag[3];
             dragFromDistance = picked == null ? 0f : picked.distance;
             dragTo = Float.NaN;
@@ -4376,11 +4305,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (!turn.isEmpty()) return turn;
             if (discovered.isEmpty()) return "Tap a bubble to open it";
             return cameraField.draggedOnce() ? "" : "Drag a bubble down or up to move it";
-        }
-        if (wideWorld != null) {
-            if (bubblesHidden || selectedPlace != null) return "";
-            if (SystemClock.uptimeMillis() - wideShownAt < 6000) return "Wide lens: stay put. 1× to walk or place";
-            return discovered.isEmpty() ? "Tap a bubble to open it" : "";
         }
         if (shootingAsset != null) {
             if (SystemClock.uptimeMillis() - tooShortAt < 2500) return "Hold longer to draw the bow back, then let go";
@@ -4582,11 +4506,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         label.setGravity(Gravity.CENTER);
         button.addView(label, new LinearLayout.LayoutParams(-2, -2));
         button.setContentDescription("Place a sticker or a flag in your space");
-        button.setOnClickListener(v -> {
-            // Placing needs ARCore, at 1×.
-            if (wideOn) setWide(false);
-            togglePlaceDrawer(placeDrawer.getVisibility() != View.VISIBLE);
-        });
+        button.setOnClickListener(v -> togglePlaceDrawer(placeDrawer.getVisibility() != View.VISIBLE));
         button.setVisibility(cameraOnly ? View.INVISIBLE : View.VISIBLE);
         placeButton = button;
         placeIcon = icon;
@@ -5163,119 +5083,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * ".6 | 1×", above the mode switch, as on a phone's camera: the wide lens or the main one.
-     * Only on phones with a wider back lens, in full AR.
-     */
-    private LinearLayout buildLensSwitch() {
-        lensSwitch = row();
-        lensSwitch.setGravity(Gravity.CENTER_VERTICAL);
-        lensSwitch.setBackground(rounded(Color.argb(150, 20, 26, 23), 23));
-        lensSwitch.setPadding(dp(4), dp(4), dp(4), dp(4));
-        lensWide = text(13, true, "");
-        lensWide.setOnClickListener(v -> setWide(true));
-        lensNormal = text(13, true, "");
-        lensNormal.setOnClickListener(v -> setWide(false));
-        for (TextView lens : new TextView[] {lensWide, lensNormal}) {
-            lens.setGravity(Gravity.CENTER);
-            lens.setPadding(0, 0, 0, 0);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(38), dp(38));
-            if (lens == lensNormal) params.leftMargin = dp(4);
-            lensSwitch.addView(lens, params);
-        }
-        lensSwitch.setVisibility(View.GONE);
-        return lensSwitch;
-    }
-
-    /** The lens switch as things are: hidden without a wide lens or in Selfie, held still while a video records. */
-    private void showLens() {
-        if (lensSwitch == null) return;
-        ArWideLens.Lens lens = wideLens;
-        boolean show = lens != null && !cameraOnly && !selfieMode;
-        lensSwitch.setVisibility(!show ? View.GONE : video != null ? View.INVISIBLE : View.VISIBLE);
-        if (lens == null) return;
-        String label = lens.label();
-        lensWide.setText(wideOn ? label + "\u00d7" : label);
-        lensNormal.setText(wideOn ? "1" : "1\u00d7");
-        lensWide.setContentDescription("Wide lens, " + label + " times. The scene stays where you stand.");
-        lensNormal.setContentDescription("Main lens, 1 times. Walk around and place things.");
-        for (TextView chip : new TextView[] {lensWide, lensNormal}) {
-            boolean active = (chip == lensWide) == wideOn;
-            chip.setBackground(oval(active ? Color.argb(230, 0, 0, 0) : Color.argb(80, 0, 0, 0)));
-            chip.setTextColor(active ? Color.rgb(242, 196, 70) : Color.WHITE);
-            chip.setTextSize(active ? 13f : 12f);
-        }
-    }
-
-    /**
-     * The wide lens on or off. On: the GL thread keeps the scene's last poses (takeWideWorld),
-     * then ARCore goes to sleep and the lens opens (openWide). Off: back to ARCore at 1×, as
-     * after Selfie, everything where it was.
-     */
-    private void setWide(boolean on) {
-        if (on == wideOn || wideLens == null || cameraOnly || selfieMode || video != null) return;
-        if (on) {
-            if (session == null) return;
-            if (placingAsset != null || shootingAsset != null || holdingPhoto != null || hosting != null) {
-                toast("Finish placing first, then switch lenses.");
-                return;
-            }
-            if (placeDrawer != null && placeDrawer.getVisibility() == View.VISIBLE) togglePlaceDrawer(false);
-            wideOn = true;
-            wide = new ArWideLens(this, wideLens);
-            wide.startSensing();
-            wideAskedAt = SystemClock.uptimeMillis();
-            surface.queueEvent(this::makeWideFeed);
-            wideAsked = true;
-            android.util.Log.i("OnThisSiteAR", "AR wide: asked for the " + wideLens.label() + "x lens");
-            showLens();
-        } else {
-            leaveWide(true);
-        }
-    }
-
-    /** UI thread, once the scene's poses are kept: ARCore lets the camera go and the wide lens opens. */
-    private void openWide() {
-        ArWideLens lens = wide;
-        SurfaceTexture feed = wideFeed;
-        if (!wideOn || wideWorld == null || lens == null) return;
-        if (feed == null) {
-            leaveWide(true);
-            return;
-        }
-        Session current = session;
-        if (current != null) {
-            try {
-                current.pause();
-            } catch (RuntimeException error) {
-                android.util.Log.w("OnThisSiteAR", "AR wide: ARCore didn't pause: " + error);
-            }
-        }
-        wideShownAt = SystemClock.uptimeMillis();
-        lens.open(feed, why -> runOnUiThread(() -> {
-            if (wide != lens || !wideOn) return;
-            toast("The wide lens didn't open, so AR is back at 1\u00d7.");
-            leaveWide(true);
-        }));
-    }
-
-    /** Back from the wide lens: it closes and, if wake, ARCore wakes at 1× (startAr). UI thread. */
-    private void leaveWide(boolean wake) {
-        if (!wideOn && wideWorld == null && wide == null) return;
-        wideOn = false;
-        wideAsked = false;
-        // The GL thread stops drawing before ARCore wakes, as after Selfie.
-        surface.onPause();
-        wideWorld = null;
-        if (wide != null) wide.close();
-        wide = null;
-        wideStamp = 0;
-        wideFrameNew = false;
-        android.util.Log.i("OnThisSiteAR", "AR wide: back to 1x");
-        showLens();
-        if (wake) startAr();
-    }
-
-    /**
      * Selfie mode puts AR to sleep (the bubbles, stickers and flag stay where
      * they were) and opens the front camera with the visitor's name tag; AR
      * mode closes it and wakes AR again.
@@ -5283,13 +5090,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void setSelfieMode(boolean on) {
         if (on == selfieMode) return;
         stopArVideo();
-        if (on) leaveWide(false);
         if (on) {
             if (cameraField != null) cameraField.stop();
-            if (session != null) {
-                surface.onPause();
-                session.pause();
-            }
+            if (session != null) pauseBackCamera();
             selfieMode = true;
             stopFireSound();
             infoPanel.setVisibility(View.GONE);
@@ -5317,6 +5120,73 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         hint.setText(on ? selfieHint() : "");
         hint.setVisibility(on ? View.VISIBLE : View.GONE);
         showLens();
+    }
+
+    /**
+     * ".6 | 1×", above the mode switch, as on a phone's camera: the ultrawide or the main lens.
+     * Only on phones whose back camera has an ultrawide ARCore can track beside, in full AR.
+     */
+    private LinearLayout buildLensSwitch() {
+        lensSwitch = row();
+        lensSwitch.setGravity(Gravity.CENTER_VERTICAL);
+        lensSwitch.setBackground(rounded(Color.argb(150, 20, 26, 23), 23));
+        lensSwitch.setPadding(dp(4), dp(4), dp(4), dp(4));
+        lensWide = text(13, true, "");
+        lensWide.setOnClickListener(v -> setWide(true));
+        lensNormal = text(13, true, "");
+        lensNormal.setOnClickListener(v -> setWide(false));
+        for (TextView lens : new TextView[] {lensWide, lensNormal}) {
+            lens.setGravity(Gravity.CENTER);
+            lens.setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(38), dp(38));
+            if (lens == lensNormal) params.leftMargin = dp(4);
+            lensSwitch.addView(lens, params);
+        }
+        lensSwitch.setVisibility(View.GONE);
+        return lensSwitch;
+    }
+
+    /** The lens switch as things are: hidden without an ultrawide or in Selfie, held still while a video records. */
+    private void showLens() {
+        if (lensSwitch == null) return;
+        ArWideLens.Lens lens = wideLens;
+        boolean show = lens != null && !cameraOnly && !selfieMode;
+        lensSwitch.setVisibility(!show ? View.GONE : video != null ? View.INVISIBLE : View.VISIBLE);
+        if (lens == null) return;
+        String label = lens.label();
+        lensWide.setText(wideOn ? label + "\u00d7" : label);
+        lensNormal.setText(wideOn ? "1" : "1\u00d7");
+        lensWide.setContentDescription("Wide lens, " + label + " times");
+        lensNormal.setContentDescription("Main lens, 1 times");
+        for (TextView chip : new TextView[] {lensWide, lensNormal}) {
+            boolean active = (chip == lensWide) == wideOn;
+            chip.setBackground(oval(active ? Color.argb(230, 0, 0, 0) : Color.argb(80, 0, 0, 0)));
+            chip.setTextColor(active ? Color.rgb(242, 196, 70) : Color.WHITE);
+            chip.setTextSize(active ? 13f : 12f);
+        }
+    }
+
+    /**
+     * The ultrawide on or off: the screen shows the ultrawide's picture or the main lens's, and
+     * ARCore tracks through the main lens all along, so nothing else changes. If no ultrawide
+     * picture comes, back to 1×.
+     */
+    private void setWide(boolean on) {
+        if (on == wideOn || cameraOnly || selfieMode || video != null || (on && wideLens == null)) return;
+        wideOn = on;
+        wideOnAt = SystemClock.uptimeMillis();
+        wideShownLogged = false;
+        android.util.Log.i("OnThisSiteAR", on ? "AR wide: " + wideLens.label() + "x chosen" : "AR wide: back to 1x");
+        showLens();
+        if (!on) return;
+        wideCame = false;
+        long chosenAt = wideOnAt;
+        surface.postDelayed(() -> {
+            if (!wideOn || wideOnAt != chosenAt || wideCame || !resumed || selfieMode) return;
+            android.util.Log.w("OnThisSiteAR", "AR wide: no ultrawide picture came");
+            toast("The wide lens didn't start, so AR stays at 1\u00d7.");
+            setWide(false);
+        }, 3000);
     }
 
     private String selfieHint() {
@@ -6023,7 +5893,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             LinearLayout.LayoutParams slotParams = new LinearLayout.LayoutParams(-2, -2);
             slotParams.gravity = Gravity.CENTER_HORIZONTAL;
             bottom.addView(slot, slotParams);
-            // The wide lens or the main one, above the modes, as on a phone's camera.
+            // The ultrawide or the main lens, above the modes, as on a phone's camera.
             LinearLayout.LayoutParams lensParams = new LinearLayout.LayoutParams(-2, -2);
             lensParams.gravity = Gravity.CENTER_HORIZONTAL;
             lensParams.topMargin = dp(8);
@@ -7861,7 +7731,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         for (ArPlace.Placed other : placed) {
             if (other == self || !other.shot || other.removed || other.normal == null) continue;
-            if (dot3(other.normal, steady) > 0.94f && distance(poseOf(other.anchor).getTranslation(), at) < 1.5f) return other.normal.clone();
+            if (dot3(other.normal, steady) > 0.94f && distance(other.anchor.getPose().getTranslation(), at) < 1.5f) return other.normal.clone();
         }
         return steady;
     }
@@ -8034,7 +7904,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * must agree; it slides there and turns no way.
      */
     private void settleGround(Frame frame, float[] viewProjection, float[] eye, ArPlace.Placed thing) {
-        Pose pose = poseOf(thing.anchor);
+        Pose pose = thing.anchor.getPose();
         float[] point = pose.getTranslation();
         float away = distance(point, eye);
         float slack = 0.03f + 0.015f * away;
@@ -8166,7 +8036,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArPlace.Placed waiting = null;
         List<ArPlace.Placed> grounded = new ArrayList<>();
         for (ArPlace.Placed thing : placed) {
-            if (thing.removed || thing.settled || trackingOf(thing.anchor) != TrackingState.TRACKING) continue;
+            if (thing.removed || thing.settled || thing.anchor.getTrackingState() != TrackingState.TRACKING) continue;
             if (!thing.shot) {
                 if (thing.asset.standsUp() && !Float.isNaN(thing.measuredFrom)) grounded.add(thing);
                 continue;
@@ -8198,7 +8068,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * slid, within 1.8 m it is left be.
      */
     private void settleArrow(Frame frame, float[] viewProjection, float[] eye, ArPlace.Placed thing) {
-        Pose pose = poseOf(thing.anchor);
+        Pose pose = thing.anchor.getPose();
         float[] back = pose.getYAxis();
         float sink = shotSink(thing.scale);
         float[] point = pose.getTranslation();
