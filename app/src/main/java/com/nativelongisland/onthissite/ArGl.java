@@ -309,6 +309,8 @@ final class ArGl {
     };
 
     int cameraTexture;
+    int wideTexture;
+    private FloatBuffer wideTexCoords;
     private int backgroundProgram;
     private int quadProgram;
     // The quad program's uniforms and attributes, found once (hundreds of quads a frame in the sky show).
@@ -332,11 +334,11 @@ final class ArGl {
         int[] ids = new int[1];
         GLES20.glGenTextures(1, ids, 0);
         cameraTexture = ids[0];
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTexture);
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        externalTexture(cameraTexture);
+        // The wide lens's picture (ArWideLens), while ARCore sleeps.
+        GLES20.glGenTextures(1, ids, 0);
+        wideTexture = ids[0];
+        externalTexture(wideTexture);
 
         backgroundProgram = program(BACKGROUND_VERTEX, BACKGROUND_FRAGMENT);
         quadProgram = program(QUAD_VERTEX, QUAD_FRAGMENT);
@@ -365,6 +367,7 @@ final class ArGl {
         GLES20.glUseProgram(0);
         ndcCoords = buffer(NDC_QUAD);
         cameraTexCoords = buffer(new float[8]);
+        wideTexCoords = buffer(new float[8]);
         unitQuad = buffer(UNIT_QUAD);
         // Textures from a previous GL context are gone; re-upload on demand.
         textures.clear();
@@ -382,18 +385,45 @@ final class ArGl {
                 Coordinates2d.TEXTURE_NORMALIZED, cameraTexCoords);
         }
         if (frame.getTimestamp() == 0) return;
+        drawCamera(cameraTexture, cameraTexCoords);
+    }
+
+    /**
+     * The wide lens's picture over the whole view: texture coordinates for the view's corners
+     * (bottom left, bottom right, top left, top right), each u then v.
+     */
+    void drawWideBackground(float[] corners) {
+        wideTexCoords.position(0);
+        wideTexCoords.put(corners);
+        drawCamera(wideTexture, wideTexCoords);
+    }
+
+    /** ARCore's last picture, still in its texture (while the wide lens opens). */
+    void drawLastCamera() {
+        drawCamera(cameraTexture, cameraTexCoords);
+    }
+
+    private static void externalTexture(int texture) {
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+    }
+
+    private void drawCamera(int texture, FloatBuffer texCoords) {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         GLES20.glDepthMask(false);
         GLES20.glUseProgram(backgroundProgram);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTexture);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(backgroundProgram, "u_Texture"), 0);
         int position = GLES20.glGetAttribLocation(backgroundProgram, "a_Position");
         int texCoord = GLES20.glGetAttribLocation(backgroundProgram, "a_TexCoord");
         ndcCoords.position(0);
-        cameraTexCoords.position(0);
+        texCoords.position(0);
         GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, ndcCoords);
-        GLES20.glVertexAttribPointer(texCoord, 2, GLES20.GL_FLOAT, false, 0, cameraTexCoords);
+        GLES20.glVertexAttribPointer(texCoord, 2, GLES20.GL_FLOAT, false, 0, texCoords);
         GLES20.glEnableVertexAttribArray(position);
         GLES20.glEnableVertexAttribArray(texCoord);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
