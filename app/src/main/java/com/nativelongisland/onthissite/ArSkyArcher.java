@@ -1616,6 +1616,25 @@ final class ArSkyArcher {
 
     // ---- Shapes ----
 
+    /** Lets go of the meshes kept between AR visits; the next visit builds them again (ArActivity.releaseSharedMemory). */
+    static void releaseMemory() {
+        synchronized (ArSkyArcher.class) {
+            parts = null;
+            skins = null;
+            guard = null;
+            hair = null;
+            hull = null;
+            sails = null;
+            arrow = null;
+        }
+        synchronized (clouds) {
+            clouds.clear();
+        }
+        synchronized (posedByKey) {
+            posedByKey.clear();
+        }
+    }
+
     private static synchronized void buildShapes() {
         if (hull != null) return;
         Builder h = new Builder();

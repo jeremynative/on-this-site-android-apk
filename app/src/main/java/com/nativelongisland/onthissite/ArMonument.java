@@ -350,6 +350,11 @@ final class ArMonument {
         parts = readPacked(resources, MESH_ASSET);
     }
 
+    /** Lets go of the meshes kept between AR visits; the next visit builds them again (ArActivity.releaseSharedMemory). */
+    static synchronized void releaseMemory() {
+        parts = null;
+    }
+
     /** A mesh in the packed format above (the archer's too, ArSkyArcher): its parts, and which are shiny. */
     static Part[] readPacked(Resources resources, String asset) {
         ByteBuffer data;
