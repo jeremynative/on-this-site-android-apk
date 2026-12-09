@@ -138,6 +138,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private double lookedAround;
     private double lastLookFacing = Double.NaN;
     private static final float HERE_BELOW_EYE_M = 0.3f;
+    // How far an opened card tips toward a phone above or below it (radians, 70 degrees).
+    private static final float CARD_TIP_MAX = 1.22f;
+    // Bubbles appear this far above the phone (it is held below the eyes).
+    private static final float FREE_ABOVE_PHONE_M = 0.15f;
     private static final float HERE_WIDTH_M = 0.52f;
     private static final float SKY_DISTANCE_M = 9f;
     private static final float SKY_HEIGHT_M = 3.2f;
@@ -444,7 +448,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private long wideStamp;
     private final float[] wideTexMatrix = new float[16];
     private final float[] wideCorners = new float[8];
-    private final float[] wideVisible = new float[2];
+    // The screen's edges as tangents in the ultrawide's view: left, right, bottom, top.
+    private final float[] wideFrustum = new float[4];
+    private boolean wideGeometryLogged;
     private volatile boolean videoWide;
     private boolean wideShownLogged;
     // GL thread: ARCore's recent camera poses by picture time (Camera.getPose and
@@ -1805,7 +1811,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * GL thread: the ultrawide's newest picture, attached to this GL context (and earlier
      * pictures let go). Every frame, so the camera always has room for the next picture. True
      * when it is shown this frame: chosen, and a picture has come. Sets the screen's corners on
-     * it and how much of it the screen shows (wideCorners, wideVisible).
+     * it and the view's edges (wideCorners, wideFrustum).
      */
     private boolean latchWide(long arTime) {
         ArSharedCamera camera = sharedCamera;
@@ -1843,13 +1849,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             glFeed = feed;
         }
-        // The pictures in turn, up to the one taken with ARCore's newest (the same capture, within
-        // half a frame), so the screen shows what ARCore saw. More than two waiting: the newest,
-        // so the camera never runs out of room (which would hold up ARCore's pictures too).
+        // The pictures in turn, up to the one from the same capture as ARCore's newest (its time
+        // on the ultrawide, which runs up to half a frame from the main lens's), so the screen
+        // shows what ARCore saw, one picture per ARCore picture. More than four waiting: on, so
+        // the camera never runs out of room (which would hold up ARCore's pictures too).
+        long target = camera.wideTimeFor(arTime);
         try {
             while (camera.framesWaiting.get() > 0) {
-                boolean behind = camera.framesWaiting.get() > 2 || wideStamp == 0 || arTime == 0
-                    || wideStamp < arTime - 16_000_000L || Math.abs(wideStamp - arTime) > 1_000_000_000L;
+                boolean behind = camera.framesWaiting.get() > 4 || wideStamp == 0 || arTime == 0
+                    || wideStamp < target - 8_000_000L || Math.abs(wideStamp - target) > 1_000_000_000L;
                 if (!behind) break;
                 feed.updateTexImage();
                 camera.framesWaiting.decrementAndGet();
@@ -1863,17 +1871,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (!wideOn || lens == null || wideStamp == 0 || viewportWidth <= 0 || viewportHeight <= 0) return false;
         // Upright on the portrait screen, the picture's width is the sensor's short side; the
         // screen shows its middle, filled along its length.
-        float tanWidth = lens.tanShort;
-        float tanHeight = lens.tanLong;
+        float pictureShape = (float) lens.size.getHeight() / lens.size.getWidth();
         float screenAspect = (float) viewportWidth / viewportHeight;
-        float visibleWidth = tanWidth;
-        float visibleHeight = tanHeight;
-        if (screenAspect < tanWidth / tanHeight) visibleWidth = tanHeight * screenAspect;
-        else visibleHeight = tanWidth / screenAspect;
-        wideVisible[0] = visibleWidth;
-        wideVisible[1] = visibleHeight;
-        float cropU = visibleWidth / tanWidth;
-        float cropV = visibleHeight / tanHeight;
+        float cropU = screenAspect < pictureShape ? screenAspect / pictureShape : 1f;
+        float cropV = screenAspect < pictureShape ? 1f : pictureShape / screenAspect;
         float[] corner = new float[4];
         float[] out = new float[4];
         for (int i = 0; i < 4; i++) {
@@ -1887,12 +1888,74 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             wideCorners[i * 2] = out[0];
             wideCorners[i * 2 + 1] = out[1];
         }
+        wideFrustum(lens, camera, cropU, cropV);
         if (!wideShownLogged) {
             wideShownLogged = true;
             wideCame = true;
             android.util.Log.i("OnThisSiteAR", "AR wide: the ultrawide shown " + (SystemClock.uptimeMillis() - wideOnAt) + " ms after .6 was chosen");
         }
         return true;
+    }
+
+    /**
+     * GL thread: the view's edges, as the ultrawide's picture really is. The camera reports the
+     * part of the ultrawide's sensor it streams (it keeps a margin, about 91 degrees of its 103
+     * on the S25) and the lens's intrinsics; the stream is the middle of that part, in its shape.
+     * Each screen corner's spot on the picture (wideCorners) is a sensor pixel, so a direction
+     * from the lens; turned into the screen's axes, those give the edges, off-centre where the
+     * lens's axis is. Before the camera has reported, the lens's whole picture, centred.
+     */
+    private void wideFrustum(ArWideLens.Lens lens, ArSharedCamera camera, float cropU, float cropV) {
+        android.graphics.Rect crop = camera.lensCrop;
+        float[] k = camera.lensIntrinsics;
+        if (crop == null || k == null) {
+            float halfWidth = lens.tanShort * cropU;
+            float halfHeight = lens.tanLong * cropV;
+            wideFrustum[0] = -halfWidth;
+            wideFrustum[1] = halfWidth;
+            wideFrustum[2] = -halfHeight;
+            wideFrustum[3] = halfHeight;
+            return;
+        }
+        float shape = (float) lens.size.getWidth() / lens.size.getHeight();
+        float width = crop.width();
+        float height = crop.height();
+        if (width / height < shape) height = width / shape;
+        else width = height * shape;
+        float left = crop.exactCenterX() - width / 2f;
+        float top = crop.exactCenterY() - height / 2f;
+        // Each corner's direction on the sensor (x along its rows, y down them), as tangents.
+        float[] sensor = new float[8];
+        for (int i = 0; i < 4; i++) {
+            sensor[i * 2] = (left + wideCorners[i * 2] * width - k[2]) / k[0];
+            sensor[i * 2 + 1] = (top + wideCorners[i * 2 + 1] * height - k[3]) / k[1];
+        }
+        // The screen's right and up on the sensor: from the bottom-left corner to the others.
+        float[] right = normalize2(sensor[2] - sensor[0], sensor[3] - sensor[1]);
+        float[] up = normalize2(sensor[4] - sensor[0], sensor[5] - sensor[1]);
+        float[] across = new float[4];
+        float[] upward = new float[4];
+        for (int i = 0; i < 4; i++) {
+            across[i] = right[0] * sensor[i * 2] + right[1] * sensor[i * 2 + 1];
+            upward[i] = up[0] * sensor[i * 2] + up[1] * sensor[i * 2 + 1];
+        }
+        wideFrustum[0] = (across[0] + across[2]) / 2f;
+        wideFrustum[1] = (across[1] + across[3]) / 2f;
+        wideFrustum[2] = (upward[0] + upward[1]) / 2f;
+        wideFrustum[3] = (upward[2] + upward[3]) / 2f;
+        if (!wideGeometryLogged) {
+            wideGeometryLogged = true;
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US,
+                "AR wide view: %.1f by %.1f degrees on screen (camera crop %s, fx %.0f, centre %.0f,%.0f), edges %.3f %.3f %.3f %.3f",
+                Math.toDegrees(Math.atan(-wideFrustum[0]) + Math.atan(wideFrustum[1])),
+                Math.toDegrees(Math.atan(-wideFrustum[2]) + Math.atan(wideFrustum[3])),
+                crop, k[0], k[2], k[3], wideFrustum[0], wideFrustum[1], wideFrustum[2], wideFrustum[3]));
+        }
+    }
+
+    private static float[] normalize2(float x, float y) {
+        float length = (float) Math.hypot(x, y);
+        return length < 1e-6f ? new float[] {1f, 0f} : new float[] {x / length, y / length};
     }
 
     /** GL thread: ARCore's camera at a picture's time (its own and as shown on the screen), kept a few frames. */
@@ -1946,7 +2009,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Matrix.invertM(view, 0, cameraMatrix, 0);
         float near = 0.05f;
         float[] projection = new float[16];
-        Matrix.frustumM(projection, 0, -wideVisible[0] * near, wideVisible[0] * near, -wideVisible[1] * near, wideVisible[1] * near, near, FAR);
+        Matrix.frustumM(projection, 0, wideFrustum[0] * near, wideFrustum[1] * near, wideFrustum[2] * near, wideFrustum[3] * near, near, FAR);
         float[] viewProjection = new float[16];
         Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
         return viewProjection;
@@ -2045,7 +2108,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float aspect = gl.aspect(key);
         if (aspect <= 0f) return;
         float yaw = ArPlacement.yawTowards(point[0], point[2], cameraPoint[0], cameraPoint[2]);
-        Pose pose = new Pose(point, ArPlacement.yawQuaternion(yaw));
+        // Turned to the visitor and tipped up or down toward the phone (level side to side), so
+        // it reads from above or below as well as from straight on.
+        float level = (float) Math.hypot(cameraPoint[0] - point[0], cameraPoint[2] - point[2]);
+        float tip = (float) -Math.atan2(cameraPoint[1] - point[1], Math.max(level, 0.05f));
+        tip = Math.max(-CARD_TIP_MAX, Math.min(CARD_TIP_MAX, tip));
+        Pose pose = new Pose(point, ArPlacement.yawQuaternion(yaw))
+            .compose(Pose.makeRotation((float) Math.sin(tip / 2f), 0f, 0f, (float) Math.cos(tip / 2f)));
         draws.add(Draw.posed(item.id, pose, key, width, width * aspect, 0.97f, distance(point, cameraPoint)));
     }
 
@@ -2237,7 +2306,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             float want = directional ? 2.6f + 2.4f * random.nextFloat() : 2.4f + 2f * random.nextFloat();
             float distance = freeDistance(frame, viewProjection, cameraPoint, dx, dz, want, directional ? FREE_PLACE_MIN_M : FREE_MIN_M);
             if (distance < 0) continue;
-            float[] point = {cameraPoint[0] + dx * distance, cameraPoint[1] - 0.05f + 0.2f * (random.nextFloat() - 0.5f), cameraPoint[2] + dz * distance};
+            float[] point = {cameraPoint[0] + dx * distance, cameraPoint[1] + FREE_ABOVE_PHONE_M + 0.2f * (random.nextFloat() - 0.5f), cameraPoint[2] + dz * distance};
             boolean spaced = isClear(point, taken, apart)
                 && (pin == null || Math.hypot(point[0] - pin[0], point[2] - pin[2]) >= FREE_PIN_CLEAR_M)
                 && !inWigwam(point, WIGWAM_CLEAR_M);

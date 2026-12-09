@@ -77,6 +77,31 @@ final class ArSharedCamera {
     volatile SurfaceTexture feed;
     /** Pictures waiting in feed, oldest first (the GL thread takes them in turn). */
     final java.util.concurrent.atomic.AtomicInteger framesWaiting = new java.util.concurrent.atomic.AtomicInteger();
+    /**
+     * From the camera's results (camera thread, read on the GL thread): the part of the
+     * ultrawide's sensor its picture shows and its intrinsics (fx, fy, cx, cy) as the camera
+     * reports them; each capture's time on the main lens (ARCore's) and on the ultrawide (its
+     * picture's), the latest gap between the two.
+     */
+    volatile android.graphics.Rect lensCrop;
+    volatile float[] lensIntrinsics;
+    private volatile long lensOffset = Long.MIN_VALUE;
+    private static final int CAPTURES_KEPT = 16;
+    private final long[] captureMain = new long[CAPTURES_KEPT];
+    private final long[] captureLens = new long[CAPTURES_KEPT];
+    private int captureHead;
+
+    /** The ultrawide picture's time in the capture ARCore's picture (at arTime) came from. */
+    long wideTimeFor(long arTime) {
+        synchronized (captureMain) {
+            for (int i = 0; i < CAPTURES_KEPT; i++) {
+                if (captureMain[i] == arTime && arTime != 0) return captureLens[i];
+            }
+        }
+        long offset = lensOffset;
+        return offset == Long.MIN_VALUE ? arTime : arTime + offset;
+    }
+
     /** Pictures no longer streamed, for the GL thread to let go (detach and release). */
     final ConcurrentLinkedQueue<SurfaceTexture> retired = new ConcurrentLinkedQueue<>();
 
@@ -304,19 +329,45 @@ final class ArSharedCamera {
         }
         android.util.Log.i(TAG, "AR start: camera opened in " + (SystemClock.uptimeMillis() - openedAt) + " ms (shared"
             + (withWide ? ", with the ultrawide" : "") + ")");
-        if (!resultLogged) {
-            shared.setCaptureCallback(new CameraCaptureSession.CaptureCallback() {
-                private int seen;
+        shared.setCaptureCallback(new CameraCaptureSession.CaptureCallback() {
+            private int seen;
 
-                @Override public void onCaptureCompleted(CameraCaptureSession session, CaptureRequest request, TotalCaptureResult result) {
-                    if (resultLogged || ++seen < 30) return;
-                    resultLogged = true;
-                    logResult(result);
-                }
-            }, handler);
-        }
+            @Override public void onCaptureCompleted(CameraCaptureSession session, CaptureRequest request, TotalCaptureResult result) {
+                if (withWide) noteResult(result);
+                if (resultLogged || ++seen < 30) return;
+                resultLogged = true;
+                logResult(result);
+            }
+        }, handler);
         Listener told = listener;
         if (told != null) told.running();
+    }
+
+    /** Camera thread: a capture's two times, and the ultrawide's crop and intrinsics. */
+    @SuppressWarnings("deprecation")
+    private void noteResult(TotalCaptureResult result) {
+        if (wide == null || wideRefused) return;
+        CaptureResult lens;
+        try {
+            lens = result.getPhysicalCameraResults().get(wide.physicalId);
+        } catch (RuntimeException error) {
+            return;
+        }
+        if (lens == null) return;
+        Long time = result.get(CaptureResult.SENSOR_TIMESTAMP);
+        Long lensTime = lens.get(CaptureResult.SENSOR_TIMESTAMP);
+        if (time != null && lensTime != null) {
+            synchronized (captureMain) {
+                captureMain[captureHead] = time;
+                captureLens[captureHead] = lensTime;
+                captureHead = (captureHead + 1) % CAPTURES_KEPT;
+            }
+            lensOffset = lensTime - time;
+        }
+        android.graphics.Rect crop = lens.get(CaptureResult.SCALER_CROP_REGION);
+        if (crop != null && crop.width() > 0 && crop.height() > 0) lensCrop = crop;
+        float[] intrinsics = lens.get(CaptureResult.LENS_INTRINSIC_CALIBRATION);
+        if (intrinsics != null && intrinsics.length >= 4 && intrinsics[0] > 1f && intrinsics[1] > 1f) lensIntrinsics = intrinsics;
     }
 
     /**
