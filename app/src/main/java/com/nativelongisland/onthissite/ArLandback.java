@@ -177,6 +177,12 @@ final class ArLandback {
     private static final Map<String, ArGl.Mesh[]> HARDWARE = new HashMap<>();
     private static volatile Resources resources;
 
+    /** Lets go of the meshes kept between AR visits; the next visit builds them again (ArActivity.releaseSharedMemory). */
+    static synchronized void releaseMemory() {
+        CLOTHS.clear();
+        HARDWARE.clear();
+    }
+
     private static Cloth cloth(Design d) {
         return cloth(DIR + d.id + ".bin");
     }

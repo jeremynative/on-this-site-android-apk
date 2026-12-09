@@ -543,6 +543,11 @@ final class ArArrow {
 
     private static final Map<String, Parts> PARTS = new HashMap<>();
 
+    /** Lets go of the meshes kept between AR visits; the next visit builds them again (ArActivity.releaseSharedMemory). */
+    static synchronized void releaseMemory() {
+        PARTS.clear();
+    }
+
     static synchronized Parts parts(Style style) {
         Parts parts = PARTS.get(style.id);
         if (parts != null) return parts;

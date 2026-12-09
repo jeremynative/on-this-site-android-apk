@@ -2448,6 +2448,17 @@ public class MainActivity extends Activity {
         if (nativeMapController != null) nativeMapController.onLowMemory();
     }
 
+    // Google Play's memory requirement (2027-02-15): keep the app's memory and pictures under
+    // its limits by letting go of what can be rebuilt. Once the app is out of sight (or memory
+    // runs low), AR's kept 3D models go; once Android lists the app as cached, the map's tile
+    // memory too (MapLibre reads its tiles back from its disk cache on return).
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW) ArActivity.releaseSharedMemory();
+        if (level >= TRIM_MEMORY_BACKGROUND && nativeMapController != null) nativeMapController.onLowMemory();
+    }
+
     @Override
     protected void onDestroy() {
         unregisterConnectivityMonitoring();

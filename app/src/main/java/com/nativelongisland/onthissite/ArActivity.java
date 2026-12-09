@@ -3723,6 +3723,24 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
+    /**
+     * Frees the 3D models AR keeps between visits (the monument, the archer, the wigwam, flags,
+     * banners, the bow and arrows: several MB that would otherwise stay for as long as the app
+     * runs). Only while no AR screen exists, even one paused behind another app; the next visit
+     * builds what it places again. Called by MainActivity.onTrimMemory once the app is out of
+     * sight, for Google Play's memory limits (from 2027-02-15).
+     */
+    static void releaseSharedMemory() {
+        ArActivity activity = running.get();
+        if (activity != null && !activity.isDestroyed()) return;
+        ArMonument.releaseMemory();
+        ArSkyArcher.releaseMemory();
+        ArWigwam.releaseMemory();
+        ArLandback.releaseMemory();
+        ArArrow.releaseMemory();
+        ArBow.releaseMemory();
+    }
+
     /** The app's page answered a save or a removal (AppBridge.arPhotoSaved). */
     static void deliverPhotoSaved(String json) {
         ArActivity activity = running.get();

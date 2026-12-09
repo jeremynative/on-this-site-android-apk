@@ -252,6 +252,13 @@ final class ArBow {
         return draw;
     }
 
+    /** Lets go of the meshes kept between AR visits; the next visit builds them again (ArActivity.releaseSharedMemory). */
+    static synchronized void releaseMemory() {
+        java.util.Arrays.fill(LIMBS, null);
+        java.util.Arrays.fill(STRINGS, null);
+        java.util.Arrays.fill(SERVINGS, null);
+    }
+
     private static synchronized ArGl.Mesh limbs(int step) {
         if (LIMBS[step] == null) LIMBS[step] = limbMesh(bend(step / (float) STEPS));
         return LIMBS[step];

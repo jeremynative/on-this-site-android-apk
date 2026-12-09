@@ -101,6 +101,12 @@ final class ArWigwam {
 
     private static List<Part> parts;
 
+    /** Lets go of the meshes kept between AR visits; the next visit builds them again (ArActivity.releaseSharedMemory). */
+    static synchronized void releaseMemory() {
+        parts = null;
+        flap = null;
+    }
+
     /** The wigwam's meshes, built once. */
     static synchronized List<Part> parts() {
         if (parts != null) return parts;
