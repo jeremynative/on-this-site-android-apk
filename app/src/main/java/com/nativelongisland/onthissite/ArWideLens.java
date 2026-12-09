@@ -44,8 +44,10 @@ final class ArWideLens {
          * picture as read out, +Y up, looking along -Z): where it sits and how it is turned.
          */
         final Pose offset;
+        /** The ultrawide's whole picture on its sensor, asked for in each request (else a camera may crop it to the main lens's view). */
+        final Rect activeArray;
 
-        Lens(String cameraId, String physicalId, float factor, Size size, float tanLong, float tanShort, Pose offset) {
+        Lens(String cameraId, String physicalId, float factor, Size size, float tanLong, float tanShort, Pose offset, Rect activeArray) {
             this.cameraId = cameraId;
             this.physicalId = physicalId;
             this.factor = factor;
@@ -53,6 +55,7 @@ final class ArWideLens {
             this.tanLong = tanLong;
             this.tanShort = tanShort;
             this.offset = offset;
+            this.activeArray = activeArray;
         }
 
         /** ".6", as a phone's camera labels its ultrawide. */
@@ -142,7 +145,9 @@ final class ArWideLens {
         }
         Pose offset = offset(main, wide);
         if (offset == null) return null;
-        return new Lens(id, wideId, mainTan[0] / wideTan[0], size, tanLong, tanShort, offset);
+        Rect active = wide.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+        Rect whole = active == null ? null : new Rect(0, 0, active.width(), active.height());
+        return new Lens(id, wideId, mainTan[0] / wideTan[0], size, tanLong, tanShort, offset, whole);
     }
 
     /**

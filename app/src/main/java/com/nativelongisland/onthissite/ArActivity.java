@@ -1693,7 +1693,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         Camera camera = frame.getCamera();
-        boolean wide = latchWide();
+        boolean wide = latchWide(frame.getTimestamp());
         if (wide) {
             gl.syncBackground(frame);
             gl.drawWideBackground(wideCorners);
@@ -1807,7 +1807,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * when it is shown this frame: chosen, and a picture has come. Sets the screen's corners on
      * it and how much of it the screen shows (wideCorners, wideVisible).
      */
-    private boolean latchWide() {
+    private boolean latchWide(long arTime) {
         ArSharedCamera camera = sharedCamera;
         if (camera == null) return false;
         SurfaceTexture old;
@@ -1843,15 +1843,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             glFeed = feed;
         }
-        if (camera.frameNew) {
-            camera.frameNew = false;
-            try {
+        // The pictures in turn, up to the one taken with ARCore's newest (the same capture, within
+        // half a frame), so the screen shows what ARCore saw. More than two waiting: the newest,
+        // so the camera never runs out of room (which would hold up ARCore's pictures too).
+        try {
+            while (camera.framesWaiting.get() > 0) {
+                boolean behind = camera.framesWaiting.get() > 2 || wideStamp == 0 || arTime == 0
+                    || wideStamp < arTime - 16_000_000L || Math.abs(wideStamp - arTime) > 1_000_000_000L;
+                if (!behind) break;
                 feed.updateTexImage();
-                feed.getTransformMatrix(wideTexMatrix);
+                camera.framesWaiting.decrementAndGet();
                 wideStamp = feed.getTimestamp();
-            } catch (RuntimeException error) {
-                return false;
             }
+            feed.getTransformMatrix(wideTexMatrix);
+        } catch (RuntimeException error) {
+            return false;
         }
         ArWideLens.Lens lens = wideLens;
         if (!wideOn || lens == null || wideStamp == 0 || viewportWidth <= 0 || viewportHeight <= 0) return false;
@@ -1903,22 +1909,35 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * to the ultrawide's spot and turn on the phone, with the ultrawide's field of view.
      */
     private float[] wideViewProjection(Camera camera) {
-        Pose taken = null;
-        Pose shown = null;
-        long bestGap = 50_000_000L;
+        // ARCore's poses either side of the picture's time, blended; else the nearest within 50 ms.
+        int before = -1;
+        int after = -1;
+        int nearest = -1;
         for (int i = 0; i < POSES_KEPT; i++) {
             if (posesTaken[i] == null) continue;
-            long gap = Math.abs(poseTimes[i] - wideStamp);
-            if (gap < bestGap) {
-                bestGap = gap;
-                taken = posesTaken[i];
-                shown = posesShown[i];
-            }
+            long time = poseTimes[i];
+            if (time <= wideStamp && (before < 0 || time > poseTimes[before])) before = i;
+            if (time >= wideStamp && (after < 0 || time < poseTimes[after])) after = i;
+            if (nearest < 0 || Math.abs(time - wideStamp) < Math.abs(poseTimes[nearest] - wideStamp)) nearest = i;
         }
-        if (taken == null) {
+        Pose taken;
+        Pose shown;
+        long gap;
+        if (before >= 0 && after >= 0 && before != after) {
+            float t = (float) (wideStamp - poseTimes[before]) / (poseTimes[after] - poseTimes[before]);
+            taken = Pose.makeInterpolated(posesTaken[before], posesTaken[after], t);
+            shown = Pose.makeInterpolated(posesShown[before], posesShown[after], t);
+            gap = 0;
+        } else if (nearest >= 0 && Math.abs(poseTimes[nearest] - wideStamp) < 50_000_000L) {
+            taken = posesTaken[nearest];
+            shown = posesShown[nearest];
+            gap = wideStamp - poseTimes[nearest];
+        } else {
             taken = camera.getPose();
             shown = camera.getDisplayOrientedPose();
+            gap = Long.MIN_VALUE;
         }
+        noteWideTiming(gap);
         ArWideLens.Lens lens = wideLens;
         Pose ultrawide = lens == null ? shown : taken.compose(lens.offset).compose(taken.inverse().compose(shown));
         float[] cameraMatrix = new float[16];
@@ -1959,6 +1978,41 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Matrix.multiplyMV(clip, 0, main, 0, point, 0);
         if (clip[3] <= 0f) return new float[] {x, y};
         return new float[] {(clip[0] / clip[3] + 1f) / 2f * viewportWidth, (1f - clip[1] / clip[3]) / 2f * viewportHeight};
+    }
+
+    // GL thread: how well the ultrawide's pictures met ARCore's poses, logged every 5 s at .6.
+    private int timingFrames;
+    private int timingBlended;
+    private int timingNearest;
+    private int timingNone;
+    private long timingWorst;
+    private long timingLoggedAt;
+
+    private void noteWideTiming(long gap) {
+        timingFrames++;
+        if (gap == 0) timingBlended++;
+        else if (gap == Long.MIN_VALUE) timingNone++;
+        else {
+            timingNearest++;
+            timingWorst = Math.max(timingWorst, Math.abs(gap));
+        }
+        long now = SystemClock.uptimeMillis();
+        if (timingLoggedAt == 0) timingLoggedAt = now;
+        if (now - timingLoggedAt < 5000) return;
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US,
+            "AR wide timing: %d frames, %d between two ARCore poses, %d nearest (worst %.1f ms), %d with none near; picture %.1f ms from ARCore's newest",
+            timingFrames, timingBlended, timingNearest, timingWorst / 1e6, timingNone, (wideStamp - newestPoseTime()) / 1e6));
+        timingFrames = timingBlended = timingNearest = timingNone = 0;
+        timingWorst = 0;
+        timingLoggedAt = now;
+    }
+
+    private long newestPoseTime() {
+        long newest = 0;
+        for (int i = 0; i < POSES_KEPT; i++) {
+            if (posesTaken[i] != null) newest = Math.max(newest, poseTimes[i]);
+        }
+        return newest;
     }
 
     /** UI thread: the back camera opens again (a new GL context lost the ultrawide's texture). */
