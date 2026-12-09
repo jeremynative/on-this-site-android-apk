@@ -335,10 +335,8 @@ final class ArGl {
         GLES20.glGenTextures(1, ids, 0);
         cameraTexture = ids[0];
         externalTexture(cameraTexture);
-        // The wide lens's picture (ArWideLens), while ARCore sleeps.
-        GLES20.glGenTextures(1, ids, 0);
-        wideTexture = ids[0];
-        externalTexture(wideTexture);
+        // The ultrawide's picture gets its texture when attached (attachWide).
+        wideTexture = 0;
 
         backgroundProgram = program(BACKGROUND_VERTEX, BACKGROUND_FRAGMENT);
         quadProgram = program(QUAD_VERTEX, QUAD_FRAGMENT);
@@ -377,6 +375,13 @@ final class ArGl {
     }
 
     void drawBackground(Frame frame) {
+        syncBackground(frame);
+        if (frame.getTimestamp() == 0) return;
+        drawCamera(cameraTexture, cameraTexCoords);
+    }
+
+    /** Keeps ARCore's picture lined up with the view (after a turn of the screen) without drawing it. */
+    void syncBackground(Frame frame) {
         if (frame.hasDisplayGeometryChanged()) {
             ndcCoords.position(0);
             cameraTexCoords.position(0);
@@ -384,23 +389,28 @@ final class ArGl {
                 Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, ndcCoords,
                 Coordinates2d.TEXTURE_NORMALIZED, cameraTexCoords);
         }
-        if (frame.getTimestamp() == 0) return;
-        drawCamera(cameraTexture, cameraTexCoords);
     }
 
     /**
-     * The wide lens's picture over the whole view: texture coordinates for the view's corners
+     * The ultrawide's picture (ArSharedCamera.feed) on a new texture of this GL context. The
+     * name must be unused, so a fresh one: detaching an earlier picture deleted its texture.
+     */
+    void attachWide(android.graphics.SurfaceTexture feed) {
+        int[] ids = new int[1];
+        GLES20.glGenTextures(1, ids, 0);
+        wideTexture = ids[0];
+        feed.attachToGLContext(wideTexture);
+        externalTexture(wideTexture);
+    }
+
+    /**
+     * The ultrawide's picture over the whole view: texture coordinates for the view's corners
      * (bottom left, bottom right, top left, top right), each u then v.
      */
     void drawWideBackground(float[] corners) {
         wideTexCoords.position(0);
         wideTexCoords.put(corners);
         drawCamera(wideTexture, wideTexCoords);
-    }
-
-    /** ARCore's last picture, still in its texture (while the wide lens opens). */
-    void drawLastCamera() {
-        drawCamera(cameraTexture, cameraTexCoords);
     }
 
     private static void externalTexture(int texture) {
