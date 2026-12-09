@@ -5,7 +5,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.text.Layout;
@@ -31,16 +30,19 @@ final class ArStoryTrack {
     static final int MODE_OFF = 0;
     static final int MODE_READ = 1;
     static final int MODE_TEXT = 2;
-    // "Text in video": the caption's middle as a share of the video's height. 68% unless the visitor
-    // drags it; kept clear of the top bar and of the On This Site strip at the foot.
-    static final float CAPTION_AT = 0.68f;
-    static final float CAPTION_AT_MIN = 0.14f;
-    static final float CAPTION_AT_MAX = 0.80f;
+    // "Text in video": where the caption's last line ends, as a share of the video's height. Low and
+    // centred like a film's subtitles, just above "On This Site" at the foot (86%), unless the
+    // visitor drags it higher. Longer captions grow upwards from there.
+    static final float CAPTION_FOOT = 0.86f;
+    static final float CAPTION_FOOT_MIN = 0.30f;
+    static final float CAPTION_FOOT_MAX = 0.86f;
     static final long MAX_MS = 60_000;
     private static final long WORD_MS = 400;
     /** A minute's worth of words read aloud, with time to start and finish: 137, as on the page. */
     static final int MAX_WORDS = (int) ((MAX_MS - 5000) / WORD_MS);
-    private static final int CAPTION_CHARS = 88;
+    // Subtitle words are 4.7% of the video's width; about two lines across a portrait video.
+    static final float CAPTION_SIZE = 0.047f;
+    private static final int CAPTION_CHARS = 64;
     private static final Pattern SENTENCE = Pattern.compile("[^.!?]+[.!?]+|[^.!?]+$");
 
     static final class Block {
@@ -193,38 +195,56 @@ final class ArStoryTrack {
     }
 
     /**
-     * One caption as the video draws it: bold white words on a dark rounded panel, as wide as
-     * it needs within the frame, transparent around it. The frame is videoWidth across.
+     * One caption as the video draws it: bold white subtitle words with a thin dark outline and no
+     * panel behind them, centred in a band as wide as the frame (videoWidth across), transparent
+     * around them. The words end captionMargin(videoWidth) above the bitmap's foot.
      */
     static Bitmap captionBitmap(String line, int videoWidth) {
-        float fontSize = Math.max(20f, videoWidth * 0.062f);
+        float fontSize = Math.max(16f, videoWidth * CAPTION_SIZE);
         TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         paint.setColor(Color.WHITE);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setTextSize(fontSize);
-        paint.setShadowLayer(fontSize * 0.25f, 0f, fontSize * 0.07f, Color.argb(184, 0, 0, 0));
-        int maxTextWidth = Math.max(1, Math.round(videoWidth - videoWidth * 0.133f));
-        StaticLayout layout = StaticLayout.Builder.obtain(line, 0, line.length(), paint, maxTextWidth)
+        int textWidth = Math.max(1, Math.round(videoWidth * 0.88f));
+        StaticLayout layout = StaticLayout.Builder.obtain(line, 0, line.length(), paint, textWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(0f, 1.08f)
+            .setLineSpacing(0f, 1.06f)
             .setIncludePad(false)
             .build();
-        float widest = 0f;
-        for (int i = 0; i < layout.getLineCount(); i++) widest = Math.max(widest, layout.getLineWidth(i));
-        float pad = fontSize * 0.78f;
-        int panelWidth = Math.round(Math.min(videoWidth - videoWidth * 0.1f, Math.max(widest, videoWidth * 0.42f) + fontSize * 1.6f));
-        int panelHeight = Math.round(layout.getHeight() + pad);
-        Bitmap bitmap = Bitmap.createBitmap(Math.max(1, panelWidth), Math.max(1, panelHeight), Bitmap.Config.ARGB_8888);
+        int margin = captionMargin(videoWidth);
+        Bitmap bitmap = Bitmap.createBitmap(textWidth + margin * 2, Math.max(1, layout.getHeight() + margin * 2), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        Paint panel = new Paint(Paint.ANTI_ALIAS_FLAG);
-        panel.setColor(Color.argb(168, 5, 9, 7));
-        float radius = videoWidth * 0.025f;
-        canvas.drawRoundRect(new RectF(0, 0, panelWidth, panelHeight), radius, radius, panel);
-        canvas.save();
-        canvas.translate((panelWidth - maxTextWidth) / 2f, (panelHeight - layout.getHeight()) / 2f);
-        layout.draw(canvas);
-        canvas.restore();
+        canvas.translate(margin, margin);
+        drawOutlined(canvas, layout, paint, outlineWidth(fontSize), Color.WHITE);
         return bitmap;
+    }
+
+    /** The clear edge round a caption's words in its bitmap (room for the outline and its shade). */
+    static int captionMargin(int videoWidth) {
+        return Math.max(4, Math.round(videoWidth * 0.012f));
+    }
+
+    /** A slight outline for subtitle words of this size: about a twentieth of the size outside each letter. */
+    static float outlineWidth(float fontSize) {
+        return Math.max(2f, fontSize * 0.11f);
+    }
+
+    /**
+     * Words drawn as subtitles: a dark outline (with a little soft shade under it) first, then the
+     * letters in their colour over it. The layout must have been built with this paint.
+     */
+    static void drawOutlined(Canvas canvas, Layout layout, TextPaint paint, float outline, int color) {
+        Paint.Style style = paint.getStyle();
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeWidth(outline);
+        paint.setColor(Color.argb(230, 0, 0, 0));
+        paint.setShadowLayer(outline * 1.1f, 0f, outline * 0.35f, Color.argb(130, 0, 0, 0));
+        layout.draw(canvas);
+        paint.clearShadowLayer();
+        paint.setStyle(style);
+        paint.setColor(color);
+        layout.draw(canvas);
     }
 
     /**
@@ -269,14 +289,15 @@ final class ArStoryTrack {
         return drawn;
     }
 
-    /** Camera-only videos: the caption drawn straight onto the frame, its middle at `at` of its height. */
-    void drawCaption(Canvas canvas, int videoWidth, int videoHeight, long elapsedMs, float at) {
+    /** Camera-only videos: the caption drawn straight onto the frame, its words ending at `foot` of its height. */
+    void drawCaption(Canvas canvas, int videoWidth, int videoHeight, long elapsedMs, float foot) {
         int index = blockAt(elapsedMs);
         Bitmap caption = captionFor(index, videoWidth);
         float alpha = alphaAt(elapsedMs, index);
         if (caption == null || alpha <= 0f) return;
         Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         paint.setAlpha(Math.round(alpha * 255));
-        canvas.drawBitmap(caption, (videoWidth - caption.getWidth()) / 2f, videoHeight * at - caption.getHeight() / 2f, paint);
+        float top = videoHeight * foot - caption.getHeight() + captionMargin(videoWidth);
+        canvas.drawBitmap(caption, (videoWidth - caption.getWidth()) / 2f, top, paint);
     }
 }

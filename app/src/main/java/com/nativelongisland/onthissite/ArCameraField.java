@@ -325,7 +325,7 @@ final class ArCameraField extends FrameLayout implements SensorEventListener {
             ArStoryTrack captions = recording.captions;
             if (captions != null) {
                 captions.drawCaption(canvas, recording.width, recording.height,
-                    android.os.SystemClock.elapsedRealtime() - recording.startedAt, recording.captionAt);
+                    android.os.SystemClock.elapsedRealtime() - recording.startedAt, recording.captionFoot);
             }
         });
     }
