@@ -1,5 +1,6 @@
 package com.nativelongisland.onthissite;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -12,6 +13,7 @@ import android.widget.TextView;
  * Story words on the camera view, drawn as subtitles: white letters with a slight dark outline and
  * no panel behind them, as the video draws its captions (ArStoryTrack.drawOutlined).
  */
+@SuppressLint("AppCompatCustomView") // The app has no AppCompat dependency; AR uses platform views.
 final class ArOutlineText extends TextView {
     ArOutlineText(Context context) {
         super(context);
