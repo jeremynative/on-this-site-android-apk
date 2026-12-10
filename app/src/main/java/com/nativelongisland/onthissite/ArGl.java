@@ -33,6 +33,31 @@ final class ArGl {
             + "varying vec2 v_TexCoord;\n"
             + "uniform samplerExternalOES u_Texture;\n"
             + "void main() { gl_FragColor = texture2D(u_Texture, v_TexCoord); }\n";
+    // The ultrawide's pictures: copied whole from the camera's texture, then shown from the copy.
+    // Full precision for the texture coordinates (a 2336-pixel picture).
+    private static final String WIDE_VERTEX =
+        "attribute vec4 a_Position;\n"
+            + "attribute vec2 a_TexCoord;\n"
+            + "varying highp vec2 v_TexCoord;\n"
+            + "void main() { gl_Position = a_Position; v_TexCoord = a_TexCoord; }\n";
+    // High precision where the GPU has it in fragment shaders.
+    private static final String WIDE_FRAGMENT_COORD =
+        "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+            + "varying highp vec2 v_TexCoord;\n"
+            + "#else\n"
+            + "varying mediump vec2 v_TexCoord;\n"
+            + "#endif\n";
+    private static final String WIDE_COPY_FRAGMENT =
+        "#extension GL_OES_EGL_image_external : require\n"
+            + "precision mediump float;\n"
+            + WIDE_FRAGMENT_COORD
+            + "uniform samplerExternalOES u_Texture;\n"
+            + "void main() { gl_FragColor = texture2D(u_Texture, v_TexCoord); }\n";
+    private static final String WIDE_SHOW_FRAGMENT =
+        "precision mediump float;\n"
+            + WIDE_FRAGMENT_COORD
+            + "uniform sampler2D u_Texture;\n"
+            + "void main() { gl_FragColor = texture2D(u_Texture, v_TexCoord); }\n";
     private static final String QUAD_VERTEX =
         "uniform mat4 u_Mvp;\n"
             + "attribute vec4 a_Position;\n"
@@ -312,6 +337,18 @@ final class ArGl {
     int wideTexture;
     private FloatBuffer wideTexCoords;
     private int backgroundProgram;
+    private int wideCopyProgram;
+    private int wideShowProgram;
+    /**
+     * The ultrawide's recent pictures, copied as they come so the camera never waits for the
+     * screen: each slot a texture and its framebuffer, upright and whole, up to WIDE_KEPT of them
+     * (about 10 MB each on the S25).
+     */
+    static final int WIDE_KEPT = 8;
+    private final int[] wideSlotTexture = new int[WIDE_KEPT];
+    private final int[] wideSlotFramebuffer = new int[WIDE_KEPT];
+    private int wideSlotWidth;
+    private int wideSlotHeight;
     private int quadProgram;
     // The quad program's uniforms and attributes, found once (hundreds of quads a frame in the sky show).
     private int quadMvp;
@@ -339,6 +376,20 @@ final class ArGl {
         wideTexture = 0;
 
         backgroundProgram = program(BACKGROUND_VERTEX, BACKGROUND_FRAGMENT);
+        try {
+            wideCopyProgram = program(WIDE_VERTEX, WIDE_COPY_FRAGMENT);
+            wideShowProgram = program(WIDE_VERTEX, WIDE_SHOW_FRAGMENT);
+        } catch (IllegalStateException error) {
+            // A GPU that rejects them loses only .6 (it goes back to 1×), not AR.
+            android.util.Log.w("OnThisSiteAR", "AR wide: shaders unavailable: " + error.getMessage());
+            wideCopyProgram = 0;
+            wideShowProgram = 0;
+        }
+        // The copies went with the old GL context.
+        java.util.Arrays.fill(wideSlotTexture, 0);
+        java.util.Arrays.fill(wideSlotFramebuffer, 0);
+        wideSlotWidth = 0;
+        wideSlotHeight = 0;
         quadProgram = program(QUAD_VERTEX, QUAD_FRAGMENT);
         quadMvp = GLES20.glGetUniformLocation(quadProgram, "u_Mvp");
         quadAlpha = GLES20.glGetUniformLocation(quadProgram, "u_Alpha");
@@ -404,13 +455,93 @@ final class ArGl {
     }
 
     /**
-     * The ultrawide's picture over the whole view: texture coordinates for the view's corners
-     * (bottom left, bottom right, top left, top right), each u then v.
+     * The ultrawide's latched picture, copied whole and upright (width by height) into slot:
+     * texMatrix is its SurfaceTexture transform. Leaves the screen's framebuffer and viewport
+     * bound. False when the GPU can't make the copy.
      */
-    void drawWideBackground(float[] corners) {
+    boolean copyWide(int slot, float[] texMatrix, int width, int height, int viewportWidth, int viewportHeight) {
+        if (wideTexture == 0 || wideCopyProgram == 0 || wideShowProgram == 0 || width <= 0 || height <= 0) return false;
+        if (width != wideSlotWidth || height != wideSlotHeight) {
+            freeWideSlots();
+            wideSlotWidth = width;
+            wideSlotHeight = height;
+        }
+        if (wideSlotTexture[slot] == 0) {
+            // On unit 0, as every picture here is drawn from (the sky mask and depth keep theirs).
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            int[] ids = new int[1];
+            GLES20.glGenTextures(1, ids, 0);
+            int texture = ids[0];
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+            GLES20.glGenFramebuffers(1, ids, 0);
+            int framebuffer = ids[0];
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer);
+            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, texture, 0);
+            int status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER);
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+            if (status != GLES20.GL_FRAMEBUFFER_COMPLETE) {
+                GLES20.glDeleteFramebuffers(1, new int[] {framebuffer}, 0);
+                GLES20.glDeleteTextures(1, new int[] {texture}, 0);
+                android.util.Log.w("OnThisSiteAR", "AR wide: no copy of the ultrawide's picture (framebuffer " + status + ")");
+                return false;
+            }
+            wideSlotTexture[slot] = texture;
+            wideSlotFramebuffer[slot] = framebuffer;
+        }
+        // The copy's corners (bottom left, bottom right, top left, top right) on the camera's texture.
+        float[] corner = new float[4];
+        float[] out = new float[4];
+        float[] coords = new float[8];
+        for (int i = 0; i < 4; i++) {
+            corner[0] = (i & 1) == 0 ? 0f : 1f;
+            corner[1] = i < 2 ? 0f : 1f;
+            corner[2] = 0f;
+            corner[3] = 1f;
+            android.opengl.Matrix.multiplyMV(out, 0, texMatrix, 0, corner, 0);
+            coords[i * 2] = out[0];
+            coords[i * 2 + 1] = out[1];
+        }
+        wideTexCoords.position(0);
+        wideTexCoords.put(coords);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, wideSlotFramebuffer[slot]);
+        GLES20.glViewport(0, 0, width, height);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        drawFullView(wideCopyProgram, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, wideTexture, wideTexCoords);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+        GLES20.glViewport(0, 0, viewportWidth, viewportHeight);
+        return true;
+    }
+
+    /**
+     * A copied ultrawide picture (copyWide) over the whole view: texture coordinates for the
+     * view's corners (bottom left, bottom right, top left, top right), each u then v, on the copy.
+     */
+    void drawWideBackground(int slot, float[] corners) {
+        if (slot < 0 || slot >= WIDE_KEPT || wideSlotTexture[slot] == 0) return;
         wideTexCoords.position(0);
         wideTexCoords.put(corners);
-        drawCamera(wideTexture, wideTexCoords);
+        drawFullView(wideShowProgram, GLES20.GL_TEXTURE_2D, wideSlotTexture[slot], wideTexCoords);
+    }
+
+    /** Lets go of the ultrawide's copies (about 10 MB each), as at 1×. */
+    void freeWideSlots() {
+        for (int i = 0; i < WIDE_KEPT; i++) {
+            if (wideSlotFramebuffer[i] != 0) GLES20.glDeleteFramebuffers(1, new int[] {wideSlotFramebuffer[i]}, 0);
+            if (wideSlotTexture[i] != 0) GLES20.glDeleteTextures(1, new int[] {wideSlotTexture[i]}, 0);
+            wideSlotFramebuffer[i] = 0;
+            wideSlotTexture[i] = 0;
+        }
+        wideSlotWidth = 0;
+        wideSlotHeight = 0;
+    }
+
+    boolean hasWideSlots() {
+        return wideSlotWidth != 0;
     }
 
     private static void externalTexture(int texture) {
@@ -422,14 +553,19 @@ final class ArGl {
     }
 
     private void drawCamera(int texture, FloatBuffer texCoords) {
+        drawFullView(backgroundProgram, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture, texCoords);
+    }
+
+    /** A texture over the whole view (or framebuffer), with no depth: the camera's pictures. */
+    private void drawFullView(int program, int target, int texture, FloatBuffer texCoords) {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         GLES20.glDepthMask(false);
-        GLES20.glUseProgram(backgroundProgram);
+        GLES20.glUseProgram(program);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture);
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(backgroundProgram, "u_Texture"), 0);
-        int position = GLES20.glGetAttribLocation(backgroundProgram, "a_Position");
-        int texCoord = GLES20.glGetAttribLocation(backgroundProgram, "a_TexCoord");
+        GLES20.glBindTexture(target, texture);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_Texture"), 0);
+        int position = GLES20.glGetAttribLocation(program, "a_Position");
+        int texCoord = GLES20.glGetAttribLocation(program, "a_TexCoord");
         ndcCoords.position(0);
         texCoords.position(0);
         GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, ndcCoords);
