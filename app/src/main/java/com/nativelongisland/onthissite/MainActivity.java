@@ -251,6 +251,9 @@ public class MainActivity extends Activity {
     private String pendingSignInResult;
     private int signInDeliveryAttempts;
     private final Runnable retrySignInDelivery = this::deliverSignInResult;
+    private String pendingOnThisDate;
+    private int onThisDateDeliveryAttempts;
+    private final Runnable retryOnThisDateDelivery = this::deliverOnThisDate;
     private boolean rendererRecoveryAttempted;
     private boolean runtimePermissionPromptActive;
     private boolean locationPermissionDeniedForSession;
@@ -483,6 +486,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         current = new java.lang.ref.WeakReference<>(this);
+        if (BuildConfig.DEBUG && getIntent() != null && getIntent().hasExtra("qa_on_this_date")) {
+            // QA: --es qa_on_this_date YYYY-MM-DD posts that day's On This Date notification now.
+            OnThisDateReminder.qaShowNow(this, getIntent().getStringExtra("qa_on_this_date"));
+        }
         if (BuildConfig.DEBUG && getIntent() != null && getIntent().hasExtra("qa_open_ar_nearby")) {
             // QA: nearby bubbles from a file pushed to the app's external files folder, or
             // (where Android won't let adb write there) put in its own files with run-as.
@@ -791,6 +798,8 @@ public class MainActivity extends Activity {
 
         registerConnectivityMonitoring();
         takeSignInResult(getIntent());
+        takeOnThisDateOpen(getIntent());
+        OnThisDateReminder.schedule(this);
         if (nativeMapBundleQaEnabled) {
             restorePendingPlantCameraUri();
             restorePendingCommentCameraUri();
@@ -1562,6 +1571,7 @@ public class MainActivity extends Activity {
                     startupHandler.removeCallbacks(offlineRenderDeadline);
                     dispatchPendingPlantPhoto();
                     deliverSignInResult();
+                    deliverOnThisDate();
                     // Early document measurements can still reflect the
                     // temporary full-screen startup map. Re-measure at the
                     // exact archive-ready handoff before revealing native map
@@ -2481,6 +2491,77 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         takeSignInResult(intent);
+        takeOnThisDateOpen(intent);
+    }
+
+    /** A tapped On This Date notification: the page opens its story (window.NLI_OPEN_ON_THIS_DATE). */
+    private void takeOnThisDateOpen(Intent intent) {
+        if (intent == null || !OnThisDateReminder.ACTION_FIRE.equals(intent.getAction())) return;
+        String url = intent.getStringExtra(OnThisDateReminder.EXTRA_URL);
+        String moment = intent.getStringExtra(OnThisDateReminder.EXTRA_MOMENT);
+        // Taken once: a rotation or restart doesn't open it again.
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.removeExtra(OnThisDateReminder.EXTRA_URL);
+        intent.removeExtra(OnThisDateReminder.EXTRA_MOMENT);
+        try {
+            pendingOnThisDate = new JSONObject()
+                .put("url", url == null ? "" : url)
+                .put("moment", moment == null ? "" : moment)
+                .toString();
+        } catch (org.json.JSONException error) {
+            return;
+        }
+        onThisDateDeliveryAttempts = 0;
+        deliverOnThisDate();
+    }
+
+    private void deliverOnThisDate() {
+        startupHandler.removeCallbacks(retryOnThisDateDelivery);
+        if (pendingOnThisDate == null || webView == null || isDestroyed() || !appShellLoaded) return;
+        String pageUrl = webView.getUrl();
+        if (pageUrl == null || !isTrustedAppOrigin(Uri.parse(pageUrl))) return;
+        final String story = pendingOnThisDate;
+        webView.evaluateJavascript(
+            "(function(){return typeof window.NLI_OPEN_ON_THIS_DATE==='function'"
+                + "?String(window.NLI_OPEN_ON_THIS_DATE(" + story + ")):'waiting';})()",
+            value -> {
+                if (value != null && value.contains("true")) {
+                    if (story.equals(pendingOnThisDate)) pendingOnThisDate = null;
+                    return;
+                }
+                // The places and moments can arrive a moment after the shell; an older page never takes it.
+                if (++onThisDateDeliveryAttempts < 30) startupHandler.postDelayed(retryOnThisDateDelivery, 1000);
+                else if (story.equals(pendingOnThisDate)) pendingOnThisDate = null;
+            });
+    }
+
+    /**
+     * The account card's On This Date setting (on by default for the administrator, off for others; signed out, off).
+     * Returns "on", "off", "asking" (Android's notification prompt is opening) or "blocked" (notifications are off
+     * for the app in Android's settings).
+     */
+    String setOnThisDateNotifications(boolean enabled) {
+        OnThisDateReminder.setEnabled(this, enabled);
+        if (!enabled) return "off";
+        if (!hasNotificationPermission()) {
+            if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionPromptedForSession) {
+                runOnUiThread(this::requestNotificationPermissionOnce);
+                return "asking";
+            }
+            return "blocked";
+        }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 24 && manager != null && !manager.areNotificationsEnabled()) return "blocked";
+        return "on";
+    }
+
+    private void requestNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33 || hasNotificationPermission() || isFinishing() || isDestroyed()) return;
+        if (notificationPermissionPromptedForSession || notificationPermissionRequestInFlight || runtimePermissionPromptActive) return;
+        notificationPermissionPromptedForSession = true;
+        notificationPermissionRequestInFlight = true;
+        beginRuntimePermissionPrompt();
+        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATION_REQUEST);
     }
 
     /** Opens the browser to sign in with Google or Facebook; see sso-app-return.html. */

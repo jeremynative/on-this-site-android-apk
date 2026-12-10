@@ -197,6 +197,13 @@ class AppBridge {
 
     // The page's 3D map (web PR "app 3D toggle"): while active, the page's own MapLibre map is the map, so the native
     // map is hidden and every touch goes to the page. The page checks for this method before offering 3D.
+    /** The account card's 10 AM On This Date notification; see MainActivity.setOnThisDateNotifications. */
+    @JavascriptInterface
+    public String setOnThisDateNotifications(String token, boolean enabled) {
+        if (!activity.validBridgeToken(token)) return "";
+        return activity.setOnThisDateNotifications(enabled);
+    }
+
     @JavascriptInterface
     public void setWebMapTakeover(String token, boolean active) {
         if (!activity.validBridgeToken(token)) return;
