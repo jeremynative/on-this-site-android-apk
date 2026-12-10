@@ -2772,10 +2772,24 @@ if (!bundledMobileJs.includes('const androidBridgeToken = () => String(window.__
 }
 requireBundledText('localStorage.getItem("nli-proximity-alert-date") === todayKey', "Bundled Android app must limit nearby site notifications to once per day.");
 const proximityReservation = bundledMobileJs.indexOf('localStorage.setItem("nli-proximity-alert-date", todayKey);', bundledMobileJs.indexOf("function checkProximityAlerts()"));
-const proximityDelivery = bundledMobileJs.indexOf('notifyUser("On This Site nearby"', bundledMobileJs.indexOf("function checkProximityAlerts()"));
+const proximityDelivery = bundledMobileJs.indexOf("deliverNearbyNotice(nearby.site", bundledMobileJs.indexOf("function checkProximityAlerts()"));
 if (proximityReservation < 0 || proximityDelivery < 0 || proximityReservation > proximityDelivery
     || !bundledMobileJs.includes("state.proximityAlertInFlight")) {
   throw new Error("Nearby-site alerts must reserve their daily throttle before asynchronous notification delivery.");
+}
+// 2026-12-10 (web PR 1120): the account card's switch, off by default; never the same site twice; only after a stay
+// somewhere that isn't one of the phone's usual places; the site's picture and page through showSiteNotification.
+[
+  ["if (!state.userLocation || !nearbyNotifyWanted()) return;", "follow the account's switch"],
+  ["settings.proximityAlerts = false;", "be off until the account turns them on"],
+  ["!sent.has(site.slug)", "never repeat a site"],
+  ["nearbyUsualPlace(location, places, todayKey)) return;", "skip the phone's usual places"],
+  ["window.AndroidApp.showSiteNotification(", "use the picture-and-open bridge"]
+].forEach(([text, rule]) => {
+  if (!bundledMobileJs.includes(text)) throw new Error(`Bundled Android nearby notifications must ${rule}.`);
+});
+if (!appBridge.includes("public boolean showSiteNotification(") || !appBridge.includes("public String notificationStatus(")) {
+  throw new Error("Android bridge must expose showSiteNotification and notificationStatus for the account card.");
 }
 requireBundledText('const NEARBY_LIST_ANDROID_INITIAL_LIMIT = 8;', "Bundled Android app must keep the first nearby tray render small.");
 requireBundledText('const NEARBY_LIST_ANDROID_DEFAULT_LIMIT = 12;', "Bundled Android app must keep the normal nearby tray render bounded.");
