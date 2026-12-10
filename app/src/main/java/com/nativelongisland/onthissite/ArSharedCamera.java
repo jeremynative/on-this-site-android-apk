@@ -73,15 +73,14 @@ final class ArSharedCamera {
     private long openedAt;
     private boolean resultLogged;
 
-    /** The ultrawide's picture, made detached here; the GL thread attaches it to its texture. Null without one. */
+    /** The ultrawide's picture, made detached here; the GL thread attaches it to its texture and takes every picture as it comes. Null without one. */
     volatile SurfaceTexture feed;
-    /** Pictures waiting in feed, oldest first (the GL thread takes them in turn). */
-    final java.util.concurrent.atomic.AtomicInteger framesWaiting = new java.util.concurrent.atomic.AtomicInteger();
     /**
      * From the camera's results (camera thread, read on the GL thread): the part of the
      * ultrawide's sensor its picture shows and its intrinsics (fx, fy, cx, cy) as the camera
      * reports them; each capture's time on the main lens (ARCore's) and on the ultrawide (its
-     * picture's), the latest gap between the two.
+     * picture's), the latest gap between the two, and how much later in its exposure the
+     * ultrawide's middle row is than the main lens's (half of each exposure and readout).
      */
     volatile android.graphics.Rect lensCrop;
     volatile float[] lensIntrinsics;
@@ -89,7 +88,11 @@ final class ArSharedCamera {
     private static final int CAPTURES_KEPT = 16;
     private final long[] captureMain = new long[CAPTURES_KEPT];
     private final long[] captureLens = new long[CAPTURES_KEPT];
+    private final long[] captureMiddle = new long[CAPTURES_KEPT];
     private int captureHead;
+    /** Camera thread counts, read and reset by the GL thread's timing log: results, lost ultrawide pictures. */
+    final java.util.concurrent.atomic.AtomicInteger results = new java.util.concurrent.atomic.AtomicInteger();
+    final java.util.concurrent.atomic.AtomicInteger widesLost = new java.util.concurrent.atomic.AtomicInteger();
 
     /** The ultrawide picture's time in the capture ARCore's picture (at arTime) came from. */
     long wideTimeFor(long arTime) {
@@ -100,6 +103,19 @@ final class ArSharedCamera {
         }
         long offset = lensOffset;
         return offset == Long.MIN_VALUE ? arTime : arTime + offset;
+    }
+
+    /**
+     * Where on ARCore's clock (its pictures' times) the ultrawide picture taken at lensTime was
+     * seen: its own time, moved by how much later its exposure's middle is than the main lens's.
+     */
+    long poseTimeFor(long lensTime) {
+        synchronized (captureMain) {
+            for (int i = 0; i < CAPTURES_KEPT; i++) {
+                if (captureLens[i] == lensTime && lensTime != 0) return lensTime + captureMiddle[i];
+            }
+        }
+        return lensTime;
     }
 
     /** Pictures no longer streamed, for the GL thread to let go (detach and release). */
@@ -147,8 +163,6 @@ final class ArSharedCamera {
         if (wide == null || wideRefused) return;
         SurfaceTexture texture = new SurfaceTexture(false);
         texture.setDefaultBufferSize(wide.size.getWidth(), wide.size.getHeight());
-        framesWaiting.set(0);
-        texture.setOnFrameAvailableListener(t -> framesWaiting.incrementAndGet(), handler);
         wideSurface = new Surface(texture);
         feed = texture;
         shared.setAppSurfaces(cameraId, Collections.singletonList(wideSurface));
@@ -159,7 +173,6 @@ final class ArSharedCamera {
     private void dropWide() {
         SurfaceTexture old = feed;
         feed = null;
-        framesWaiting.set(0);
         if (old != null) retired.add(old);
         if (wideSurface != null) wideSurface.release();
         wideSurface = null;
@@ -333,10 +346,15 @@ final class ArSharedCamera {
             private int seen;
 
             @Override public void onCaptureCompleted(CameraCaptureSession session, CaptureRequest request, TotalCaptureResult result) {
+                results.incrementAndGet();
                 if (withWide) noteResult(result);
                 if (resultLogged || ++seen < 30) return;
                 resultLogged = true;
                 logResult(result);
+            }
+
+            @Override public void onCaptureBufferLost(CameraCaptureSession session, CaptureRequest request, Surface target, long frameNumber) {
+                if (target != null && target == wideSurface) widesLost.incrementAndGet();
             }
         }, handler);
         Listener told = listener;
@@ -357,9 +375,14 @@ final class ArSharedCamera {
         Long time = result.get(CaptureResult.SENSOR_TIMESTAMP);
         Long lensTime = lens.get(CaptureResult.SENSOR_TIMESTAMP);
         if (time != null && lensTime != null) {
+            long lensMiddle = middleOf(lens);
+            long mainMiddle = middleOf(result);
+            long middle = lensMiddle == Long.MIN_VALUE || mainMiddle == Long.MIN_VALUE ? 0
+                : Math.max(-40_000_000L, Math.min(40_000_000L, lensMiddle - mainMiddle));
             synchronized (captureMain) {
                 captureMain[captureHead] = time;
                 captureLens[captureHead] = lensTime;
+                captureMiddle[captureHead] = middle;
                 captureHead = (captureHead + 1) % CAPTURES_KEPT;
             }
             lensOffset = lensTime - time;
@@ -402,6 +425,21 @@ final class ArSharedCamera {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) line.append(", zoom ").append(result.get(CaptureResult.CONTROL_ZOOM_RATIO));
         line.append(", video stabilization ").append(result.get(CaptureResult.CONTROL_VIDEO_STABILIZATION_MODE));
         line.append(", optical stabilization ").append(result.get(CaptureResult.LENS_OPTICAL_STABILIZATION_MODE));
+        Long exposure = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        Long skew = result.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW);
+        Long duration = result.get(CaptureResult.SENSOR_FRAME_DURATION);
+        line.append(String.format(java.util.Locale.US, ", exposure %s ms, readout %s ms, frame %s ms",
+            exposure == null ? "?" : String.format(java.util.Locale.US, "%.1f", exposure / 1e6),
+            skew == null ? "?" : String.format(java.util.Locale.US, "%.1f", skew / 1e6),
+            duration == null ? "?" : String.format(java.util.Locale.US, "%.1f", duration / 1e6)));
+    }
+
+    /** Half a picture's exposure and readout: its middle row's middle, after its time. MIN_VALUE when unknown. */
+    private static long middleOf(CaptureResult result) {
+        Long exposure = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        if (exposure == null) return Long.MIN_VALUE;
+        Long skew = result.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW);
+        return (exposure + (skew == null ? 0 : skew)) / 2;
     }
 
     private void retryOrFail(int opening, String why) {

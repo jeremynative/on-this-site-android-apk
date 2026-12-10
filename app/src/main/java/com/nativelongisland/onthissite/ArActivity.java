@@ -441,13 +441,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private volatile boolean wideOn;
     private volatile boolean wideCame;
     private long wideOnAt;
-    // GL thread: the ultrawide's picture attached to this GL context, its newest picture's time
-    // and texture transform, the screen's corners on it, the half-angle tangents the screen shows
-    // of it (across, up), and whether this frame showed it.
+    // GL thread: the ultrawide's picture attached to this GL context and the newest picture taken
+    // from it; its pictures copied as they come (ArGl's slots) and each copy's time; the copy
+    // shown (the one from ARCore's capture) and its time; the texture transform, the screen's
+    // corners on the camera's picture (wideCorners) and on the copy (slotCorners).
     private SurfaceTexture glFeed;
+    private long wideLatched;
+    private final long[] slotStamps = new long[ArGl.WIDE_KEPT];
+    // How many copies are kept: more (up to ArGl.WIDE_KEPT) if ARCore runs further behind the
+    // ultrawide than they cover.
+    private int wideKept = 4;
+    private int wideSlot = -1;
     private long wideStamp;
     private final float[] wideTexMatrix = new float[16];
     private final float[] wideCorners = new float[8];
+    private final float[] slotCorners = new float[8];
     // The screen's edges as tangents in the ultrawide's view: left, right, bottom, top.
     private final float[] wideFrustum = new float[4];
     private boolean wideGeometryLogged;
@@ -1562,6 +1570,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         GLES20.glClearColor(0f, 0f, 0f, 1f);
         gl.init();
         textureBound = false;
+        clearWideSlots();
         if (glFeed != null) {
             // The ultrawide's texture went with the old GL context: the camera opens again with a new picture.
             glFeed = null;
@@ -1591,7 +1600,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     @Override
     public void onDrawFrame(GL10 unused) {
+        long started = System.nanoTime();
         drawFrame();
+        noteDrawTime(System.nanoTime() - started);
         if (captureWanted) capturePixels();
         ArVideo recording = video;
         if (recording != null && !cameraOnly) recording.drawGl(this::drawVideoFrame, viewportWidth, viewportHeight);
@@ -1605,7 +1616,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         gl.occlusionOff();
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         if (videoWide) {
-            gl.drawWideBackground(wideCorners);
+            gl.drawWideBackground(wideSlot, slotCorners);
         } else {
             if (videoFrameSource == null) return;
             gl.drawBackground(videoFrameSource);
@@ -1702,7 +1713,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean wide = latchWide(frame.getTimestamp());
         if (wide) {
             gl.syncBackground(frame);
-            gl.drawWideBackground(wideCorners);
+            gl.drawWideBackground(wideSlot, slotCorners);
         } else {
             gl.drawBackground(frame);
         }
@@ -1808,10 +1819,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // ---- The ultrawide ----
 
     /**
-     * GL thread: the ultrawide's newest picture, attached to this GL context (and earlier
-     * pictures let go). Every frame, so the camera always has room for the next picture. True
-     * when it is shown this frame: chosen, and a picture has come. Sets the screen's corners on
-     * it and the view's edges (wideCorners, wideFrustum).
+     * GL thread: the ultrawide's pictures, attached to this GL context (and earlier pictures let
+     * go). Every frame, every picture that has come is taken at once, so the camera never waits
+     * for room (holding them back to match ARCore could). At .6 each is copied with its time,
+     * and the screen shows the copy from the capture ARCore's picture came from (or the newest
+     * before it, if that one hasn't come yet): what is drawn is from where ARCore had the phone
+     * for that very picture, at ARCore's own pace, as at 1×. True when it is shown this frame:
+     * chosen, and a picture has come. Sets the screen's corners on it and the view's edges
+     * (wideCorners, slotCorners, wideFrustum).
      */
     private boolean latchWide(long arTime) {
         ArSharedCamera camera = sharedCamera;
@@ -1825,7 +1840,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     // Its context is gone.
                 }
                 glFeed = null;
-                wideStamp = 0;
+                clearWideSlots();
+                wideLatched = 0;
             }
             old.release();
         }
@@ -1840,7 +1856,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
             }
             glFeed = null;
-            wideStamp = 0;
+            clearWideSlots();
+            wideLatched = 0;
             try {
                 gl.attachWide(feed);
             } catch (RuntimeException error) {
@@ -1849,26 +1866,74 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             glFeed = feed;
         }
-        // The pictures in turn, up to the one from the same capture as ARCore's newest (its time
-        // on the ultrawide, which runs up to half a frame from the main lens's), so the screen
-        // shows what ARCore saw, one picture per ARCore picture. More than four waiting: on, so
-        // the camera never runs out of room (which would hold up ARCore's pictures too).
-        long target = camera.wideTimeFor(arTime);
+        ArWideLens.Lens lens = wideLens;
+        boolean copying = wideOn && lens != null && viewportWidth > 0 && viewportHeight > 0;
+        if (!copying && gl.hasWideSlots()) {
+            // Back at 1×: the copies are let go.
+            gl.freeWideSlots();
+            clearWideSlots();
+        }
+        if (arTime != 0 && arTime != rateArTime) {
+            rateArTime = arTime;
+            rateArFrames++;
+        }
+        // Each picture in turn, until none is new (a few at most; any left wait for the next frame).
         try {
-            while (camera.framesWaiting.get() > 0) {
-                boolean behind = camera.framesWaiting.get() > 4 || wideStamp == 0 || arTime == 0
-                    || wideStamp < target - 8_000_000L || Math.abs(wideStamp - target) > 1_000_000_000L;
-                if (!behind) break;
+            for (int taken = 0; taken < 8; taken++) {
                 feed.updateTexImage();
-                camera.framesWaiting.decrementAndGet();
-                wideStamp = feed.getTimestamp();
+                long stamp = feed.getTimestamp();
+                if (stamp == wideLatched || stamp == 0) break;
+                wideLatched = stamp;
+                rateWideFrames++;
+                if (!copying) continue;
+                feed.getTransformMatrix(wideTexMatrix);
+                // Into an unused copy, else over the oldest.
+                int slot = -1;
+                for (int i = 0; i < wideKept; i++) {
+                    if (slotStamps[i] == 0) {
+                        slot = i;
+                        break;
+                    }
+                    if (slot < 0 || slotStamps[i] < slotStamps[slot]) slot = i;
+                }
+                // Upright on the portrait screen: the picture's short side across.
+                if (!gl.copyWide(slot, wideTexMatrix, lens.size.getHeight(), lens.size.getWidth(), viewportWidth, viewportHeight)) break;
+                slotStamps[slot] = stamp;
             }
-            feed.getTransformMatrix(wideTexMatrix);
         } catch (RuntimeException error) {
             return false;
         }
-        ArWideLens.Lens lens = wideLens;
-        if (!wideOn || lens == null || wideStamp == 0 || viewportWidth <= 0 || viewportHeight <= 0) return false;
+        if (!copying) return false;
+        // The copy from ARCore's capture: its time on the ultrawide (up to about a frame from
+        // the main lens's), or the newest before it; if every copy is newer, the oldest.
+        long target = camera.wideTimeFor(arTime);
+        int chosen = -1;
+        int oldest = -1;
+        for (int i = 0; i < ArGl.WIDE_KEPT; i++) {
+            long stamp = slotStamps[i];
+            if (stamp == 0) continue;
+            if (stamp <= target + 8_000_000L && (chosen < 0 || stamp > slotStamps[chosen])) chosen = i;
+            if (oldest < 0 || stamp < slotStamps[oldest]) oldest = i;
+        }
+        if (chosen < 0) chosen = oldest;
+        if (chosen < 0) return false;
+        long stamp = slotStamps[chosen];
+        if (stamp != wideStamp) {
+            rateShown++;
+            if (Math.abs(stamp - target) <= 8_000_000L) rateSame++;
+            else if (stamp < target) rateOlder++;
+            else {
+                rateAhead++;
+                // Every copy (all of them used) is newer than ARCore's picture: keep one more from now on.
+                if (arTime != 0 && wideKept < ArGl.WIDE_KEPT && slotStamps[wideKept - 1] != 0) {
+                    wideKept++;
+                    android.util.Log.i("OnThisSiteAR", "AR wide: ARCore runs further behind the ultrawide; keeping " + wideKept + " of its pictures");
+                }
+            }
+        }
+        if (arTime != 0) rateBehind = Math.max(rateBehind, wideLatched - target);
+        wideSlot = chosen;
+        wideStamp = stamp;
         // Upright on the portrait screen, the picture's width is the sensor's short side; the
         // screen shows its middle, filled along its length.
         float pictureShape = (float) lens.size.getHeight() / lens.size.getWidth();
@@ -1884,6 +1949,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             corner[1] = 0.5f + 0.5f * y * cropV;
             corner[2] = 0f;
             corner[3] = 1f;
+            // The copy is the picture upright, so the screen's corners are these spots on it;
+            // on the camera's own picture (for its sensor pixels), through its transform.
+            slotCorners[i * 2] = corner[0];
+            slotCorners[i * 2 + 1] = corner[1];
             Matrix.multiplyMV(out, 0, wideTexMatrix, 0, corner, 0);
             wideCorners[i * 2] = out[0];
             wideCorners[i * 2 + 1] = out[1];
@@ -1895,6 +1964,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             android.util.Log.i("OnThisSiteAR", "AR wide: the ultrawide shown " + (SystemClock.uptimeMillis() - wideOnAt) + " ms after .6 was chosen");
         }
         return true;
+    }
+
+    /** GL thread: no copies of the ultrawide's pictures kept (their textures are gone or let go). */
+    private void clearWideSlots() {
+        java.util.Arrays.fill(slotStamps, 0L);
+        wideSlot = -1;
+        wideStamp = 0;
     }
 
     /**
@@ -1960,6 +2036,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** GL thread: ARCore's camera at a picture's time (its own and as shown on the screen), kept a few frames. */
     private void keepPose(long time, Pose taken, Pose shown) {
+        // Once per ARCore picture (the screen is drawn twice as often).
+        int last = (poseHead + POSES_KEPT - 1) % POSES_KEPT;
+        if (posesTaken[last] != null && poseTimes[last] == time) return;
         poseTimes[poseHead] = time;
         posesTaken[poseHead] = taken;
         posesShown[poseHead] = shown;
@@ -1972,29 +2051,32 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * to the ultrawide's spot and turn on the phone, with the ultrawide's field of view.
      */
     private float[] wideViewProjection(Camera camera) {
-        // ARCore's poses either side of the picture's time, blended; else the nearest within 50 ms.
+        // ARCore's poses either side of the picture's moment on ARCore's clock, blended; else the
+        // nearest within 50 ms.
+        ArSharedCamera shared = sharedCamera;
+        long when = shared == null ? wideStamp : shared.poseTimeFor(wideStamp);
         int before = -1;
         int after = -1;
         int nearest = -1;
         for (int i = 0; i < POSES_KEPT; i++) {
             if (posesTaken[i] == null) continue;
             long time = poseTimes[i];
-            if (time <= wideStamp && (before < 0 || time > poseTimes[before])) before = i;
-            if (time >= wideStamp && (after < 0 || time < poseTimes[after])) after = i;
-            if (nearest < 0 || Math.abs(time - wideStamp) < Math.abs(poseTimes[nearest] - wideStamp)) nearest = i;
+            if (time <= when && (before < 0 || time > poseTimes[before])) before = i;
+            if (time >= when && (after < 0 || time < poseTimes[after])) after = i;
+            if (nearest < 0 || Math.abs(time - when) < Math.abs(poseTimes[nearest] - when)) nearest = i;
         }
         Pose taken;
         Pose shown;
         long gap;
         if (before >= 0 && after >= 0 && before != after) {
-            float t = (float) (wideStamp - poseTimes[before]) / (poseTimes[after] - poseTimes[before]);
+            float t = (float) (when - poseTimes[before]) / (poseTimes[after] - poseTimes[before]);
             taken = Pose.makeInterpolated(posesTaken[before], posesTaken[after], t);
             shown = Pose.makeInterpolated(posesShown[before], posesShown[after], t);
             gap = 0;
-        } else if (nearest >= 0 && Math.abs(poseTimes[nearest] - wideStamp) < 50_000_000L) {
+        } else if (nearest >= 0 && Math.abs(poseTimes[nearest] - when) < 50_000_000L) {
             taken = posesTaken[nearest];
             shown = posesShown[nearest];
-            gap = wideStamp - poseTimes[nearest];
+            gap = when - poseTimes[nearest];
         } else {
             taken = camera.getPose();
             shown = camera.getDisplayOrientedPose();
@@ -2043,8 +2125,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return new float[] {(clip[0] / clip[3] + 1f) / 2f * viewportWidth, (1f - clip[1] / clip[3]) / 2f * viewportHeight};
     }
 
-    // GL thread: how well the ultrawide's pictures met ARCore's poses, logged every 5 s at .6.
-    private int timingFrames;
+    // GL thread, logged every 5 s with the shared camera: frames drawn and their time; ARCore's
+    // pictures and the ultrawide's; at .6 the pictures shown (the same capture as ARCore's, an
+    // older one, or one ahead of it), how far the newest ultrawide picture ran ahead of ARCore's,
+    // and how each shown picture met ARCore's poses (blended, nearest, none near).
+    private int rateDraws;
+    private long rateDrawNanos;
+    private long rateDrawWorst;
+    private long rateArTime;
+    private int rateArFrames;
+    private int rateWideFrames;
+    private int rateShown;
+    private int rateSame;
+    private int rateOlder;
+    private int rateAhead;
+    private long rateBehind;
+    private long rateWideAt;
     private int timingBlended;
     private int timingNearest;
     private int timingNone;
@@ -2052,30 +2148,44 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private long timingLoggedAt;
 
     private void noteWideTiming(long gap) {
-        timingFrames++;
+        if (wideStamp == rateWideAt) return;
+        rateWideAt = wideStamp;
         if (gap == 0) timingBlended++;
         else if (gap == Long.MIN_VALUE) timingNone++;
         else {
             timingNearest++;
             timingWorst = Math.max(timingWorst, Math.abs(gap));
         }
-        long now = SystemClock.uptimeMillis();
-        if (timingLoggedAt == 0) timingLoggedAt = now;
-        if (now - timingLoggedAt < 5000) return;
-        android.util.Log.i("OnThisSiteAR", String.format(Locale.US,
-            "AR wide timing: %d frames, %d between two ARCore poses, %d nearest (worst %.1f ms), %d with none near; picture %.1f ms from ARCore's newest",
-            timingFrames, timingBlended, timingNearest, timingWorst / 1e6, timingNone, (wideStamp - newestPoseTime()) / 1e6));
-        timingFrames = timingBlended = timingNearest = timingNone = 0;
-        timingWorst = 0;
-        timingLoggedAt = now;
     }
 
-    private long newestPoseTime() {
-        long newest = 0;
-        for (int i = 0; i < POSES_KEPT; i++) {
-            if (posesTaken[i] != null) newest = Math.max(newest, poseTimes[i]);
+    private void noteDrawTime(long nanos) {
+        ArSharedCamera camera = sharedCamera;
+        if (camera == null) return;
+        rateDraws++;
+        rateDrawNanos += nanos;
+        rateDrawWorst = Math.max(rateDrawWorst, nanos);
+        long now = SystemClock.uptimeMillis();
+        if (timingLoggedAt == 0) timingLoggedAt = now;
+        long span = now - timingLoggedAt;
+        if (span < 5000) return;
+        float seconds = span / 1000f;
+        StringBuilder line = new StringBuilder();
+        line.append(String.format(Locale.US, "AR rates at %s: drawn %.1f/s (%.1f ms each, worst %.1f), ARCore %.1f/s, camera results %.1f/s, ultrawide %.1f/s",
+            videoWide ? ".6" : "1x", rateDraws / seconds, rateDrawNanos / 1e6 / Math.max(1, rateDraws), rateDrawWorst / 1e6,
+            rateArFrames / seconds, camera.results.getAndSet(0) / seconds, rateWideFrames / seconds));
+        int lost = camera.widesLost.getAndSet(0);
+        if (lost > 0) line.append(" (").append(lost).append(" lost)");
+        if (rateShown > 0) {
+            line.append(String.format(Locale.US,
+                "; shown %.1f/s: %d from ARCore's capture, %d older, %d ahead; the ultrawide up to %.0f ms ahead of ARCore; poses %d blended, %d nearest (worst %.1f ms), %d none near",
+                rateShown / seconds, rateSame, rateOlder, rateAhead, rateBehind / 1e6, timingBlended, timingNearest, timingWorst / 1e6, timingNone));
         }
-        return newest;
+        android.util.Log.i("OnThisSiteAR", line.toString());
+        rateDraws = rateArFrames = rateWideFrames = rateShown = rateSame = rateOlder = rateAhead = 0;
+        rateDrawNanos = rateDrawWorst = rateBehind = 0;
+        timingBlended = timingNearest = timingNone = 0;
+        timingWorst = 0;
+        timingLoggedAt = now;
     }
 
     /** UI thread: the back camera opens again (a new GL context lost the ultrawide's texture). */
