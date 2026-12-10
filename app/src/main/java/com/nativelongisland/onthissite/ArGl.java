@@ -58,12 +58,46 @@ final class ArGl {
             + WIDE_FRAGMENT_COORD
             + "uniform sampler2D u_Texture;\n"
             + "void main() { gl_FragColor = texture2D(u_Texture, v_TexCoord); }\n";
+    // Occlusion (setOcclusion): how far (0 to 1) the real world, by the camera's depth, stands in
+    // front of this fragment. The depth is the main lens's view: found by where the fragment is
+    // on the screen when the screen is that view, or by the main lens's view of the fragment
+    // (v_MainClip) when the screen is another's (.6) or a video's differently framed picture.
+    private static final String HIDDEN =
+        "float hidden() {\n"
+            + "  if (u_Occlude < 0.5 || v_Depth < 0.4) return 0.0;\n"
+            + "  vec3 v = vec3(gl_FragCoord.x * u_DepthMapX.w, 1.0 - gl_FragCoord.y * u_DepthMapY.w, 1.0);\n"
+            + "  if (u_DepthFromMain > 0.5) {\n"
+            + "    if (v_MainClip.z <= 0.0) return 0.0;\n"
+            + "    vec2 n = v_MainClip.xy / v_MainClip.z * 0.5 + 0.5;\n"
+            + "    v = vec3(n.x, 1.0 - n.y, 1.0);\n"
+            + "  }\n"
+            + "  vec2 at = vec2(dot(u_DepthMapX.xyz, v), dot(u_DepthMapY.xyz, v));\n"
+            + "  if (u_DepthFromMain > 0.5 && (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0)) return 0.0;\n"
+            + "  vec4 d = texture2D(u_Depth, at);\n"
+            + "  float real = (d.r * 255.0 + d.a * 65280.0) * 0.001;\n"
+            + "  if (real <= 0.05) return 0.0;\n"
+            + "  float margin = 0.08 + 0.03 * real;\n"
+            + "  return smoothstep(real + 0.5 * margin, real + 1.5 * margin, v_Depth);\n"
+            + "}\n";
+    // A flat picture (a placed sticker) is hidden behind real walls like the 3D things.
     private static final String QUAD_VERTEX =
         "uniform mat4 u_Mvp;\n"
+            + "uniform mat4 u_Model;\n"
+            + "uniform vec3 u_ViewEye;\n"
+            + "uniform vec3 u_Forward;\n"
+            + "uniform mat4 u_MainViewProjection;\n"
             + "attribute vec4 a_Position;\n"
             + "attribute vec2 a_TexCoord;\n"
             + "varying vec2 v_TexCoord;\n"
-            + "void main() { gl_Position = u_Mvp * a_Position; v_TexCoord = a_TexCoord; }\n";
+            + "varying float v_Depth;\n"
+            + "varying vec3 v_MainClip;\n"
+            + "void main() {\n"
+            + "  gl_Position = u_Mvp * a_Position;\n"
+            + "  v_TexCoord = a_TexCoord;\n"
+            + "  vec4 world = u_Model * a_Position;\n"
+            + "  v_Depth = dot(world.xyz - u_ViewEye, u_Forward);\n"
+            + "  v_MainClip = (u_MainViewProjection * world).xyw;\n"
+            + "}\n";
     private static final String QUAD_FRAGMENT =
         "#extension GL_OES_EGL_image_external : require\n"
             + "precision mediump float;\n"
@@ -80,6 +114,14 @@ final class ArGl {
             + "uniform vec4 u_SkyMapY;\n"
             + "uniform vec4 u_CamMapX;\n"
             + "uniform vec4 u_CamMapY;\n"
+            + "varying float v_Depth;\n"
+            + "varying vec3 v_MainClip;\n"
+            + "uniform float u_Occlude;\n"
+            + "uniform float u_DepthFromMain;\n"
+            + "uniform vec4 u_DepthMapX;\n"
+            + "uniform vec4 u_DepthMapY;\n"
+            + "uniform sampler2D u_Depth;\n"
+            + HIDDEN
             + "float skyHere() {\n"
             + "  if (u_SkyOnly < 0.5) return 1.0;\n"
             + "  vec3 v = vec3(gl_FragCoord.x * u_SkyMapX.w, 1.0 - gl_FragCoord.y * u_SkyMapY.w, 1.0);\n"
@@ -90,7 +132,8 @@ final class ArGl {
             + "  float key = max(smoothstep(0.5 * u_CamMapX.w, 0.8 * u_CamMapX.w, y), smoothstep(0.04, 0.12, c.b - c.r));\n"
             + "  return label.a * mix(key, max(key, 0.85), label.r);\n"
             + "}\n"
-            + "void main() { vec4 c = texture2D(u_Texture, v_TexCoord); float sky = skyHere();"
+            + "void main() { float behind = hidden(); if (behind > 0.98) discard;"
+            + " vec4 c = texture2D(u_Texture, v_TexCoord); float sky = skyHere() * (1.0 - behind);"
             + " gl_FragColor = vec4(c.rgb * u_Tint * mix(1.0, u_Alpha * sky, u_Premultiplied), c.a * u_Alpha * sky * (1.0 - u_Additive)); }\n";
 
     // Placed 3D things (flags, banners, arrows): lit from above, both sides shaded
@@ -126,6 +169,7 @@ final class ArGl {
             + "uniform vec3 u_FirePos;\n"
             + "uniform vec3 u_ViewEye;\n"
             + "uniform vec3 u_Forward;\n"
+            + "uniform mat4 u_MainViewProjection;\n"
             + "attribute vec3 a_Position;\n"
             + "attribute vec3 a_Normal;\n"
             + "attribute vec2 a_TexCoord;\n"
@@ -135,6 +179,7 @@ final class ArGl {
             + "varying vec3 v_FromFire;\n"
             + "varying float v_Fade;\n"
             + "varying float v_Depth;\n"
+            + "varying vec3 v_MainClip;\n"
             + "void main() {\n"
             + "  vec3 p = a_Position;\n"
             + "  vec3 n = a_Normal;\n"
@@ -178,6 +223,7 @@ final class ArGl {
             + "    gl_Position = u_Mvp * vec4(p, 1.0);\n"
             + "  }\n"
             + "  v_Depth = dot(world.xyz - u_ViewEye, u_Forward);\n"
+            + "  v_MainClip = (u_MainViewProjection * world).xyw;\n"
             + "}\n";
     // A flag or banner reads the same from both sides: on its back the band
     // u_Mirror describes (centre, and where the mirroring fades out and ends,
@@ -203,6 +249,7 @@ final class ArGl {
             + "varying vec3 v_FromFire;\n"
             + "varying float v_Fade;\n"
             + "varying float v_Depth;\n"
+            + "varying vec3 v_MainClip;\n"
             + "uniform sampler2D u_Texture;\n"
             + "uniform float u_Sun;\n"
             + "uniform float u_LightOn;\n"
@@ -212,6 +259,7 @@ final class ArGl {
             + "uniform vec3 u_SH[9];\n"
             + "uniform sampler2D u_Depth;\n"
             + "uniform float u_Occlude;\n"
+            + "uniform float u_DepthFromMain;\n"
             + "uniform vec4 u_DepthMapX;\n"
             + "uniform vec4 u_DepthMapY;\n"
             + "uniform vec3 u_FireLight;\n"
@@ -243,15 +291,7 @@ final class ArGl {
             + "  float key = max(smoothstep(0.5 * u_CamMapX.w, 0.8 * u_CamMapX.w, y), smoothstep(0.04, 0.12, c.b - c.r));\n"
             + "  return label.a * mix(key, max(key, 0.85), label.r);\n"
             + "}\n"
-            + "float hidden() {\n"
-            + "  if (u_Occlude < 0.5 || v_Depth < 0.4) return 0.0;\n"
-            + "  vec3 v = vec3(gl_FragCoord.x * u_DepthMapX.w, 1.0 - gl_FragCoord.y * u_DepthMapY.w, 1.0);\n"
-            + "  vec4 d = texture2D(u_Depth, vec2(dot(u_DepthMapX.xyz, v), dot(u_DepthMapY.xyz, v)));\n"
-            + "  float real = (d.r * 255.0 + d.a * 65280.0) * 0.001;\n"
-            + "  if (real <= 0.05) return 0.0;\n"
-            + "  float margin = 0.08 + 0.03 * real;\n"
-            + "  return smoothstep(real + 0.5 * margin, real + 1.5 * margin, v_Depth);\n"
-            + "}\n"
+            + HIDDEN
             + "void main() {\n"
             + "  float behind = hidden();\n"
             + "  if (behind > 0.98) discard;\n"
@@ -356,6 +396,8 @@ final class ArGl {
     private int quadPremultiplied;
     private int quadAdditive;
     private int quadTint;
+    private int quadModel;
+    private int quadOcclude;
     private int quadPosition;
     private int quadTexCoord;
     private int meshProgram;
@@ -396,6 +438,8 @@ final class ArGl {
         quadPremultiplied = GLES20.glGetUniformLocation(quadProgram, "u_Premultiplied");
         quadAdditive = GLES20.glGetUniformLocation(quadProgram, "u_Additive");
         quadTint = GLES20.glGetUniformLocation(quadProgram, "u_Tint");
+        quadModel = GLES20.glGetUniformLocation(quadProgram, "u_Model");
+        quadOcclude = GLES20.glGetUniformLocation(quadProgram, "u_Occlude");
         quadPosition = GLES20.glGetAttribLocation(quadProgram, "a_Position");
         quadTexCoord = GLES20.glGetAttribLocation(quadProgram, "a_TexCoord");
         try {
@@ -586,6 +630,9 @@ final class ArGl {
         // a photo behind a card never punches holes in it.
         GLES20.glDepthMask(false);
         GLES20.glUseProgram(quadProgram);
+        // The depth for any quad that asks (drawQuad's occlude); none hidden unless it asks.
+        bindDepth(quadProgram, true);
+        GLES20.glUniform1f(quadOcclude, 0f);
     }
 
     void endQuads() {
@@ -620,7 +667,15 @@ final class ArGl {
     /** tint: the texture's colour multiplied by it (null: as drawn). */
     void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly,
                   float[] tint) {
+        drawQuad(viewProjection, model, texture, alpha, premultiplied, additive, skyOnly, tint, false);
+    }
+
+    /** occlude: hidden where the real world stands in front of it (setOcclusion), as the 3D things are. */
+    void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly,
+                  float[] tint, boolean occlude) {
         if (texture == 0 || alpha <= 0.01f) return;
+        GLES20.glUniformMatrix4fv(quadModel, 1, false, model, 0);
+        GLES20.glUniform1f(quadOcclude, occlude && occludeOn ? 1f : 0f);
         bindSky(quadProgram, skyOnly);
         GLES20.glBlendFunc(premultiplied ? GLES20.GL_ONE : GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, model, 0);
@@ -886,6 +941,7 @@ final class ArGl {
         while ((upload = uploads.poll()) != null) {
             String key = (String) upload[0];
             Bitmap bitmap = (Bitmap) upload[1];
+            long started = System.nanoTime();
             int wrap = (Boolean) upload[2] ? GLES20.GL_REPEAT : GLES20.GL_CLAMP_TO_EDGE;
             int[] existing = textures.remove(key);
             if (existing != null) GLES20.glDeleteTextures(1, existing, 0);
@@ -899,6 +955,11 @@ final class ArGl {
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0);
             GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
             textures.put(key, new int[] {ids[0], bitmap.getWidth(), bitmap.getHeight()});
+            long took = System.nanoTime() - started;
+            if (took > 30_000_000L) {
+                android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US, "AR slow upload: %s, %dx%d, %.0f ms",
+                    key, bitmap.getWidth(), bitmap.getHeight(), took / 1e6));
+            }
         }
     }
 
@@ -986,6 +1047,10 @@ final class ArGl {
     private final float[] depthMapX = new float[4];
     private final float[] depthMapY = new float[4];
     private final float[] occlusionEye = new float[3];
+    // At .6 the screen is the ultrawide's view, the depth the main lens's: each fragment is found
+    // in the depth by the main lens's view of it (this view-projection), not by its place on the screen.
+    private boolean depthFromMain;
+    private final float[] depthMainViewProjection = new float[16];
     private final float[] occlusionForward = {0f, 0f, -1f};
 
     /** This frame's depth image from ARCore (bytes: little-endian millimetres, width by height, packed). */
@@ -1016,11 +1081,15 @@ final class ArGl {
 
     /**
      * Occlusion on (map: the view-to-depth rows ax, bx, cx, ay, by, cy; eye and forward: the
-     * camera, world; the view's size in pixels) for the meshes drawn next, or off.
+     * camera, world; the view's size in pixels) for the meshes drawn next, or off. mainView: when
+     * the screen shows another lens's view (.6), the main lens's view-projection, whose view the
+     * map is of (null: the screen is the main lens's view).
      */
-    void setOcclusion(boolean on, float[] map, float[] eye, float[] forward, int viewWidth, int viewHeight) {
+    void setOcclusion(boolean on, float[] map, float[] eye, float[] forward, int viewWidth, int viewHeight, float[] mainView) {
         occludeOn = on && depthTexture != 0;
         if (!occludeOn) return;
+        depthFromMain = mainView != null;
+        if (mainView != null) System.arraycopy(mainView, 0, depthMainViewProjection, 0, 16);
         depthMapX[0] = map[0];
         depthMapX[1] = map[1];
         depthMapX[2] = map[2];
@@ -1033,9 +1102,19 @@ final class ArGl {
         System.arraycopy(forward, 0, occlusionForward, 0, 3);
     }
 
-    /** Occlusion off for what is drawn next (the bow, a video's differently framed picture). */
+    /** Occlusion off for what is drawn next (the bow). */
     void occlusionOff() {
         occludeOn = false;
+    }
+
+    /**
+     * For a differently framed picture (a video's): this frame's depth stays, found by the main
+     * lens's view of each thing (its view-projection) rather than by the place on the screen.
+     */
+    void occlusionFromMain(float[] mainView) {
+        if (!occludeOn || mainView == null) return;
+        depthFromMain = true;
+        System.arraycopy(mainView, 0, depthMainViewProjection, 0, 16);
     }
 
     /**
@@ -1050,6 +1129,8 @@ final class ArGl {
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_ViewEye"), 1, occlusionEye, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_Forward"), 1, occlusionForward, 0);
         if (!on) return;
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_DepthFromMain"), depthFromMain ? 1f : 0f);
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "u_MainViewProjection"), 1, false, depthMainViewProjection, 0);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE3);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, depthTexture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_Depth"), 3);

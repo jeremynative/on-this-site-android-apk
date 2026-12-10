@@ -1601,8 +1601,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     @Override
     public void onDrawFrame(GL10 unused) {
         long started = System.nanoTime();
+        java.util.Arrays.fill(stageNanos, 0L);
+        stageAt = started;
         drawFrame();
-        noteDrawTime(System.nanoTime() - started);
+        long took = System.nanoTime() - started;
+        noteDrawTime(took);
+        if (took > SLOW_FRAME_NANOS) noteSlowFrame(took);
         if (captureWanted) capturePixels();
         ArVideo recording = video;
         if (recording != null && !cameraOnly) recording.drawGl(this::drawVideoFrame, viewportWidth, viewportHeight);
@@ -1610,10 +1614,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Full AR: this frame again for the video, with the credit along the bottom. */
     private void drawVideoFrame() {
-        // The video's picture is framed differently from the screen: no sky mask in it, and no
-        // occlusion (its depth map is the screen's).
+        // The video's picture is framed differently from the screen: no sky mask in it, and the
+        // depth found by the main lens's view of each thing, not by its place on the screen.
         gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
-        gl.occlusionOff();
+        if (videoBowViewProjection != null) gl.occlusionFromMain(videoBowViewProjection);
+        else gl.occlusionOff();
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         if (videoWide) {
             gl.drawWideBackground(wideSlot, slotCorners);
@@ -1628,7 +1633,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
                 gl.drawQuad(videoViewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, false,
-                    draw.tint);
+                    draw.tint, draw.occlude);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
         }
@@ -1693,6 +1698,30 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         gl.drawQuad(IDENTITY, model, gl.texture("video-caption"), alpha);
     }
 
+    // A frame over 100 ms is logged with where its time went (Jeremy, 2026-12-09: .6 "still
+    // slightly laggy"; apk-890's log had frames of 0.5-1 s after a reading's bubble was placed
+    // and while arrows were shot, which the code alone didn't explain).
+    private static final long SLOW_FRAME_NANOS = 100_000_000L;
+    private static final String[] STAGES = {"uploads", "ARCore update", "camera picture", "light and depth", "placing bubbles",
+        "bubbles and looks", "placed things", "taps", "drawing"};
+    private final long[] stageNanos = new long[STAGES.length];
+    private long stageAt;
+
+    /** GL thread: the time since the last stage ends this one. */
+    private void stage(int index) {
+        long now = System.nanoTime();
+        stageNanos[index] += now - stageAt;
+        stageAt = now;
+    }
+
+    private void noteSlowFrame(long took) {
+        StringBuilder line = new StringBuilder(String.format(Locale.US, "AR slow frame at %s: %.0f ms", videoWide ? ".6" : "1x", took / 1e6));
+        for (int i = 0; i < STAGES.length; i++) {
+            if (stageNanos[i] >= 2_000_000L) line.append(String.format(Locale.US, ", %s %.0f", STAGES[i], stageNanos[i] / 1e6));
+        }
+        android.util.Log.i("OnThisSiteAR", line.toString());
+    }
+
     private void drawFrame() {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         Session current = session;
@@ -1703,14 +1732,25 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             textureBound = true;
         }
         gl.processUploads();
+        stage(0);
         Frame frame;
         try {
             frame = current.update();
         } catch (Exception error) {
             return;
         }
+        stage(1);
         Camera camera = frame.getCamera();
-        boolean wide = latchWide(frame.getTimestamp());
+        // The camera's own time for ARCore's picture (what the ultrawide's pictures and the
+        // camera's results carry). Frame.getTimestamp is ARCore's, and changes every update
+        // (60 a second on the S25, twice per picture), so it can't find the picture's capture.
+        long pictureTime = frame.getAndroidCameraTimestamp();
+        if (pictureTime == 0) pictureTime = frame.getTimestamp();
+        if (frame.getTimestamp() != rateUpdateTime) {
+            rateUpdateTime = frame.getTimestamp();
+            rateUpdates++;
+        }
+        boolean wide = latchWide(pictureTime);
         if (wide) {
             gl.syncBackground(frame);
             gl.drawWideBackground(wideSlot, slotCorners);
@@ -1718,6 +1758,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             gl.drawBackground(frame);
         }
         if (!cameraShown && frame.getTimestamp() != 0) cameraReady();
+        stage(2);
         updateSkyMask(frame);
         // The sky mask and the depth are the main lens's view, not the ultrawide's.
         if (wide) gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
@@ -1749,24 +1790,30 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             camera.getViewMatrix(view, 0);
             camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
             Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
-            if (!wasTracking) android.util.Log.i("OnThisSiteAR", "Tracking");
+            if (!wasTracking) {
+                android.util.Log.i("OnThisSiteAR", "Tracking");
+                compass.relearn();
+            }
             wasTracking = true;
             Pose cameraPose = camera.getDisplayOrientedPose();
             float[] cameraPoint = cameraPose.getTranslation();
-            if (sharedCamera != null) keepPose(frame.getTimestamp(), camera.getPose(), cameraPose);
+            if (sharedCamera != null) keepPose(pictureTime, camera.getPose(), cameraPose);
             // What the screen shows: the main lens's view, or at .6 the ultrawide's.
             float[] shown = wide ? wideViewProjection(camera) : viewProjection;
             mainViewProjection = viewProjection;
             shownViewProjection = shown;
             updateLight(frame);
-            if (wide) gl.occlusionOff();
-            else updateOcclusion(frame, cameraPose);
+            // At .6 too: the main lens's depth, found by the main lens's view of each thing.
+            updateOcclusion(frame, cameraPose, wide ? viewProjection : null);
+            stage(3);
             spawnAnywhere(frame, cameraPoint);
+            stage(4);
 
             List<Draw> draws = new ArrayList<>();
             collectFreeDraws(draws, cameraPose);
             lookForThings(frame, cameraPose);
             collectSeenThings(draws, cameraPoint);
+            stage(5);
             List<ArGl.MeshDraw> meshes = new ArrayList<>();
             placeQaAssets(frame, cameraPose);
             settleArrows(frame, viewProjection, cameraPoint);
@@ -1775,6 +1822,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             updateFireSound(cameraPose);
             collectPhotos(current, draws, cameraPose);
             collectSeal(frame, draws, cameraPoint);
+            stage(6);
 
             Float loose;
             while ((loose = looses.poll()) != null) fire(frame, cameraPose, loose);
@@ -1782,6 +1830,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             while ((tap = taps.poll()) != null) handleTap(frame, tap[0], tap[1], draws, shown, cameraPose);
             float[] drag;
             while ((drag = drags.poll()) != null) handleDrag(drag, draws, shown, cameraPoint);
+            stage(7);
 
             Collections.sort(draws, (a, b) -> Float.compare(b.distance, a.distance));
             videoDraws = draws;
@@ -1797,7 +1846,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (photo && isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
                 gl.drawQuad(shown, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, draw.skyOnly,
-                    draw.tint);
+                    draw.tint, draw.occlude);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();
@@ -1813,6 +1862,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
 
             postStatus(statusText(), hintText());
+            stage(8);
         }
     }
 
@@ -2036,9 +2086,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** GL thread: ARCore's camera at a picture's time (its own and as shown on the screen), kept a few frames. */
     private void keepPose(long time, Pose taken, Pose shown) {
-        // Once per ARCore picture (the screen is drawn twice as often).
+        // Once per ARCore picture (the screen is drawn twice as often): the pose ARCore gave
+        // with the picture when it was new. (Counted if a later update moves it: the log says.)
         int last = (poseHead + POSES_KEPT - 1) % POSES_KEPT;
-        if (posesTaken[last] != null && poseTimes[last] == time) return;
+        if (posesTaken[last] != null && poseTimes[last] == time) {
+            float[] was = posesTaken[last].getTranslation();
+            float[] now = taken.getTranslation();
+            if (Math.abs(was[0] - now[0]) + Math.abs(was[1] - now[1]) + Math.abs(was[2] - now[2]) > 0.001f) rateSamePictureMoved++;
+            return;
+        }
         poseTimes[poseHead] = time;
         posesTaken[poseHead] = taken;
         posesShown[poseHead] = shown;
@@ -2130,6 +2186,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // older one, or one ahead of it), how far the newest ultrawide picture ran ahead of ARCore's,
     // and how each shown picture met ARCore's poses (blended, nearest, none near).
     private int rateDraws;
+    private long rateUpdateTime;
+    private int rateUpdates;
+    private int rateSamePictureMoved;
     private long rateDrawNanos;
     private long rateDrawWorst;
     private long rateArTime;
@@ -2170,9 +2229,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (span < 5000) return;
         float seconds = span / 1000f;
         StringBuilder line = new StringBuilder();
-        line.append(String.format(Locale.US, "AR rates at %s: drawn %.1f/s (%.1f ms each, worst %.1f), ARCore %.1f/s, camera results %.1f/s, ultrawide %.1f/s",
+        line.append(String.format(Locale.US,
+            "AR rates at %s: drawn %.1f/s (%.1f ms each, worst %.1f), ARCore pictures %.1f/s (updates %.1f/s, %d moved a kept pose), camera results %.1f/s, ultrawide %.1f/s",
             videoWide ? ".6" : "1x", rateDraws / seconds, rateDrawNanos / 1e6 / Math.max(1, rateDraws), rateDrawWorst / 1e6,
-            rateArFrames / seconds, camera.results.getAndSet(0) / seconds, rateWideFrames / seconds));
+            rateArFrames / seconds, rateUpdates / seconds, rateSamePictureMoved, camera.results.getAndSet(0) / seconds, rateWideFrames / seconds));
         int lost = camera.widesLost.getAndSet(0);
         if (lost > 0) line.append(" (").append(lost).append(" lost)");
         if (rateShown > 0) {
@@ -2181,7 +2241,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 rateShown / seconds, rateSame, rateOlder, rateAhead, rateBehind / 1e6, timingBlended, timingNearest, timingWorst / 1e6, timingNone));
         }
         android.util.Log.i("OnThisSiteAR", line.toString());
-        rateDraws = rateArFrames = rateWideFrames = rateShown = rateSame = rateOlder = rateAhead = 0;
+        rateDraws = rateArFrames = rateWideFrames = rateShown = rateSame = rateOlder = rateAhead = rateUpdates = rateSamePictureMoved = 0;
         rateDrawNanos = rateDrawWorst = rateBehind = 0;
         timingBlended = timingNearest = timingNone = 0;
         timingWorst = 0;
@@ -2324,6 +2384,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArScene.Item ambient = null;
         ArScene.Item ahead = null;
         ArScene.Item spot = null;
+        ArScene.Item respot = null;
         double aheadHeading = 0;
         double[] visitor = whereNow();
         for (ArScene.Item item : scene.items) {
@@ -2338,11 +2399,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (discoverAnchors.containsKey(item.id)) {
                 // Finds stay at their spots, so they don't hold up new bubbles.
                 if (!discovered.contains(item.id) && !item.hasSpot()) waiting++;
+                if (respot == null && item.hasSpot() && !discovered.contains(item.id) && finerFixFor(item)) respot = item;
                 continue;
             }
             if (item.hasSpot()) {
-                // Never anywhere else: only over its spot, once close enough.
-                if (spot == null && compassReady && visitor != null && item.distanceM <= SPOT_NEAR_M) spot = item;
+                // Never anywhere else: only over its spot, once close enough, and once the GPS
+                // fix is fine enough for its direction (or the wait is over).
+                if (spot == null && compassReady && visitor != null && item.distanceM <= SPOT_NEAR_M && spotFixReady(item, now)) spot = item;
                 continue;
             }
             if (!Double.isNaN(item.bearing) && !ignoreDirections) {
@@ -2382,6 +2445,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         taken.addAll(dismissedSpots);
         boolean tight = now - lastFreeSpawnAt > FREE_TIGHT_AFTER_MS;
         float apart = tight ? FREE_SPACING_TIGHT_M : FREE_SPACING_M;
+        if (respot != null) moveSpot(respot, cameraPoint, facing, apart);
         if (spot != null) {
             float[] point = spotPoint(spot, cameraPoint, facing, taken, apart);
             if (point != null && !inWigwam(point, WIGWAM_CLEAR_M)) {
@@ -2596,8 +2660,78 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void placeAtSpot(ArScene.Item item, float[] point) {
         discoverAnchors.put(item.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
         discoverLift.put(item.id, 0f);
-        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s at its spot, %.0f m at %.0f deg",
-            item.id, item.distanceM, item.bearing));
+        double[] live = fix;
+        spotAccuracy.put(item.id, live == null ? Double.MAX_VALUE : live[2]);
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s at its spot, %.0f m at %.0f deg (%s; compass agreement %.2f)",
+            item.id, item.distanceM, item.bearing, fixNote(live), compass.agreement()));
+    }
+
+    // A find's spot is only as true as the GPS fix it is worked out from. Indoors a fix is often
+    // 10-30 m off, more than a photo story's distance, so the same story came out in a different
+    // direction on each visit (Jeremy, 2026-12-09: "the .6 has them randomly in a different
+    // direction"; the log: story-36 at 51 deg one visit, 80 deg the next, at either lens). A
+    // find waits for a fix fine enough for its distance, and moves to a finer fix's spot while
+    // it is out of view.
+    private static final double SPOT_FINE_M = 8;
+    private static final double SPOT_FINE_SHARE = 0.6;
+    private static final long SPOT_WAIT_MS = 20000;
+    private static final long SPOT_FIX_FRESH_MS = 15000;
+    // How much finer a fix must be, and how far its spot from the last, to move a find.
+    private static final double SPOT_FINER = 0.7;
+    private static final float SPOT_MOVE_M = 1.5f;
+    // Out of view: further round than this from where the camera faces.
+    private static final double SPOT_OUT_OF_VIEW_DEG = 70;
+    // The fix accuracy (m) each find was placed with (MAX_VALUE: with no live fix).
+    private final Map<String, Double> spotAccuracy = new HashMap<>();
+
+    /** A fresh live fix, or null. */
+    private double[] freshFix() {
+        double[] live = fix;
+        return live != null && SystemClock.elapsedRealtime() - live[3] < SPOT_FIX_FRESH_MS ? live : null;
+    }
+
+    /** Whether the GPS fix is fine enough for this find's direction, or it has waited long enough. */
+    private boolean spotFixReady(ArScene.Item item, long now) {
+        if (now - freeStartedAt > SPOT_WAIT_MS) return true;
+        double[] live = freshFix();
+        return live != null && live[2] <= Math.max(SPOT_FINE_M, item.distanceM * SPOT_FINE_SHARE);
+    }
+
+    /** Whether there is now a fix clearly finer than the one this placed find was put with. */
+    private boolean finerFixFor(ArScene.Item item) {
+        Double placedWith = spotAccuracy.get(item.id);
+        double[] live = freshFix();
+        return placedWith != null && live != null && live[2] <= placedWith * SPOT_FINER;
+    }
+
+    /** A placed, unopened find moved to its spot by a finer fix, when it is out of view and the spot is clearly elsewhere. */
+    private void moveSpot(ArScene.Item item, float[] cameraPoint, double facing, float apart) {
+        Anchor old = discoverAnchors.get(item.id);
+        double[] live = freshFix();
+        if (old == null || live == null) return;
+        float[] was = old.getPose().getTranslation();
+        double wasHeading = ArCompass.arHeading(new float[] {was[0] - cameraPoint[0], 0f, was[2] - cameraPoint[2]});
+        if (!Double.isNaN(wasHeading) && Math.abs(Math.toDegrees(angleBetween(wasHeading, facing))) < SPOT_OUT_OF_VIEW_DEG) return;
+        List<float[]> others = new ArrayList<>();
+        for (Map.Entry<String, Anchor> entry : discoverAnchors.entrySet()) {
+            if (entry.getKey().equals(item.id) || skyHeading.containsKey(entry.getKey())) continue;
+            others.add(entry.getValue().getPose().getTranslation());
+        }
+        others.addAll(dismissedSpots);
+        float[] point = spotPoint(item, cameraPoint, facing, others, apart);
+        // Either way this fix is used up: a later, finer one may still move it.
+        spotAccuracy.put(item.id, live[2]);
+        if (point == null || Math.hypot(point[0] - was[0], point[2] - was[2]) < SPOT_MOVE_M) return;
+        old.detach();
+        discoverAnchors.put(item.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
+        discoverShownAt.put(item.id, SystemClock.uptimeMillis());
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Moved %s to its spot by a finer fix, %.0f m at %.0f deg (%s), %.1f m from before",
+            item.id, item.distanceM, item.bearing, fixNote(live), Math.hypot(point[0] - was[0], point[2] - was[2])));
+    }
+
+    private static String fixNote(double[] live) {
+        return live == null ? "no live fix" : String.format(Locale.US, "fix within %.0f m, %.0f s old",
+            live[2], (SystemClock.elapsedRealtime() - live[3]) / 1000.0);
     }
 
     /** Where the visitor is: the live GPS fix, else where the scene was built. */
@@ -3409,10 +3543,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (selected && id != null) {
             float[] edge = model.clone();
             Matrix.scaleM(edge, 0, width * 1.08f, width * aspect + width * 0.08f, 1f);
-            draws.add(Draw.of(null, edge, "place:outline", 1f, distance + 0.001f));
+            Draw outline = Draw.of(null, edge, "place:outline", 1f, distance + 0.001f);
+            outline.occlude = true;
+            draws.add(outline);
         }
         Matrix.scaleM(model, 0, width, width * aspect, 1f);
-        draws.add(Draw.of(id, model, key, alpha, distance));
+        // Behind a real wall (round a corner, in the next room) it is out of sight, as the 3D
+        // things are, at 1x and .6 (Jeremy, 2026-12-09: placed things "dont hide with walls").
+        Draw sticker = Draw.of(id, model, key, alpha, distance);
+        sticker.occlude = true;
+        draws.add(sticker);
     }
 
     /**
@@ -7439,7 +7579,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * out of sight round the corner and is there again when he looks); until there is depth,
      * nothing is hidden.
      */
-    private void updateOcclusion(Frame frame, Pose cameraPose) {
+    private void updateOcclusion(Frame frame, Pose cameraPose, float[] mainView) {
         try (android.media.Image depth = frame.acquireDepthImage16Bits()) {
             int width = depth.getWidth();
             int height = depth.getHeight();
@@ -7471,7 +7611,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW_NORMALIZED, view,
             com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED, texture);
         float[] map = {texture[2] - texture[0], texture[4] - texture[0], texture[0], texture[3] - texture[1], texture[5] - texture[1], texture[1]};
-        gl.setOcclusion(true, map, cameraPose.getTranslation(), negate(cameraPose.getZAxis()), viewportWidth, viewportHeight);
+        gl.setOcclusion(true, map, cameraPose.getTranslation(), negate(cameraPose.getZAxis()), viewportWidth, viewportHeight, mainView);
     }
 
     // The nearest placed wigwam's fire this frame (world), and its crackle: a loop (our own,
@@ -9358,6 +9498,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean skyOnly;
         // Its picture's colour multiplied by this (null: as drawn).
         float[] tint;
+        // Hidden where the real world stands in front of it (a placed sticker), as the 3D things are.
+        boolean occlude;
         float[] model;
         float alpha;
         float distance;

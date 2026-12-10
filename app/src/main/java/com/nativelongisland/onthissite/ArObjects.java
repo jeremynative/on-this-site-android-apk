@@ -223,6 +223,32 @@ final class ArObjects {
             + "hallway|corridor|room|elevator|appliance|machine|box|boxes|crate|furniture)\\b",
         Pattern.CASE_INSENSITIVE);
 
+    // How the describer opens on the camera's own picture, before its subject (S25, December
+    // 2026): "This is a photograph of a white interior door", "This image shows a room with",
+    // "A close-up view of a white interior door". The camera's picture is a photograph; these
+    // words are not the subject's, so they are taken off first (a picture in the picture, "This
+    // is a photograph of a painting of the sea", still reads as a painting).
+    private static final Pattern FRAMING = Pattern.compile(
+        "^(?:(?:this|the|it)\\s+(?:is|shows|depicts|features|captures)\\s+)?"
+            + "(?:(?:this|the)\\s+)?(?:(?:an?|the)\\s+)?"
+            + "(?:(?:close|closer)[-\\s]?up\\s+|wide\\s+|interior\\s+|indoor\\s+|outdoor\\s+|exterior\\s+|low[-\\s]angle\\s+|high[-\\s]angle\\s+|"
+            + "eye[-\\s]level\\s+|blurry\\s+|blurred\\s+|dark\\s+|dimly\\s+lit\\s+|grainy\\s+|cropped\\s+|candid\\s+|color\\s+|colour\\s+)*"
+            + "(?:photograph|photo|picture|image|shot|view|snapshot|scene)\\s*"
+            + "(?:(?:shows|depicts|features|captures|displays|contains|presents|of|showing|depicting|featuring|capturing|displaying|"
+            + "containing|taken\\s+of)\\s+)?",
+        Pattern.CASE_INSENSITIVE);
+
+    /** The description's first sentence without the describer's framing words ("This is a photograph of"). */
+    static String withoutFraming(String first) {
+        String trimmed = first.trim();
+        java.util.regex.Matcher framing = FRAMING.matcher(trimmed);
+        if (framing.lookingAt() && framing.end() > 0) {
+            String rest = trimmed.substring(framing.end()).trim();
+            if (!rest.isEmpty()) return rest;
+        }
+        return trimmed;
+    }
+
     /**
      * What a whole description is of, strictly: the thing it names as its subject (named in
      * its first sentence's opening words: "A white wooden door with a brass knob"), not one in
@@ -235,6 +261,7 @@ final class ArObjects {
         String first = description.trim();
         int stop = first.indexOf('.');
         if (stop > 0) first = first.substring(0, stop);
+        first = withoutFraming(first);
         if (PICTURE.matcher(first).find()) return null;
         Thing thing = thingIn(first);
         if (thing == null) return null;
