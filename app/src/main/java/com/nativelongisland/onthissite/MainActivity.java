@@ -2592,17 +2592,12 @@ public class MainActivity extends Activity {
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .setWhen(System.currentTimeMillis())
-                .setShowWhen(true);
-            Bitmap picture = OnThisDateReminder.image(image);
-            if (picture != null) {
-                builder.setLargeIcon(picture)
-                    .setStyle(new Notification.BigPictureStyle()
-                        .bigPicture(picture)
-                        .setBigContentTitle(safeTitle)
-                        .setSummaryText(safeBody));
-            } else {
-                builder.setStyle(new Notification.BigTextStyle().setBigContentTitle(safeTitle).bigText(safeBody));
-            }
+                .setShowWhen(true)
+                // Like the On This Date notice (Jeremy, 2026-12-10): the picture once, as the top-right
+                // thumbnail, and the whole text.
+                .setStyle(new Notification.BigTextStyle().setBigContentTitle(safeTitle).bigText(safeBody));
+            Bitmap picture = OnThisDateReminder.thumbnail(OnThisDateReminder.image(image));
+            if (picture != null) builder.setLargeIcon(picture);
             NotificationManager manager = app.getSystemService(NotificationManager.class);
             if (manager != null) manager.notify(1001, builder.build());
         }, "nearby-site-notice").start();

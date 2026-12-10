@@ -95,10 +95,6 @@
     return frequency === "monthly" ? "subs" : "inapp";
   }
 
-  function playProductIds(type) {
-    return type === "subs" ? PLAY_MONTHLY_IDS : PLAY_ONE_TIME_IDS;
-  }
-
   function setSupportStatus(form, message, kind = "") {
     const status = form?.querySelector?.("[data-support-status]");
     if (!status) return;

@@ -111,10 +111,6 @@
     return `<span class="${className}" aria-hidden="true"><span class="calendar-date-badge-date on-this-day-badge-date">${calendarMonthDay(value)}</span></span>`;
   }
 
-  function onThisDayNumber(date = new Date()) {
-    return calendarDayNumber(date);
-  }
-
   function onThisDayCalendarMarkup(date = new Date()) {
     return calendarBadgeMarkup(date);
   }
@@ -439,7 +435,6 @@
     isExhibitCurrentOrUpcoming: isCalendarEventCurrentOrUpcoming,
     normalizeCalendarEvents,
     onThisDayCalendarMarkup,
-    onThisDayNumber,
     isNativeHistoryMoment,
     timelineEventMatchesToday
   };

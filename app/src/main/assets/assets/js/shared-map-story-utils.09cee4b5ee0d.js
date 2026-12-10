@@ -87,12 +87,6 @@
     if (Array.isArray(votes)) voteIndexCache.delete(votes);
   }
 
-  function storyVotes(story, votes = []) {
-    const id = String(story?.id || "");
-    if (!id) return [];
-    return storyVoteIndex(votes).byStory.get(id) || [];
-  }
-
   function storyVoteCounts(story, votes = []) {
     const storyId = String(story?.id || "");
     const index = storyVoteIndex(votes);
@@ -526,7 +520,6 @@
     buildStoryVoteIndex,
     storyVoteIndex,
     invalidateStoryVoteIndex,
-    storyVotes,
     storyVoteCounts,
     effectiveExpiresAt,
     isPermanent,

@@ -3173,10 +3173,6 @@
       text-transform: uppercase;
     }
 
-    .related-sites-more {
-      margin-top: 10px;
-    }
-
     @media (max-height: 560px) {
       :root {
         --map-height: 34vh;
@@ -8699,13 +8695,6 @@
       color: var(--muted);
       font-size: 11px;
       line-height: 1.35;
-    }
-
-    .activity-learning-card .learning-card-counts {
-      display: flex;
-      gap: 12px;
-      padding-top: 2px;
-      font-weight: 760;
     }
 
     .activity-learning-card .activity-pinned-media {

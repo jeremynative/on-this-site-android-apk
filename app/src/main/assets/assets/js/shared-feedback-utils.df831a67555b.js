@@ -284,34 +284,6 @@
     return body;
   }
 
-  async function sendAccountSignupEmail(record = {}, options = {}) {
-    const id = record?.id || record?.data?.id || options.id;
-    if (!id) return null;
-    const response = await fetch(FEEDBACK_ENDPOINT, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        type: "account_signup",
-        id,
-        account_id: id,
-        app_url: options.appUrl || window.location.href,
-        platform: options.platform || "desktop",
-        record: {
-          email: record.email || record.data?.email,
-          email_normalized: record.email_normalized || record.data?.email_normalized,
-          display_name: record.display_name || record.data?.display_name,
-          username: record.username || record.data?.username,
-          status: record.status || record.data?.status,
-          created_at: record.created_at || record.data?.created_at
-        }
-      })
-    });
-    const text = await response.text();
-    const body = text ? JSON.parse(text) : null;
-    if (!response.ok || body?.error) throw new Error(body?.error || `Account signup email failed ${response.status}`);
-    return body;
-  }
-
   async function sendCommentSubmissionEmail(record = {}, options = {}) {
     const id = record?.id || record?.data?.id || options.id;
     if (!id) return null;
@@ -385,7 +357,6 @@
     submitFeedbackReview,
     submitResearchQuestion,
     sendFeedbackReviewEmail,
-    sendAccountSignupEmail,
     sendCommentSubmissionEmail,
     sendAccountInviteEmail,
     redeemAccountInviteCode

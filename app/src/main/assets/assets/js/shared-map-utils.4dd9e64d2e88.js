@@ -3,10 +3,6 @@
     return Boolean(map?.getLayer?.(layerId));
   }
 
-  function sourceExists(map, sourceId) {
-    return Boolean(map?.getSource?.(sourceId));
-  }
-
   function setGeoJsonSourceData(map, sourceId, data) {
     const source = map?.getSource?.(sourceId);
     if (!source?.setData) return false;
@@ -425,7 +421,6 @@
     biographyIconScale, bindBiographyScale, mapIconSize,
     nativeAnimals, nativeAnimalMotion, stepNativeAnimalClock, nativeAnimalIcon, nativeAnimalHtml, setNativeAnimalMarkerState,
     layerExists,
-    sourceExists,
     setGeoJsonSourceData,
     setGeoJsonSourceDataMany,
     setLayerVisibility,
