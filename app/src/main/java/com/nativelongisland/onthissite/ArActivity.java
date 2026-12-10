@@ -129,6 +129,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // to read as the landscape; signs that lie the same way stack up.
     // Far enough that the visitor walks up to it (DISCOVER_DISTANCE) to open it.
     private static final float HERE_AHEAD_M = 2.4f;
+    private static final float HERE_AHEAD_MIN_M = 0.9f;
     // The "You are here" pin waits until the visitor has turned to look round this far (degrees, in
     // all) and at least the first of these times, or until the second: so it doesn't stand in front
     // of whatever they first point the phone at (a seal, a sign).
@@ -1614,11 +1615,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Full AR: this frame again for the video, with the credit along the bottom. */
     private void drawVideoFrame() {
-        // The video's picture is framed differently from the screen: no sky mask in it, and the
-        // depth found by the main lens's view of each thing, not by its place on the screen.
+        // The video's picture is framed differently from the screen: no sky mask in it. The depth
+        // is found by its own view of each thing (updateOcclusion), so it holds for the video too.
         gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
-        if (videoBowViewProjection != null) gl.occlusionFromMain(videoBowViewProjection);
-        else gl.occlusionOff();
+        if (videoBowViewProjection == null) gl.occlusionOff();
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         if (videoWide) {
             gl.drawWideBackground(wideSlot, slotCorners);
@@ -1705,6 +1705,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final String[] STAGES = {"uploads", "ARCore update", "camera picture", "light and depth", "placing bubbles",
         "bubbles and looks", "placed things", "taps", "drawing"};
     private final long[] stageNanos = new long[STAGES.length];
+    // For the rates line: each stage's time summed over its frames.
+    private final long[] rateStageNanos = new long[STAGES.length];
     private long stageAt;
 
     /** GL thread: the time since the last stage ends this one. */
@@ -1793,18 +1795,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (!wasTracking) {
                 android.util.Log.i("OnThisSiteAR", "Tracking");
                 compass.relearn();
+                // After a loss ARCore may start a new map: what was walked is mapped again.
+                reach.clear();
             }
             wasTracking = true;
             Pose cameraPose = camera.getDisplayOrientedPose();
             float[] cameraPoint = cameraPose.getTranslation();
             if (sharedCamera != null) keepPose(pictureTime, camera.getPose(), cameraPose);
+            keepUpdate(frame.getTimestamp(), pictureTime, view, cameraPose);
             // What the screen shows: the main lens's view, or at .6 the ultrawide's.
             float[] shown = wide ? wideViewProjection(camera) : viewProjection;
             mainViewProjection = viewProjection;
             shownViewProjection = shown;
             updateLight(frame);
             // At .6 too: the main lens's depth, found by the main lens's view of each thing.
-            updateOcclusion(frame, cameraPose, wide ? viewProjection : null);
+            updateOcclusion(frame, cameraPose, projection, viewProjection, pictureTime);
+            updateReach(cameraPoint);
             stage(3);
             spawnAnywhere(frame, cameraPoint);
             stage(4);
@@ -2222,6 +2228,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (camera == null) return;
         rateDraws++;
         rateDrawNanos += nanos;
+        for (int i = 0; i < STAGES.length; i++) rateStageNanos[i] += stageNanos[i];
         rateDrawWorst = Math.max(rateDrawWorst, nanos);
         long now = SystemClock.uptimeMillis();
         if (timingLoggedAt == 0) timingLoggedAt = now;
@@ -2240,7 +2247,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 "; shown %.1f/s: %d from ARCore's capture, %d older, %d ahead; the ultrawide up to %.0f ms ahead of ARCore; poses %d blended, %d nearest (worst %.1f ms), %d none near",
                 rateShown / seconds, rateSame, rateOlder, rateAhead, rateBehind / 1e6, timingBlended, timingNearest, timingWorst / 1e6, timingNone));
         }
+        long lensAfter = camera.lensOffsetNanos();
+        if (lensAfter != Long.MIN_VALUE) line.append(String.format(Locale.US, "; the ultrawide %.1f ms after the main lens", lensAfter / 1e6));
+        int placed = rateDepthByUpdate + rateDepthByPicture;
+        line.append(String.format(Locale.US, "; depth %.1f/s (%.1f ms to copy), %d at their update's place, %d at their picture's, %d unplaced, %.0f ms old",
+            rateDepths / seconds, rateDepthCopy / 1e6 / Math.max(1, rateDepths), rateDepthByUpdate, rateDepthByPicture, rateDepthUnplaced,
+            rateDepthAge / 1e6 / Math.max(1, placed)));
+        line.append("; per frame");
+        for (int i = 0; i < STAGES.length; i++) {
+            line.append(String.format(Locale.US, "%s %s %.1f", i == 0 ? ":" : ",", STAGES[i], rateStageNanos[i] / 1e6 / Math.max(1, rateDraws)));
+        }
+        line.append(" ms");
         android.util.Log.i("OnThisSiteAR", line.toString());
+        java.util.Arrays.fill(rateStageNanos, 0L);
+        rateDepths = rateDepthByUpdate = rateDepthByPicture = rateDepthUnplaced = 0;
+        rateDepthAge = rateDepthCopy = 0;
         rateDraws = rateArFrames = rateWideFrames = rateShown = rateSame = rateOlder = rateAhead = rateUpdates = rateSamePictureMoved = 0;
         rateDrawNanos = rateDrawWorst = rateBehind = 0;
         timingBlended = timingNearest = timingNone = 0;
@@ -2349,23 +2370,34 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (now - lastSpawnAttempt < 500) return;
         lastSpawnAttempt = now;
         if (freeStartedAt == 0) freeStartedAt = now;
+        releaseUnreachable(cameraPoint);
         // Inside a wigwam the place's bubbles wait outside; any that were put
         // where a wigwam now stands (or right against it) are put somewhere else.
         releaseFromWigwams();
         if (inWigwam(cameraPoint, 0f)) return;
         double facing = ArCompass.arHeading(forward);
         if (Double.isNaN(facing)) return;  // looking straight up or down
+        float[] view = new float[16];
+        float[] projection = new float[16];
+        float[] viewProjection = new float[16];
+        camera.getViewMatrix(view, 0);
+        camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
+        Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
         if (!Double.isNaN(lastLookFacing)) lookedAround += Math.abs(angleBetween(facing, lastLookFacing));
         lastLookFacing = facing;
         // First of all, the "You are here" arrow, just ahead and below eye level, once the
         // visitor has looked round a little (the other bubbles come after it).
         ArScene.Item here = hereItem();
-        float[] hereAt = {cameraPoint[0] + (float) Math.sin(facing) * HERE_AHEAD_M, cameraPoint[1] - HERE_BELOW_EYE_M,
-            cameraPoint[2] - (float) Math.cos(facing) * HERE_AHEAD_M};
+        float hereAhead = here == null || discoverAnchors.containsKey(here.id) ? HERE_AHEAD_M
+            : freeDistance(viewProjection, cameraPoint, (float) Math.sin(facing), (float) -Math.cos(facing), HERE_AHEAD_M, HERE_AHEAD_MIN_M);
+        float[] hereAt = {cameraPoint[0] + (float) Math.sin(facing) * Math.max(hereAhead, HERE_AHEAD_MIN_M), cameraPoint[1] - HERE_BELOW_EYE_M,
+            cameraPoint[2] - (float) Math.cos(facing) * Math.max(hereAhead, HERE_AHEAD_MIN_M)};
         if (here != null && visible(here) && !discoverAnchors.containsKey(here.id) && !inWigwam(hereAt, WIGWAM_CLEAR_M)) {
             long waited = now - freeStartedAt;
             boolean lookedRound = lookedAround >= Math.toRadians(HERE_LOOK_DEG) && waited >= HERE_MIN_WAIT_MS;
             if (!lookedRound && waited < HERE_MAX_WAIT_MS) return;
+            // In front of the wall ahead, in this room: facing one up close, it waits for open space a while.
+            if (hereAhead < 0 && waited < HERE_MAX_WAIT_MS) return;
             discoverAnchors.put(here.id, session.createAnchor(Pose.makeTranslation(hereAt[0], hereAt[1], hereAt[2])));
             discoverLift.put(here.id, 0f);
             discoverShownAt.put(here.id, now);
@@ -2383,7 +2415,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean earlierWaiting = false;
         ArScene.Item ambient = null;
         ArScene.Item ahead = null;
-        ArScene.Item spot = null;
+        List<ArScene.Item> spots = new ArrayList<>();
         ArScene.Item respot = null;
         double aheadHeading = 0;
         double[] visitor = whereNow();
@@ -2405,7 +2437,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (item.hasSpot()) {
                 // Never anywhere else: only over its spot, once close enough, and once the GPS
                 // fix is fine enough for its direction (or the wait is over).
-                if (spot == null && compassReady && visitor != null && item.distanceM <= SPOT_NEAR_M && spotFixReady(item, now)) spot = item;
+                if (compassReady && visitor != null && item.distanceM <= SPOT_NEAR_M && spotFixReady(item, now)) spots.add(item);
                 continue;
             }
             if (!Double.isNaN(item.bearing) && !ignoreDirections) {
@@ -2446,10 +2478,18 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean tight = now - lastFreeSpawnAt > FREE_TIGHT_AFTER_MS;
         float apart = tight ? FREE_SPACING_TIGHT_M : FREE_SPACING_M;
         if (respot != null) moveSpot(respot, cameraPoint, facing, apart);
-        if (spot != null) {
+        // A find over its spot when that can be reached from here (seen clear, in this room);
+        // else unveiled ahead once the visitor is near it.
+        for (ArScene.Item spot : spots) {
             float[] point = spotPoint(spot, cameraPoint, facing, taken, apart);
-            if (point != null && !inWigwam(point, WIGWAM_CLEAR_M)) {
+            if (point != null && !inWigwam(point, WIGWAM_CLEAR_M) && reachable(point, cameraPoint)) {
                 placeAtSpot(spot, point);
+                unveilNearSince.remove(spot.id);
+                discoverShownAt.put(spot.id, now);
+                lastFreeSpawnAt = now;
+                return;
+            }
+            if (unveil(spot, viewProjection, cameraPoint, facing, taken, apart, pin, now)) {
                 discoverShownAt.put(spot.id, now);
                 lastFreeSpawnAt = now;
                 return;
@@ -2463,12 +2503,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (ambient == null || waiting >= FREE_WAITING_MAX) return;
             next = ambient;
         }
-        float[] view = new float[16];
-        float[] projection = new float[16];
-        float[] viewProjection = new float[16];
-        camera.getViewMatrix(view, 0);
-        camera.getProjectionMatrix(projection, 0, 0.05f, FAR);
-        Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
         for (int attempt = 0; attempt < (directional ? 10 : 12); attempt++) {
             // Places sharing a direction fan out a little and sit at different distances.
             double fan = 6 + 2.5 * attempt;
@@ -2478,7 +2512,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             float dx = (float) Math.sin(heading);
             float dz = (float) -Math.cos(heading);
             float want = directional ? 2.6f + 2.4f * random.nextFloat() : 2.4f + 2f * random.nextFloat();
-            float distance = freeDistance(frame, viewProjection, cameraPoint, dx, dz, want, directional ? FREE_PLACE_MIN_M : FREE_MIN_M);
+            float distance = freeDistance(viewProjection, cameraPoint, dx, dz, want, directional ? FREE_PLACE_MIN_M : FREE_MIN_M);
             if (distance < 0) continue;
             float[] point = {cameraPoint[0] + dx * distance, cameraPoint[1] + FREE_ABOVE_PHONE_M + 0.2f * (random.nextFloat() - 0.5f), cameraPoint[2] + dz * distance};
             boolean spaced = isClear(point, taken, apart)
@@ -2684,6 +2718,185 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // The fix accuracy (m) each find was placed with (MAX_VALUE: with no live fix).
     private final Map<String, Double> spotAccuracy = new HashMap<>();
 
+    // The space the visitor can walk to, mapped as they walk (ArReach; Jeremy, 2026-12-10: three
+    // orbs "way in the distance in an impossible to access place ... especially when you're
+    // indoors, don't put it in other rooms"), and when its planes were last read and logged.
+    private final ArReach reach = new ArReach();
+    private long reachPlanesAt;
+    private long reachLoggedAt;
+    private static final long REACH_PLANES_MS = 1000;
+    // A find whose spot can't be reached "can also suddenly appear as if someone walked up to a
+    // space and they suddenly unveiled it by them being at that place and aiming it in the right
+    // place at the right time": once the visitor is this near its spot (or as near as the GPS
+    // can tell, up to UNVEIL_FAR_M), it comes out this far ahead, toward its spot when they face
+    // it, or after UNVEIL_ANYWHERE_MS wherever there is room ahead.
+    private static final float UNVEIL_NEAR_M = 4f;
+    private static final float UNVEIL_FAR_M = 12f;
+    private static final float UNVEIL_MIN_M = 1.0f;
+    private static final float UNVEIL_MAX_M = 2.5f;
+    private static final long UNVEIL_ANYWHERE_MS = 12000;
+    private final Map<String, Long> unveilNearSince = new HashMap<>();
+    // Placed, unopened orbs seen behind a wall: looks in a row (two a second) before one is let go.
+    private static final int BLOCKED_LOOKS = 5;
+    private final Map<String, Integer> blockedLooks = new HashMap<>();
+    // "If a user can't access a orb ... after a while the UI can show them that they can actually
+    // click on it to activate it from far away, and if they drag down on the object they can
+    // bring it closer": an unopened orb in view this long, not come nearer to, gets the hint, and
+    // pulses while it shows; at most twice a visit.
+    private static final long REACH_HINT_AFTER_MS = 10000;
+    private static final long REACH_HINT_SHOWN_MS = 7000;
+    private static final long REACH_OUT_OF_VIEW_MS = 3000;
+    private static final float REACH_CLOSER_M = 0.8f;
+    private static final int REACH_HINTS_MAX = 2;
+    private static final String REACH_HINT = "Can't reach it? Tap it to open it from here, or drag it down to bring it closer";
+    private final Map<String, Long> inViewSince = new HashMap<>();
+    private final Map<String, Long> inViewLast = new HashMap<>();
+    private final Map<String, Float> inViewFrom = new HashMap<>();
+    private String reachHintId;
+    private long reachHintUntil;
+    private int reachHintsShown;
+
+    /** Whether the camera has seen sky lately (ARCore's scene labels, while they are on). */
+    private boolean outdoors() {
+        return skySeenAt != 0 && SystemClock.uptimeMillis() - skySeenAt < SKY_REMEMBERED_MS;
+    }
+
+    /** GL thread: the walkable space grows where the visitor goes, and from ARCore's planes once a second. */
+    private void updateReach(float[] cameraPoint) {
+        reach.walk(cameraPoint);
+        long now = SystemClock.uptimeMillis();
+        Session current = session;
+        if (current == null || now - reachPlanesAt < REACH_PLANES_MS) return;
+        reachPlanesAt = now;
+        reach.planes(current.getAllTrackables(Plane.class), cameraPoint);
+        if (now - reachLoggedAt > 15000) {
+            reachLoggedAt = now;
+            android.util.Log.i("OnThisSiteAR", "AR reach: " + reach.describe(cameraPoint) + (outdoors() ? ", outdoors" : ", indoors"));
+        }
+    }
+
+    /**
+     * Whether a find at this point can be reached: the camera's depth sees it clear (not behind
+     * a wall), no wall stands between, and indoors the floor under it is mapped or it is close.
+     */
+    private boolean reachable(float[] point, float[] cameraPoint) {
+        return depthBlocks(point) == 0 && reach.allows(point, cameraPoint, outdoors());
+    }
+
+    /**
+     * A find whose spot can't be reached from here (behind a wall, in another room, or past what
+     * is mapped) comes out once the visitor is near its spot: in view, toward its spot when the
+     * visitor faces that way, or after a while wherever there is room ahead.
+     */
+    private boolean unveil(ArScene.Item item, float[] viewProjection, float[] cameraPoint, double facing, List<float[]> taken,
+                           float apart, float[] pin, long now) {
+        double[] live = freshFix();
+        float near = (float) Math.max(UNVEIL_NEAR_M, Math.min(UNVEIL_FAR_M, live == null ? UNVEIL_FAR_M : live[2]));
+        if (item.distanceM > near) {
+            unveilNearSince.remove(item.id);
+            return false;
+        }
+        Long since = unveilNearSince.get(item.id);
+        if (since == null) {
+            since = now;
+            unveilNearSince.put(item.id, now);
+        }
+        boolean anywhere = now - since > UNVEIL_ANYWHERE_MS;
+        double toward = item.distanceM < SPOT_MIN_M ? facing : compass.arHeadingFor(item.bearing);
+        boolean facingIt = Math.abs(Math.toDegrees(angleBetween(toward, facing))) <= FREE_VIEW_DEG;
+        if (!facingIt && !anywhere) return false;
+        float want = (float) Math.max(UNVEIL_MIN_M, Math.min(UNVEIL_MAX_M, item.distanceM));
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double heading = facingIt && attempt < 4 ? toward + Math.toRadians(-8 + 16 * random.nextFloat())
+                : facing + Math.toRadians(-FREE_VIEW_DEG + 2 * FREE_VIEW_DEG * random.nextFloat());
+            float dx = (float) Math.sin(heading);
+            float dz = (float) -Math.cos(heading);
+            float distance = freeDistance(viewProjection, cameraPoint, dx, dz, want, UNVEIL_MIN_M);
+            if (distance < 0) continue;
+            float[] point = {cameraPoint[0] + dx * distance, cameraPoint[1] - SPOT_BELOW_EYE_M, cameraPoint[2] + dz * distance};
+            if (!isClear(point, taken, apart * 0.6f) || inWigwam(point, WIGWAM_CLEAR_M)
+                || (pin != null && Math.hypot(point[0] - pin[0], point[2] - pin[2]) < FREE_PIN_CLEAR_M)) continue;
+            discoverAnchors.put(item.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
+            discoverLift.put(item.id, 0f);
+            unveilNearSince.remove(item.id);
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US,
+                "Unveiled %s %.1f m ahead%s: its spot, %.0f m at %.0f deg (%s), can't be reached from here",
+                item.id, distance, facingIt && attempt < 4 ? " toward its spot" : "", item.distanceM, item.bearing, fixNote(live)));
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Unopened orbs the visitor can't reach from here (the camera's depth sees a wall in front of
+     * one, look after look, or a wall plane stands between) are let go, to come again where they
+     * can be reached, or, for a find, unveiled near its spot. Moved by hand, they stay.
+     */
+    private void releaseUnreachable(float[] cameraPoint) {
+        ArScene.Item here = hereItem();
+        List<String> gone = new ArrayList<>();
+        for (Map.Entry<String, Anchor> entry : discoverAnchors.entrySet()) {
+            String id = entry.getKey();
+            if (discovered.contains(id) || skyHeading.containsKey(id) || discoverNudge.containsKey(id) || id.equals(dragId)
+                || (here != null && here.id.equals(id)) || entry.getValue().getTrackingState() != TrackingState.TRACKING) continue;
+            float[] point = entry.getValue().getPose().getTranslation();
+            Float lift = discoverLift.get(id);
+            if (lift != null) point[1] += lift;
+            int depth = depthBlocks(point);
+            if (depth == 1 || reach.wallBetween(cameraPoint, point)) {
+                Integer looks = blockedLooks.get(id);
+                int count = looks == null ? 1 : looks + 1;
+                blockedLooks.put(id, count);
+                if (count >= BLOCKED_LOOKS) gone.add(id);
+            } else if (depth == 0) {
+                blockedLooks.remove(id);
+            }
+        }
+        for (String id : gone) {
+            android.util.Log.i("OnThisSiteAR", "Let go of " + id + ": behind a wall from here");
+            letGo(id);
+        }
+    }
+
+    /** An unopened orb in view a long while that the visitor isn't getting nearer to: the hint says it can be tapped or dragged nearer. */
+    private void watchReach(ArScene.Item item, float[] point, float distance, long now) {
+        float[] shown = shownViewProjection;
+        boolean inView = shown != null && distance > ArReach.NEAR_FREE_M && !item.id.equals(dragId) && onScreen(point, shown, 0.1f);
+        if (!inView) {
+            Long last = inViewLast.get(item.id);
+            if (last != null && now - last > REACH_OUT_OF_VIEW_MS) {
+                inViewSince.remove(item.id);
+                inViewLast.remove(item.id);
+                inViewFrom.remove(item.id);
+            }
+            return;
+        }
+        inViewLast.put(item.id, now);
+        Long since = inViewSince.get(item.id);
+        Float from = inViewFrom.get(item.id);
+        if (since == null || from == null || distance < from - REACH_CLOSER_M) {
+            inViewSince.put(item.id, now);
+            inViewFrom.put(item.id, distance);
+            return;
+        }
+        if (now - since < REACH_HINT_AFTER_MS || reachHintsShown >= REACH_HINTS_MAX || now < reachHintUntil) return;
+        reachHintId = item.id;
+        reachHintUntil = now + REACH_HINT_SHOWN_MS;
+        reachHintsShown++;
+        inViewSince.remove(item.id);
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Reach hint for %s, %.1f m away, in view %.0f s", item.id, distance, (now - since) / 1000f));
+    }
+
+    /** Whether a world point is on the screen, inside a margin (a share of each side). */
+    private static boolean onScreen(float[] point, float[] viewProjection, float margin) {
+        float[] clip = new float[4];
+        Matrix.multiplyMV(clip, 0, viewProjection, 0, new float[] {point[0], point[1], point[2], 1f}, 0);
+        if (clip[3] <= 0f) return false;
+        float x = (clip[0] / clip[3] + 1f) / 2f;
+        float y = (clip[1] / clip[3] + 1f) / 2f;
+        return x > margin && x < 1f - margin && y > margin && y < 1f - margin;
+    }
+
     /** A fresh live fix, or null. */
     private double[] freshFix() {
         double[] live = fix;
@@ -2721,7 +2934,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] point = spotPoint(item, cameraPoint, facing, others, apart);
         // Either way this fix is used up: a later, finer one may still move it.
         spotAccuracy.put(item.id, live[2]);
-        if (point == null || Math.hypot(point[0] - was[0], point[2] - was[2]) < SPOT_MOVE_M) return;
+        if (point == null || Math.hypot(point[0] - was[0], point[2] - was[2]) < SPOT_MOVE_M
+            || !reach.allows(point, cameraPoint, outdoors())) return;
         old.detach();
         discoverAnchors.put(item.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
         discoverShownAt.put(item.id, SystemClock.uptimeMillis());
@@ -2769,12 +2983,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * How far a bubble can go in a direction: short of the nearest wall or
-     * object the depth sensor finds there, or a cautious distance when
-     * nothing is found. -1 when that spot is off screen (it can't be
-     * checked) or too close to reach comfortably.
+     * How far a bubble can go in a direction: short of the nearest wall or object the camera's
+     * depth sees there (at its middle and both sides) or a wall plane, a cautious distance when
+     * the depth has no reading, and indoors no farther than the mapped floor (or close by). -1
+     * when that spot is off screen (it can't be checked) or too close to reach comfortably. The
+     * depth is read here, not by ARCore's hit tests: up to twelve of those a placement took
+     * 170-220 ms on the S25 (apk-891's log), a stutter each time a bubble came.
      */
-    private float freeDistance(Frame frame, float[] viewProjection, float[] cameraPoint, float dx, float dz, float want, float minimum) {
+    private float freeDistance(float[] viewProjection, float[] cameraPoint, float dx, float dz, float want, float minimum) {
         float[] world = {cameraPoint[0] + dx * want, cameraPoint[1], cameraPoint[2] + dz * want, 1f};
         float[] clip = new float[4];
         Matrix.multiplyMV(clip, 0, viewProjection, 0, world, 0);
@@ -2782,9 +2998,23 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float x = (clip[0] / clip[3] + 1) / 2 * viewportWidth;
         float y = (1 - clip[1] / clip[3]) / 2 * viewportHeight;
         if (x < viewportWidth * 0.08f || x > viewportWidth * 0.92f || y < viewportHeight * 0.15f || y > viewportHeight * 0.85f) return -1;
-        float nearest = Float.MAX_VALUE;
-        for (HitResult hit : frame.hitTest(x, y)) nearest = Math.min(nearest, hit.getDistance());
-        float room = nearest == Float.MAX_VALUE ? Math.min(want, FREE_UNKNOWN_M) : Math.min(want, nearest - FREE_WALL_GAP_M);
+        float surface = Float.MAX_VALUE;
+        boolean read = false;
+        for (int side = -1; side <= 1; side++) {
+            float[] at = {world[0] - dz * 0.15f * side, world[1], world[2] + dx * 0.15f * side};
+            float along = depthAlong(at);
+            float real = depthAt(at, 0.03f);
+            if (along <= 0.05f || Float.isNaN(real)) continue;
+            read = true;
+            if (real < along) surface = Math.min(surface, want * real / along);
+        }
+        float room = read ? Math.min(want, surface - FREE_WALL_GAP_M) : Math.min(want, FREE_UNKNOWN_M);
+        float wall = reach.wallAhead(cameraPoint[0], cameraPoint[2], dx, dz);
+        if (wall != Float.MAX_VALUE) room = Math.min(room, wall - FREE_WALL_GAP_M);
+        if (room >= minimum) {
+            float[] point = {cameraPoint[0] + dx * room, cameraPoint[1], cameraPoint[2] + dz * room};
+            if (!reach.allows(point, cameraPoint, outdoors())) room = Math.min(room, ArReach.NEAR_FREE_M);
+        }
         return room < minimum ? -1 : room;
     }
 
@@ -2908,6 +3138,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 float pulse = 0.85f + 0.15f * (float) Math.sin(now / 300.0);
                 // A find over a spot across the yard stays big enough to see.
                 float size = item.hasSpot() ? Math.max(0.26f, distance * 0.05f) : 0.26f;
+                watchReach(item, point, distance, now);
+                // The one the reach hint is about swells and brightens while the hint shows.
+                if (item.id.equals(reachHintId) && now < reachHintUntil) {
+                    size *= 1.1f + 0.15f * (float) Math.sin(now / 160.0);
+                    pulse = 1f;
+                }
                 // No ✕ on an orb (a reach for it too easily put it away); its card has one once opened.
                 draws.add(Draw.billboard(item.id, point, cameraPose, key, size, size, pulse * fadeIn(item.id, now), distance));
             }
@@ -2921,6 +3157,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** Forgets a bubble's anchor and how it was placed, so it can be placed again (or not, once dismissed). */
     private void letGo(String id) {
         discoverLostSince.remove(id);
+        blockedLooks.remove(id);
+        inViewSince.remove(id);
+        inViewLast.remove(id);
+        inViewFrom.remove(id);
         Anchor anchor = discoverAnchors.remove(id);
         if (anchor != null) anchor.detach();
         discoverLift.remove(id);
@@ -4716,6 +4956,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 + " · pinch to size it";
         }
         if (selectedPlace != null || bubblesHidden) return "";
+        String id = reachHintId;
+        if (id != null && SystemClock.uptimeMillis() < reachHintUntil && discoverAnchors.containsKey(id) && !discovered.contains(id)) return REACH_HINT;
         String turn = directionHint();
         if (turn != null) return turn;
         if (discovered.isEmpty()) return "Walk up to a bubble or tap it";
@@ -7569,38 +7811,106 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
-    // The camera's depth this frame, packed (two bytes a pixel), and whether there has been one.
+    // The camera's depth, packed (two bytes a pixel: millimetres), and whether there has been one.
     private java.nio.ByteBuffer depthBytes;
     private boolean depthSeen;
+    // The same depth read on the CPU (depthAt), and where its picture was taken from: the main
+    // lens's view-projection, eye and forward at that moment. ARCore's depth can be a picture or
+    // more behind the newest; finding things in it from the newest place made walls hide them a
+    // beat late as the phone moved (Jeremy, 2026-12-10: "trying to hide it behind walls is still
+    // a little bit slow"). depthMap: the view-to-depth rows (ax, bx, cx, ay, by, cy).
+    private int depthWidth;
+    private int depthHeight;
+    private long depthTime = Long.MIN_VALUE;
+    private final float[] depthMap = new float[6];
+    private final float[] depthViewProjection = new float[16];
+    private final float[] depthEye = new float[3];
+    private final float[] depthForward = {0f, 0f, -1f};
+    // Each ARCore update's time, picture time, view and pose (GL thread), to find the depth's.
+    private static final int UPDATES_KEPT = 24;
+    private final long[] updateTimes = new long[UPDATES_KEPT];
+    private final long[] updatePictureTimes = new long[UPDATES_KEPT];
+    private final float[][] updateViews = new float[UPDATES_KEPT][16];
+    private final float[][] updateEyes = new float[UPDATES_KEPT][3];
+    private final float[][] updateForwards = new float[UPDATES_KEPT][3];
+    private int updateHead;
+    private int updatesKept;
+    // A depth's time within this of an update's (or its picture's) is that update's.
+    private static final long DEPTH_MATCH_NANOS = 6_000_000L;
+    // For the rates line: new depths, how each was placed, how old they were, and the copying.
+    private int rateDepths;
+    private int rateDepthByUpdate;
+    private int rateDepthByPicture;
+    private int rateDepthUnplaced;
+    private long rateDepthAge;
+    private long rateDepthCopy;
+    private int depthTimesLogged;
+
+    /** GL thread: this update's time, picture time, view and pose, kept for the depth (placeDepth). */
+    private void keepUpdate(long time, long pictureTime, float[] view, Pose cameraPose) {
+        int last = (updateHead + UPDATES_KEPT - 1) % UPDATES_KEPT;
+        if (updatesKept > 0 && updateTimes[last] == time) return;
+        updateTimes[updateHead] = time;
+        updatePictureTimes[updateHead] = pictureTime;
+        System.arraycopy(view, 0, updateViews[updateHead], 0, 16);
+        cameraPose.getTranslation(updateEyes[updateHead], 0);
+        float[] z = cameraPose.getZAxis();
+        updateForwards[updateHead][0] = -z[0];
+        updateForwards[updateHead][1] = -z[1];
+        updateForwards[updateHead][2] = -z[2];
+        updateHead = (updateHead + 1) % UPDATES_KEPT;
+        updatesKept = Math.min(UPDATES_KEPT, updatesKept + 1);
+    }
 
     /**
-     * The camera's depth this frame (ARCore, millimetres), so a 3D thing the real world stands
-     * in front of is hidden behind it (Jeremy, 2026-12-01: an arrow shot into the next room goes
-     * out of sight round the corner and is there again when he looks); until there is depth,
-     * nothing is hidden.
+     * The camera's depth (ARCore, millimetres), so a 3D thing the real world stands in front of
+     * is hidden behind it (Jeremy, 2026-12-01: an arrow shot into the next room goes out of sight
+     * round the corner and is there again when he looks); until there is depth, nothing is
+     * hidden. Each new depth is copied once (ARCore updates twice a picture) and found in from
+     * where its own picture was taken, at either lens and in videos.
      */
-    private void updateOcclusion(Frame frame, Pose cameraPose, float[] mainView) {
+    private void updateOcclusion(Frame frame, Pose cameraPose, float[] projection, float[] viewProjection, long pictureTime) {
         try (android.media.Image depth = frame.acquireDepthImage16Bits()) {
-            int width = depth.getWidth();
-            int height = depth.getHeight();
-            android.media.Image.Plane plane = depth.getPlanes()[0];
-            java.nio.ByteBuffer source = plane.getBuffer();
-            int stride = plane.getRowStride();
-            if (depthBytes == null || depthBytes.capacity() != width * height * 2) {
-                depthBytes = java.nio.ByteBuffer.allocateDirect(width * height * 2).order(java.nio.ByteOrder.nativeOrder());
+            long time = depth.getTimestamp();
+            if (time != depthTime) {
+                long started = System.nanoTime();
+                int width = depth.getWidth();
+                int height = depth.getHeight();
+                android.media.Image.Plane plane = depth.getPlanes()[0];
+                java.nio.ByteBuffer source = plane.getBuffer();
+                int stride = plane.getRowStride();
+                if (depthBytes == null || depthBytes.capacity() != width * height * 2) {
+                    depthBytes = java.nio.ByteBuffer.allocateDirect(width * height * 2).order(java.nio.ByteOrder.nativeOrder());
+                }
+                depthBytes.clear();
+                if (stride == width * 2 && source.remaining() >= width * height * 2) {
+                    source.limit(source.position() + width * height * 2);
+                    depthBytes.put(source);
+                } else {
+                    byte[] row = new byte[width * 2];
+                    for (int y = 0; y < height; y++) {
+                        source.position(y * stride);
+                        source.get(row, 0, Math.min(row.length, source.remaining()));
+                        depthBytes.put(row);
+                    }
+                }
+                depthBytes.flip();
+                gl.uploadDepth(depthBytes, width, height);
+                depthWidth = width;
+                depthHeight = height;
+                depthTime = time;
+                depthSeen = true;
+                if (depthTimesLogged < 4) {
+                    depthTimesLogged++;
+                    android.util.Log.i("OnThisSiteAR", String.format(Locale.US,
+                        "Depth %dx%d at %d; this update %d, its picture %d", width, height, time, frame.getTimestamp(), pictureTime));
+                }
+                placeDepth(time, projection, viewProjection, cameraPose);
+                rateDepths++;
+                rateDepthCopy += System.nanoTime() - started;
             }
-            depthBytes.clear();
-            byte[] row = new byte[width * 2];
-            for (int y = 0; y < height; y++) {
-                source.position(y * stride);
-                source.get(row, 0, Math.min(row.length, source.remaining()));
-                depthBytes.put(row);
-            }
-            depthBytes.flip();
-            gl.uploadDepth(depthBytes, width, height);
-            depthSeen = true;
         } catch (Exception notYet) {
-            // No new depth this frame: the last stands.
+            // No depth yet: the last stands.
         }
         if (!depthSeen) {
             gl.occlusionOff();
@@ -7610,8 +7920,92 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] texture = new float[6];
         frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW_NORMALIZED, view,
             com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED, texture);
-        float[] map = {texture[2] - texture[0], texture[4] - texture[0], texture[0], texture[3] - texture[1], texture[5] - texture[1], texture[1]};
-        gl.setOcclusion(true, map, cameraPose.getTranslation(), negate(cameraPose.getZAxis()), viewportWidth, viewportHeight, mainView);
+        depthMap[0] = texture[2] - texture[0];
+        depthMap[1] = texture[4] - texture[0];
+        depthMap[2] = texture[0];
+        depthMap[3] = texture[3] - texture[1];
+        depthMap[4] = texture[5] - texture[1];
+        depthMap[5] = texture[1];
+        gl.setOcclusion(true, depthMap, depthEye, depthForward, viewportWidth, viewportHeight, depthViewProjection);
+    }
+
+    /** Where a new depth's picture was taken from: the update with its time (or its picture's time), else now. */
+    private void placeDepth(long time, float[] projection, float[] viewProjection, Pose cameraPose) {
+        int found = -1;
+        boolean byPicture = false;
+        long best = Long.MAX_VALUE;
+        long bestPicture = Long.MAX_VALUE;
+        int foundPicture = -1;
+        for (int i = 0; i < updatesKept; i++) {
+            long off = Math.abs(updateTimes[i] - time);
+            if (off < best) {
+                best = off;
+                found = i;
+            }
+            long offPicture = Math.abs(updatePictureTimes[i] - time);
+            if (offPicture < bestPicture) {
+                bestPicture = offPicture;
+                foundPicture = i;
+            }
+        }
+        if (best > DEPTH_MATCH_NANOS) {
+            found = bestPicture <= DEPTH_MATCH_NANOS ? foundPicture : -1;
+            byPicture = found >= 0;
+        }
+        if (found < 0) {
+            System.arraycopy(viewProjection, 0, depthViewProjection, 0, 16);
+            cameraPose.getTranslation(depthEye, 0);
+            float[] z = cameraPose.getZAxis();
+            depthForward[0] = -z[0];
+            depthForward[1] = -z[1];
+            depthForward[2] = -z[2];
+            rateDepthUnplaced++;
+            return;
+        }
+        Matrix.multiplyMM(depthViewProjection, 0, projection, 0, updateViews[found], 0);
+        System.arraycopy(updateEyes[found], 0, depthEye, 0, 3);
+        System.arraycopy(updateForwards[found], 0, depthForward, 0, 3);
+        int newest = (updateHead + UPDATES_KEPT - 1) % UPDATES_KEPT;
+        rateDepthAge += byPicture ? updatePictureTimes[newest] - updatePictureTimes[found] : updateTimes[newest] - updateTimes[found];
+        if (byPicture) rateDepthByPicture++;
+        else rateDepthByUpdate++;
+    }
+
+    /**
+     * The real surface's distance (metres, along the depth's forward) where a world point is
+     * seen in the camera's depth, or NaN where the depth doesn't reach it (out of its view, inside
+     * the margin, a share of each side, or no reading). GL thread.
+     */
+    private float depthAt(float[] point, float margin) {
+        if (!depthSeen || depthBytes == null || depthWidth == 0) return Float.NaN;
+        float[] clip = new float[4];
+        Matrix.multiplyMV(clip, 0, depthViewProjection, 0, new float[] {point[0], point[1], point[2], 1f}, 0);
+        if (clip[3] <= 0.05f) return Float.NaN;
+        float vx = (clip[0] / clip[3] + 1f) / 2f;
+        float vy = 1f - (clip[1] / clip[3] + 1f) / 2f;
+        if (vx < margin || vx > 1f - margin || vy < margin || vy > 1f - margin) return Float.NaN;
+        float tx = depthMap[0] * vx + depthMap[1] * vy + depthMap[2];
+        float ty = depthMap[3] * vx + depthMap[4] * vy + depthMap[5];
+        int x = Math.max(0, Math.min(depthWidth - 1, (int) (tx * depthWidth)));
+        int y = Math.max(0, Math.min(depthHeight - 1, (int) (ty * depthHeight)));
+        int millimetres = depthBytes.getShort((y * depthWidth + x) * 2) & 0xffff;
+        return millimetres == 0 ? Float.NaN : millimetres / 1000f;
+    }
+
+    /** A world point's distance along the depth's forward, from where the depth was taken. */
+    private float depthAlong(float[] point) {
+        return (point[0] - depthEye[0]) * depthForward[0] + (point[1] - depthEye[1]) * depthForward[1]
+            + (point[2] - depthEye[2]) * depthForward[2];
+    }
+
+    /** By the camera's depth: 1 when a real surface stands well in front of the point (a wall), 0 when it is clear, -1 when it can't be told. */
+    private int depthBlocks(float[] point) {
+        float along = depthAlong(point);
+        if (along < 0.5f) return -1;
+        // Not at the depth's edges, where its readings are least sure.
+        float real = depthAt(point, 0.1f);
+        if (Float.isNaN(real)) return -1;
+        return real < along - (0.35f + 0.1f * along) ? 1 : 0;
     }
 
     // The nearest placed wigwam's fire this frame (world), and its crackle: a loop (our own,

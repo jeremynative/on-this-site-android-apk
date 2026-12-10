@@ -85,6 +85,11 @@ final class ArSharedCamera {
     volatile android.graphics.Rect lensCrop;
     volatile float[] lensIntrinsics;
     private volatile long lensOffset = Long.MIN_VALUE;
+
+    /** For the log: how far (nanoseconds) the ultrawide's newest picture was taken after the main lens's, or MIN_VALUE. */
+    long lensOffsetNanos() {
+        return lensOffset;
+    }
     private static final int CAPTURES_KEPT = 16;
     private final long[] captureMain = new long[CAPTURES_KEPT];
     private final long[] captureLens = new long[CAPTURES_KEPT];
