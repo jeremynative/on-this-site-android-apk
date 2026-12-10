@@ -2543,8 +2543,16 @@ public class MainActivity extends Activity {
     String setOnThisDateNotifications(boolean enabled) {
         OnThisDateReminder.setEnabled(this, enabled);
         if (!enabled) return "off";
+        return notificationStatus(true);
+    }
+
+    /**
+     * Whether the app may notify: "on", "asking" (Android's prompt is opening; only when ask is true) or "blocked".
+     * The account card's switches call it when turned on.
+     */
+    String notificationStatus(boolean ask) {
         if (!hasNotificationPermission()) {
-            if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionPromptedForSession) {
+            if (ask && Build.VERSION.SDK_INT >= 33 && !notificationPermissionPromptedForSession) {
                 runOnUiThread(this::requestNotificationPermissionOnce);
                 return "asking";
             }
@@ -2553,6 +2561,52 @@ public class MainActivity extends Activity {
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 24 && manager != null && !manager.areNotificationsEnabled()) return "blocked";
         return "on";
+    }
+
+    /**
+     * The page's nearby site notification (the account card's switch; the page decides when, at most once a day):
+     * "<Site> is nearby", the distance and the site's summary, with its picture, and a tap opens the site's page
+     * (the On This Date tap's path, window.NLI_OPEN_ON_THIS_DATE). False when the app may not notify; the page then
+     * falls back to its plain notice. The picture is fetched off the main thread and the notice posted after it.
+     */
+    boolean showSiteNotification(String title, String body, String url, String image) {
+        if (!"on".equals(notificationStatus(false))) return false;
+        String safeUrl = url != null && url.startsWith("https://nativelongisland.com/") ? url : "";
+        String safeTitle = title == null || title.trim().isEmpty() ? "On This Site nearby" : title.trim();
+        String safeBody = body == null ? "" : body.trim();
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            Intent open = new Intent(app, MainActivity.class)
+                .setAction(OnThisDateReminder.ACTION_FIRE)
+                .putExtra(OnThisDateReminder.EXTRA_URL, safeUrl)
+                .putExtra(OnThisDateReminder.EXTRA_MOMENT, "")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent tap = PendingIntent.getActivity(
+                app, 1002, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(app, NEARBY_NOTIFICATION_CHANNEL_ID)
+                : new Notification.Builder(app);
+            builder.setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setContentTitle(safeTitle)
+                .setContentText(safeBody)
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .setWhen(System.currentTimeMillis())
+                .setShowWhen(true);
+            Bitmap picture = OnThisDateReminder.image(image);
+            if (picture != null) {
+                builder.setLargeIcon(picture)
+                    .setStyle(new Notification.BigPictureStyle()
+                        .bigPicture(picture)
+                        .setBigContentTitle(safeTitle)
+                        .setSummaryText(safeBody));
+            } else {
+                builder.setStyle(new Notification.BigTextStyle().setBigContentTitle(safeTitle).bigText(safeBody));
+            }
+            NotificationManager manager = app.getSystemService(NotificationManager.class);
+            if (manager != null) manager.notify(1001, builder.build());
+        }, "nearby-site-notice").start();
+        return true;
     }
 
     private void requestNotificationPermissionOnce() {

@@ -204,6 +204,20 @@ class AppBridge {
         return activity.setOnThisDateNotifications(enabled);
     }
 
+    /** "on", "asking" or "blocked"; see MainActivity.notificationStatus. */
+    @JavascriptInterface
+    public String notificationStatus(String token, boolean ask) {
+        if (!activity.validBridgeToken(token)) return "";
+        return activity.notificationStatus(ask);
+    }
+
+    /** The account card's nearby site notification, with the site's picture; a tap opens the site. */
+    @JavascriptInterface
+    public boolean showSiteNotification(String token, String title, String body, String url, String image) {
+        if (!activity.validBridgeToken(token)) return false;
+        return activity.showSiteNotification(title, body, url, image);
+    }
+
     @JavascriptInterface
     public void setWebMapTakeover(String token, boolean active) {
         if (!activity.validBridgeToken(token)) return;
