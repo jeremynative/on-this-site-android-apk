@@ -116,11 +116,39 @@
     return raw ? deps.rewriteMediaUrl?.(raw) || raw : "";
   }
 
+  // The width a header URL says it is: WordPress renditions carry it in the name
+  // (-768x512.jpg), the CMS's resized copies in the query (?width=800). 0 when unknown.
+  function knownImageWidth(url) {
+    const raw = String(url || "");
+    const named = raw.match(/-(\d+)x\d+\.(?:jpe?g|png|webp)(?:[?#].*)?$/i);
+    if (named) return Number(named[1]);
+    const resized = raw.match(/[?&]width=(\d+)/i);
+    return resized ? Number(resized[1]) : 0;
+  }
+
   function listingHeroThumbnail(site) {
     const raw = cleanImageUrl(site?.listing_image_thumb_url);
     if (!raw) return "";
     const dimensions = raw.match(/-(\d+)x(\d+)\.(?:jpe?g|png|webp)(?:[?#].*)?$/i);
+    if (!dimensions && knownImageWidth(raw) && knownImageWidth(raw) < 760) return "";
     return !dimensions || (Number(dimensions[1]) >= 760 && Number(dimensions[2]) >= 210) ? raw : "";
+  }
+
+  // The desktop header's copies for a srcset, smallest first: about 800 px wide for an
+  // ordinary panel, the full header for a widened panel or a sharp screen. A copy is
+  // labelled with the width its URL gives; a full header of unknown width counts as 1600.
+  // A header uploaded to the CMS gets its 800 px copy from the CMS's own resizing.
+  function listingHeroCandidates(site, deps = {}) {
+    const file = deps.directusAssetUrl?.(site?.listing_image_file) || "";
+    const candidates = file
+      ? [[`${file.split("?")[0]}?width=800&quality=80&format=webp`, 800], [file, 1600]]
+      : [[listingHeroThumbnail(site), 768], [cleanImageUrl(site?.listing_image_url), 1600]]
+        .map(([raw, fallback]) => [raw, knownImageWidth(raw) || fallback]);
+    const urls = new Set();
+    const widths = new Set();
+    return candidates
+      .filter(([raw, width]) => raw && !urls.has(raw) && !widths.has(width) && urls.add(raw) && widths.add(width))
+      .map(([raw, width]) => ({ url: file ? raw : deps.rewriteMediaUrl?.(raw) || raw, width }));
   }
 
   function listingImageFallback(site, deps = {}) {
@@ -364,6 +392,8 @@
     listingHoverImage: listingImage,
     listingHeroImage,
     listingHeroThumbnail,
+    listingHeroCandidates,
+    knownImageWidth,
     listingImageFallback,
     listingRewrittenImageFallback,
     listingThumbFallback,
