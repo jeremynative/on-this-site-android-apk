@@ -182,8 +182,13 @@ public final class OnThisDateReminder extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 24 && !manager.areNotificationsEnabled()) return;
         createChannel(manager);
         String title = story.optString("title");
-        String text = story.optString("text");
-        String heading = "On This Date · " + String.format(Locale.US, "%tB %<te", now);
+        // "#OnThisDay December 10, 2013: <the whole summary>" from the days file (onThisDateBody, which knows when
+        // the month and day are the story's own); a file without it: the hashtag before the summary as written.
+        String body = story.optString("body");
+        if (body.isEmpty()) {
+            String text = story.optString("text");
+            body = "#OnThisDay " + (text.isEmpty() ? String.format(Locale.US, "%tB %<te", now) : text);
+        }
         Intent open = new Intent(app, MainActivity.class)
             .setAction(ACTION_FIRE)
             .putExtra(EXTRA_URL, story.optString("url"))
@@ -195,23 +200,17 @@ public final class OnThisDateReminder extends BroadcastReceiver {
             ? new Notification.Builder(app, CHANNEL_ID)
             : new Notification.Builder(app);
         builder.setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(heading)
-            .setContentText(title)
+            .setContentTitle(title.isEmpty() ? "On This Date" : title)
+            .setContentText(body)
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setWhen(System.currentTimeMillis())
-            .setShowWhen(true);
-        String body = text.isEmpty() ? title : title + "\n" + text;
-        Bitmap picture = image(story.optString("image"));
-        if (picture != null) {
-            builder.setLargeIcon(picture)
-                .setStyle(new Notification.BigPictureStyle()
-                    .bigPicture(picture)
-                    .setBigContentTitle(title)
-                    .setSummaryText(text.isEmpty() ? heading : text));
-        } else {
-            builder.setStyle(new Notification.BigTextStyle().setBigContentTitle(heading).bigText(body));
-        }
+            .setShowWhen(true)
+            // Jeremy (2026-12-10): the picture once, as the thumbnail at the top right, and the whole summary in
+            // full rather than two lines over a second, large copy of the picture.
+            .setStyle(new Notification.BigTextStyle().bigText(body));
+        Bitmap picture = thumbnail(image(story.optString("image")));
+        if (picture != null) builder.setLargeIcon(picture);
         manager.notify(NOTIFICATION_ID, builder.build());
     }
 
@@ -265,6 +264,18 @@ public final class OnThisDateReminder extends BroadcastReceiver {
         } catch (Exception | OutOfMemoryError error) {
             return null;
         }
+    }
+
+    /** The notification's thumbnail: at most 480 px on its long side (the system draws it far smaller). */
+    static Bitmap thumbnail(Bitmap picture) {
+        if (picture == null) return null;
+        int longest = Math.max(picture.getWidth(), picture.getHeight());
+        if (longest <= 480) return picture;
+        float scale = 480f / longest;
+        Bitmap small = Bitmap.createScaledBitmap(picture,
+            Math.max(1, Math.round(picture.getWidth() * scale)), Math.max(1, Math.round(picture.getHeight() * scale)), true);
+        if (small != picture) picture.recycle();
+        return small;
     }
 
     private static byte[] download(String address, int maxBytes) throws Exception {
