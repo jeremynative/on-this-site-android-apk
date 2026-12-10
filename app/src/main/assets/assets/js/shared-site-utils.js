@@ -443,10 +443,6 @@
     return entry;
   }
 
-  function siteLayerText(site = {}) {
-    return siteLayerTextEntry(site).text;
-  }
-
   function siteLayerTextMatches(site, pattern) {
     const entry = siteLayerTextEntry(site);
     if (!entry.tests.has(pattern)) entry.tests.set(pattern, pattern.test(entry.text));

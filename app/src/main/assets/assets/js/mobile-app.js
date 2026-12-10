@@ -1624,7 +1624,6 @@
     const profilesListEl = document.getElementById("profiles-list");
     const followingListEl = document.getElementById("following-list");
     const eventsListEl = document.getElementById("events-list");
-    const historyAlertsEl = document.getElementById("history-alerts");
     const newContentAlertsEl = document.getElementById("new-content-alerts");
     const notificationTestBtn = document.getElementById("notification-test");
     const storyOverlayEl = document.getElementById("story-overlay");
@@ -1667,8 +1666,9 @@
       const saved = storedSettings && typeof storedSettings === "object" && !Array.isArray(storedSettings) ? storedSettings : {};
       if (!saved.basemapUserSet && saved.basemap === "streets") saved.basemap = "outdoors";
       const settings = {
-        historyAlerts: false,
-        // Nearby site notifications moved to the account card (off by default; nearbyNotifyWanted).
+        // The Alerts panel's "Daily On This Day" (historyAlerts) is gone: the app's 10 AM On This Date
+        // notification (account card) replaced it. Nearby site notifications moved to the account card
+        // too (off by default; nearbyNotifyWanted).
         proximityAlerts: false,
         newContentAlerts: false,
         exhibits: true,
@@ -3362,17 +3362,47 @@
       if (!target) return false;
       detailBodyEl.querySelectorAll(".timeline-reading-focus").forEach(element => element.classList.remove("timeline-reading-focus"));
       target.classList.add("timeline-reading-focus");
-      target.scrollIntoView({
-        // Opening a site can immediately re-render after its comments refresh. A
-        // smooth scroll can still be mid-flight when that refresh preserves the
-        // temporary scroll offset, leaving the requested moment below the sheet.
-        // Exact history navigation is therefore immediate by default; callers
-        // may still explicitly request animation when no re-render can follow.
-        behavior: options.behavior === "smooth" ? "smooth" : "auto",
-        block: "center"
-      });
+      // Opening a site can immediately re-render after its comments refresh. A
+      // smooth scroll can still be mid-flight when that refresh preserves the
+      // temporary scroll offset, leaving the requested moment below the sheet.
+      // Exact history navigation is therefore immediate by default; callers
+      // may still explicitly request animation when no re-render can follow.
+      showHighlightedSection(target, { smooth: options.behavior === "smooth" });
       window.setTimeout(() => target.classList.remove("timeline-reading-focus"), 8000);
       return true;
+    }
+
+    // A highlighted part of a page (a Historic Moment from the timeline or the On This Date notification, new
+    // content): the panel opens full height and the part's first line sits just under the floating "On this page"
+    // bar (Jeremy, 2026-12-10: the moment's middle was centred in a half-height panel, so its opening, the words
+    // the notification had shown, was out of view). Aligned again as the panel grows and the bar appears, until
+    // the visitor scrolls.
+    let highlightAlignRun = 0;
+    function showHighlightedSection(target, { smooth = false } = {}) {
+      if (!target || !detailBodyEl) return;
+      if (detailEl?.classList.contains("open") && !detailEl.classList.contains("drawer-expanded")) setDetailDrawerState("expanded");
+      const run = ++highlightAlignRun;
+      let touched = false;
+      const stop = () => { touched = true; };
+      detailBodyEl.addEventListener("touchstart", stop, { once: true, passive: true });
+      detailBodyEl.addEventListener("wheel", stop, { once: true, passive: true });
+      const align = (behavior) => {
+        if (touched || run !== highlightAlignRun || !target.isConnected) return;
+        const bodyTop = detailBodyEl.getBoundingClientRect().top;
+        const bar = [...document.querySelectorAll("nav.article-contents")].find(nav => !nav.hidden && nav.getClientRects().length);
+        const barRect = bar?.getBoundingClientRect();
+        const coveredTo = barRect && barRect.bottom > bodyTop && barRect.top < bodyTop + 120 ? barRect.bottom : bodyTop;
+        // Room for the bar that floats in once the page is scrolled, before it has appeared.
+        const limit = Math.max(coveredTo, bodyTop + (bar ? 0 : 52)) + 10;
+        const delta = target.getBoundingClientRect().top - limit;
+        if (Math.abs(delta) > 2) detailBodyEl.scrollTo({ top: detailBodyEl.scrollTop + delta, behavior });
+      };
+      align(smooth ? "smooth" : "auto");
+      [180, 420, 800].forEach(delay => window.setTimeout(() => align("auto"), delay));
+      window.setTimeout(() => {
+        detailBodyEl.removeEventListener("touchstart", stop);
+        detailBodyEl.removeEventListener("wheel", stop);
+      }, 900);
     }
 
     let mobileBannerHideTimer = 0;
@@ -17682,7 +17712,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       // notices, AR, 3D; at 96 px it covered 3D on the S25, Jeremy 2026-12-05).
       const bottomInset = compactNative ? 8 : 40;
       const safeTop = rect.top + 8;
-      const safeBottom = rect.bottom - bottomInset;
+      // In the Android app the map runs on under the Timeline / Nearby tabs, so the card's floor is the tabs' top
+      // when they sit over the map (it covered them with room to spare above; Jeremy, S25, 2026-12-10).
+      const tabs = document.querySelector(".mobile-view-tabs")?.getBoundingClientRect();
+      const floor = tabs?.height && tabs.top > rect.top && tabs.top < rect.bottom ? tabs.top : rect.bottom;
+      const safeBottom = floor - bottomInset;
       const availableHeight = Math.max(0, safeBottom - safeTop);
       if (compactNative && availableHeight < 120) {
         hideMobileStartupSpotlight();
@@ -17709,8 +17743,28 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       placeLow();
     }
 
+    // The card is placed once the map is laid out, but the map, the tabs and the card can change size after that (the
+    // app coming back to the front, the panel, the header's lines, the story's words), and a card placed for a taller
+    // map was left over the Timeline / Nearby tabs (Jeremy, S25, 2026-12-10). While it shows it follows them.
+    let mobileStartupSpotlightWatch = null;
+    function watchMobileStartupSpotlightLayout() {
+      if (mobileStartupSpotlightWatch || typeof ResizeObserver !== "function" || !mobileStartupSpotlightEl) return;
+      let frame = 0;
+      mobileStartupSpotlightWatch = new ResizeObserver(() => {
+        if (frame) return;
+        frame = window.requestAnimationFrame(() => {
+          frame = 0;
+          positionMobileStartupSpotlight();
+        });
+      });
+      [document.getElementById("map"), document.querySelector(".mobile-view-tabs"), mobileStartupSpotlightEl]
+        .forEach(element => element && mobileStartupSpotlightWatch.observe(element));
+    }
+
     function hideMobileStartupSpotlight() {
       if (!mobileStartupSpotlightEl) return;
+      mobileStartupSpotlightWatch?.disconnect();
+      mobileStartupSpotlightWatch = null;
       mobileStartupSpotlightEl.hidden = true;
       mobileStartupSpotlightEl.classList.remove("show");
       mobileStartupSpotlightEl.style.removeProperty("top");
@@ -17889,6 +17943,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       });
       window.requestAnimationFrame(positionMobileStartupSpotlight);
       window.setTimeout(positionMobileStartupSpotlight, 120);
+      watchMobileStartupSpotlightLayout();
       return true;
     }
 
@@ -18471,27 +18526,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       deliverNearbyNotice(nearby.site, nearby.miles)
         .finally(() => {
           state.proximityAlertInFlight = false;
-        });
-    }
-
-    function checkDailyHistoryMoment() {
-      if (!state.settings.historyAlerts) return;
-      const today = new Date();
-      const hour = today.getHours();
-      if (hour < 9 || hour > 10) return;
-      const key = localDateKey(today);
-      if (localStorage.getItem("nli-history-alert-date") === key) return;
-      const month = today.toLocaleString("en-US", { month: "long" }).toLowerCase();
-      const day = today.getDate();
-      const match = state.timelineEvents.find(event => {
-        const label = String(event.date_label || event.title || event.description || "").toLowerCase();
-        const dayPattern = new RegExp(`\\b${day}(?:st|nd|rd|th)?\\b`);
-        return label.includes(month) && dayPattern.test(label);
-      });
-      if (!match) return;
-      notifyUser("On This Day", `${match.date_label || ""} ${match.title || match.source_title || ""}`.trim())
-        .then(sent => {
-          if (sent) localStorage.setItem("nli-history-alert-date", key);
         });
     }
 
@@ -21829,6 +21863,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         || detailBodyEl.querySelector(".section");
       if (!target) return;
       ACTIVITY_UTILS.revealContentTarget(detailBodyEl, target);
+      showHighlightedSection(target);
       showBanner("New content highlighted.");
     }
 
@@ -21840,6 +21875,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         || detailBodyEl.querySelector(".section");
       if (!target) return;
       ACTIVITY_UTILS.revealContentTarget(detailBodyEl, target);
+      showHighlightedSection(target);
       showBanner("New article content highlighted.");
     }
 
@@ -22856,7 +22892,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (sheet === notificationsSheetEl) renderMobileNotificationsSheet();
       if (sheet === loginSheetEl) renderProfile();
       if (sheet === settingsSheetEl) {
-        historyAlertsEl.checked = !!state.settings.historyAlerts;
         newContentAlertsEl.checked = !!state.settings.newContentAlerts;
       }
       if (sheet === storySheetEl) {
@@ -26257,11 +26292,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       });
       scheduleMemberProfileActivityTracking({ login: true, force: true });
     }
-    historyAlertsEl.addEventListener("change", () => {
-      state.settings.historyAlerts = historyAlertsEl.checked;
-      saveSettings();
-      if (state.settings.historyAlerts) checkDailyHistoryMoment();
-    });
     newContentAlertsEl.addEventListener("change", () => {
       state.settings.newContentAlerts = newContentAlertsEl.checked;
       saveSettings();
@@ -26331,6 +26361,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       showMobilePromo(kind);
     }));
     window.addEventListener("resize", positionMobileStartupSpotlight);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) window.requestAnimationFrame(positionMobileStartupSpotlight);
+    });
     window.addEventListener("orientationchange", () => window.setTimeout(positionMobileStartupSpotlight, 260));
     storyRecordBtn.addEventListener("click", async () => {
       if (state.storyRecorder?.state === "recording") {
@@ -26657,7 +26690,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           }
         }
         if (state.selectedSite && !androidLifecycleMapRestored) focusSite(state.selectedSite);
-        checkDailyHistoryMoment();
         checkNewContentAlerts();
         scheduleContributorInvite();
         requestStartupLocation();
@@ -26683,7 +26715,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
               renderProfile();
               renderRewards();
             }
-            checkDailyHistoryMoment();
             checkNewContentAlerts();
             syncMobilePromoDock();
             startMapStoryRefresh();

@@ -122,47 +122,6 @@
     return base || `${fallbackPrefix}-${Date.now()}`;
   }
 
-  function randomSalt() {
-    const bytes = new Uint8Array(16);
-    crypto.getRandomValues(bytes);
-    return [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
-  }
-
-  async function hashPassword(password, salt) {
-    const encoded = new TextEncoder().encode(`${salt}:${password}`);
-    const digest = await crypto.subtle.digest("SHA-256", encoded);
-    return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
-  }
-
-  function existingRegistrationMessage(registration) {
-    if (!registration) return "";
-    if (registration.account_banned === true || registration.status === "banned") {
-      return registration.ban_reason || registration.review_note || "This email is attached to an account that cannot be used.";
-    }
-    if (registration.account_enabled === true || registration.status === "approved") {
-      return "An account already exists for this email. Log in or use password reset.";
-    }
-    if (registration.status === "declined") {
-      return registration.review_note || "This email already has a declined account request.";
-    }
-    return "An account request for this email is already waiting for review.";
-  }
-
-  function strongestRegistrationRecord(records = []) {
-    const items = records.filter(Boolean);
-    if (!items.length) return null;
-    const rank = item => {
-      let score = Number(item.id) || 0;
-      if (item.account_banned === true || item.status === "banned") score += 1000000;
-      if (item.account_enabled === true || item.status === "approved") score += 100000;
-      if (item.status === "pending") score += 10000;
-      const created = Date.parse(item.created_at || item.reviewed_at || "");
-      if (Number.isFinite(created)) score += Math.floor(created / 100000000);
-      return score;
-    };
-    return [...items].sort((a, b) => rank(b) - rank(a))[0];
-  }
-
   function registrationIsApproved(registration) {
     if (!registration || registration.account_banned === true || registration.status === "banned") return false;
     return registration.status === "approved" || registration.account_enabled === true;
@@ -351,16 +310,6 @@
     ]);
   }
 
-  function rowsIncludeProfile(rows = [], profile = {}, options = {}) {
-    const relationId = options.relationId || defaultRelationId;
-    const profileFields = options.profileFields || ["member_profile"];
-    const profileIds = profileIdentityIds(profile, options.candidates || [], options);
-    if (!profileIds.size) return false;
-    return (rows || []).some(row =>
-      profileFields.some(field => profileIds.has(Number(relationId(row?.[field]))))
-    );
-  }
-
   function activeProfileRowKey(row = {}, options = {}) {
     const relationId = options.relationId || defaultRelationId;
     const id = Number(relationId(row?.id));
@@ -501,18 +450,6 @@
       return !duplicate;
     });
     return [...(profiles || []), ...seeded];
-  }
-
-  function profileStorageKey(profile = {}, options = {}) {
-    return String(
-      profile?.id ||
-      profile?.profileId ||
-      options.fallbackProfileId ||
-      profile?.username ||
-      profile?.email ||
-      options.fallbackEmail ||
-      "anonymous"
-    ).toLowerCase();
   }
 
   function contributorProfileIsPending(profile = {}) {
@@ -2370,10 +2307,6 @@
     profileWebsiteUrl,
     normalizeAccountEmail,
     profileSlugFromEmail,
-    randomSalt,
-    hashPassword,
-    existingRegistrationMessage,
-    strongestRegistrationRecord,
     registrationIsApproved,
     hasContributorWriteSession,
     contributorWriteSessionMessage,
@@ -2397,7 +2330,6 @@
     responseUsedFallback,
     allResponsesFresh,
     withFallbackTimeout,
-    rowsIncludeProfile,
     preserveActiveProfileRows,
     activeProfileFilterSuffix,
     contributorProfileScore,
@@ -2405,7 +2337,6 @@
     publicContributorProfiles,
     isAdminContributor,
     mergeSeededProfiles,
-    profileStorageKey,
     contributorProfileIsPending,
     normalizeStoredContributorProfile,
     CONTRIBUTOR_TIERS,
