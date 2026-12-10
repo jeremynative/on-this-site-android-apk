@@ -646,7 +646,7 @@ final class ArModelPreview {
         if (view.name.endsWith("-depth")) {
             gl.uploadDepth(fakeDepth(8000), FAKE_W, FAKE_H);
             float[] looking = normalize(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]);
-            gl.setOcclusion(true, new float[] {1f, 0f, 0f, 0f, 1f, 0f}, view.eye, looking, WIDTH, HEIGHT);
+            gl.setOcclusion(true, new float[] {1f, 0f, 0f, 0f, 1f, 0f}, view.eye, looking, WIDTH, HEIGHT, null);
         } else {
             gl.occlusionOff();
         }
