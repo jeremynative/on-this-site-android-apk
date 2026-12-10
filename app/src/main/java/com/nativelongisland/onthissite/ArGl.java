@@ -1081,9 +1081,10 @@ final class ArGl {
 
     /**
      * Occlusion on (map: the view-to-depth rows ax, bx, cx, ay, by, cy; eye and forward: the
-     * camera, world; the view's size in pixels) for the meshes drawn next, or off. mainView: when
-     * the screen shows another lens's view (.6), the main lens's view-projection, whose view the
-     * map is of (null: the screen is the main lens's view).
+     * camera, world; the view's size in pixels) for the meshes drawn next, or off. mainView: the
+     * main lens's view-projection the depth was taken with, each thing found in the depth by it
+     * (at .6, in videos, and when the depth is older than the screen's picture); null: by the
+     * fragment's place on the screen, which is then the depth's own view.
      */
     void setOcclusion(boolean on, float[] map, float[] eye, float[] forward, int viewWidth, int viewHeight, float[] mainView) {
         occludeOn = on && depthTexture != 0;
@@ -1105,16 +1106,6 @@ final class ArGl {
     /** Occlusion off for what is drawn next (the bow). */
     void occlusionOff() {
         occludeOn = false;
-    }
-
-    /**
-     * For a differently framed picture (a video's): this frame's depth stays, found by the main
-     * lens's view of each thing (its view-projection) rather than by the place on the screen.
-     */
-    void occlusionFromMain(float[] mainView) {
-        if (!occludeOn || mainView == null) return;
-        depthFromMain = true;
-        System.arraycopy(mainView, 0, depthMainViewProjection, 0, 16);
     }
 
     /**
