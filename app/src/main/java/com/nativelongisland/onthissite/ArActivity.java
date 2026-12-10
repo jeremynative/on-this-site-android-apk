@@ -1604,6 +1604,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         long started = System.nanoTime();
         java.util.Arrays.fill(stageNanos, 0L);
         stageAt = started;
+        spawnNotes.setLength(0);
         drawFrame();
         long took = System.nanoTime() - started;
         noteDrawTime(took);
@@ -1710,6 +1711,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private long stageAt;
 
     /** GL thread: the time since the last stage ends this one. */
+    // This frame's placing steps that took 5 ms or more (spawnMark), for a slow frame's log line.
+    private final StringBuilder spawnNotes = new StringBuilder();
+    private long spawnMarkAt;
+
+    private void spawnMark(String step) {
+        long now = System.nanoTime();
+        if (now - spawnMarkAt >= 5_000_000L) spawnNotes.append(String.format(Locale.US, " %s %.0f", step, (now - spawnMarkAt) / 1e6));
+        spawnMarkAt = now;
+    }
+
     private void stage(int index) {
         long now = System.nanoTime();
         stageNanos[index] += now - stageAt;
@@ -1721,6 +1732,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         for (int i = 0; i < STAGES.length; i++) {
             if (stageNanos[i] >= 2_000_000L) line.append(String.format(Locale.US, ", %s %.0f", STAGES[i], stageNanos[i] / 1e6));
         }
+        if (spawnNotes.length() > 0) line.append(" (placing:").append(spawnNotes).append(')');
         android.util.Log.i("OnThisSiteAR", line.toString());
     }
 
@@ -1884,6 +1896,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * chosen, and a picture has come. Sets the screen's corners on it and the view's edges
      * (wideCorners, slotCorners, wideFrustum).
      */
+    // For the rates line: one picture shown that wasn't from ARCore's capture, and why (the
+    // capture's ultrawide time and every copy's, from ARCore's picture). apk-892 showed one a
+    // frame old for minutes once the two lenses' clocks had drifted a frame apart.
+    private String wideMissNote;
+
+    private String wideMiss(long arTime, long target) {
+        StringBuilder note = new StringBuilder(String.format(Locale.US, "capture's ultrawide at %+.1f ms, copies at", (target - arTime) / 1e6));
+        long[] stamps = slotStamps.clone();
+        java.util.Arrays.sort(stamps);
+        for (long stamp : stamps) {
+            if (stamp != 0) note.append(String.format(Locale.US, " %+.1f", (stamp - arTime) / 1e6));
+        }
+        return note.append(" ms").toString();
+    }
+
     private boolean latchWide(long arTime) {
         ArSharedCamera camera = sharedCamera;
         if (camera == null) return false;
@@ -1976,6 +2003,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         long stamp = slotStamps[chosen];
         if (stamp != wideStamp) {
             rateShown++;
+            if (Math.abs(stamp - target) > 8_000_000L && wideMissNote == null) wideMissNote = wideMiss(arTime, target);
             if (Math.abs(stamp - target) <= 8_000_000L) rateSame++;
             else if (stamp < target) rateOlder++;
             else {
@@ -2247,6 +2275,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 "; shown %.1f/s: %d from ARCore's capture, %d older, %d ahead; the ultrawide up to %.0f ms ahead of ARCore; poses %d blended, %d nearest (worst %.1f ms), %d none near",
                 rateShown / seconds, rateSame, rateOlder, rateAhead, rateBehind / 1e6, timingBlended, timingNearest, timingWorst / 1e6, timingNone));
         }
+        if (wideMissNote != null) {
+            line.append("; a miss: ").append(wideMissNote);
+            wideMissNote = null;
+        }
         long lensAfter = camera.lensOffsetNanos();
         if (lensAfter != Long.MIN_VALUE) line.append(String.format(Locale.US, "; the ultrawide %.1f ms after the main lens", lensAfter / 1e6));
         int placed = rateDepthByUpdate + rateDepthByPicture;
@@ -2291,6 +2323,23 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private boolean inLayers(ArScene.Item item) {
         return enabledLayers.contains(item.layer) && (!item.sample || BuildConfig.DEBUG);
+    }
+
+    // Opened cards sized by the visitor's pinch (Jeremy, 2026-12-10: "pinch zoom interactable in
+    // addition to using one finger to bring closer"), by item id; 1 is as drawn.
+    private final Map<String, Float> cardScale = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final float CARD_SCALE_MIN = 0.5f;
+    private static final float CARD_SCALE_MAX = 3f;
+
+    private float cardWidth(String id, float width) {
+        Float scale = cardScale.get(id);
+        return scale == null ? width : width * scale;
+    }
+
+    /** An opened card a pinch can size: a bubble's, the pin's, or one of Princess Nowedonah's. */
+    private boolean pinchableCard(String id) {
+        if (id == null || !discovered.contains(id)) return false;
+        return discoverAnchors.containsKey(id) || id.startsWith(ArMonument.ITEM_PREFIX);
     }
 
     private void addCard(List<Draw> draws, ArScene.Item item, float[] point, float[] cameraPoint, float width) {
@@ -2358,6 +2407,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * nearest wall or object in its direction, so none is out of reach.
      */
     private void spawnAnywhere(Frame frame, float[] cameraPoint) {
+        spawnMarkAt = System.nanoTime();
         Camera camera = frame.getCamera();
         float[] back = camera.getDisplayOrientedPose().getZAxis();
         float[] forward = {-back[0], -back[1], -back[2]};
@@ -2371,6 +2421,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         lastSpawnAttempt = now;
         if (freeStartedAt == 0) freeStartedAt = now;
         releaseUnreachable(cameraPoint);
+        spawnMark("release");
         // Inside a wigwam the place's bubbles wait outside; any that were put
         // where a wigwam now stands (or right against it) are put somewhere else.
         releaseFromWigwams();
@@ -2410,6 +2461,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // The signs rise once the visitor looks out (not at the floor), so the rise is seen,
         // and only after the other bubbles: the nearby sites come last.
         if ((compassReady || ignoreDirections) && forward[1] > -0.6f && skyReady()) placeSkySigns(cameraPoint, facing, !compassReady, now);
+        spawnMark("pin and signs");
         int waiting = 0;
         // Bubbles come in list order: one with a direction waits until those before it are up.
         boolean earlierWaiting = false;
@@ -2477,6 +2529,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         taken.addAll(dismissedSpots);
         boolean tight = now - lastFreeSpawnAt > FREE_TIGHT_AFTER_MS;
         float apart = tight ? FREE_SPACING_TIGHT_M : FREE_SPACING_M;
+        spawnMark("list");
         if (respot != null) moveSpot(respot, cameraPoint, facing, apart);
         // A find over its spot when that can be reached from here (seen clear, in this room);
         // else unveiled ahead once the visitor is near it.
@@ -2524,7 +2577,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
             }
             if (!spaced) continue;
+            spawnMark("room");
             discoverAnchors.put(next.id, session.createAnchor(Pose.makeTranslation(point[0], point[1], point[2])));
+            spawnMark("anchor");
             discoverLift.put(next.id, 0f);
             discoverShownAt.put(next.id, now);
             android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s %.1f s after the last, at least %.1f m from the others", next.id, (now - lastFreeSpawnAt) / 1000f, apart));
@@ -3104,8 +3159,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             int drawn = draws.size();
             if (item.isHere() && discovered.contains(item.id)) {
                 // Walked up to (or tapped), the pin opens into the land's card, like every bubble.
-                addCard(draws, item, point, cameraPoint, 0.5f);
-                addCardDismiss(draws, drawn, 0.5f, distance);
+                float wide = cardWidth(item.id, 0.5f);
+                addCard(draws, item, point, cameraPoint, wide);
+                addCardDismiss(draws, drawn, wide, distance);
                 continue;
             }
             if (item.isHere() || item.isSky()) {
@@ -3129,8 +3185,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 runOnUiThread(() -> onDiscovered(item));
             }
             if (discovered.contains(item.id)) {
-                addCard(draws, item, point, cameraPoint, 0.5f);
-                addCardDismiss(draws, drawn, 0.5f, distance);
+                float wide = cardWidth(item.id, 0.5f);
+                addCard(draws, item, point, cameraPoint, wide);
+                addCardDismiss(draws, drawn, wide, distance);
             } else {
                 String key = "bubble:" + item.id;
                 ensureTexture(item, key);
@@ -3230,6 +3287,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return true;
         });
         if (id.equals(dragId)) dragId = null;
+        cardScale.remove(id);
         android.util.Log.i("OnThisSiteAR", "Dismissed " + id);
         runOnUiThread(() -> {
             vibrateConfirm();
@@ -3902,8 +3960,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             int drawn = draws.size();
             if (discovered.contains(itemId)) {
-                addCard(draws, ArMonument.item(itemId), point, cameraPoint, ArMonument.CARD_WIDTH);
-                addCardDismiss(draws, drawn, ArMonument.CARD_WIDTH, far);
+                float wide = cardWidth(itemId, ArMonument.CARD_WIDTH);
+                addCard(draws, ArMonument.item(itemId), point, cameraPoint, wide);
+                addCardDismiss(draws, drawn, wide, far);
             } else {
                 String key = ArMonument.labelTexture(card);
                 if (!gl.hasTexture(key)) continue;
@@ -4795,7 +4854,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             pinchSeen = seenAt(drag[1], drag[2], draws, viewProjection);
             if (pinchSeen == null) pinchSeen = seenAt(drag[5], drag[6], draws, viewProjection);
             if (pinchSeen == null) pinchSeen = seenAt(drag[7], drag[8], draws, viewProjection);
-            if (pinchSeen == null) return;
+            if (pinchSeen == null) {
+                pinchSomething(drag, draws, viewProjection);
+                return;
+            }
             pinchFromSpacing = Math.max(1f, drag[3]);
             pinchFromAngle = drag[4];
             pinchFromScale = pinchSeen.scale;
@@ -4807,13 +4869,28 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 placingScale = Math.max(least, Math.min(PLACE_SCALE_MAX, pinchFromScale * drag[1] / pinchFromSpacing));
                 return;
             }
+            float grown = pinchFromScale * drag[1] / pinchFromSpacing;
+            if (pinchPlaced != null) {
+                synchronized (lock) {
+                    pinchPlaced.scale = Math.max(pinchPlaced.asset.minScale(), Math.min(PLACE_SCALE_MAX, grown));
+                }
+                return;
+            }
+            if (pinchCard != null) {
+                cardScale.put(pinchCard, Math.max(CARD_SCALE_MIN, Math.min(CARD_SCALE_MAX, grown)));
+                return;
+            }
             if (pinchSeen == null) return;
             pinchSeen.scale = Math.max(0.4f, Math.min(4f, pinchFromScale * drag[1] / pinchFromSpacing));
             // Screen angles run clockwise; the label turns the same way as the fingers.
             pinchSeen.roll = pinchFromRoll - (drag[2] - pinchFromAngle);
         } else if (drag[0] == PINCH_END) {
+            if (pinchPlaced != null) android.util.Log.i("OnThisSiteAR", "Pinched " + pinchPlaced.asset.id + " to " + pinchPlaced.scale);
+            if (pinchCard != null) android.util.Log.i("OnThisSiteAR", "Pinched card " + pinchCard + " to " + cardScale.get(pinchCard));
             pinchingPlacement = false;
             pinchSeen = null;
+            pinchPlaced = null;
+            pinchCard = null;
         } else if (drag[0] == DRAG_START) {
             movingSeen = seenAt(drag[1], drag[2], draws, viewProjection);
             if (movingSeen != null) {
@@ -4859,6 +4936,54 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (movingSeen != null) movingSeen.heldAt = null;
             movingSeen = null;
             dragId = null;
+        }
+    }
+
+    // What a two-finger pinch is sizing when it isn't a recognized thing's label or a piece being aimed.
+    private ArPlace.Placed pinchPlaced;
+    private String pinchCard;
+
+    /**
+     * A pinch on a placed sticker, flag or 3D piece sizes it (and chooses it, so its tools show);
+     * on an opened card, sizes the card. With a placed piece already chosen, a pinch anywhere else
+     * sizes that piece (Jeremy, 2026-12-10: "the ar elements should be pinch to shrink or enlarge too").
+     */
+    private void pinchSomething(float[] drag, List<Draw> draws, float[] viewProjection) {
+        pinchPlaced = null;
+        pinchCard = null;
+        float[][] under = {{drag[1], drag[2]}, {drag[5], drag[6]}, {drag[7], drag[8]}};
+        for (float[] at : under) {
+            Draw picked = pick(at[0], at[1], draws, viewProjection);
+            if (picked == null) continue;
+            String id = picked.itemId.startsWith(DISMISS) ? picked.itemId.substring(DISMISS.length()) : picked.itemId;
+            ArPlace.Placed thing = placedById(id);
+            if (thing != null && !thing.removed) {
+                pinchPlaced = thing;
+                break;
+            }
+            if (pinchableCard(id)) {
+                pinchCard = id;
+                break;
+            }
+        }
+        if (pinchPlaced == null && pinchCard == null) {
+            synchronized (lock) {
+                pinchPlaced = selectedPlace;
+            }
+        }
+        pinchFromSpacing = Math.max(1f, drag[3]);
+        if (pinchPlaced != null) {
+            pinchFromScale = pinchPlaced.scale;
+            ArPlace.Placed chosen = pinchPlaced;
+            synchronized (lock) {
+                if (selectedPlace != chosen) {
+                    selectedPlace = chosen;
+                    runOnUiThread(this::showPlaceTools);
+                }
+            }
+        } else if (pinchCard != null) {
+            Float scale = cardScale.get(pinchCard);
+            pinchFromScale = scale == null ? 1f : scale;
         }
     }
 
@@ -4916,11 +5041,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (bubblesHidden) return "Bubbles hidden · Show all brings them back";
         // Far from the map there is one orb to find, so no count.
         if (scene.far) return scene.placeInvite ? "Tap Place for stickers and the flag" : "Open AR on Long Island for its stories";
-        int found = discovered.size();
+        // Only the scene's own bubbles count: Princess Nowedonah's cards and the wigwam's words
+        // are kept as found too, and counted here they reached "all found" early.
+        int found = 0;
         int total = 0;
         // Hidden ones still count; one put away unopened doesn't.
         for (ArScene.Item item : scene.items) {
-            if (inLayers(item) && (discovered.contains(item.id) || !dismissed.contains(item.id))) total++;
+            if (!inLayers(item)) continue;
+            if (discovered.contains(item.id)) found++;
+            if (discovered.contains(item.id) || !dismissed.contains(item.id)) total++;
+        }
+        if (found >= total && total > 0 && !celebrated.getAndSet(true)) {
+            int all = total;
+            runOnUiThread(() -> celebrate(all));
         }
         return found >= total && total > 0
             ? "You found all " + total + ". Thank you for learning with us!"
@@ -4955,13 +5088,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return (placingAsset.standsUp() ? "Tap to plant the " + placingAsset.noun() + " here" : arrow ? "Tap to stick the arrow in here" : "Tap to place it here")
                 + " · pinch to size it";
         }
-        if (selectedPlace != null || bubblesHidden) return "";
+        if (selectedPlace != null) return "Pinch to make it bigger or smaller";
+        if (bubblesHidden) return "";
         String id = reachHintId;
         if (id != null && SystemClock.uptimeMillis() < reachHintUntil && discoverAnchors.containsKey(id) && !discovered.contains(id)) return REACH_HINT;
         String turn = directionHint();
         if (turn != null) return turn;
         if (discovered.isEmpty()) return "Walk up to a bubble or tap it";
-        if (!draggedOnce) return "Drag a bubble down or up to move it";
+        if (!draggedOnce) return "Drag a bubble down or up to move it · pinch a card to size it";
         if (!seenThings.isEmpty()) return seenGestured ? "" : "Drag a word to move it · pinch to size and turn it";
         return objects != null && objects.available() ? "Point at a door, a house or a beach to see its Native name" : "";
     }
@@ -5155,7 +5289,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         placeDrawer.setBackground(rounded(Color.argb(235, 20, 26, 23), 22));
         placeDrawer.setPadding(dp(16), dp(14), dp(16), dp(12));
         placeDrawer.setClickable(true);
-        placeDrawer.addView(text(17, true, "Place in your space"));
+        LinearLayout drawerTop = row();
+        drawerTop.setGravity(Gravity.CENTER_VERTICAL);
+        drawerTop.addView(text(17, true, "Place in your space"), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView drawerSearch = text(13, true, "\uD83D\uDD0D Search");
+        drawerSearch.setBackground(rounded(Color.argb(60, 255, 255, 255), 14));
+        drawerSearch.setPadding(dp(12), dp(6), dp(12), dp(6));
+        drawerSearch.setContentDescription("Search all stickers, flags and 3D pieces");
+        drawerSearch.setOnClickListener(v -> openStickerSearch(""));
+        drawerTop.addView(drawerSearch);
+        placeDrawer.addView(drawerTop);
         TextView how = text(13, false, "Choose one, aim at a wall or the ground, then tap. It stays put while AR is open.");
         how.setTextColor(Color.rgb(200, 214, 205));
         how.setPadding(0, dp(2), 0, dp(10));
@@ -6026,6 +6169,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** A group's tiles in rows, as many to a row as fit. Pictures are drawn in the background and appear as they are ready. */
     private void addPlaceTiles(LinearLayout parent, List<ArPlace.Asset> assets, int perRow) {
+        addPlaceTiles(parent, assets, perRow, () -> true, false);
+    }
+
+    /** The same, for a list that may be replaced: a tile whose list is gone (wanted false) isn't drawn. */
+    private void addPlaceTiles(LinearLayout parent, List<ArPlace.Asset> assets, int perRow, java.util.function.BooleanSupplier wanted,
+            boolean ownNames) {
         LinearLayout tiles = null;
         for (ArPlace.Asset asset : assets) {
             if (tiles == null || tiles.getChildCount() >= perRow) {
@@ -6042,7 +6191,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             ImageView picture = new ImageView(this);
             picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
             tile.addView(picture, new LinearLayout.LayoutParams(-1, dp(72)));
-            TextView name = text(12, true, asset.label);
+            // Under a group's heading a tile is named by its look ("Gold pole"); mixed, by what it is.
+            TextView name = text(12, true, ownNames ? suggestionTileName(asset) : asset.label);
             name.setGravity(Gravity.CENTER);
             name.setMaxLines(2);
             tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
@@ -6051,10 +6201,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, -2, 1f);
             tileParams.rightMargin = dp(8);
             tiles.addView(tile, tileParams);
+            Bitmap known = placeTileCache.get(asset.id);
+            if (known != null) {
+                picture.setImageBitmap(known);
+                continue;
+            }
             loader.execute(() -> {
+                if (!wanted.getAsBoolean()) return;
                 try {
-                    Bitmap art = ArPlace.tile(asset, getResources());
-                    runOnUiThread(() -> picture.setImageBitmap(art));
+                    Bitmap art = placeTileCache.get(asset.id);
+                    if (art == null) {
+                        art = ArPlace.tile(asset, getResources());
+                        placeTileCache.put(asset.id, art);
+                    }
+                    Bitmap drawn = art;
+                    runOnUiThread(() -> picture.setImageBitmap(drawn));
                 } catch (RuntimeException error) {
                     android.util.Log.w("OnThisSiteAR", "Tile " + asset.id + " failed: " + error);
                 }
@@ -6069,6 +6230,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void choosePlace(ArPlace.Asset asset) {
+        closeStickerSearch();
         if (asset.kind == ArPlace.Kind.ARROW) {
             startShooting(asset);
             return;
@@ -6638,6 +6800,24 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         keepAboveNavigationBar(bottom);
         buildFoundDrawer(root);
         root.addView(infoPanel, new FrameLayout.LayoutParams(-1, -1));
+        // QA builds: files/qa-ar-celebrate shows the all-found celebration; files/qa-ar-search
+        // opens the sticker search with the file's words.
+        if (BuildConfig.DEBUG) {
+            java.io.File celebrateFile = new java.io.File(getFilesDir(), "qa-ar-celebrate");
+            java.io.File searchFile = new java.io.File(getFilesDir(), "qa-ar-search");
+            if (celebrateFile.exists()) root.postDelayed(() -> celebrate(12), 4000);
+            if (searchFile.exists()) root.postDelayed(() -> {
+                String words = "";
+                try (java.io.FileInputStream in = new java.io.FileInputStream(searchFile)) {
+                    byte[] bytes = new byte[(int) Math.min(200, searchFile.length())];
+                    int read = in.read(bytes);
+                    words = read > 0 ? new String(bytes, 0, read, java.nio.charset.StandardCharsets.UTF_8).trim() : "";
+                } catch (java.io.IOException ignored) {
+                    // No words: the search opens empty.
+                }
+                openStickerSearch(words);
+            }, 4000);
+        }
         root.addView(photoViewer, new FrameLayout.LayoutParams(-1, -1));
 
         flash = new View(this);
@@ -6783,13 +6963,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (!item.audio.isEmpty()) infoActions.addView(button("Play", v -> playAudio(item)));
         if ("place".equals(item.action) && (placeButton.getVisibility() == View.VISIBLE || qaSuggestion)) {
             addSuggestionTiles();
-            Button place = button("Open Place", v -> {
-                infoPanel.setVisibility(View.GONE);
-                togglePlaceDrawer(true);
-            });
-            LinearLayout.LayoutParams placeParams = new LinearLayout.LayoutParams(-2, -2);
-            placeParams.rightMargin = dp(10);
-            infoActions.addView(place, placeParams);
             pointOutPlace();
         }
         infoActions.addView(doneButton());
@@ -7643,37 +7816,88 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private boolean qaSuggestion;
     private final java.util.Map<String, Bitmap> suggestionTiles = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /**
-     * The 3D pieces a visitor is invited to place (never the stickers or the
-     * arrows): Princess Nowedonah, the Shinnecock Monument and the wigwam, and,
-     * when the visitor is on an ancestral land, its flag: the Shinnecock flag on
-     * Shinnecock land, else that land's banner. Off every land, or away from
-     * Long Island, no flag.
-     */
+    // The suggestion's three pieces, picked once a visit so its floating card and opened card agree.
+    private List<ArPlace.Asset> suggestionPicks;
+    // Sticker looks a suggestion may show (the ones that read on the dark card).
+    private static final String[] SUGGESTED_LOOKS = {"graffiti", "badge", "neon-red", "neon-green", "block-white", "digital"};
+
     private List<ArPlace.Asset> placeSuggestions() {
+        if (suggestionPicks == null) suggestionPicks = pickSuggestions(new java.util.Random());
+        return suggestionPicks;
+    }
+
+    /**
+     * Three things to place that belong where the visitor stands, picked at random (Jeremy,
+     * 2026-12-10: "3 random sticker selections that relate to the area. like a shinnecock flag,
+     * lois hunter etc if in shinnecock ancestral land"), never arrows. Each comes from a different
+     * kind of thing. On Shinnecock land: the flag (3D or sticker), Princess Nowedonah or the
+     * Shinnecock Monument, the Shinnecock Land or Shinnecock sticker or banner, the wigwam. On
+     * another ancestral land, always that land's banner or name sticker, then two of: the
+     * #LANDBACK, We Are Still Here or Native Land sticker, a LANDBACK flag, the wigwam or the archer.
+     * Off every land, three of those.
+     */
+    private List<ArPlace.Asset> pickSuggestions(java.util.Random random) {
+        ArPlace.Phrase land = landCommunity();
+        String look = SUGGESTED_LOOKS[random.nextInt(SUGGESTED_LOOKS.length)];
+        String landback = ArLandback.DESIGNS[random.nextInt(ArLandback.DESIGNS.length)].id;
+        List<String[]> always = new ArrayList<>();
+        List<String[]> kinds = new ArrayList<>();
+        if (land != null && "Shinnecock".equals(land.title)) {
+            kinds.add(new String[] {ArPlace.FLAG + ":gold", ArPlace.TATTERED_FLAG + ":gold", ArPlace.FLAG_STICKER + ":sticker", ArPlace.FLAG_STICKER + ":flat"});
+            kinds.add(new String[] {"monument:marsh", "monument:shinnecock-nation"});
+            kinds.add(new String[] {ArPlace.SHINNECOCK_LAND + ":" + look, land.id + ":" + look, "banner:" + land.id});
+            kinds.add(new String[] {"wigwam"});
+        } else {
+            if (land != null) always.add(new String[] {"banner:" + land.id, land.id + ":" + look});
+            kinds.add(new String[] {ArPlace.LANDBACK + ":" + look, ArPlace.STILL_HERE + ":" + look, ArPlace.NATIVE_LAND + ":" + look});
+            kinds.add(new String[] {"landback:" + landback});
+            kinds.add(new String[] {"wigwam", "monument:sky-archer"});
+        }
+        Collections.shuffle(kinds, random);
+        List<String[]> chosen = new ArrayList<>(always);
+        for (String[] kind : kinds) if (chosen.size() < 3) chosen.add(kind);
         List<ArPlace.Asset> assets = new ArrayList<>();
-        for (String id : new String[] {"monument:marsh", "monument:shinnecock-nation", "wigwam"}) {
-            ArPlace.Asset asset = ArPlace.asset(id);
+        for (String[] kind : chosen) {
+            ArPlace.Asset asset = ArPlace.asset(kind[random.nextInt(kind.length)]);
             if (asset != null) assets.add(asset);
         }
-        ArPlace.Asset flag = landFlag();
-        if (flag != null) assets.add(flag);
         return assets;
     }
 
-    /** The flag for the ancestral land the visitor is on (the pin's "On <land>"), or null. */
-    private ArPlace.Asset landFlag() {
+    /**
+     * The ancestral community whose land the visitor is on, or null: from the home AR pin's
+     * "On <land>", else (AR opened at a site, whose pin names the site) the ancestral land in the
+     * scene's place list ("Shinnecock Ancestral Land" at Ma's House), else a community named in
+     * the site itself ("Shinnecock Indian Reservation").
+     */
+    private ArPlace.Phrase landCommunity() {
         if (scene.far || scene.placeInvite) return null;
         ArScene.Item here = hereItem();
-        if (here == null || !here.land.startsWith("On ")) return null;
-        String land = here.land.substring(3).trim().toLowerCase(Locale.US);
+        if (here != null && here.land.startsWith("On ")) {
+            ArPlace.Phrase on = communityStarting(here.land.substring(3));
+            if (on != null) return on;
+        }
+        for (String place : scene.nutap) {
+            if (!place.toLowerCase(Locale.US).contains("ancestral land")) continue;
+            ArPlace.Phrase land = communityStarting(place);
+            if (land != null) return land;
+        }
+        String site = here == null ? "" : here.land.toLowerCase(Locale.US);
         for (ArPlace.Phrase community : ArPlace.COMMUNITIES) {
-            String name = community.title.toLowerCase(Locale.US);
-            // The lands' titles and the communities' names share their first letters
-            // (Montaukett and Montauk, Setalcott and Setauket).
-            if (land.length() >= 3 && land.startsWith(name.substring(0, 3))) {
-                return "shinnecock".equals(name) ? ArPlace.asset(ArPlace.FLAG + ":gold") : ArPlace.asset("banner:" + community.id);
-            }
+            if (!site.isEmpty() && site.contains(community.title.toLowerCase(Locale.US))) return community;
+        }
+        return null;
+    }
+
+    /**
+     * The community a land's name starts with. The lands' titles and the communities' names
+     * share their first letters (Montaukett and Montauk, Setalcott and Setauket).
+     */
+    private static ArPlace.Phrase communityStarting(String land) {
+        String name = land.trim().toLowerCase(Locale.US);
+        if (name.length() < 3) return null;
+        for (ArPlace.Phrase community : ArPlace.COMMUNITIES) {
+            if (name.startsWith(community.title.toLowerCase(Locale.US).substring(0, 3))) return community;
         }
         return null;
     }
@@ -7682,15 +7906,43 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static String suggestionName(ArPlace.Asset asset) {
         switch (asset.kind) {
             case MONUMENT:
-                return "Princess Nowedonah";
+                return "Princess Nowedonah aka Lois Hunter";
             case BILLBOARD:
                 return "the Shinnecock Monument";
             case WIGWAM:
                 return "a wigwam to walk into";
+            case ARCHER:
+                return "the archer and the sky ships";
             case FLAG:
-                return "the Shinnecock flag";
+                return asset.tattered() ? "the tattered Shinnecock flag" : "the Shinnecock flag";
             case BANNER:
                 return "the " + asset.label + " banner";
+            case LANDBACK:
+                return "a LANDBACK flag";
+            case STICKER:
+                if (asset.id.startsWith(ArPlace.FLAG_STICKER + ":")) return "the Shinnecock flag sticker";
+                return "the " + asset.group + (asset.community ? " name" : "") + " sticker";
+            default:
+                return asset.label;
+        }
+    }
+
+    /** A suggested piece's name under its picture. */
+    private static String suggestionTileName(ArPlace.Asset asset) {
+        switch (asset.kind) {
+            case MONUMENT:
+                return "Princess Nowedonah";
+            case BILLBOARD:
+                return "Shinnecock Monument";
+            case ARCHER:
+                return "Archer";
+            case FLAG:
+                return asset.tattered() ? "Tattered flag" : "Shinnecock flag";
+            case LANDBACK:
+                return "LANDBACK flag";
+            case STICKER:
+                if (asset.id.startsWith(ArPlace.FLAG_STICKER + ":")) return "Flag sticker";
+                return asset.group + (asset.community ? " name" : "");
             default:
                 return asset.label;
         }
@@ -7715,11 +7967,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         item.id = PLACE_SUGGESTION;
         item.layer = ArScene.LAYER_ARCHIVAL;
         item.kind = ArScene.KIND_NOTE;
+        ArPlace.Phrase land = landCommunity();
         item.kicker = "PLACE IN YOUR SPACE";
-        item.title = "Set a 3D piece here";
-        item.caption = "Stand " + list + " in the space around you.";
-        item.more = "Tap one to set it on the ground, or tap Place at the bottom left to see them all. "
-            + "You can walk around it, turn it and change its size.";
+        item.title = land != null ? "For " + land.title + " land" : "Leave something here";
+        item.caption = "Put " + list + " in the space around you.";
+        item.more = "Tap one to choose it, aim at a wall or the ground, then tap. Search all stickers for the rest. "
+            + "Pinch it to make it bigger or smaller; you can also turn it or take it away.";
         item.action = "place";
         int at = 0;
         int free = 0;
@@ -7774,7 +8027,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 });
             }
             tile.addView(picture, new LinearLayout.LayoutParams(dp(64), dp(64)));
-            TextView name = text(11, true, asset.kind == ArPlace.Kind.FLAG ? "Shinnecock flag" : asset.label);
+            TextView name = text(11, true, suggestionTileName(asset));
             name.setGravity(Gravity.CENTER);
             name.setMaxLines(2);
             tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
@@ -7792,6 +8045,261 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
         rowParams.topMargin = dp(10);
         infoChoices.addView(row, rowParams);
+        TextView search = text(15, true, "\uD83D\uDD0D  Search all stickers");
+        search.setGravity(Gravity.CENTER);
+        search.setTextColor(Color.rgb(32, 26, 10));
+        search.setBackground(rounded(Color.rgb(242, 196, 70), 18));
+        search.setPadding(dp(14), dp(11), dp(14), dp(11));
+        search.setContentDescription("Search all stickers, flags and 3D pieces");
+        search.setOnClickListener(v -> {
+            infoPanel.setVisibility(View.GONE);
+            stopPointingOutPlace();
+            openStickerSearch("");
+        });
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, -2);
+        searchParams.topMargin = dp(10);
+        infoChoices.addView(search, searchParams);
+    }
+
+    // ---- Searching every sticker and piece ----
+
+    private FrameLayout stickerSearch;
+    private android.widget.EditText stickerQuery;
+    private LinearLayout stickerResults;
+    private TextView stickerCount;
+    // Bumped with every new list, so tiles for an older one aren't drawn.
+    private int stickerSearchRound;
+    private static final int SEARCH_SHOWN_MAX = 36;
+    private final android.util.LruCache<String, Bitmap> placeTileCache = new android.util.LruCache<String, Bitmap>(16 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(String key, Bitmap value) {
+            return value.getByteCount();
+        }
+    };
+
+    /**
+     * Every sticker, flag and 3D piece, found by what is typed: a name ("Shinnecock", "Lois"),
+     * a look ("neon", "badge") or a kind ("flag", "banner", "monument"). It hangs from the top
+     * of the view, so the keyboard below never covers what was found.
+     */
+    private void openStickerSearch(String query) {
+        if (uiRoot == null) return;
+        if (placeDrawer != null && placeDrawer.getVisibility() == View.VISIBLE) togglePlaceDrawer(false);
+        if (stickerSearch == null) buildStickerSearch();
+        stickerSearch.setVisibility(View.VISIBLE);
+        stickerQuery.setText(query);
+        stickerQuery.setSelection(stickerQuery.getText().length());
+        showStickerResults();
+        stickerQuery.requestFocus();
+        stickerQuery.postDelayed(() -> {
+            android.view.inputmethod.InputMethodManager keys = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (keys != null) keys.showSoftInput(stickerQuery, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        }, 150);
+    }
+
+    private void closeStickerSearch() {
+        if (stickerSearch == null || stickerSearch.getVisibility() != View.VISIBLE) return;
+        android.view.inputmethod.InputMethodManager keys = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keys != null) keys.hideSoftInputFromWindow(stickerQuery.getWindowToken(), 0);
+        stickerQuery.clearFocus();
+        stickerSearch.setVisibility(View.GONE);
+        stickerSearchRound++;
+    }
+
+    private void buildStickerSearch() {
+        stickerSearch = new FrameLayout(this);
+        stickerSearch.setBackgroundColor(Color.argb(150, 0, 0, 0));
+        stickerSearch.setClickable(true);
+        stickerSearch.setOnClickListener(v -> closeStickerSearch());
+        LinearLayout panel = column();
+        panel.setClickable(true);
+        panel.setBackground(rounded(Color.argb(245, 20, 26, 23), 22));
+        panel.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        LinearLayout top = row();
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        stickerQuery = new android.widget.EditText(this);
+        stickerQuery.setSingleLine(true);
+        stickerQuery.setHint("Search: Shinnecock, flag, Lois Hunter, neon\u2026");
+        stickerQuery.setHintTextColor(Color.rgb(150, 165, 156));
+        stickerQuery.setTextColor(Color.WHITE);
+        stickerQuery.setTextSize(16);
+        stickerQuery.setBackground(rounded(Color.argb(60, 255, 255, 255), 16));
+        stickerQuery.setPadding(dp(14), dp(10), dp(14), dp(10));
+        stickerQuery.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        stickerQuery.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        stickerQuery.setOnEditorActionListener((view, action, event) -> {
+            android.view.inputmethod.InputMethodManager keys = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (keys != null) keys.hideSoftInputFromWindow(view.getWindowToken(), 0);
+            return true;
+        });
+        Runnable refresh = this::showStickerResults;
+        stickerQuery.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable text) {
+                stickerQuery.removeCallbacks(refresh);
+                stickerQuery.postDelayed(refresh, 200);
+            }
+        });
+        top.addView(stickerQuery, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView close = text(14, true, "Close");
+        close.setPadding(dp(14), dp(10), dp(6), dp(10));
+        close.setOnClickListener(v -> closeStickerSearch());
+        top.addView(close);
+        panel.addView(top);
+
+        // A tap fills in a common search.
+        android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(this);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = row();
+        List<String> words = new ArrayList<>();
+        ArPlace.Phrase land = landCommunity();
+        if (land != null) words.add(land.title);
+        for (String word : new String[] {"Shinnecock", "Flag", "LANDBACK", "Monument", "Banner", "Neon", "Badge", "Still Here"}) {
+            if (!words.contains(word)) words.add(word);
+        }
+        for (String word : words) {
+            TextView chip = text(13, true, word);
+            chip.setBackground(rounded(Color.argb(60, 255, 255, 255), 14));
+            chip.setPadding(dp(12), dp(6), dp(12), dp(6));
+            chip.setOnClickListener(v -> {
+                stickerQuery.setText(word);
+                stickerQuery.setSelection(word.length());
+            });
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, -2);
+            chipParams.rightMargin = dp(6);
+            chips.addView(chip, chipParams);
+        }
+        chipScroll.addView(chips);
+        LinearLayout.LayoutParams chipsParams = new LinearLayout.LayoutParams(-1, -2);
+        chipsParams.topMargin = dp(8);
+        panel.addView(chipScroll, chipsParams);
+
+        stickerCount = text(12, false, "");
+        stickerCount.setTextColor(Color.rgb(200, 214, 205));
+        stickerCount.setPadding(dp(2), dp(8), 0, dp(4));
+        panel.addView(stickerCount);
+        stickerResults = column();
+        ScrollView scroller = new ScrollView(this);
+        scroller.addView(stickerResults, new FrameLayout.LayoutParams(-1, -2));
+        // About the top half: the keyboard comes up under it.
+        panel.addView(scroller, new LinearLayout.LayoutParams(-1, Math.round(getResources().getDisplayMetrics().heightPixels * 0.4f)));
+
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+        panelParams.setMargins(dp(10), dp(10), dp(10), 0);
+        stickerSearch.addView(panel, panelParams);
+        int padTop = dp(28);
+        stickerSearch.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(0, Math.max(padTop, insets.getSystemWindowInsetTop()), 0, 0);
+            return insets;
+        });
+        stickerSearch.setVisibility(View.GONE);
+        uiRoot.addView(stickerSearch, new FrameLayout.LayoutParams(-1, -1));
+        stickerSearch.requestApplyInsets();
+    }
+
+    /** What is searched for each piece: its group and name, its words, and what it is. */
+    private static String searchText(ArPlace.Asset asset) {
+        StringBuilder words = new StringBuilder(asset.group).append(' ').append(asset.label).append(' ')
+            .append(asset.id.replace('-', ' ').replace(':', ' '));
+        if (asset.phrase != null) words.append(' ').append(asset.phrase.title);
+        switch (asset.kind) {
+            case STICKER:
+                words.append(" sticker");
+                if (asset.community) words.append(" community nation name ancestral");
+                break;
+            case FLAG:
+                words.append(" shinnecock flag pole 3d");
+                break;
+            case BANNER:
+                words.append(" land banner flag pole 3d");
+                break;
+            case LANDBACK:
+                words.append(" landback land back flag red 3d");
+                break;
+            case ARROW:
+                words.append(" arrow bow shoot 3d");
+                break;
+            case WIGWAM:
+                words.append(" wigwam house home bark lodge walk inside 3d");
+                break;
+            case MONUMENT:
+                words.append(" monument statue princess nowedonah lois hunter woman basket shinnecock 3d");
+                break;
+            case BILLBOARD:
+                words.append(" shinnecock monument sign screen led billboard 3d");
+                break;
+            case ARCHER:
+                words.append(" archer statue bow arrow ships bronze monument 3d");
+                break;
+            default:
+                break;
+        }
+        return words.toString().toLowerCase(Locale.US);
+    }
+
+    /** Every word typed is found in the piece's words (or its first six letters are, or it without a plural s). */
+    private static boolean searchMatches(String words, String[] typed) {
+        for (String word : typed) {
+            if (word.isEmpty()) continue;
+            boolean found = words.contains(word)
+                || (word.length() > 3 && word.endsWith("s") && words.contains(word.substring(0, word.length() - 1)))
+                || (word.length() >= 6 && words.contains(word.substring(0, 6)));
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    private void showStickerResults() {
+        if (stickerResults == null) return;
+        stickerSearchRound++;
+        int round = stickerSearchRound;
+        stickerResults.removeAllViews();
+        float widthDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
+        int perRow = Math.max(3, (int) ((widthDp - 76f) / 100f));
+        String query = stickerQuery.getText().toString().trim().toLowerCase(Locale.US);
+        if (query.isEmpty()) {
+            stickerCount.setText("Type a name, a kind (flag, banner, monument) or a look (neon, badge, graffiti).");
+            List<ArPlace.Asset> picks = placeSuggestions();
+            if (!picks.isEmpty()) {
+                addSearchHeading("Suggested here");
+                addPlaceTiles(stickerResults, picks, perRow, () -> round == stickerSearchRound, true);
+            }
+            return;
+        }
+        String[] typed = query.split("\\s+");
+        Map<String, List<ArPlace.Asset>> groups = new LinkedHashMap<>();
+        int found = 0;
+        for (ArPlace.Asset asset : ArPlace.ASSETS) {
+            if (asset.kind == ArPlace.Kind.ARROW && !scene.signedIn) continue;
+            if (!searchMatches(searchText(asset), typed)) continue;
+            found++;
+            if (found > SEARCH_SHOWN_MAX) continue;
+            if (!groups.containsKey(asset.group)) groups.put(asset.group, new ArrayList<>());
+            groups.get(asset.group).add(asset);
+        }
+        stickerCount.setText(found == 0 ? "Nothing by that name. Try Shinnecock, flag, monument or neon."
+            : found > SEARCH_SHOWN_MAX ? found + " found; the first " + SEARCH_SHOWN_MAX + " are shown. Add a word to narrow it."
+            : found == 1 ? "1 found" : found + " found");
+        for (Map.Entry<String, List<ArPlace.Asset>> group : groups.entrySet()) {
+            addSearchHeading(group.getKey());
+            addPlaceTiles(stickerResults, group.getValue(), perRow, () -> round == stickerSearchRound, false);
+        }
+    }
+
+    private void addSearchHeading(String title) {
+        TextView heading = text(14, true, title);
+        heading.setTextColor(Color.rgb(126, 211, 158));
+        heading.setPadding(dp(2), dp(stickerResults.getChildCount() == 0 ? 0 : 10), 0, dp(6));
+        stickerResults.addView(heading);
     }
 
     // ---- Real light, occlusion and the fire's crackle ----
@@ -9156,14 +9664,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         card.setVisibility(View.GONE);
         card.setClickable(true);
         card.setOnClickListener(v -> togglePlaceDrawer(true));
-        card.setContentDescription("Set a 3D piece here: a wigwam, Princess Nowedonah, flags and stickers. Opens Place.");
+        card.setContentDescription("Place a sticker or a 3D piece here. Opens Place.");
 
+        // The same three the suggestion bubble picked for this place.
         FrameLayout faces = new FrameLayout(this);
-        String[] ids = {"wigwam", "monument:marsh", ArPlace.FLAG + ":gold"};
         int shown = 0;
-        for (String id : ids) {
-            ArPlace.Asset asset = ArPlace.asset(id);
-            if (asset == null) continue;
+        for (ArPlace.Asset asset : placeSuggestions()) {
             ImageView face = new ImageView(this);
             face.setScaleType(ImageView.ScaleType.FIT_CENTER);
             GradientDrawable circle = oval(Color.rgb(52, 64, 57));
@@ -9196,11 +9702,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
 
         LinearLayout words = column();
-        TextView title = text(14, true, "Set a 3D piece here");
+        ArPlace.Phrase land = landCommunity();
+        TextView title = text(14, true, land != null ? "Picked for " + land.title + " land" : "Place something here");
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(title);
-        TextView what = text(12, false, "A wigwam, Princess Nowedonah, flags and stickers");
+        TextView what = text(12, false, "Stickers, flags and 3D pieces, or search them all");
         what.setTextColor(Color.rgb(200, 214, 205));
         what.setMaxLines(2);
         what.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -9342,7 +9849,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Back closes the zoomed photo first, then the card, and only then leaves AR. */
     private void handleBack() {
-        if (shareSheet != null && shareSheet.getVisibility() == View.VISIBLE) {
+        if (celebration != null) {
+            celebration.performClick();
+        } else if (stickerSearch != null && stickerSearch.getVisibility() == View.VISIBLE) {
+            closeStickerSearch();
+        } else if (shareSheet != null && shareSheet.getVisibility() == View.VISIBLE) {
             shareSheet.setVisibility(View.GONE);
         } else if (photoPanel != null && photoPanel.getVisibility() == View.VISIBLE) {
             closePhotoPanel();
@@ -9424,6 +9935,103 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         String name = !item.word.isEmpty() ? item.word : !item.name.isEmpty() ? item.name : item.title.isEmpty() ? "a story" : item.title;
         showFound(item.isHere() ? "📍 " + item.title : "✨ You found " + name.replaceFirst("^(Nearby: |Meet )", ""));
         if (!item.audio.isEmpty()) playAudio(item);
+    }
+
+    // ---- Everything found ----
+
+    // Jeremy, 2026-12-10: "maybe have some sort of celebration at the end when you find all 12".
+    // Once a visit: confetti in the place's colours over the view, and a card with what to do next.
+    private final java.util.concurrent.atomic.AtomicBoolean celebrated = new java.util.concurrent.atomic.AtomicBoolean();
+    private FrameLayout celebration;
+
+    /** UI thread: confetti falls and a card says every one is found, with the found list and Place a tap away. */
+    private void celebrate(int total) {
+        if (uiRoot == null || isFinishing()) return;
+        // The last one's card is read first: the celebration waits until it (and any photo,
+        // list or drawer over the view) is closed.
+        boolean busy = (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
+            || (photoViewer != null && photoViewer.getVisibility() == View.VISIBLE)
+            || (photoSaved != null && photoSaved.getVisibility() == View.VISIBLE)
+            || (shareSheet != null && shareSheet.getVisibility() == View.VISIBLE)
+            || (foundDrawer != null && foundDrawer.getVisibility() == View.VISIBLE)
+            || video != null;
+        if (busy) {
+            uiRoot.postDelayed(() -> celebrate(total), 600);
+            return;
+        }
+        android.util.Log.i("OnThisSiteAR", "Celebrated: all " + total + " found");
+        FrameLayout layer = new FrameLayout(this);
+        layer.setClickable(true);
+        layer.setBackgroundColor(Color.argb(70, 0, 0, 0));
+        ArConfetti confetti = new ArConfetti(this);
+
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        GradientDrawable back = rounded(Color.argb(240, 20, 26, 23), 26);
+        back.setStroke(dp(2), Color.rgb(242, 196, 70));
+        card.setBackground(back);
+        card.setPadding(dp(22), dp(20), dp(22), dp(18));
+        TextView star = text(40, false, "\u2728");
+        star.setGravity(Gravity.CENTER);
+        card.addView(star);
+        TextView title = text(24, true, "You found all " + total + "!");
+        title.setGravity(Gravity.CENTER);
+        title.setTextColor(Color.rgb(242, 196, 70));
+        card.addView(title);
+        TextView words = text(15, false, "Thank you for learning with us. Every story here is part of this land's living history.");
+        words.setGravity(Gravity.CENTER);
+        words.setTextColor(Color.rgb(220, 230, 224));
+        words.setPadding(0, dp(8), 0, dp(14));
+        card.addView(words);
+        Runnable close = () -> {
+            confetti.stop();
+            layer.animate().alpha(0f).setDuration(250).withEndAction(() -> uiRoot.removeView(layer)).start();
+            celebration = null;
+        };
+        card.addView(choice("See all you found", true, v -> {
+            close.run();
+            openFoundDrawer();
+        }));
+        if (placeButton != null && placeButton.getVisibility() == View.VISIBLE) {
+            card.addView(choice("Place a sticker to mark it", false, v -> {
+                close.run();
+                togglePlaceDrawer(true);
+            }));
+        }
+        card.addView(choice("Keep exploring", false, v -> close.run()));
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        cardParams.setMargins(dp(28), 0, dp(28), 0);
+        layer.addView(card, cardParams);
+        // In front of the card; it takes no touches, so the buttons still work through it.
+        layer.addView(confetti, new FrameLayout.LayoutParams(-1, -1));
+        layer.setOnClickListener(v -> close.run());
+        uiRoot.addView(layer, new FrameLayout.LayoutParams(-1, -1));
+        celebration = layer;
+        card.setScaleX(0.8f);
+        card.setScaleY(0.8f);
+        card.setAlpha(0f);
+        card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(380)
+            .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+        confetti.start();
+        View buzz = cameraOnly ? cameraField : surface;
+        if (buzz != null) {
+            buzz.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            buzz.postDelayed(() -> buzz.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY), 220);
+        }
+    }
+
+    /** A full-width button on the celebration card: gold for the first, quiet for the rest. */
+    private TextView choice(String label, boolean main, View.OnClickListener listener) {
+        TextView button = text(15, true, label);
+        button.setGravity(Gravity.CENTER);
+        button.setTextColor(main ? Color.rgb(32, 26, 10) : Color.WHITE);
+        button.setBackground(rounded(main ? Color.rgb(242, 196, 70) : Color.argb(70, 255, 255, 255), 18));
+        button.setPadding(dp(14), dp(11), dp(14), dp(11));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(8);
+        button.setLayoutParams(params);
+        button.setOnClickListener(listener);
+        return button;
     }
 
     // ---- What you've found ----

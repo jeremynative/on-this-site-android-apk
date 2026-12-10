@@ -88,22 +88,22 @@ final class ArReach {
 
     /** ARCore's planes now (about once a second): the floor's height, its floor planes, and the walls. */
     void planes(Collection<Plane> all, float[] eye) {
-        // The floor: the lowest wide upward plane well under the phone.
-        float lowest = Float.NaN;
-        float lowestArea = 0f;
+        // The floor: the widest upward plane well under the phone. (The lowest was a small
+        // stray plane half a metre under the real floor in apk-892's log, and the floor's
+        // height jumped between them.)
+        float widest = Float.NaN;
+        float widestArea = 0f;
         for (Plane plane : all) {
             if (!live(plane) || plane.getType() != Plane.Type.HORIZONTAL_UPWARD_FACING) continue;
             float y = plane.getCenterPose().ty();
             if (y > eye[1] - FLOOR_UNDER_MIN_M || y < eye[1] - FLOOR_UNDER_MAX_M) continue;
             float area = plane.getExtentX() * plane.getExtentZ();
-            if (area < 0.25f) continue;
-            if (Float.isNaN(lowest) || y < lowest - 0.1f || (Math.abs(y - lowest) <= 0.1f && area > lowestArea)) {
-                lowest = y;
-                lowestArea = area;
-            }
+            if (area < 0.25f || area <= widestArea) continue;
+            widest = y;
+            widestArea = area;
         }
-        if (!Float.isNaN(lowest)) {
-            floorY = lowest;
+        if (!Float.isNaN(widest)) {
+            floorY = widest;
         } else if (!Float.isNaN(floorY) && (floorY > eye[1] - FLOOR_UNDER_MIN_M || floorY < eye[1] - FLOOR_UNDER_MAX_M)) {
             // Up or down a stair: that floor isn't this one.
             floorY = Float.NaN;
