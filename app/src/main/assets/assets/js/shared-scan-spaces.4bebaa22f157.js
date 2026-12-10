@@ -949,6 +949,11 @@
       const scene = arScene("Around you", [hereItem, ...ordered, ...visitors, ...signs], random, here, true);
       // The signs rise once this many bubbles (those that float up anywhere) are open.
       scene.sky_after = ordered.filter(item => !Number.isFinite(item.bearing_deg) && !item.spot).length;
+      // AR's Story on the land you stand on: its own page's story ("I am on <land>.", then the
+      // overview), as a site's AR tells the site's. None off a land (near one, or in the city).
+      const landPage = first && !first.near && !cityHere ? landPages[first.entry.slug] : null;
+      const landStory = landPage ? ctx.storyNarrative?.({ ...landPage, title: landPage.title || first.entry.title }) : null;
+      if (landStory?.text) scene.story = { title: landTitle, slug: first.entry.slug, lead: landStory.lead || "", text: landStory.text };
       return scene;
     }
 
@@ -1189,15 +1194,16 @@
     async function openArBubbles(scene) {
       // Shooting arrows with a bow is for visitors who are logged in. The selfie's place
       // tag ("Ma's House nutap") offers the places here, the first shown (arNutapPlaces).
-      if (iosAr()) {
-        // Placed photos need ARCore Cloud Anchors, which the iOS app doesn't resolve yet.
-        const ios = { ...scene, signed_in: Boolean(ctx.state?.profile), nutap: arNutapPlaces(scene) };
-        return iosAr().open(JSON.stringify(ios)).catch(error => ctx.showBanner?.(String(error?.message || "AR could not open.")));
-      }
       // story_video_map: this page can take an AR story video for the map (NLI_AR_STORY.video).
       // monument_events: the events page's events, for the Shinnecock monument's screens.
       let monumentEvents = [];
       try { monumentEvents = ctx.monumentEvents?.() || []; } catch (error) { monumentEvents = []; }
+      if (iosAr()) {
+        // Placed photos need ARCore Cloud Anchors, which the iOS app doesn't resolve yet.
+        const ios = { ...scene, signed_in: Boolean(ctx.state?.profile), nutap: arNutapPlaces(scene),
+          story_video_map: Boolean(window.NLI_AR_STORY?.video), monument_events: monumentEvents };
+        return iosAr().open(JSON.stringify(ios)).catch(error => ctx.showBanner?.(String(error?.message || "AR could not open.")));
+      }
       const full = { ...(await withPlacedPhotos(scene).catch(() => scene)), signed_in: Boolean(ctx.state?.profile),
         nutap: arNutapPlaces(scene), story_video_map: Boolean(window.NLI_AR_STORY?.video), monument_events: monumentEvents };
       window.AndroidApp.openArNearby(androidBridgeToken(), JSON.stringify(full));

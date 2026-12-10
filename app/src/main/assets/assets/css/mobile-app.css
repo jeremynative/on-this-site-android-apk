@@ -1225,9 +1225,19 @@
       font-weight: 850;
     }
 
-    .notification-actions button[data-mobile-notification-action="approve"] {
+    .notification-actions button[data-mobile-notification-action="approve"],
+    .notification-actions button[data-mobile-notification-action="ar-share"] {
       background: var(--accent-strong);
       color: #fff;
+    }
+
+    /* An AR story's social media state under its card ("Goes out Wed, Dec 9, 8:00 PM."). */
+    .notification-status {
+      margin: 8px 0 0;
+      color: #2f4a3a;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
     }
 
     .contribute-choice-card {
@@ -3744,6 +3754,23 @@
     .toggle-row input {
       width: 22px;
       height: 22px;
+    }
+
+    .profile-notify {
+      margin: 12px 0;
+    }
+
+    .profile-notify input {
+      accent-color: var(--accent-strong);
+    }
+
+    .profile-notify .detail-meta {
+      display: block;
+      margin-top: 2px;
+    }
+
+    .profile-notify .detail-meta[hidden] {
+      display: none;
     }
 
     .account-agreement a {
@@ -6620,11 +6647,12 @@
       visibility: hidden;
     }
 
+    /* The subtitles sit where they go in the video: low and centred, just above "On This Site". */
     .story-text {
       position: absolute;
-      right: 18px;
-      bottom: 150px;
-      left: 18px;
+      right: 4vw;
+      bottom: 128px;
+      left: 4vw;
       z-index: 2;
       display: grid;
       place-items: end center;
@@ -6634,7 +6662,7 @@
 
     .story-marquee {
       position: relative;
-      width: min(100%, 520px);
+      width: min(100%, 560px);
       min-height: 188px;
     }
 
@@ -6657,40 +6685,26 @@
       transform: translateY(0) scale(1);
     }
 
+    /* White words with a thin dark outline and no panel, as the video draws them (5.4% of the
+       width and 92% of it across, two lines at a time, like the app's subtitles). */
+    .story-caption-line,
+    .story-prompter p {
+      --story-outline: rgba(0, 0, 0, 0.9);
+      color: #fff;
+      text-shadow:
+        0.055em 0 0 var(--story-outline), -0.055em 0 0 var(--story-outline),
+        0 0.055em 0 var(--story-outline), 0 -0.055em 0 var(--story-outline),
+        0.04em 0.04em 0 var(--story-outline), -0.04em 0.04em 0 var(--story-outline),
+        0.04em -0.04em 0 var(--story-outline), -0.04em -0.04em 0 var(--story-outline),
+        0 0.07em 0.12em rgba(0, 0, 0, 0.5);
+    }
+
     .story-caption-line {
       display: inline;
       max-width: 100%;
-      padding: 7px 11px 8px;
-      border-radius: 8px;
-      background: rgba(5, 9, 7, 0.64);
-      box-decoration-break: clone;
-      -webkit-box-decoration-break: clone;
-      color: #fff;
-      font-size: clamp(22px, 6.8vw, 38px);
-      font-weight: 780;
-      line-height: 1.12;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
-    }
-
-    .story-caption-kicker,
-    .story-caption-footer {
-      display: inline-flex;
-      max-width: 92%;
-      padding: 5px 9px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.18);
-      color: rgba(255, 255, 255, 0.94);
-      font-size: clamp(12px, 3.4vw, 15px);
+      font-size: clamp(16px, 5.4vw, 32px);
       font-weight: 800;
-      line-height: 1.15;
-      text-transform: uppercase;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.62);
-    }
-
-    .story-caption-footer {
-      text-transform: none;
-      font-weight: 700;
-      opacity: 0.92;
+      line-height: 1.18;
     }
 
     .story-overlay.recording .story-caption-block:first-child {
@@ -6746,49 +6760,58 @@
       display: none;
     }
 
+    /* "Read aloud": a strip of three lines near the top (near the lens), outlined words with
+       faded ends and no panel, so the rest of the view stays clear to frame (as in the app). */
     .story-prompter {
       position: absolute;
-      top: 116px;
+      top: 140px;
       right: 14px;
       left: 14px;
       z-index: 2;
-      max-height: calc(100% - 290px);
+      max-height: calc(3 * 1.3em + 1em);
       overflow-y: auto;
-      padding: 14px 16px;
-      border-radius: 12px;
-      background: rgba(0, 0, 0, 0.5);
+      padding: 0.5em 4px;
+      font-size: clamp(17px, 5vw, 22px);
       overscroll-behavior: contain;
       scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 0.55em, #000 calc(100% - 0.55em), transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0, #000 0.55em, #000 calc(100% - 0.55em), transparent 100%);
+    }
+
+    .story-prompter::-webkit-scrollbar {
+      display: none;
     }
 
     .story-overlay.recording .story-prompter {
       top: 30px;
-      max-height: calc(100% - 210px);
     }
 
     .story-prompter p {
       margin: 0;
-      color: #fff;
-      font-size: clamp(22px, 6.2vw, 30px);
-      font-weight: 700;
-      line-height: 1.34;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+      font-size: 1em;
+      font-weight: 750;
+      line-height: 1.3;
+      text-align: center;
     }
 
     .story-prompter.paused {
+      border-radius: 10px;
       outline: 2px solid rgba(242, 196, 70, 0.9);
+      -webkit-mask-image: none;
+      mask-image: none;
     }
 
     .story-prompter.paused::after {
       content: "Paused: tap to go on";
       position: sticky;
-      bottom: -14px;
+      bottom: 0;
       display: block;
-      margin: 10px -16px -14px;
-      padding: 6px;
+      margin-top: 6px;
+      padding: 3px;
+      border-radius: 6px;
       background: rgba(242, 196, 70, 0.95);
       color: #1d1a12;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 800;
       text-align: center;
     }
@@ -7813,6 +7836,30 @@
       max-height: 520px;
       object-fit: contain;
       background: #f4f0e7;
+    }
+
+    /* A place's or article's header shows the whole photograph, not a cropped strip
+       (Jeremy, 2026-12-09). A tall picture stops at most of the screen and sits centred. */
+    img.hero.article-sticky-hero:not(.is-compact):not(.source-media-hero) {
+      height: auto;
+      aspect-ratio: auto 3 / 2;
+      max-height: min(52vh, 520px);
+      object-fit: contain;
+      background: #eef2ec;
+    }
+
+    .site-hero-carousel.hero.article-sticky-hero:not(.is-compact) {
+      height: auto;
+      aspect-ratio: 3 / 2;
+      max-height: min(52vh, 520px);
+    }
+
+    .site-hero-carousel:not(.is-compact) .site-hero-slide {
+      background: #eef2ec;
+    }
+
+    .site-hero-carousel:not(.is-compact) .site-hero-slide img {
+      object-fit: contain;
     }
 
     .site-hero-image-credit {

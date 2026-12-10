@@ -1099,14 +1099,15 @@
   function storyNarrative(page = {}, options = {}) {
     const clean = typeof options.cleanText === "function" ? options.cleanText : publicCleanText;
     const maxWords = Number(options.maxWords) || 130;
-    // The page's own paragraphs: its headings, sources boxes, lists, questions and everything
-    // from a References heading on are left out.
+    // The page's own paragraphs: its headings, lists, tables, figures, quotations, questions and
+    // everything from a References heading on are left out. Sections are read: many places keep
+    // all their text in <section data-source-section> blocks (the Shinnecock Indian Reservation).
     const opening = html => {
       let text = String(html || "");
       const end = text.search(/<h[1-6][^>]*>\s*(?:references|sources|notes|footnotes|citations|bibliography|further reading|questions)\b/i);
       if (end >= 0) text = text.slice(0, end);
       return text
-        .replace(/<(section|details|ul|ol|table|figure|blockquote|aside)\b[\s\S]*?<\/\1>/gi, " ")
+        .replace(/<(details|ul|ol|table|figure|blockquote|aside)\b[\s\S]*?<\/\1>/gi, " ")
         .replace(/<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi, " ")
         // A bold title run into the text after a sentence ("crafts. <strong>Westward Exodus</strong> The ...").
         .replace(/(^|[.!?]["”’)]?\s*(?:<sup[\s\S]*?<\/sup>\s*)*)<(strong|b)>([^<.!?]{1,60})<\/\2>\s*(?=[A-Z<])/g, "$1 ")
@@ -1134,17 +1135,28 @@
       .replace(/\(\s*(?:pp?\.|page|pages)\s*[\d–-]+\s*\)/gi, "")
       .replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, "")
       .replace(/\s+([,.;:!?])/g, "$1")
+      // A comma left before a stop where a citation came out ("Southampton Town,.").
+      .replace(/[,;:]+([.!?])/g, "$1")
       .replace(/\s+/g, " ")
       .trim();
     const unwanted = sentence => /^(?:sources?|references?|citations?|see also|further reading|footnotes?|notes?)\s*[:.]/i.test(sentence)
+      // Pointers to other pages or parts of this one ("See the Rev. Paul Cuffee biography for ...",
+      // "Explore all resources ...", "These sections preserve ...") aren't spoken.
+      || /^(?:see|explore)\s/i.test(sentence)
+      || /\b(?:this|these) sections?\b|\bOn This Site[’']s page\b/i.test(sentence)
+      // A citation left in the text ("PDF p. 14.", "Tooker, pp. 113–114 ...") isn't spoken either.
+      || /\b(?:PDF\s+)?pp?\.\s*\d/i.test(sentence)
       || /\b(?:footnote|this (?:page|entry|article|record|draft|listing))\b/i.test(sentence)
       || /\bhistoric moments\b|\b(?:appears?|listed|shown|described|see)\b[^.]*\b(?:below|above)[.!?]?$/i.test(sentence);
     const seen = new Set();
     const chosen = [];
     let words = 0;
-    const sources = [page.introduction_content || page.summary, page.history_content];
-    for (const source of sources) {
-      for (const sentence of storySentences(uncited(clean(opening(source)))).map(spoken)) {
+    // The opening (or, where it has nothing to read, the summary), then the history.
+    const readable = source => storySentences(uncited(clean(opening(source)))).map(spoken);
+    const intro = readable(page.introduction_content);
+    const sentencesBySource = [intro.length ? intro : readable(page.summary), readable(page.history_content)];
+    for (const sentences of sentencesBySource) {
+      for (const sentence of sentences) {
         const key = sentence.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
         if (!key || seen.has(key) || unwanted(sentence) || repeats(sentence, known)) continue;
         const count = sentence.split(/\s+/).length;

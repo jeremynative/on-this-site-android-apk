@@ -249,7 +249,7 @@ public final class OnThisDateReminder extends BroadcastReceiver {
     }
 
     /** The story's picture, at most 1080 px across; null without a connection. */
-    private static Bitmap image(String url) {
+    static Bitmap image(String url) {
         if (url == null || !url.startsWith("https://")) return null;
         try {
             byte[] bytes = download(url, MAX_IMAGE_BYTES);

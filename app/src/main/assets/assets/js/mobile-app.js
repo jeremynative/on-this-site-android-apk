@@ -1202,6 +1202,7 @@
       passwordResetToken: ROUTE_UTILS.passwordResetTokenFromUrl(window.location),
       plantMarkers: new Map(),
       accountRegistrations: [],
+      arStoryReviews: [],
       accountReviewId: "",
       accountReviewBusy: "",
       lastMobileMapTapAt: 0,
@@ -1550,9 +1551,10 @@
       }
       openSheet(mapStorySheetEl);
       mapStorySheetEl.dataset.cameraReturnReady = "true";
-      setMapStoryStatus(story.video
+      // AR stories may be shared as On This Site's Instagram Story (the administrator chooses, in the app's notifications).
+      setMapStoryStatus(`${story.video
         ? "Your story video is attached. Add a few words, then submit to show it on the map for 24 hours. People see its still picture and play the video only if they tap it."
-        : "Your AR photo is attached. Add a few words, then submit to show it on the map for 24 hours.");
+        : "Your AR photo is attached. Add a few words, then submit to show it on the map for 24 hours."} On This Site may also share it as an Instagram Story, credited to your name.`);
     }
     const mapStoryPhotoPreviewEl = document.getElementById("map-story-photo-preview");
     const mapStoryLocationEl = document.getElementById("map-story-location");
@@ -1623,7 +1625,6 @@
     const followingListEl = document.getElementById("following-list");
     const eventsListEl = document.getElementById("events-list");
     const historyAlertsEl = document.getElementById("history-alerts");
-    const proximityAlertsEl = document.getElementById("proximity-alerts");
     const newContentAlertsEl = document.getElementById("new-content-alerts");
     const notificationTestBtn = document.getElementById("notification-test");
     const storyOverlayEl = document.getElementById("story-overlay");
@@ -1667,7 +1668,8 @@
       if (!saved.basemapUserSet && saved.basemap === "streets") saved.basemap = "outdoors";
       const settings = {
         historyAlerts: false,
-        proximityAlerts: saved.proximityAlerts !== false,
+        // Nearby site notifications moved to the account card (off by default; nearbyNotifyWanted).
+        proximityAlerts: false,
         newContentAlerts: false,
         exhibits: true,
         locationEnabled: true,
@@ -1683,6 +1685,7 @@
         eraCategories: {},
         ...saved
       };
+      settings.proximityAlerts = false;
       const hasCurrentBiographyPathPreference = saved.biographyPathsPreferenceSet === true
         && Number(saved.biographyPathsPreferenceVersion || 0) === MOBILE_BIOGRAPHY_PATH_PREFERENCE_VERSION;
       settings.showBiographyPaths = hasCurrentBiographyPathPreference
@@ -4567,7 +4570,7 @@
         })
         .catch(() => ({ data: [] }))
         : Promise.resolve({ data: state.exhibits });
-      const [timelineResponse, wikiResponse, eventResponse, legacyExhibitResponse, profilesResponse, commentsResponse, commentVotesResponse, pointEventsResponse, plantObservationsResponse, visitsResponse, suggestionsResponse, registrationsResponse, storyResponse, storyVotesResponse, languageResponse, followsResponse, loginRewardsResponse] = await Promise.all([
+      const [timelineResponse, wikiResponse, eventResponse, legacyExhibitResponse, profilesResponse, commentsResponse, commentVotesResponse, pointEventsResponse, plantObservationsResponse, visitsResponse, suggestionsResponse, registrationsResponse, arStoryReviewsResponse, storyResponse, storyVotesResponse, languageResponse, followsResponse, loginRewardsResponse] = await Promise.all([
         loadTimelineEvents(),
         wikiRequest,
         eventRequest,
@@ -4580,6 +4583,7 @@
         communityRequest(() => fetchJson(`/items/mobile_site_visits?limit=80&sort=-visited_at&fields=${PUBLIC_VISIT_FIELDS}`, { cacheKey: "mobile-site-visits", ttl: 45000, fresh: false }).catch(() => currentRowsFallback(state.publicVisits)), state.publicVisits),
         siteSuggestionsRequest,
         communityRequest(() => adminAccountRegistrationsRequest().catch(() => currentRowsFallback(state.accountRegistrations)), state.accountRegistrations),
+        communityRequest(() => adminArStoryReviewsRequest().catch(() => currentRowsFallback(state.arStoryReviews)), state.arStoryReviews),
         loadCoreData || includeCommunity
           ? (state.mapStoryRefreshPromise
               ? state.mapStoryRefreshPromise.then(() => ({ data: state.mapStories, _sharedRefresh: true }))
@@ -4623,6 +4627,7 @@
       state.publicVisits = preserveActiveProfileRows(visitsResponse.data, state.publicVisits);
       state.siteSuggestions = preserveActiveProfileRows(suggestionsResponse.data, state.siteSuggestions, ["author_profile"]);
       state.accountRegistrations = registrationsResponse.data || [];
+      state.arStoryReviews = arStoryReviewsResponse.data || [];
       state.mapStories = MAP_STORY_UTILS.mergeStoryRecords(state.mapStories, storyResponse.data || []);
       state.mapStoryVotes = storyVotesResponse.data || [];
       const reusedMapStorySnapshot = Boolean(
@@ -4732,7 +4737,7 @@
 
     async function refreshProfileActivityData() {
       state.profileActivityLastAttemptAt = Date.now();
-      const [profilesResponse, commentsResponse, commentVotesResponse, pointEventsResponse, visitsResponse, suggestionsResponse, registrationsResponse, languageResponse, followsResponse, loginRewardsResponse] = await Promise.all([
+      const [profilesResponse, commentsResponse, commentVotesResponse, pointEventsResponse, visitsResponse, suggestionsResponse, registrationsResponse, arStoryReviewsResponse, languageResponse, followsResponse, loginRewardsResponse] = await Promise.all([
         withProfileSyncTimeout(fetchJson(`/items/mobile_member_profiles?limit=-1&sort=display_name&fields=${PROFILE_FIELDS}`, { fresh: true }).catch(() => currentRowsFallback(state.contributorProfiles)), currentRowsFallback(state.contributorProfiles)),
         withProfileSyncTimeout(fetchJson(`/items/mobile_comments?limit=-1&filter[status][_eq]=approved&filter[public_activity][_eq]=true&fields=${PUBLIC_COMMENT_FIELDS}`, { fresh: true }).catch(() => currentRowsFallback(state.publicComments)), currentRowsFallback(state.publicComments)),
         withProfileSyncTimeout(fetchJson(`/items/mobile_comment_votes?limit=-1&fields=${COMMENT_VOTE_FIELDS}`, { fresh: true }).catch(() => currentRowsFallback(state.commentVotes)), currentRowsFallback(state.commentVotes)),
@@ -4745,6 +4750,7 @@
           currentRowsFallback(state.siteSuggestions)
         ),
         withProfileSyncTimeout(adminAccountRegistrationsRequest().catch(() => currentRowsFallback(state.accountRegistrations)), currentRowsFallback(state.accountRegistrations)),
+        withProfileSyncTimeout(adminArStoryReviewsRequest().catch(() => currentRowsFallback(state.arStoryReviews)), currentRowsFallback(state.arStoryReviews)),
         withProfileSyncTimeout(activeProfileRowsRequest("mobile_language_quiz_progress", LANGUAGE_PROGRESS_FIELDS, state.languageQuizAttempts), currentRowsFallback(state.languageQuizAttempts)),
         withProfileSyncTimeout(fetchJson(`/items/mobile_profile_follows?limit=-1&fields=${FOLLOW_FIELDS}`, { fresh: true }).catch(() => currentRowsFallback(state.profileFollows)), currentRowsFallback(state.profileFollows)),
         withProfileSyncTimeout(activeProfileRowsRequest("mobile_profile_logins", LOGIN_REWARD_FIELDS, state.profileLoginRewards), currentRowsFallback(state.profileLoginRewards))
@@ -4757,6 +4763,7 @@
       state.publicVisits = preserveActiveProfileRows(visitsResponse.data, state.publicVisits);
       state.siteSuggestions = preserveActiveProfileRows(suggestionsResponse.data, state.siteSuggestions, ["author_profile"]);
       state.accountRegistrations = registrationsResponse.data || [];
+      state.arStoryReviews = arStoryReviewsResponse.data || [];
       state.languageQuizAttempts = preserveActiveProfileRows(languageResponse.data, state.languageQuizAttempts);
       state.profileFollows = preserveActiveProfileRows(followsResponse.data, state.profileFollows, ["follower_profile", "following_profile"]);
       state.profileLoginRewards = preserveActiveProfileRows(loginRewardsResponse.data, state.profileLoginRewards);
@@ -13643,42 +13650,78 @@
       return { lead, text };
     }
 
-    function splitStoryCaptionText(text, maxLength = 92) {
+    // Story subtitles look as the app draws them (ArStoryTrack): white bold words, a thin dark
+    // outline, no panel, centred and low like a film's, ending at 86% of the frame's height
+    // (just above "On This Site"); a longer caption grows upwards. The words are 5.4% of the
+    // frame's width, drawn 92% of the width across, and each subtitle fills two lines.
+    const STORY_CAPTION_FOOT = 0.86;
+    const STORY_CAPTION_SIZE = 0.054;
+    const STORY_CAPTION_WIDTH = 0.92;
+    const STORY_CAPTION_LINES = 2;
+    // Measured at 90% of the width, so a subtitle measured as two lines never wraps to a third.
+    const STORY_CAPTION_MEASURE_WIDTH = 0.9;
+    const STORY_CAPTION_FONT = "Inter, system-ui, sans-serif";
+    const STORY_SENTENCE_END = /[.!?]["'”’)\]]*$/;
+    const STORY_CLAUSE_END = /([,;:]|—|–)["'”’)\]]*$|^[—–-]$/;
+    const STORY_ABBREVIATION = /^(St|Rev|Mr|Mrs|Ms|Dr|Jr|Sr|ca|c|Mt|Ft|No|vs|p|pp)\.$/i;
+    // Small words a subtitle should not end on (they go to the next one with the words they lead into).
+    const STORY_LEADING_WORD = /^(a|an|the|and|or|but|nor|of|on|in|to|at|by|for|with|from|as|into|than|its|their|his|her|our|your|my|this|that)$/i;
+    let storyCaptionMeasure = null;
+
+    function storyCaptionLineCount(text) {
+      if (storyCaptionMeasure === null) {
+        storyCaptionMeasure = document.createElement("canvas").getContext("2d") || false;
+      }
+      if (!storyCaptionMeasure) return Math.ceil(text.length / 30);
+      storyCaptionMeasure.font = `800 100px ${STORY_CAPTION_FONT}`;
+      return wrapCanvasText(storyCaptionMeasure, text, 100 * STORY_CAPTION_MEASURE_WIDTH / STORY_CAPTION_SIZE).length;
+    }
+
+    // How many of a full subtitle's words to keep: up to a sentence's end in its last third, or
+    // a clause's in its last fifth, else all but the start of a name that goes on in the next
+    // word and a trailing "and", "of", "the" and the like.
+    const storyCapitalized = word => /^[^\p{L}\p{N}]*\p{Lu}/u.test(word || "");
+    function storyCaptionBreakAt(words, next) {
+      const total = words.join(" ").length;
+      let tail = 0;
+      let clause = -1;
+      for (let i = words.length - 1; i > 0; i -= 1) {
+        tail += words[i].length + 1;
+        if (tail > total / 3) break;
+        const last = words[i - 1];
+        if (STORY_SENTENCE_END.test(last) && !STORY_ABBREVIATION.test(last)) return i;
+        if (clause < 0 && tail <= total / 5 && STORY_CLAUSE_END.test(last)) clause = i;
+      }
+      if (clause > 0) return clause;
+      let keep = words.length;
+      // A name is not split between subtitles: "the Shinnecock Indian | Reservation" goes on whole.
+      if (storyCapitalized(next)) {
+        while (keep > 3 && keep > words.length - 3 && storyCapitalized(words[keep - 1])
+          && !STORY_SENTENCE_END.test(words[keep - 1]) && !STORY_CLAUSE_END.test(words[keep - 1])) keep -= 1;
+      }
+      const named = keep;
+      while (keep > 3 && keep > named - 2 && STORY_LEADING_WORD.test(words[keep - 1])) keep -= 1;
+      return keep;
+    }
+
+    // Subtitles that each fill two lines at the video's caption size (as the app's): words are
+    // added while they still fit in two lines, and a full subtitle ends where storyCaptionBreakAt
+    // says, so few open on a sentence's last words.
+    function splitStoryCaptionText(text) {
       const cleaned = publicCleanText(text || "").replace(/\s+/g, " ").trim();
       if (!cleaned) return [];
-      const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
       const blocks = [];
-      let current = "";
-      sentences.forEach(sentence => {
-        const value = sentence.trim();
-        if (!value) return;
-        const next = current ? `${current} ${value}` : value;
-        if (next.length <= maxLength) {
-          current = next;
-          return;
-        }
-        if (current) blocks.push(current);
-        if (value.length <= maxLength) {
-          current = value;
-          return;
-        }
-        // A long sentence is cut into even parts (not a full block and a stub of a few words).
-        const words = value.split(/\s+/);
-        const target = value.length / Math.ceil(value.length / maxLength);
-        let line = "";
-        words.forEach(word => {
-          const candidate = line ? `${line} ${word}` : word;
-          if (line && (candidate.length > maxLength || line.length >= target)) {
-            blocks.push(line);
-            line = word;
-          } else {
-            line = candidate;
-          }
-        });
-        current = line;
+      let current = [];
+      cleaned.split(" ").forEach(word => {
+        current.push(word);
+        if (current.length === 1 || storyCaptionLineCount(current.join(" ")) <= STORY_CAPTION_LINES) return;
+        current.pop();
+        const cut = storyCaptionBreakAt(current, word);
+        blocks.push(current.slice(0, cut).join(" "));
+        current = [...current.slice(cut), word];
       });
-      if (current) blocks.push(current);
-      return blocks.filter(Boolean);
+      if (current.length) blocks.push(current.join(" "));
+      return blocks;
     }
 
     // Story videos stop at a minute (about 14 MB), and the words are paced for reading aloud
@@ -13688,11 +13731,11 @@
     const STORY_WORD_MS = 400;
     const STORY_WORDS_MAX = Math.floor((STORY_MAX_MS - 5000) / STORY_WORD_MS);
 
-    // "Text in video": the words as subtitle-sized blocks, each on screen for as long as it
-    // takes to read, all within the minute.
+    // "Text in video": the words as two-line subtitles (as in the app), the "I am on ..." line
+    // its own, each on screen for as long as it takes to read, all within the minute.
     function storyCaptionBlocksFor(site) {
       const parts = storyPartsFor(site);
-      const texts = [parts.lead, ...splitStoryCaptionText(parts.text, 88)].filter(Boolean);
+      const texts = [...splitStoryCaptionText(parts.lead), ...splitStoryCaptionText(parts.text)].filter(Boolean);
       if (!texts.length) texts.push("Choose a place to begin.");
       let start = 600;
       const blocks = texts.map(text => {
@@ -18269,6 +18312,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         const now = Date.now();
         if (!moved && now - state.lastLocationMarkerUpdateAt < 5000) return;
         state.userLocation = nextLocation;
+        state.userLocationAccuracy = Number(position.coords.accuracy);
         renderCurrentTerritoryStatus();
         if (moved && now - state.lastLocationMarkerUpdateAt >= 5000) {
           sortSites();
@@ -18283,17 +18327,137 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }, () => {}, { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 });
     }
 
+    // Nearby site notification: the account card's switch, off by default. It uses only the location the app
+    // already watches while open (no tracking in the background). At most once a day, between 9 AM and 6 PM;
+    // never the same site twice; never around the places this phone is usually seen (home, work: the site beside
+    // them would come up every day); and only after staying a while somewhere new, not driving past. The places
+    // are kept on this phone alone, as rounded squares about 1 km across, for 30 days, and only while the switch
+    // is on; turning it off forgets them.
+    var NEARBY_STAY_MS = 10 * 60 * 1000;
+    var NEARBY_STAY_METERS = 250;
+    var NEARBY_STAY_GAP_MS = 3 * 60 * 60 * 1000;
+    var NEARBY_USUAL_DAYS = 2;
+    var NEARBY_MEMORY_DAYS = 30;
+    function nearbyStorage(key, fallback) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || "null");
+        return value && typeof value === "object" ? value : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    function nearbyNotifyWanted() {
+      const account = onThisDateNotifyAccount();
+      if (!state.profile || !account) return false;
+      return nearbyStorage("nli-nearby-notify", {})[account] === true;
+    }
+    function nearbyCell(location) {
+      return [Math.round(location[1] * 100), Math.round(location[0] * 100)];
+    }
+    // Notes today's square; returns the squares and the days each was seen (the last 30 days).
+    function rememberNearbyPlace(location, todayKey) {
+      const places = nearbyStorage("nli-nearby-places", {});
+      const key = nearbyCell(location).join(",");
+      if (Array.isArray(places[key]) && places[key].includes(todayKey)) return places;
+      const oldest = localDateKey(new Date(Date.now() - NEARBY_MEMORY_DAYS * 86400000));
+      const kept = {};
+      Object.entries(places).forEach(([cell, days]) => {
+        const recent = (Array.isArray(days) ? days : []).filter(day => typeof day === "string" && day >= oldest);
+        if (recent.length) kept[cell] = recent;
+      });
+      kept[key] = [...(kept[key] || []), todayKey];
+      try { localStorage.setItem("nli-nearby-places", JSON.stringify(kept)); } catch {}
+      return kept;
+    }
+    // A usual place: this square or one beside it, seen on two earlier days.
+    function nearbyUsualPlace(location, places, todayKey) {
+      const [y, x] = nearbyCell(location);
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const days = places[`${y + dy},${x + dx}`];
+          if (Array.isArray(days) && days.filter(day => day !== todayKey).length >= NEARBY_USUAL_DAYS) return true;
+        }
+      }
+      return false;
+    }
+    // Days before today the phone was seen anywhere: until there are two, home can't be told from away.
+    function nearbyEarlierDays(places, todayKey) {
+      const days = new Set(Object.values(places).flat());
+      days.delete(todayKey);
+      return days.size;
+    }
+    // Where the phone has been since it stopped moving: a new spot after 250 m or a 3-hour gap.
+    function nearbyStay(location, now) {
+      let stay = nearbyStorage("nli-nearby-stay", null);
+      const here = stay && Number.isFinite(stay.lng) && Number.isFinite(stay.lat) && Number.isFinite(stay.since)
+        && now - Number(stay.last) < NEARBY_STAY_GAP_MS
+        && milesBetween([stay.lng, stay.lat], location) * 1609.344 <= NEARBY_STAY_METERS;
+      if (here && now - stay.last < 60000) return stay;
+      stay = here ? { ...stay, last: now } : { lng: location[0], lat: location[1], since: now, last: now };
+      try { localStorage.setItem("nli-nearby-stay", JSON.stringify(stay)); } catch {}
+      return stay;
+    }
+    function forgetNearbyPlaces() {
+      try {
+        localStorage.removeItem("nli-nearby-places");
+        localStorage.removeItem("nli-nearby-stay");
+      } catch {}
+    }
+    function nearbySentSlugs() {
+      const sent = nearbyStorage("nli-nearby-sent", []);
+      return Array.isArray(sent) ? sent : [];
+    }
+    function rememberNearbySent(slug) {
+      const sent = [...nearbySentSlugs().filter(item => item !== slug), slug].slice(-500);
+      try { localStorage.setItem("nli-nearby-sent", JSON.stringify(sent)); } catch {}
+    }
+    // The place page's own header picture (Directus files at 960 px); none when it has no picture.
+    function nearbyNoticeImage(site) {
+      const file = directusAssetUrl(site?.listing_image_file);
+      if (file) return `${file.split("?")[0]}?width=960&quality=74&format=jpg&withoutEnlargement=true`;
+      const raw = String(listingImage(site) || "").trim();
+      if (!raw) return "";
+      let url = "";
+      try { url = new URL(raw, location.href).href; } catch {}
+      return /^https:\/\//i.test(url) ? url : "";
+    }
+    // Apps with showSiteNotification show the site's picture and open its page on a tap; others get the plain notice.
+    function deliverNearbyNotice(site, miles) {
+      const distance = miles < 0.1 ? "Right around you" : `${miles.toFixed(1)} mi from you`;
+      let summary = publicCleanText(site.summary || "");
+      if (summary.length > 150) summary = `${summary.slice(0, 150).replace(/\s+\S*$/, "")}…`;
+      if (typeof window.AndroidApp?.showSiteNotification === "function") {
+        try {
+          const url = `https://nativelongisland.com/?site=${encodeURIComponent(site.slug)}`;
+          const body = summary ? `${distance}. ${summary}` : `${distance}.`;
+          if (window.AndroidApp.showSiteNotification(androidBridgeToken(), `${site.title} is nearby`, body, url, nearbyNoticeImage(site))) {
+            return Promise.resolve(true);
+          }
+        } catch {}
+      }
+      return notifyUser("On This Site nearby", `You are within ${miles.toFixed(1)} mi of ${site.title}.`);
+    }
+
     function checkProximityAlerts() {
-      if (!state.settings.proximityAlerts || !state.userLocation) return;
+      if (!state.userLocation || !nearbyNotifyWanted()) return;
+      if (!(state.userLocationAccuracy <= 150)) return;
+      const now = Date.now();
+      const todayKey = localDateKey();
+      const location = state.userLocation;
+      const places = rememberNearbyPlace(location, todayKey);
+      const stay = nearbyStay(location, now);
       const hour = new Date().getHours();
       if (hour < 9 || hour > 17) return;
-      const todayKey = localDateKey();
       if (state.proximityAlertInFlight || localStorage.getItem("nli-proximity-alert-date") === todayKey) return;
+      if (now - stay.since < NEARBY_STAY_MS) return;
+      if (nearbyEarlierDays(places, todayKey) < NEARBY_USUAL_DAYS || nearbyUsualPlace(location, places, todayKey)) return;
+      const sent = new Set(nearbySentSlugs());
       const profile = currentContributorProfile();
       const nearby = visitableSites()
         .filter(site => !isBroadTerritory(site))
+        .filter(site => site.slug && !sent.has(site.slug))
         .filter(site => !profile || !siteHasRecordedCheckin(profile, site))
-        .map(site => ({ site, miles: milesBetween(state.userLocation, site.center) }))
+        .map(site => ({ site, miles: milesBetween(location, site.center) }))
         .filter(item => Number.isFinite(item.miles) && item.miles <= SITE_VISIT_ALERT_RADIUS_MILES)
         .sort((a, b) => a.miles - b.miles)[0];
       if (!nearby) return;
@@ -18303,7 +18467,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       // every GPS fix to repeat both the permission prompt and the banner.
       state.proximityAlertInFlight = true;
       localStorage.setItem("nli-proximity-alert-date", todayKey);
-      notifyUser("On This Site nearby", `You are within ${nearby.miles.toFixed(1)} mi of ${nearby.site.title}.`)
+      rememberNearbySent(nearby.site.slug);
+      deliverNearbyNotice(nearby.site, nearby.miles)
         .finally(() => {
           state.proximityAlertInFlight = false;
         });
@@ -19561,8 +19726,141 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       `;
     }
 
+    // The Android app's 10 AM On This Date notification (the APK's OnThisDateReminder; Jeremy, 2026-12-09): on by
+    // default for the administrator, off for every other account until turned on in its account card. Each
+    // account's choice is kept on this phone; signed out, it is off. `var`: renderProfile can run before this line.
+    var onThisDateNotifySent;
+    var onThisDateNotifyStatus = "";
+    function onThisDateNotifyAvailable() {
+      return typeof window.AndroidApp?.setOnThisDateNotifications === "function";
+    }
+    function onThisDateNotifyAccount() {
+      return String(state.profile?.email || state.profile?.profileId || "").trim().toLowerCase();
+    }
+    function onThisDateNotifyChoices() {
+      try { return JSON.parse(localStorage.getItem("nli-on-this-date-notify") || "{}") || {}; } catch { return {}; }
+    }
+    function onThisDateNotifyWanted() {
+      const account = onThisDateNotifyAccount();
+      if (!state.profile || !account) return false;
+      const chosen = onThisDateNotifyChoices()[account];
+      if (typeof chosen === "boolean") return chosen;
+      const email = state.profile.email;
+      return Boolean(PROFILE_UTILS.isAdminContributor(currentContributorProfile() || { email }, { email }));
+    }
+    function syncOnThisDateNotify() {
+      if (!onThisDateNotifyAvailable()) return;
+      const wanted = onThisDateNotifyWanted();
+      if (wanted === onThisDateNotifySent) return;
+      onThisDateNotifySent = wanted;
+      try {
+        onThisDateNotifyStatus = String(window.AndroidApp.setOnThisDateNotifications(androidBridgeToken(), wanted) || "");
+      } catch {
+        onThisDateNotifyStatus = "";
+      }
+    }
+    function onThisDateNotifyStatusText() {
+      return onThisDateNotifyStatus === "blocked"
+        ? "Android has notifications off for On This Site. Turn them on in Settings > Apps > On This Site > Notifications."
+        : "";
+    }
+    function onThisDateNotifyHtml() {
+      if (!onThisDateNotifyAvailable()) return "";
+      const status = onThisDateNotifyStatusText();
+      return `
+        <label class="toggle-row profile-notify">
+          <span>
+            <strong>On This Date notification</strong>
+            <span class="detail-meta">At 10 AM on days with an On This Date story.</span>
+            <span class="detail-meta" data-on-this-date-notify-status ${status ? "" : "hidden"}>${escapeHtml(status)}</span>
+          </span>
+          <input type="checkbox" data-on-this-date-notify ${onThisDateNotifyWanted() ? "checked" : ""}>
+        </label>`;
+    }
+    function chooseOnThisDateNotify(box) {
+      const account = onThisDateNotifyAccount();
+      if (!account) return;
+      const choices = onThisDateNotifyChoices();
+      choices[account] = Boolean(box.checked);
+      try { localStorage.setItem("nli-on-this-date-notify", JSON.stringify(choices)); } catch {}
+      syncOnThisDateNotify();
+      const statusEl = box.closest(".profile-notify")?.querySelector("[data-on-this-date-notify-status]");
+      const status = onThisDateNotifyStatusText();
+      if (statusEl) {
+        statusEl.textContent = status;
+        statusEl.hidden = !status;
+      }
+      showBanner(box.checked ? "On This Date notifications on: 10 AM on days with a story." : "On This Date notifications off.");
+    }
+    // The nearby site notification's switch (checkProximityAlerts); off until the account turns it on.
+    function nearbyNotifyHtml() {
+      return `
+        <label class="toggle-row profile-notify">
+          <span>
+            <strong>Nearby site notification</strong>
+            <span class="detail-meta">While the app is open: once a day at most, after you've stayed a while somewhere new near a site you haven't visited. Never the same site twice.</span>
+            <span class="detail-meta" data-nearby-notify-status hidden></span>
+          </span>
+          <input type="checkbox" data-nearby-notify ${nearbyNotifyWanted() ? "checked" : ""}>
+        </label>`;
+    }
+    function chooseNearbyNotify(box) {
+      const account = onThisDateNotifyAccount();
+      if (!account) return;
+      const choices = nearbyStorage("nli-nearby-notify", {});
+      choices[account] = Boolean(box.checked);
+      try { localStorage.setItem("nli-nearby-notify", JSON.stringify(choices)); } catch {}
+      let status = "";
+      if (box.checked) {
+        if (typeof window.AndroidApp?.notificationStatus === "function") {
+          try { status = String(window.AndroidApp.notificationStatus(androidBridgeToken(), true) || ""); } catch {}
+        } else if (!window.AndroidApp && "Notification" in window && Notification.permission === "default") {
+          Notification.requestPermission().catch(() => {});
+        }
+        if (!state.userLocation && state.settings.locationEnabled !== false) {
+          requestUserLocation({ centerMap: false, silent: true }).catch(() => {});
+        }
+      } else {
+        forgetNearbyPlaces();
+      }
+      const statusEl = box.closest(".profile-notify")?.querySelector("[data-nearby-notify-status]");
+      if (statusEl) {
+        statusEl.textContent = status === "blocked"
+          ? "Android has notifications off for On This Site. Turn them on in Settings > Apps > On This Site > Notifications."
+          : "";
+        statusEl.hidden = !statusEl.textContent;
+      }
+      showBanner(box.checked
+        ? "Nearby site notifications on: once a day at most, somewhere new."
+        : "Nearby site notifications off. The places it learned on this phone are forgotten.");
+    }
+    // A tapped On This Date notification: its moment, else its place or article.
+    function openOnThisDateStory(story) {
+      const event = story?.moment ? state.timelineById.get(String(story.moment)) : null;
+      if (event) {
+        openMobileTimelineEvent(event);
+        return;
+      }
+      let params = null;
+      try { params = new URL(String(story?.url || "")).searchParams; } catch {}
+      const site = params?.get("site");
+      const wiki = params?.get("wiki");
+      if (site && state.sites.some(item => item.slug === site)) openSite(site);
+      else if (wiki) openWikiArticle(wiki);
+    }
+    window.NLI_OPEN_ON_THIS_DATE = story => {
+      if (!state.sites.length) return "waiting";
+      if (story?.moment && !state.timelineById.has(String(story.moment)) && !state.deferredDataLoaded) {
+        ensureDeferredDataLoaded().then(() => openOnThisDateStory(story), () => openOnThisDateStory(story));
+      } else {
+        openOnThisDateStory(story);
+      }
+      return true;
+    };
+
     function renderProfile() {
       if (state.profile) dismissContributorInvite(false);
+      syncOnThisDateNotify();
       if (!profileCardEl) return;
       loginSheetEl?.classList.toggle("has-profile", !!state.profile);
       if (accountSheetTitleEl) accountSheetTitleEl.textContent = state.profile
@@ -19659,6 +19957,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           <button class="action secondary" type="button" data-open-visits>View sites visited</button>
         </div>
         ${donateUrl ? `<a class="action secondary" href="${escapeHtml(donateUrl)}" target="_blank" rel="noopener noreferrer">Donate monthly</a>` : ""}
+        ${onThisDateNotifyHtml()}
+        ${nearbyNotifyHtml()}
         <details class="community-extra" ${state.profile.pending ? "hidden" : ""}>
           <summary>Edit profile</summary>
           <div class="field">
@@ -21095,6 +21395,147 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       return fetchJson(`/items/mobile_account_registrations?limit=-1&sort=-created_at&fields=${ACCOUNT_REGISTRATION_FIELDS}`, { fresh: true });
     }
 
+    // Stories shared from AR (a photo or video), for the administrator to say whether On This Site's Instagram Story
+    // shares them (only the Story, never the feed). "Share to Instagram Stories" sets social_review to "approved"; the
+    // worker on our server (scripts/poster-ar-stories.mjs, every 30 s) converts it, makes a Poster post due now and
+    // records it on the story, and Poster publishes it within about a minute. The social_* fields are the
+    // Administrator's alone.
+    const AR_STORY_REVIEW_DAYS = 14;
+    function adminArStoryReviewsRequest() {
+      if (!isCurrentAdminReviewer()) return Promise.resolve({ data: [] });
+      const since = new Date(Date.now() - AR_STORY_REVIEW_DAYS * 86400000).toISOString().slice(0, 19);
+      const fields = `${MAP_STORY_FIELDS},social_review,social_post,social_note,social_reviewed_at`;
+      return fetchJson(`/items/mobile_map_stories?limit=40&sort=-created_at&fields=${fields}&filter[status][_neq]=rejected&filter[created_at][_gte]=${since}&filter[_or][0][location_source][_eq]=ar_photo_location&filter[_or][1][video][_nnull]=true`, { fresh: true })
+        .then(async response => {
+          const rows = response?.data || [];
+          const postIds = [...new Set(rows.map(row => Number(row.social_post)).filter(id => Number.isFinite(id) && id > 0))];
+          if (!postIds.length) return { data: rows };
+          const posts = await fetchJson(`/items/nli_social_posts?limit=-1&fields=id,status,scheduled_at,posted_at,last_error&filter[id][_in]=${postIds.join(",")}`, { fresh: true }).catch(() => ({ data: [] }));
+          const byId = new Map((posts?.data || []).map(post => [String(post.id), post]));
+          return { data: rows.map(row => ({ ...row, _socialPost: byId.get(String(row.social_post)) || null })) };
+        });
+    }
+
+    // Poster keeps its times in UTC without a zone; shown in New York time.
+    function arStoryPosterTime(value) {
+      const text = String(value || "");
+      if (!text) return "";
+      const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text}Z`);
+      if (Number.isNaN(date.getTime())) return "";
+      return date.toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    }
+
+    function arStorySocialState(story) {
+      const review = String(story?.social_review || "").toLowerCase();
+      const post = story?._socialPost || null;
+      if (review === "queued" && post) {
+        const status = String(post.status || "").toLowerCase();
+        if (status === "posted") return "posted";
+        if (status === "scheduled" || status === "queued") return "queued";
+        if (status === "failed" || status === "needs_connection") return "post-failed";
+        return "taken-out";
+      }
+      return ["approved", "queued", "declined", "failed"].includes(review) ? review : "undecided";
+    }
+
+    const AR_STORY_SOCIAL_TITLES = {
+      undecided: "Shared from AR: post it to Instagram Stories?",
+      approved: "Getting it ready for Instagram Stories",
+      queued: "Posting to Instagram Stories",
+      posted: "Posted to Instagram Stories",
+      "post-failed": "Instagram Story didn't go out",
+      "taken-out": "Taken out before it was posted",
+      declined: "Not shared to Instagram Stories",
+      failed: "Couldn't post to Instagram Stories"
+    };
+    const AR_STORY_SOCIAL_BUTTONS = {
+      undecided: [["ar-share", "Share to Instagram Stories"], ["ar-decline", "Don't share"]],
+      approved: [["ar-decline", "Don't share"]],
+      queued: [["ar-unqueue", "Take it out of the queue"]],
+      "taken-out": [["ar-share", "Share after all"]],
+      declined: [["ar-share", "Share after all"]],
+      failed: [["ar-share", "Try again"], ["ar-decline", "Don't share"]]
+    };
+
+    function arStoryShareNotifications() {
+      if (!isCurrentAdminReviewer()) return [];
+      return (state.arStoryReviews || []).map(story => {
+        const socialState = arStorySocialState(story);
+        const post = story._socialPost || null;
+        const goesOut = arStoryPosterTime(post?.scheduled_at);
+        const postedAt = arStoryPosterTime(post?.posted_at);
+        const place = story.attached_site_title || story.ancestral_territory_title || "";
+        const photo = directusAssetUrl(story.photo);
+        return {
+          type: "ar-story-share",
+          slug: String(story.id || ""),
+          title: AR_STORY_SOCIAL_TITLES[socialState],
+          label: story.video ? "AR video story" : "AR photo story",
+          preview: activityPreview(story.caption || "Shared without words."),
+          date: story.created_at,
+          meta: `${story.author_name || "Contributor"}${place ? ` at ${place}` : ""}`,
+          image: photo ? `${photo}?width=240&quality=70` : "",
+          socialState,
+          socialStatus: {
+            undecided: "",
+            approved: "It goes up as an Instagram Story in a few minutes, credited to their name. Not on the feed.",
+            queued: goesOut ? `Going up now (due ${goesOut}).` : "Going up now.",
+            posted: postedAt ? `Posted ${postedAt}. A Story shows for 24 hours.` : "Posted. A Story shows for 24 hours.",
+            "post-failed": `Poster: ${post?.last_error || "it could not be published"}`,
+            "taken-out": "Taken out of Poster's queue.",
+            declined: "",
+            failed: story.social_note || "It could not be queued."
+          }[socialState]
+        };
+      });
+    }
+
+    function arStoryShareActionsHtml(item) {
+      const buttons = AR_STORY_SOCIAL_BUTTONS[item.socialState] || [];
+      return `${item.socialStatus ? `<p class="notification-status">${escapeHtml(item.socialStatus)}</p>` : ""}${buttons.length ? `<div class="notification-actions">${buttons.map(([action, label]) => `<button type="button" data-mobile-notification-action="${action}">${escapeHtml(label)}</button>`).join("")}</div>` : ""}`;
+    }
+
+    async function handleMobileArStoryShare(id, action) {
+      if (!isCurrentAdminReviewer()) return showBanner("Only an editor can share stories to Instagram.");
+      const story = (state.arStoryReviews || []).find(item => String(item.id) === String(id));
+      if (!story) return showBanner("That story is not loaded.");
+      const now = new Date().toISOString();
+      let patch = null;
+      let message = "";
+      try {
+        if (action === "ar-share") {
+          patch = { social_review: "approved", social_reviewed_at: now, social_post: null, social_note: null };
+          message = "It goes up as an Instagram Story in a few minutes.";
+        } else if (action === "ar-decline") {
+          patch = { social_review: "declined", social_reviewed_at: now };
+          message = "It won't be shared to Instagram.";
+        } else if (action === "ar-unqueue") {
+          // Only a post still waiting in Poster's queue comes out; one being sent or already sent stays.
+          const postId = story.social_post;
+          const fresh = postId ? await fetchJson(`/items/nli_social_posts/${encodeURIComponent(postId)}?fields=id,status,scheduled_at,posted_at,last_error`, { fresh: true }).catch(() => null) : null;
+          const status = String(fresh?.data?.status || "").toLowerCase();
+          if (status === "posted" || status === "queued") {
+            story._socialPost = fresh.data;
+            renderMobileNotificationsSheet();
+            return showBanner(status === "posted" ? "It was already posted." : "It is being posted right now.");
+          }
+          if (postId && (status === "scheduled" || status === "failed")) {
+            await patchDirectusItem("nli_social_posts", postId, { status: "archived", last_error: "", updated_at: now });
+          }
+          patch = { social_review: "declined", social_reviewed_at: now, social_note: "Taken out of Poster's queue in the app." };
+          message = "Taken out of Poster's queue.";
+        }
+        if (!patch) return;
+        await patchDirectusItem("mobile_map_stories", story.id, patch);
+        Object.assign(story, patch);
+        if (action === "ar-share") story._socialPost = null;
+        renderMobileNotificationsSheet();
+        showBanner(message);
+      } catch (error) {
+        showBanner("Could not save that. Try again.");
+      }
+    }
+
     function adminMobileSuggestionNotifications() {
       if (!isCurrentAdminReviewer()) return [];
       return (state.siteSuggestions || [])
@@ -21192,7 +21633,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     }
 
     function latestMobileNotifications(limit = 30) {
-      return ACTIVITY_UTILS.mergeRecentActivity([personalMobileNotificationItems(), adminMobileSuggestionNotifications(), pendingMobileAccountNotifications(), joinedMobileAccountNotifications()], { limit });
+      return ACTIVITY_UTILS.mergeRecentActivity([personalMobileNotificationItems(), adminMobileSuggestionNotifications(), pendingMobileAccountNotifications(), joinedMobileAccountNotifications(), arStoryShareNotifications()], { limit });
     }
 
     function mobileNotificationLastSeenKey() {
@@ -21891,6 +22332,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
               <button type="button" data-mobile-notification-action="decline">Deny</button>
               <button type="button" data-mobile-notification-action="delete">Delete</button>
             </div>` : ""}
+            ${item.type === "ar-story-share" ? arStoryShareActionsHtml(item) : ""}
           </article>
         `).join("") || `<p class="summary">No notifications right now.</p>`}
       `;
@@ -22014,6 +22456,16 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           ? suggestion.geojson.coordinates
           : [Number(suggestion?.longitude), Number(suggestion?.latitude)];
         if (coords.every(Number.isFinite)) state.map?.flyTo?.({ center: coords, zoom: Math.max(state.map.getZoom?.() || 9, 13), duration: 850 });
+        return;
+      }
+      if (type === "ar-story-share") {
+        // The story itself (its photo or video and words); on the map too while it is still there.
+        const story = state.mapStories.find(item => String(item.id) === String(slug))
+          || (state.arStoryReviews || []).find(item => String(item.id) === String(slug));
+        if (story) {
+          if (MAP_STORY_UTILS.isActive(story, state.mapStoryVotes, MAP_STORY_RULES)) focusMapStory(story, { duration: 950 });
+          openMapStory(story);
+        }
         return;
       }
       if (type === "account-review" || type === "account-joined") {
@@ -22405,7 +22857,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (sheet === loginSheetEl) renderProfile();
       if (sheet === settingsSheetEl) {
         historyAlertsEl.checked = !!state.settings.historyAlerts;
-        proximityAlertsEl.checked = !!state.settings.proximityAlerts;
         newContentAlertsEl.checked = !!state.settings.newContentAlerts;
       }
       if (sheet === storySheetEl) {
@@ -22787,25 +23238,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       return lines;
     }
 
-    function roundRectPath(context, x, y, width, height, radius) {
-      const r = Math.min(radius, width / 2, height / 2);
-      context.beginPath();
-      context.moveTo(x + r, y);
-      context.arcTo(x + width, y, x + width, y + height, r);
-      context.arcTo(x + width, y + height, x, y + height, r);
-      context.arcTo(x, y + height, x, y, r);
-      context.arcTo(x, y, x + width, y, r);
-      context.closePath();
-    }
-
-    function drawRoundedTextPanel(context, x, y, width, height, radius, fillStyle) {
-      context.save();
-      context.fillStyle = fillStyle;
-      roundRectPath(context, x, y, width, height, radius);
-      context.fill();
-      context.restore();
-    }
-
     // Every story video carries the project's name and address at the bottom, for whoever
     // it is shared with.
     function drawStoryBrand(context, width, height) {
@@ -22859,53 +23291,32 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (!active) return;
       const progress = (elapsed - active.start) / Math.max(1, active.end - active.start);
       const fade = Math.min(1, progress / 0.12, (1 - progress) / 0.1);
+      const fontSize = Math.max(16, Math.round(width * STORY_CAPTION_SIZE));
+      const lineHeight = Math.round(fontSize * 1.18);
       context.save();
       context.globalAlpha = Math.max(0, Math.min(1, fade));
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.shadowColor = "rgba(0,0,0,.72)";
-      context.shadowBlur = 10;
-      context.shadowOffsetY = 3;
-      const fontSize = Math.max(34, Math.round(width * 0.062));
-      const lineHeight = Math.round(fontSize * 1.16);
-      const maxTextWidth = width - 96;
-      context.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
-      const lines = wrapCanvasText(context, active.text || "", maxTextWidth);
+      context.font = `800 ${fontSize}px ${STORY_CAPTION_FONT}`;
+      const lines = wrapCanvasText(context, active.text || "", width * STORY_CAPTION_WIDTH);
       if (!lines.length) {
         context.restore();
         return;
       }
-      const kickerSize = Math.max(18, Math.round(fontSize * 0.42));
-      const footerSize = Math.max(18, Math.round(fontSize * 0.44));
-      const hasKicker = !!active.kicker;
-      const hasFooter = !!active.footer;
-      const textHeight = lines.length * lineHeight;
-      const panelHeight = textHeight + Math.round(fontSize * 0.78);
-      const panelWidth = Math.min(width - 72, Math.max(...lines.map(line => context.measureText(line).width), width * 0.42) + 56);
-      const panelX = (width - panelWidth) / 2;
-      const panelY = height * 0.68 - panelHeight / 2;
-      if (hasKicker) {
-        context.font = `800 ${kickerSize}px Inter, system-ui, sans-serif`;
-        const kickerWidth = Math.min(width - 120, context.measureText(active.kicker).width + 46);
-        drawRoundedTextPanel(context, (width - kickerWidth) / 2, panelY - kickerSize - 24, kickerWidth, kickerSize + 18, kickerSize, "rgba(255,255,255,.18)");
-        context.fillStyle = "white";
-        context.fillText(active.kicker.toUpperCase(), width / 2, panelY - kickerSize / 2 - 15);
-      }
-      drawRoundedTextPanel(context, panelX, panelY, panelWidth, panelHeight, 18, "rgba(5,9,7,.66)");
-      context.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
-      context.fillStyle = "white";
-      let y = panelY + panelHeight / 2 - ((lines.length - 1) * lineHeight) / 2;
-      lines.forEach(line => {
-        context.fillText(line, width / 2, y);
-        y += lineHeight;
-      });
-      if (hasFooter) {
-        context.font = `700 ${footerSize}px Inter, system-ui, sans-serif`;
-        const footerWidth = Math.min(width - 120, context.measureText(active.footer).width + 44);
-        drawRoundedTextPanel(context, (width - footerWidth) / 2, panelY + panelHeight + 14, footerWidth, footerSize + 18, footerSize, "rgba(255,255,255,.18)");
-        context.fillStyle = "rgba(255,255,255,.94)";
-        context.fillText(active.footer, width / 2, panelY + panelHeight + footerSize / 2 + 23);
-      }
+      context.textAlign = "center";
+      context.textBaseline = "alphabetic";
+      // The last line's descenders end at the foot, less a small margin (as in the app).
+      const lastBaseline = height * STORY_CAPTION_FOOT - fontSize * 0.24 - width * 0.012;
+      const firstBaseline = lastBaseline - (lines.length - 1) * lineHeight;
+      const outline = Math.max(2, fontSize * 0.11);
+      context.lineJoin = "round";
+      context.lineWidth = outline;
+      context.strokeStyle = "rgba(0,0,0,.9)";
+      context.shadowColor = "rgba(0,0,0,.5)";
+      context.shadowBlur = outline * 1.1;
+      context.shadowOffsetY = outline * 0.35;
+      lines.forEach((line, index) => context.strokeText(line, width / 2, firstBaseline + index * lineHeight));
+      context.shadowColor = "transparent";
+      context.fillStyle = "#fff";
+      lines.forEach((line, index) => context.fillText(line, width / 2, firstBaseline + index * lineHeight));
       context.restore();
     }
 
@@ -24624,7 +25035,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const actionButton = event.target.closest("[data-mobile-notification-action]");
       const item = event.target.closest("[data-mobile-notification-type]");
       if (actionButton && item) {
-        handleMobileSuggestionReview(item.dataset.mobileNotificationSlug, actionButton.dataset.mobileNotificationAction);
+        if (item.dataset.mobileNotificationType === "ar-story-share") handleMobileArStoryShare(item.dataset.mobileNotificationSlug, actionButton.dataset.mobileNotificationAction);
+        else handleMobileSuggestionReview(item.dataset.mobileNotificationSlug, actionButton.dataset.mobileNotificationAction);
         return;
       }
       if (event.target.closest("[data-open-mobile-notification]") && item) openMobileNotificationTarget(item);
@@ -25566,6 +25978,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
     }
 
+    profileCardEl.addEventListener("change", event => {
+      const box = event.target.closest?.("[data-on-this-date-notify]");
+      if (box) chooseOnThisDateNotify(box);
+      const nearbyBox = event.target.closest?.("[data-nearby-notify]");
+      if (nearbyBox) chooseNearbyNotify(nearbyBox);
+    });
     profileCardEl.addEventListener("click", event => {
       if (event.target.closest("[data-save-profile]")) {
         saveEditedProfile();
@@ -25843,11 +26261,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       state.settings.historyAlerts = historyAlertsEl.checked;
       saveSettings();
       if (state.settings.historyAlerts) checkDailyHistoryMoment();
-    });
-    proximityAlertsEl.addEventListener("change", () => {
-      state.settings.proximityAlerts = proximityAlertsEl.checked;
-      saveSettings();
-      if (state.settings.proximityAlerts) locateUser();
     });
     newContentAlertsEl.addEventListener("change", () => {
       state.settings.newContentAlerts = newContentAlertsEl.checked;
