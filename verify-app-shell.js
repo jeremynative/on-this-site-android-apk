@@ -562,9 +562,11 @@ if (!source.includes("notificationPermissionPromptedForSession")
   throw new Error("Passive proximity checks must not stack Android notification permission dialogs.");
 }
 
-if (bundledApp.includes('url("../images/long-island-loading-outline.png")')
-    || !bundledApp.includes('url("assets/images/long-island-loading-outline.png")')) {
+if (bundledApp.includes('url("../images/long-island-loading-outline.png")')) {
   throw new Error("APK bundled CSS asset URLs must be rebased for the root offline shell.");
+}
+if (!bundledLiveAppBytes.toString("utf8").includes('<path id="loading-island-shape"')) {
+  throw new Error("APK offline shell (mobile-app-live.html) must carry the inline Long Island loading screen (web PR 1131).");
 }
 
 if (!bundledSharedSearchUtils.includes("function prepareEntry(entry = {}, options = {})")
@@ -1150,11 +1152,13 @@ if (!nativeMapController.includes("void beginStartupVisualTracking()")
   throw new Error("Native map startup must track late state, viewport, moving-feature, and camera changes behind the Long Island cover.");
 }
 requireText("loadingOutlineReveal.postOnAnimation(loadingOutlineRevealFrame)", "Android loading cover must animate even when the system animator scale is disabled.");
-requireText("loadingOutlineReveal.setClipBounds(new Rect(0, 0, revealedWidth, height))", "Android Long Island loader must reveal from left to right without stretching the graphic.");
+requireText("loadingOutlineReveal.setProgress(loadingOutlineRevealProgress);", "Android Long Island loader must fill the island from west to east (LoadingIslandView) without stretching the graphic.");
+requireText("pollWebLoadingPercent(now);", "Android loading cover must follow the app page's own loading number while it runs.");
+requireText('loadingCoverPercent.setText(percent + "%");', "Android loading cover must show the loading percentage.");
 if (source.includes("loadingProgressFill") || source.includes("progressTrack")) {
   throw new Error("Android loading cover must use the Long Island reveal itself, without a separate progress bar.");
 }
-requireText("LOADING_OUTLINE_PRE_READY_MAX = 0.90f", "Android loading progress must hold near completion until the app is actually ready.");
+requireText("LOADING_OUTLINE_PRE_READY_MAX = 0.97f", "Android loading progress must hold near completion until the app is actually ready.");
 requireText("LOADING_OUTLINE_COMPLETE_HOLD_MS = 120", "Android loading progress must visibly hold its completed Long Island before the cover closes.");
 requireText("loadingOutlineRevealProgress = Math.max(loadingOutlineRevealProgress, targetProgress)", "Android loading progress must move monotonically from west to east.");
 requireText("loadingOutlineCompletionRequested && loadingOutlineRevealProgress >= 1f", "Android loading progress must reach 100 percent once before the cover closes.");
@@ -2078,8 +2082,8 @@ if (/onPageCommitVisible\(WebView view, String url\)[\s\S]{0,300}?hideLoadingCov
 if (/onPageFinished\(WebView view, String url\)[\s\S]{0,1000}?hideLoadingCover\(\);[\s\S]*?validateLoadedAppShell\(url\)/.test(source)) {
   throw new Error("Android shell must not uncover a partially initialized app at page completion.");
 }
-requireText('getAssets().open("assets/images/long-island-loading-outline.png")', "Android shell must show the Long Island loading outline during cold startup.");
-requireText('loadingCoverLabel.setText(R.string.loading_app);', "Android shell must label the animated Long Island loading screen from a translatable resource.");
+requireText("LoadingIslandView island = new LoadingIslandView(this);", "Android shell must show the Long Island loading island during cold startup.");
+requireText('loadingCoverLabel.setText(R.string.loading_status);', "Android shell must label the animated Long Island loading screen from a translatable resource.");
 requireText("loadingOutlineReveal.postOnAnimation(loadingOutlineRevealFrame)", "Android shell must animate the Long Island loading outline from west to east without depending on animator scale.");
 if (!styles.includes('<item name="android:windowBackground">@drawable/launch_background</item>')) {
   throw new Error("Android theme must show a branded launch background while WebView starts.");

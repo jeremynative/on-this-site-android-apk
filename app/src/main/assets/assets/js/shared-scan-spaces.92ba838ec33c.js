@@ -816,10 +816,87 @@
         credit: "On This Site", image: island ? arSiteImage(island.id) || undefined : undefined,
         action: canPlace ? "place" : undefined
       };
-      const scene = arScene("Away from Long Island", [invite], Math.random, here, true);
+      const siteBySlug = slug => (state.sites || []).find(site => site.slug === slug && !arSensitiveSite(site));
+      const imageOf = slug => {
+        const site = siteBySlug(slug);
+        return site ? arSiteImage(site.id) || undefined : undefined;
+      };
+      // Planning a trip before arriving (Jeremy, 2026-12-11: "native tourism tips and shops, how to
+      // support native peeps and plan trip before arrival on Long Island"). Facts from the places' own
+      // entries; Ma's House's days are those on the Shinnecock Monument's Visit Ma's House slide.
+      const visit = [
+        {
+          id: "far-plan-visit", layer: "archival", kind: "note", placement: "discover",
+          title: "Plan your visit around the Shinnecock Powwow, every Labor Day weekend",
+          caption: "The Shinnecock Powwow, formally organized in 1946, is held on the Shinnecock Indian Reservation in Southampton every Labor Day weekend and is open to the public. Over its four days it draws more than 15,000 people each day.",
+          more: [
+            "Before you travel, check the days and hours of the places you want to see, and look for other public gatherings, such as the Setalcott Corn Festival Pow-Wow in Setauket, whose dates vary by year.",
+            "The Shinnecock and Unkechaug reservations are home communities with their own governments: visit during public events and open hours, and leave sacred places and burial grounds undisturbed.",
+            "Once you arrive, open AR at the places on the map: each one tells its own story where it stands."
+          ].join("\n\n"),
+          credit: "On This Site", image: imageOf("shinnecock-powwow-grounds")
+        },
+        {
+          id: "far-native-places", layer: "archival", kind: "note", placement: "discover",
+          title: "Native-led places to visit on Long Island",
+          caption: "The Shinnecock Nation Cultural Center and Museum in Southampton is Shinnecock-owned and operated, dedicated to Shinnecock and Eastern Woodland history, culture and art. Ma's House & BIPOC Art Studio, a Native-led arts organization on the Shinnecock Indian Reservation, is open Thursdays and Sundays, 10 AM to 5 PM.",
+          more: [
+            "Ma's House holds artist residencies, exhibitions, a shared studio and library, and art and history programs, at 159 Old Point Road, Southampton.",
+            "Museums with Native history include the Montaukett Indian Museum at Second House in Montauk and the Southold Indian Museum."
+          ].join("\n\n"),
+          credit: "On This Site", image: imageOf("shinnecock-nation-cultural-center-and-museum")
+        },
+        {
+          id: "far-shop-native", layer: "archival", kind: "note", placement: "discover",
+          title: "Shop Native before you arrive",
+          caption: "Ma's House sells art, books and goods at mashouse.studio/store, among them the Shinnecock Speaks exhibit catalog, Ma's House Honey and the Ma's House hat.",
+          more: [
+            "Buying directly from Native artists and Native-led organizations puts the money where the work is made.",
+            "The stories on this map are in print in On This Site: Native Long Island (Edition 2), sold on Amazon."
+          ].join("\n\n"),
+          credit: "On This Site", image: imageOf("mas-house")
+        },
+        {
+          id: "far-support", layer: "archival", kind: "note", placement: "discover",
+          title: "How to support Native Long Island from wherever you are",
+          caption: "Buy from and give to Native artists and Native-led organizations, come to public events like the Shinnecock Powwow, which is also a fundraiser for the Nation, and learn whose homeland each place is before you visit.",
+          more: [
+            "Shinnecock Hills is sacred Shinnecock land and a burial landscape, at the center of land-loss history, preservation fights and disputes over development. Standing with Shinnecock land rights there is part of LandBack.",
+            "Ma's House is a New York nonprofit, and On This Site is kept going by its visitors: see Support on nativelongisland.com."
+          ].join("\n\n"),
+          credit: "On This Site", image: imageOf("shinnecock-indian-reservation")
+        }
+      ];
+      const scene = arScene("Away from Long Island", [invite, ...visit], Math.random, here, true);
       scene.far = true;
       if (canPlace) scene.place_invite = true;
+      scene.portal = arPortalPlaces();
       return scene;
+    }
+
+    // The portal far from Long Island (the app's doorway): places whose photographs it wraps
+    // round the visitor, each with one line from its own entry. Whale's Fin's photo is a panorama.
+    const AR_PORTAL_PLACES = [
+      ["whales-fin", "A Shinnecock sacred and cultural place near Shinnecock Inlet, remembered through whaling and whales coming ashore."],
+      ["shinnecock-indian-reservation", "A continuing Shinnecock homeland: government, culture, family life, worship, art and the annual powwow."],
+      ["conscience-point", "Shinnecock homeland harbor and marsh, long before English settlers landed here in 1640."],
+      ["shinnecock-powwow-grounds", "Every Labor Day weekend the Shinnecock Powwow opens here to the public."],
+      ["shinnecock-nation-cultural-center-and-museum", "A Shinnecock-owned and operated museum of Shinnecock and Eastern Woodland history, culture and art."],
+      ["mas-house", "A Native-led arts organization and community space on the Shinnecock Indian Reservation."],
+      ["shinnecock-oyster-project", "Shinnecock maritime knowledge and shellfish restoration in Shinnecock Bay."],
+      ["messemennuck", "Peconic Bay, tied to alewife fishing and the western bounds of Shinnecock territory."],
+      ["unkechaug-indian-reservation", "The Poospatuck Reservation in Mastic, a continuing Unkechaug homeland."],
+      ["squassux-landing", "The Carmans River mouth, tied to Unkechaug history, clay beds and pottery."],
+      ["pattersquash-island", "An island in Narrow Bay, between Mastic Beach and Fire Island, within Unkechaug homelands."],
+      ["raconkamuck", "Lake Ronkonkoma: its name is interpreted as a boundary or fence fishing-place."]
+    ];
+
+    function arPortalPlaces() {
+      return AR_PORTAL_PLACES.map(([slug, text]) => {
+        const site = (state.sites || []).find(item => item.slug === slug);
+        const image = site && !arSensitiveSite(site) ? site.listing_image_url || "" : "";
+        return image ? { title: arText(site.title), text, image } : null;
+      }).filter(Boolean);
     }
 
     // Anywhere, in this order: the "You are here" pin with the ancestral land you
