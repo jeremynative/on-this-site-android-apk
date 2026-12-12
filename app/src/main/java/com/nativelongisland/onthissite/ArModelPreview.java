@@ -118,17 +118,14 @@ final class ArModelPreview {
             Bitmap pano = ArPortal.fakePano(photo);
             saved += savePicture(pano, new File(out, "portal-pano.png"));
             gl.queueTexture(ArPortal.PANO, pano);
-            gl.queueTexture(ArEmerge.CRACK, ArEmerge.crack());
-            gl.queueTexture(ArEmerge.DUST, ArEmerge.dust());
             gl.processUploads();
             float[] at = new float[16];
             Matrix.setIdentityM(at, 0);
-            saved += savePicture(portalView(gl, at, 0f, new float[] {0.5f, 1.5f, 3.2f}, new float[] {0f, 1.1f, 0f}, false), new File(out, "portal-outside.png"));
-            saved += savePicture(portalView(gl, at, 0f, new float[] {2.6f, 1.5f, 1.4f}, new float[] {0f, 1.1f, -0.2f}, false), new File(out, "portal-outside-side.png"));
-            saved += savePicture(portalView(gl, at, 0f, new float[] {0.1f, 1.5f, -1.0f}, new float[] {-0.6f, 1.4f, -5f}, true), new File(out, "portal-inside.png"));
-            saved += savePicture(portalView(gl, at, 0f, new float[] {0.1f, 1.5f, -1.6f}, new float[] {0f, 1.1f, 2f}, true), new File(out, "portal-inside-back.png"));
-            saved += savePicture(portalView(gl, at, 1.0f, new float[] {0.5f, 1.5f, 3.2f}, new float[] {0f, 0.6f, 0f}, false), new File(out, "portal-rising.png"));
-            saved += savePicture(emergeView(gl), new File(out, "portal-emerge-sticker.png"));
+            saved += savePicture(portalView(gl, at, 1f, new float[] {0.5f, 1.5f, 3.2f}, new float[] {0f, 1.1f, 0f}, false), new File(out, "portal-outside.png"));
+            saved += savePicture(portalView(gl, at, 1f, new float[] {2.6f, 1.5f, 1.4f}, new float[] {0f, 1.1f, -0.2f}, false), new File(out, "portal-outside-side.png"));
+            saved += savePicture(portalView(gl, at, 1f, new float[] {0.1f, 1.5f, -1.0f}, new float[] {-0.6f, 1.4f, -5f}, true), new File(out, "portal-inside.png"));
+            saved += savePicture(portalView(gl, at, 1f, new float[] {0.1f, 1.5f, -1.6f}, new float[] {0f, 1.1f, 2f}, true), new File(out, "portal-inside-back.png"));
+            saved += savePicture(portalView(gl, at, 0.5f, new float[] {0.5f, 1.5f, 3.2f}, new float[] {0f, 1.1f, 0f}, false), new File(out, "portal-opening.png"));
         } finally {
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
             EGL14.eglDestroySurface(display, surface);
@@ -367,68 +364,31 @@ final class ArModelPreview {
         }
     }
 
-    /** The doorway (sunk this far below the ground) and its place, from eye towards target; grey stands for the room. */
-    private static Bitmap portalView(ArGl gl, float[] at, float sink, float[] eye, float[] target, boolean inside) {
+    /** The doorway (open this much, out from its middle, as in AR) and its place, from eye towards target; grey stands for the room. */
+    private static Bitmap portalView(ArGl gl, float[] at, float open, float[] eye, float[] target, boolean inside) {
         gl.setRealLight(null, null, null);
         float[] viewProjection = viewProjection(eye, target, 64f);
         float[] model = at.clone();
-        if (sink > 0f) Matrix.translateM(model, 0, 0f, -sink, 0f);
-        float[] ground = sink > 0f ? new float[] {0f, 1f, 0f, -0.003f} : null;
+        if (open < 1f) {
+            Matrix.translateM(model, 0, 0f, ArPortal.HALF_HEIGHT, 0f);
+            Matrix.scaleM(model, 0, open, open, open);
+            Matrix.translateM(model, 0, 0f, -ArPortal.HALF_HEIGHT, 0f);
+        }
         clearRoom();
-        float[] local = {eye[0], eye[1] + sink, eye[2]};
+        float[] inverse = new float[16];
+        Matrix.invertM(inverse, 0, model, 0);
+        float[] local = new float[4];
+        Matrix.multiplyMV(local, 0, inverse, 0, new float[] {eye[0], eye[1], eye[2], 1f}, 0);
         gl.drawPano(viewProjection, ArPortal.sphere(), model, gl.texture(ArPortal.PANO), local,
-            new float[] {ArPortal.HALF_WIDTH, ArPortal.HALF_HEIGHT}, inside, sink);
+            new float[] {ArPortal.HALF_WIDTH, ArPortal.HALF_HEIGHT}, inside, 0f);
         ArGl.MeshDraw rim = ArGl.MeshDraw.solid(ArPortal.rim(), model, new float[] {0.95f, 0.76f, 0.28f, 1f});
         rim.gloss = 0.7f;
         rim.metal = 0.9f;
         rim.shine = 40f;
         rim.ambient = 0.75f;
-        rim.clip = ground;
         gl.beginMeshes();
         gl.drawMesh(viewProjection, rim, 0, 0f, eye);
         gl.endMeshes();
-        return readBack();
-    }
-
-    /** A sticker 0.4 s into breaking up out of a floor: its crack, chunks flying and dust. */
-    private static Bitmap emergeView(ArGl gl) {
-        gl.setRealLight(null, null, null);
-        float[] eye = {0.4f, 1.4f, 1.6f};
-        float[] viewProjection = viewProjection(eye, new float[] {0f, 0f, 0f}, 60f);
-        clearRoom();
-        float[] point = {0f, 0f, 0f};
-        float[] up = {0f, 1f, 0f};
-        ArEmerge.Burst burst = ArEmerge.burst(point, up, 0.25f, 1.2f, true, 7L);
-        float t = 0.4f;
-        gl.beginMeshes();
-        for (ArEmerge.Bit bit : burst.bits) {
-            float[] where = ArEmerge.bitAt(bit, t);
-            float[] model = new float[16];
-            Matrix.setIdentityM(model, 0);
-            Matrix.translateM(model, 0, where[0], where[1], where[2]);
-            Matrix.scaleM(model, 0, bit.size, bit.size, bit.size);
-            ArGl.MeshDraw chunk = ArGl.MeshDraw.solid(ArEmerge.chunk(), model, new float[] {0.42f, 0.38f, 0.34f, ArEmerge.bitAlpha(bit, t)});
-            chunk.ambient = 0.6f;
-            chunk.clip = new float[] {0f, 1f, 0f, -0.001f};
-            gl.drawMesh(viewProjection, chunk, 0, 0f, eye);
-        }
-        gl.endMeshes();
-        float[] crack = new float[16];
-        Matrix.setIdentityM(crack, 0);
-        Matrix.translateM(crack, 0, 0f, 0.003f, 0f);
-        Matrix.rotateM(crack, 0, -90f, 1f, 0f, 0f);
-        float size = burst.crackSize(t);
-        Matrix.scaleM(crack, 0, size, size, 1f);
-        gl.beginQuads();
-        gl.drawQuad(viewProjection, crack, gl.texture(ArEmerge.CRACK), burst.crackAlpha(t), true, 0f, false, null, 0f, null);
-        // The sticker itself, standing half out of the floor (clipped at it), as a plain card.
-        float[] card = new float[16];
-        Matrix.setIdentityM(card, 0);
-        Matrix.translateM(card, 0, 0f, 0.05f, 0f);
-        Matrix.scaleM(card, 0, 0.4f, 0.3f, 1f);
-        gl.drawQuad(viewProjection, card, gl.texture(ArEmerge.DUST), 1f, true, 0f, false, new float[] {0.9f, 0.3f, 0.2f}, 0f,
-            new float[] {0f, 1f, 0f, 0f});
-        gl.endQuads();
         return readBack();
     }
 

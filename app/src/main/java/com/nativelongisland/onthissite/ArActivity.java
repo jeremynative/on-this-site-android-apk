@@ -3770,8 +3770,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 thing.unsure = true;
             }
         }
-        // It breaks up out of the ground (a sticker out of its wall or floor); an arrow simply sticks in.
-        if (asset.kind != ArPlace.Kind.ARROW) thing.emergeAt = SystemClock.uptimeMillis();
+        // Only the Shinnecock Monument breaks up out of the ground (Jeremy, 2026-12-12: "Only the
+        // Shinnecock Monument should emerge from ground remove effect from others"); the rest are simply there.
+        if (asset.kind == ArPlace.Kind.BILLBOARD) thing.emergeAt = SystemClock.uptimeMillis();
         placed.add(thing);
         selectedPlace = thing;
         placingAsset = null;
@@ -3861,8 +3862,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 addEmergingDraws(thing, base, pose, camera, cameraPoint, draws, meshes);
                 continue;
             }
+            int meshesFrom = meshes.size();
+            int drawsFrom = draws.size();
             addPlacedDraws(thing.id, thing.asset, base, thing.scale, thing.inAir, distance(pose.getTranslation(), cameraPoint), 1f,
                 thing == selectedPlace, cameraPoint, draws, meshes);
+            if (thing.fadeInAt > 0) fadeInPlaced(thing, meshes, meshesFrom, draws, drawsFrom);
         }
         addMisses(meshes);
         ArPlace.Asset shooting = shootingAsset;
@@ -3885,6 +3889,31 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         addPlacedDraws(null, placingAsset, base, placingScale, false, distance(aim.pose.getTranslation(), cameraPoint), 0.6f, true, cameraPoint, draws, meshes);
     }
 
+    // How long the shell midden takes to fade in where it lies.
+    private static final float FADE_IN_S = 1.4f;
+
+    /** A thing fading in where it lies (the shell midden): its meshes and pictures, just drawn, made see-through for now. */
+    private void fadeInPlaced(ArPlace.Placed thing, List<ArGl.MeshDraw> meshes, int meshesFrom, List<Draw> draws, int drawsFrom) {
+        if (meshes.size() == meshesFrom) {
+            // Its model isn't built yet: the fade starts once it is.
+            thing.fadeInAt = SystemClock.uptimeMillis();
+            return;
+        }
+        float t = (SystemClock.uptimeMillis() - thing.fadeInAt) / 1000f / FADE_IN_S;
+        if (t >= 1f) {
+            thing.fadeInAt = 0;
+            return;
+        }
+        float shown = Math.max(0f, t * t * (3f - 2f * t));
+        for (int i = meshesFrom; i < meshes.size(); i++) {
+            ArGl.MeshDraw draw = meshes.get(i);
+            float[] color = draw.color;
+            draw.color = new float[] {color[0], color[1], color[2], color[3] * shown};
+            draw.shadowAlpha *= shown;
+        }
+        for (int i = drawsFrom; i < draws.size(); i++) draws.get(i).alpha *= shown;
+    }
+
     // A 3D piece's first frame is drawn this far down (times its scale, and a little more) so none
     // of it shows while its height is measured.
     private static final float EMERGE_FIRST_SINK = 25f;
@@ -3893,11 +3922,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final float[] DUST_TINT = {0.80f, 0.76f, 0.70f};
 
     /**
-     * A placed thing breaking up out of the ground (ArEmerge; Jeremy, 2026-12-11). A 3D piece is
-     * drawn sunk below its foot and cut off at the ground (clip), coming up as it rises with a
-     * shake; on its first frame it is drawn out of sight and its height and width are measured
-     * from its own meshes. A sticker bursts out of its surface. Both open a crack round them,
-     * throw chunks and dust, and rumble.
+     * A placed thing breaking up out of the ground (ArEmerge; Jeremy, 2026-12-11; since 2026-12-12 only
+     * the Shinnecock Monument, placed or rising by itself). It is drawn sunk below its foot and cut
+     * off at the ground (clip), coming up as it rises with a shake; on its first frame it is drawn
+     * out of sight and its height and width are measured from its own meshes. It opens a crack
+     * round it, throws chunks and dust, and rumbles.
      */
     private void addEmergingDraws(ArPlace.Placed thing, float[] base, Pose pose, Pose camera, float[] cameraPoint, List<Draw> draws,
                                   List<ArGl.MeshDraw> meshes) {
@@ -3907,26 +3936,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean selected = thing == selectedPlace;
         float[] up = normalize3(base[4], base[5], base[6]);
         float[] foot = {base[12], base[13], base[14]};
-        if (!thing.asset.standsUp()) {
-            if (thing.burst == null) {
-                float half = thing.asset.width * thing.scale / 2f;
-                thing.burst = ArEmerge.burst(foot, up, Math.max(0.05f, half), ArEmerge.STICKER_DELAY_S + ArEmerge.POP_S, true, now);
-                rumble(true, 0.85f);
-            }
-            float p = (t - ArEmerge.STICKER_DELAY_S) / ArEmerge.POP_S;
-            float size = ArEmerge.pop(p);
-            if (size > 0.01f) {
-                float[] model = base.clone();
-                Matrix.translateM(model, 0, 0f, ArEmerge.popLift(p) * thing.asset.width * thing.scale, 0f);
-                addPlacedDraws(thing.id, thing.asset, model, thing.scale * size, thing.inAir, distance, 1f, selected, cameraPoint, draws, meshes);
-            }
-            addBurstDraws(thing.burst, t, camera, cameraPoint, draws, meshes);
-            if (thing.burst.over(t)) {
-                thing.burst = null;
-                thing.emergeAt = 0;
-            }
-            return;
-        }
         boolean measuring = Float.isNaN(thing.emergeDepth);
         float shown = measuring ? 0f : ArEmerge.rise(t / thing.emergeSeconds);
         float sink = measuring ? EMERGE_FIRST_SINK * thing.scale + 3f : (1f - shown) * thing.emergeDepth;
@@ -4010,7 +4019,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /**
      * GL thread: on Long Island, on a visit chosen for one, once it is due and the visitor is
-     * outdoors (ARCore has seen sky lately), a shell midden comes up out of open ground a few metres ahead, unless the
+     * outdoors (ARCore has seen sky lately), a shell midden fades in on open ground a few metres ahead, unless the
      * visitor is busy or the Monument has just risen. Looked at again every 1.5 s until there is
      * room. QA builds with files/qa-ar-midden bring one up 6 s in on every visit.
      */
@@ -4068,15 +4077,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             thing.lineFrom = cameraPoint.clone();
             thing.lineWay = normalize3(point[0] - cameraPoint[0], point[1] - cameraPoint[1], point[2] - cameraPoint[2]);
             thing.unsure = true;
-            thing.emergeAt = now;
+            // It fades in where it lies; only the Shinnecock Monument breaks up out of the ground.
+            thing.fadeInAt = now;
             placed.add(thing);
             middenFoundId = thing.id;
             middenRoseAt = now;
             middenDone = true;
             getPreferences(MODE_PRIVATE).edit().putString(MIDDEN_DAY, today()).apply();
-            noticeText = "Something is coming up out of the ground ahead. Walk up to it";
+            noticeText = "Something lies on the ground ahead. Walk up to it";
             noticeUntil = now + 8_000;
-            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "A shell midden comes up %.1f m ahead", away));
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "A shell midden appears %.1f m ahead", away));
             return;
         }
     }
@@ -4966,7 +4976,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final String PORTAL_WAIT = "portal:wait";
     // How far ahead it opens, and how long it takes to rise out of the ground.
     private static final float PORTAL_AHEAD_M = 2.4f;
-    private static final float PORTAL_RISE_S = 1.6f;
+    // How long the doorway takes to open out from its middle (it no longer rises out of the
+    // floor: only the Shinnecock Monument does, Jeremy 2026-12-12).
+    private static final float PORTAL_OPEN_S = 1.1f;
     private static final float[] PORTAL_GOLD = {0.95f, 0.76f, 0.28f, 1f};
     private static final float[] PORTAL_GLOW = {1f, 0.82f, 0.4f};
     // Asked for from the card (UI thread), done on the GL thread.
@@ -4980,9 +4992,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private long portalOpenedAt;
     private volatile float[] portalModel;
     // How far it is still below the ground as it rises (in its frame, the ground's height).
-    private volatile float portalSink;
     private float portalLastZ = Float.NaN;
-    private ArEmerge.Burst portalBurst;
     // The place shown, the place its panorama is of (-1 while loading), and the label drawn.
     private volatile int portalIndex;
     private volatile int portalShown = -1;
@@ -5030,16 +5040,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         long now = SystemClock.uptimeMillis();
         float t = (now - portalOpenedAt) / 1000f;
-        float open = ArEmerge.rise(t / PORTAL_RISE_S);
+        float p = Math.min(1f, Math.max(0f, t / PORTAL_OPEN_S));
+        float open = p >= 1f ? 1f : 1f - (1f - p) * (1f - p) * (1f - p);
         Pose pose = anchor.getPose();
         float[] model = new float[16];
         pose.toMatrix(model, 0);
-        float[] up = {model[4], model[5], model[6]};
         float[] foot = {model[12], model[13], model[14]};
-        float sink = (1f - open) * (2f * ArPortal.HALF_HEIGHT + 0.15f);
-        float[] ground = sink > 0f ? new float[] {up[0], up[1], up[2], dot3(up, foot) - 0.003f} : null;
-        if (sink > 0f) Matrix.translateM(model, 0, 0f, -sink, 0f);
-        portalSink = sink;
+        // It opens out from its middle, the place inside with it.
+        if (open < 1f) {
+            float size = Math.max(0.02f, open);
+            Matrix.translateM(model, 0, 0f, ArPortal.HALF_HEIGHT, 0f);
+            Matrix.scaleM(model, 0, size, size, size);
+            Matrix.translateM(model, 0, 0f, -ArPortal.HALF_HEIGHT, 0f);
+        }
         portalModel = model;
         // Through the doorway (from its front, within it) is in; back out across its plane is out.
         float[] local = pose.inverse().transformPoint(cameraPoint);
@@ -5055,7 +5068,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         rim.metal = 0.9f;
         rim.shine = 40f;
         rim.ambient = 0.75f;
-        rim.clip = ground;
         meshes.add(rim);
         float pulse = 0.8f + 0.2f * (float) Math.sin(now / 420.0);
         float[] glow = model.clone();
@@ -5064,7 +5076,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Draw light = Draw.of(null, glow, ArPortal.GLOW, pulse * open, away - 0.02f);
         light.tint = PORTAL_GLOW;
         light.additive = 1f;
-        light.clip = ground;
         draws.add(light);
         boolean inside = portalInside;
         String labelKey = portalIndex + (inside ? ":in" : ":out");
@@ -5079,7 +5090,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Matrix.translateM(label, 0, 0f, 2f * ArPortal.HALF_HEIGHT + 0.3f, 0.03f);
             Matrix.scaleM(label, 0, 1.1f, 1.1f * 248f / 1024f, 1f);
             Draw name = Draw.of(null, label, ArPortal.LABEL, open, away - 0.03f);
-            name.clip = ground;
             draws.add(name);
             float[] close = model.clone();
             Matrix.translateM(close, 0, 0.55f, 2f * ArPortal.HALF_HEIGHT + 0.43f, 0.05f);
@@ -5089,10 +5099,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Matrix.translateM(door, 0, 0f, ArPortal.HALF_HEIGHT, 0.02f);
             Matrix.scaleM(door, 0, ArPortal.HALF_WIDTH * 2f, ArPortal.HALF_HEIGHT * 2f, 1f);
             draws.add(Draw.of(PORTAL_ID, door, null, 0f, away));
-        }
-        if (portalBurst != null) {
-            addBurstDraws(portalBurst, t, camera, cameraPoint, draws, meshes);
-            if (portalBurst.over(t)) portalBurst = null;
         }
     }
 
@@ -5107,10 +5113,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] local = new float[4];
         Matrix.multiplyMV(local, 0, inverse, 0, new float[] {eye[0], eye[1], eye[2], 1f}, 0);
         gl.drawPano(viewProjection, ArPortal.sphere(), model, picture, local,
-            new float[] {ArPortal.HALF_WIDTH, ArPortal.HALF_HEIGHT}, portalInside, portalSink);
+            new float[] {ArPortal.HALF_WIDTH, ArPortal.HALF_HEIGHT}, portalInside, 0f);
     }
 
-    /** GL thread: the doorway rises out of the ground a few steps ahead, facing the visitor, and its first place loads. */
+    /** GL thread: the doorway opens a few steps ahead, standing on the floor and facing the visitor, and its first place loads. */
     private void openPortal(Pose camera, float[] cameraPoint) {
         Session current = session;
         if (current == null || scene.portal.isEmpty()) return;
@@ -5133,8 +5139,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         portalInside = false;
         portalLastZ = Float.NaN;
         portalLabelKey = "";
-        portalBurst = ArEmerge.burst(point, new float[] {0f, 1f, 0f}, 0.75f, PORTAL_RISE_S, false, now);
-        rumble(false, PORTAL_RISE_S + 0.4f);
         if (!gl.hasTexture(PORTAL_WAIT)) loader.execute(() -> gl.queueTexture(PORTAL_WAIT, ArPortal.waiting()));
         if (!gl.hasTexture(ArPortal.GLOW)) loader.execute(() -> gl.queueTexture(ArPortal.GLOW, ArPortal.glow()));
         showHighlight(portalIndex);
@@ -5150,7 +5154,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         portalModel = null;
         portalOpen = false;
         portalInside = false;
-        portalBurst = null;
         if (anchor != null) anchor.detach();
     }
 
