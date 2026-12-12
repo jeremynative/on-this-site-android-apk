@@ -1640,13 +1640,23 @@
       touch-action: manipulation;
     }
 
-    .mobile-promo-dock button:hover,
     .mobile-promo-dock button:focus-visible,
     .mobile-promo-dock button.is-active {
       border-color: rgba(73, 111, 93, 0.65);
       background: #eef6ef;
       outline: 0;
       transform: translateY(-1px);
+    }
+
+    /* Only with a real pointer: on a touch screen hover sticks after a tap and left the tapped button raised out of the
+       row (tablet sweep, 2026-12-12). */
+    @media (hover: hover) {
+      .mobile-promo-dock button:hover {
+        border-color: rgba(73, 111, 93, 0.65);
+        background: #eef6ef;
+        outline: 0;
+        transform: translateY(-1px);
+      }
     }
 
     .mobile-promo-dock button[hidden] {
@@ -7306,35 +7316,44 @@
       body.android-device.tablet-landscape .mobile-activity-button,
       body.android-device.tablet-landscape .mobile-notification-button {
         top: var(--mobile-map-actions-top, calc(var(--app-top-safe) + 90px));
-        left: max(18px, calc(var(--app-left-safe) + 18px));
+        left: max(12px, calc(var(--app-left-safe) + 12px));
         right: auto;
       }
 
       body.android-device.tablet-landscape .mobile-notification-button {
-        left: max(70px, calc(var(--app-left-safe) + 70px));
+        left: max(64px, calc(var(--app-left-safe) + 64px));
       }
 
       /* AR joins the activity and bell row; offline, where those two are
          hidden, it takes the first place. */
       body.android-device.tablet-landscape .mobile-ar-button {
         top: var(--mobile-map-actions-top, calc(var(--app-top-safe) + 90px));
-        left: max(122px, calc(var(--app-left-safe) + 122px));
+        left: max(116px, calc(var(--app-left-safe) + 116px));
         right: auto;
       }
 
       body.android-device.tablet-landscape.offline-text-mode .mobile-ar-button {
-        left: max(18px, calc(var(--app-left-safe) + 18px));
+        left: max(12px, calc(var(--app-left-safe) + 12px));
       }
 
-      /* 3D sits under AR, or in AR's place. */
+      /* 3D ends the row after AR, or takes AR's place (Jeremy, 2026-12-12: "Buttons on top left don't align" when it
+         sat under AR). Offline, where activity and the bell are hidden, the row starts with AR. */
       body.android-device.tablet-landscape .mobile-3d-button {
-        top: calc(var(--mobile-map-actions-top, calc(var(--app-top-safe) + 90px)) + 52px);
-        left: max(122px, calc(var(--app-left-safe) + 122px));
+        top: var(--mobile-map-actions-top, calc(var(--app-top-safe) + 90px));
+        left: max(168px, calc(var(--app-left-safe) + 168px));
         right: auto;
       }
 
       body.android-device.tablet-landscape .mobile-ar-button[hidden] + .mobile-3d-button {
-        top: var(--mobile-map-actions-top, calc(var(--app-top-safe) + 90px));
+        left: max(116px, calc(var(--app-left-safe) + 116px));
+      }
+
+      body.android-device.tablet-landscape.offline-text-mode .mobile-3d-button {
+        left: max(64px, calc(var(--app-left-safe) + 64px));
+      }
+
+      body.android-device.tablet-landscape.offline-text-mode .mobile-ar-button[hidden] + .mobile-3d-button {
+        left: max(12px, calc(var(--app-left-safe) + 12px));
       }
 
       body.android-device.tablet-landscape .detail {

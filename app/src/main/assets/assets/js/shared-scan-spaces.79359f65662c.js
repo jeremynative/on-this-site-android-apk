@@ -312,6 +312,16 @@
         .replace(/\s+/g, " ").trim();
     }
 
+    // "_____ nutap" names a place as the people's own name: never with an English plural
+    // "s" (Jeremy, 2026-12-12: "Should just say secatogue nutap. Make sure no others add
+    // a s"). Some older site titles carry one ("Secatogues", "Merricks", "Massapequas").
+    const AR_PEOPLES = new Set(["canarsie", "rockaway", "matinecock", "merrick", "massapequa", "secatogue", "nissequogue",
+      "setauket", "unkechaug", "unquachog", "patchogue", "poospatuck", "shinnecock", "corchaug", "cutchogue", "manhansett",
+      "montaukett", "montauk", "lenape", "munsee"]);
+    function arNutapName(title) {
+      return String(title || "").replace(/[A-Za-z]+s\b/g, word => AR_PEOPLES.has(word.slice(0, -1).toLowerCase()) ? word.slice(0, -1) : word);
+    }
+
     function arInsideRing(point, ring) {
       let inside = false;
       for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -1172,7 +1182,8 @@
     function siteArScene(site, detail = null, random = Math.random) {
       const page = { ...site, ...(detail || {}) };
       const slug = site.slug;
-      const title = arText(page.title);
+      // A people's name in AR without an older title's plural "s" ("Welcome to Secatogue").
+      const title = arNutapName(arText(page.title));
       const centre = Array.isArray(site.center) ? { lng: Number(site.center[0]), lat: Number(site.center[1]) } : null;
       const featured = page.listing_image_url || page.listing_image_thumb_url || "";
       // First of all, the place's welcome: the red pin just ahead, like the land's
@@ -1550,10 +1561,10 @@
       const nearby = sites.filter(choice => !choice.inside).slice(0, AR_CHOICE_SITES);
       const areas = sites.filter(choice => choice.inside);
       const rightHere = choice => choice.km <= AR_CHOICE_RIGHT_HERE_KM;
-      const offer = ({ site, inside, km }) => ({ kind: "site", site, title: arText(site.title),
+      const offer = ({ site, inside, km }) => ({ kind: "site", site, title: arNutapName(arText(site.title)),
         note: inside ? "You are inside this place · its own stories" : `${arKm(km)} away · the stories of this place` });
       const homes = lands.length
-        ? lands.map(entry => ({ kind: "land", land: entry.slug, title: arText(entry.title), note: "The ancestral land you are on · its history around you" }))
+        ? lands.map(entry => ({ kind: "land", land: entry.slug, title: arNutapName(arText(entry.title)), note: "The ancestral land you are on · its history around you" }))
         : [{ kind: "land", land: "", title: "Around you", note: "The ancestral land, people and places near you" }];
       return [
         ...[...nearby, ...areas].filter(rightHere).sort((a, b) => a.km - b.km).map(offer),

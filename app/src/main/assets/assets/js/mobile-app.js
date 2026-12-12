@@ -3976,8 +3976,12 @@
       if (state.siteGeometryPromise) return state.siteGeometryPromise;
       performance.mark?.("nli-mobile-geometry-hydration-start");
       appEl?.setAttribute("data-site-geometry", "hydrating");
+      // The shapes file may already have been asked for (start(), in the Android app). That answer is used once;
+      // a later hydration asks again.
+      const rowsRequest = state.siteGeometryRowsEarly || fetchMobileSiteGeometryRows();
+      state.siteGeometryRowsEarly = null;
       state.siteGeometryPromise = Promise.all([
-        fetchMobileSiteGeometryRows(),
+        rowsRequest,
         ensureLandMask()
       ])
         .then(([rows]) => {
@@ -7524,14 +7528,18 @@
 
     function frameNearbyDistance(line) {
       const mapRect = document.getElementById("map")?.getBoundingClientRect?.();
-      if (!state.map || !mapRect?.height) return;
+      if (!mapRect?.height) return;
       const padding = mobilePanelMapPadding();
       // Room round the two ends for the location dot, the place's icon and its name.
       const width = mapRect.width - padding.left - padding.right - 112;
       const height = mapRect.height - padding.top - padding.bottom - 130;
       const [a, b] = [line.from, line.to].map(mercatorPoint);
       const fit = Math.min(Math.max(1, width) / (Math.abs(a[0] - b[0]) * 512), Math.max(1, height) / (Math.abs(a[1] - b[1]) * 512));
-      focusMobileCoordinateInVisibleMap(lngLatFromMercator([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), { zoom: Math.max(7, Math.min(15, Math.log2(fit))), duration: 700 });
+      const center = lngLatFromMercator([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      const view = { center, zoom: Math.max(7, Math.min(15, Math.log2(fit))), duration: 700 };
+      // Offline the app's own map is the only map: it is framed the same way (tablet sweep, 2026-12-12).
+      if (state.map) focusMobileCoordinateInVisibleMap(center, view);
+      else focusOfflineNativeMap(view, view);
     }
 
     function installMobileBottomPanelDrag() {
@@ -23122,8 +23130,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const maximumTop = mapRect.bottom - controlHeight - edgeGap;
       const safeTop = Math.max(mapRect.top + edgeGap, Math.min(desiredTop, maximumTop));
       appEl?.classList.toggle("mobile-map-actions-hidden", mapRect.height < requiredHeight);
-      // The 3D button is the column's fourth (under AR); it waits until the map is tall enough for it.
-      appEl?.classList.toggle("mobile-map-3d-no-room", mapRect.bottom - safeTop < (compactRow ? 104 : 210));
+      // The 3D button is the fourth: under AR in the upright column, at the end of the sideways row. It waits until the
+      // map has room for it.
+      appEl?.classList.toggle("mobile-map-3d-no-room", mapRect.bottom - safeTop < (compactRow ? 50 : 210));
       document.documentElement.style.setProperty("--mobile-map-actions-top", `${Math.round(safeTop)}px`);
       document.documentElement.style.setProperty("--mobile-map-prompt-bottom", `${Math.round(Math.max(10, window.innerHeight - mapRect.bottom + 10))}px`);
     }
@@ -26634,6 +26643,13 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           hideLoadingScreen();
         }
         setLoadingMessage("Loading sites and nearby tools.", "scripts");
+        // In the Android app the loading screen stays until the detailed shapes are in (startupGeometryReady, below),
+        // so their file is asked for now, beside the first data, not once that data is in and the lists are drawn:
+        // the same request and the same answer, about a second sooner.
+        if (nativeAndroid && !isOfflineTextMode() && !window.NLI_MOBILE_DATA) {
+          // A request that failed is dropped, so the hydration asks again as it always has.
+          (state.siteGeometryRowsEarly = fetchMobileSiteGeometryRows()).catch(() => { state.siteGeometryRowsEarly = null; });
+        }
         const startupLandMask = window.NLI_MOBILE_DATA && !isOfflineTextMode()
           ? ensureLandMask()
           : Promise.resolve(null);
