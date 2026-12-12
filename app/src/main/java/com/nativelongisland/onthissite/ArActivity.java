@@ -542,6 +542,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         cameraOnly = getIntent().getBooleanExtra(EXTRA_CAMERA_ONLY, false);
         if (!cameraOnly) objects = ArObjects.create(this);
         addPlaceSuggestion();
+        addPortalItem();
         identifyQaPhoto();
         // Camera-only AR turns with the device (a tablet is often held
         // sideways); full AR keeps the portrait screen it was built for.
@@ -563,6 +564,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             openQaStory();
             openQaFound();
             renderQaModels();
+        renderQaPortal();
             renderQaSeal();
             checkQaSound();
         }
@@ -998,6 +1000,39 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 android.util.Log.w("OnThisSiteAR", "QA models failed: " + error, error);
             }
         }, "qa-models").start();
+    }
+
+    /**
+     * QA builds: with files/qa-ar-portal, the portal drawn off screen with AR's own shaders from
+     * the photo the file names (else the scene's first portal place's, else Whale's Fin's), saved
+     * as qa-cards/portal-*.png.
+     */
+    private void renderQaPortal() {
+        java.io.File flag = new java.io.File(getFilesDir(), "qa-ar-portal");
+        if (!BuildConfig.DEBUG || !flag.exists()) return;
+        // The file's text, if any, is the photo's address.
+        String named = "";
+        try {
+            named = new String(java.nio.file.Files.readAllBytes(flag.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+        } catch (java.io.IOException ignored) {
+            // No address: the scene's first place.
+        }
+        String url = !named.isEmpty() ? named
+            : scene.portal.isEmpty() ? "https://nativelongisland.com/wp-content/uploads/2017/03/5I5A6295-Pano.jpg" : scene.portal.get(0).image;
+        new Thread(() -> {
+            try {
+                Bitmap photo = decodeImage(url, 1600);
+                if (photo == null) throw new IllegalStateException("no photo from " + url);
+                java.io.File out = new java.io.File(getFilesDir(), "qa-cards");
+                if (!out.isDirectory() && !out.mkdirs()) return;
+                long start = SystemClock.uptimeMillis();
+                int saved = ArModelPreview.renderPortal(photo, out);
+                android.util.Log.i("OnThisSiteAR", "QA portal saved: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms ("
+                    + photo.getWidth() + "x" + photo.getHeight() + ")");
+            } catch (Exception error) {
+                android.util.Log.w("OnThisSiteAR", "QA portal failed: " + error, error);
+            }
+        }, "qa-portal").start();
     }
 
     /**
@@ -1586,6 +1621,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         gl.queueTexture("place:shadow", ArPlace.shadowBlob());
         gl.queueTexture("place:ring", ArPlace.ring());
         gl.queueTexture("place:outline", ArPlace.outline());
+        // The ground's crack and dust (ArEmerge), drawn off the GL thread so AR opens as fast as before.
+        new Thread(() -> {
+            gl.queueTexture(ArEmerge.CRACK, ArEmerge.crack());
+            gl.queueTexture(ArEmerge.DUST, ArEmerge.dust());
+        }, "ar-emerge-art").start();
         gl.queueTexture("ui:dismiss", ArCards.dismissBadge());
     }
 
@@ -1627,6 +1667,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (videoFrameSource == null) return;
             gl.drawBackground(videoFrameSource);
         }
+        if (videoViewProjection != null) drawPortalWorld(videoViewProjection, videoEye);
         if (videoViewProjection != null && !videoMeshes.isEmpty()) drawMeshes(videoViewProjection, videoEye, videoMeshes);
         gl.beginQuads();
         if (videoViewProjection != null) {
@@ -1634,7 +1675,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
                 gl.drawQuad(videoViewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, false,
-                    draw.tint, draw.occlude);
+                    draw.tint, draw.occlude, draw.clip);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
         }
@@ -1837,6 +1878,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             settleArrows(frame, viewProjection, cameraPoint);
             fireNear = null;
             collectPlaced(frame, draws, meshes, cameraPoint);
+            collectPortal(cameraPose, cameraPoint, draws, meshes);
+            raiseMonument(viewProjection, cameraPose, cameraPoint);
             updateFireSound(cameraPose);
             collectPhotos(current, draws, cameraPose);
             collectSeal(frame, draws, cameraPoint);
@@ -1856,6 +1899,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             videoEye = cameraPoint;
             videoViewProjection = shown;
             videoBowViewProjection = viewProjection;
+            drawPortalWorld(shown, cameraPoint);
             drawMeshes(shown, cameraPoint, meshes);
             gl.beginQuads();
             // The ✕ badges stay out of a photo being taken from this frame.
@@ -1864,7 +1908,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (photo && isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
                 gl.drawQuad(shown, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, draw.skyOnly,
-                    draw.tint, draw.occlude);
+                    draw.tint, draw.occlude, draw.clip);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();
@@ -2318,7 +2362,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Whether the floating bubbles, words and cards are out of view: hidden by hand, or the bow is out. */
     private boolean bubblesOff() {
-        return bubblesHidden || shootingAsset != null || sealPlaying();
+        return bubblesHidden || shootingAsset != null || sealPlaying() || portalInside;
     }
 
     private boolean inLayers(ArScene.Item item) {
@@ -3266,11 +3310,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** Placed stickers and the "You are here" pin blend premultiplied, so a glow lights what is behind it instead of darkening it. */
     private static boolean blendsPremultiplied(Draw draw) {
         return draw.texture != null && (draw.texture.startsWith("place:") || draw.texture.startsWith("here:") || draw.texture.startsWith("wig:")
-            || draw.texture.startsWith("seal:") || draw.texture.startsWith("sky:"));
+            || draw.texture.startsWith("seal:") || draw.texture.startsWith("sky:") || draw.texture.startsWith("emerge:")
+            || draw.texture.startsWith("portal:"));
     }
 
     /** Puts a bubble, card, pin or sign away for the rest of this visit. */
     private void dismiss(String id) {
+        if (PORTAL_ID.equals(id)) {
+            portalCloseWanted = true;
+            return;
+        }
         dismissed.add(id);
         Anchor anchor = discoverAnchors.get(id);
         ArScene.Item here = hereItem();
@@ -3576,14 +3625,30 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Pose hitPose = hit.getHitPose();
             boolean plane = trackable instanceof Plane
                 && ((Plane) trackable).isPoseInPolygon(hitPose) && ((Plane) trackable).getSubsumedBy() == null;
-            boolean surface = plane || trackable instanceof DepthPoint
-                || trackable instanceof Point && ((Point) trackable).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL;
+            boolean feature = trackable instanceof Point
+                && ((Point) trackable).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL;
+            boolean surface = plane || trackable instanceof DepthPoint || feature;
             if (!surface) continue;
             float[] normal = hitPose.getYAxis();
             if (standsUp && normal[1] < 0.8f) continue;
             float[] point = hitPose.getTranslation();
+            if (!standsUp) {
+                // A sticker goes on what is really there, never on a plane or a point the camera's
+                // depth sees behind a nearer surface: a floor plane running on under a wall, a point
+                // through a doorway (Jeremy, 2026-12-11: stickers went "below the wall"). A feature
+                // point lies only near the line: the sticker goes on the line at its distance.
+                if (depthBlocks(point) == 1) continue;
+                if (feature) {
+                    float[] way = rayThrough(frame, x, y, cameraPoint);
+                    if (way != null) {
+                        float away = distance(point, cameraPoint);
+                        point = new float[] {cameraPoint[0] + way[0] * away, cameraPoint[1] + way[1] * away, cameraPoint[2] + way[2] * away};
+                    }
+                }
+                return new Aim(new Pose(point, ArPlacement.placedRotation(normal, point, cameraPoint, false)), trackable);
+            }
             Aim here = new Aim(new Pose(point, ArPlacement.placedRotation(normal, point, cameraPoint, standsUp)), trackable);
-            if (!standsUp || plane && first == null) return here;
+            if (plane && first == null) return here;
             float away = distance(point, cameraPoint);
             if (first == null) {
                 first = here;
@@ -3593,7 +3658,47 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (away - firstAway > 0.03f * firstAway * firstAway + 0.03f) break;
             if (plane) return here;
         }
-        return first;
+        return standsUp ? first : depthSurface(frame, x, y, cameraPoint);
+    }
+
+    /**
+     * The surface the camera's depth sees under a screen point, with no plane or point there
+     * that ARCore will match (or only ones behind it): on the line through the point at the
+     * depth's distance, facing as the depth around it does. Null with no depth there. Its
+     * anchor is made by the session (no trackable).
+     */
+    private Aim depthSurface(Frame frame, float x, float y, float[] eye) {
+        float side = Math.min(viewportWidth, viewportHeight) * 0.025f;
+        float[] centre = depthPointUnder(frame, x, y, eye);
+        if (centre == null) return null;
+        float[] right = depthPointUnder(frame, x + side, y, eye);
+        float[] below = depthPointUnder(frame, x, y + side, eye);
+        float[] normal = null;
+        if (right != null && below != null) {
+            float[] across = {right[0] - centre[0], right[1] - centre[1], right[2] - centre[2]};
+            float[] down = {below[0] - centre[0], below[1] - centre[1], below[2] - centre[2]};
+            normal = normalize3(cross3(down, across)[0], cross3(down, across)[1], cross3(down, across)[2]);
+        }
+        float[] toEye = normalize3(eye[0] - centre[0], eye[1] - centre[1], eye[2] - centre[2]);
+        if (normal == null || Float.isNaN(normal[0])) normal = toEye;
+        if (dot3(normal, toEye) < 0f) normal = negate(normal);
+        return new Aim(new Pose(centre, ArPlacement.placedRotation(normal, centre, eye, false)), null, false);
+    }
+
+    /** Where the line from the eye through a screen point meets what the camera's depth sees, or null. */
+    private float[] depthPointUnder(Frame frame, float x, float y, float[] eye) {
+        float[] way = rayThrough(frame, x, y, eye);
+        if (way == null) return null;
+        float[] probe = {eye[0] + way[0], eye[1] + way[1], eye[2] + way[2]};
+        float real = depthAt(probe, 0.02f);
+        if (Float.isNaN(real) || real < 0.2f) return null;
+        // The depth is a distance along its own forward, from where it was taken.
+        float lean = dot3(way, depthForward);
+        if (lean < 0.15f) return null;
+        float startAlong = depthAlong(eye);
+        float along = (real - startAlong) / lean;
+        if (along < 0.2f) return null;
+        return new float[] {eye[0] + way[0] * along, eye[1] + way[1] * along, eye[2] + way[2] * along};
     }
 
     /**
@@ -3611,7 +3716,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Anchor anchor;
         try {
             if (aim != null) {
-                anchor = aim.trackable.createAnchor(aim.pose);
+                anchor = aim.trackable != null ? aim.trackable.createAnchor(aim.pose) : session.createAnchor(aim.pose);
             } else {
                 float[] back = cameraPose.getZAxis();
                 float length = (float) Math.hypot(back[0], back[2]);
@@ -3653,6 +3758,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 thing.unsure = true;
             }
         }
+        // It breaks up out of the ground (a sticker out of its wall or floor); an arrow simply sticks in.
+        if (asset.kind != ArPlace.Kind.ARROW) thing.emergeAt = SystemClock.uptimeMillis();
         placed.add(thing);
         selectedPlace = thing;
         placingAsset = null;
@@ -3719,7 +3826,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 continue;
             }
             Pose pose = keptPose(thing, cameraTracking);
-            if (pose == null) continue;
+            // Inside the portal only its place is around the visitor.
+            if (pose == null || portalInside) continue;
             if (thing.shot) {
                 addShotDraws(thing, pose, cameraPoint, draws, meshes);
                 continue;
@@ -3737,6 +3845,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
             }
             Matrix.rotateM(base, 0, (float) Math.toDegrees(thing.turn), 0f, 1f, 0f);
+            if (thing.emergeAt > 0) {
+                addEmergingDraws(thing, base, pose, camera, cameraPoint, draws, meshes);
+                continue;
+            }
             addPlacedDraws(thing.id, thing.asset, base, thing.scale, thing.inAir, distance(pose.getTranslation(), cameraPoint), 1f,
                 thing == selectedPlace, cameraPoint, draws, meshes);
         }
@@ -3759,6 +3871,556 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         aim.pose.toMatrix(base, 0);
         // A see-through preview of the sticker (the flag or a banner with a ring at its foot; an arrow as it would stick in).
         addPlacedDraws(null, placingAsset, base, placingScale, false, distance(aim.pose.getTranslation(), cameraPoint), 0.6f, true, cameraPoint, draws, meshes);
+    }
+
+    // A 3D piece's first frame is drawn this far down (times its scale, and a little more) so none
+    // of it shows while its height is measured.
+    private static final float EMERGE_FIRST_SINK = 25f;
+    // How strongly it shakes as it pushes up (metres, times the square root of its height).
+    private static final float EMERGE_SHAKE = 0.01f;
+    private static final float[] DUST_TINT = {0.80f, 0.76f, 0.70f};
+
+    /**
+     * A placed thing breaking up out of the ground (ArEmerge; Jeremy, 2026-12-11). A 3D piece is
+     * drawn sunk below its foot and cut off at the ground (clip), coming up as it rises with a
+     * shake; on its first frame it is drawn out of sight and its height and width are measured
+     * from its own meshes. A sticker bursts out of its surface. Both open a crack round them,
+     * throw chunks and dust, and rumble.
+     */
+    private void addEmergingDraws(ArPlace.Placed thing, float[] base, Pose pose, Pose camera, float[] cameraPoint, List<Draw> draws,
+                                  List<ArGl.MeshDraw> meshes) {
+        long now = SystemClock.uptimeMillis();
+        float t = (now - thing.emergeAt) / 1000f;
+        float distance = distance(pose.getTranslation(), cameraPoint);
+        boolean selected = thing == selectedPlace;
+        float[] up = normalize3(base[4], base[5], base[6]);
+        float[] foot = {base[12], base[13], base[14]};
+        if (!thing.asset.standsUp()) {
+            if (thing.burst == null) {
+                float half = thing.asset.width * thing.scale / 2f;
+                thing.burst = ArEmerge.burst(foot, up, Math.max(0.05f, half), ArEmerge.STICKER_DELAY_S + ArEmerge.POP_S, true, now);
+                rumble(true, 0.85f);
+            }
+            float p = (t - ArEmerge.STICKER_DELAY_S) / ArEmerge.POP_S;
+            float size = ArEmerge.pop(p);
+            if (size > 0.01f) {
+                float[] model = base.clone();
+                Matrix.translateM(model, 0, 0f, ArEmerge.popLift(p) * thing.asset.width * thing.scale, 0f);
+                addPlacedDraws(thing.id, thing.asset, model, thing.scale * size, thing.inAir, distance, 1f, selected, cameraPoint, draws, meshes);
+            }
+            addBurstDraws(thing.burst, t, camera, cameraPoint, draws, meshes);
+            if (thing.burst.over(t)) {
+                thing.burst = null;
+                thing.emergeAt = 0;
+            }
+            return;
+        }
+        boolean measuring = Float.isNaN(thing.emergeDepth);
+        float shown = measuring ? 0f : ArEmerge.rise(t / thing.emergeSeconds);
+        float sink = measuring ? EMERGE_FIRST_SINK * thing.scale + 3f : (1f - shown) * thing.emergeDepth;
+        float[] model = base.clone();
+        if (sink > 0f) {
+            float shake = measuring ? 0f : EMERGE_SHAKE * (float) Math.sqrt(thing.emergeDepth) * Math.min(1f, 4f * (1f - shown));
+            Matrix.translateM(model, 0, shake * (float) Math.sin(now * 0.071), -sink, shake * (float) Math.sin(now * 0.053 + 1.0));
+        }
+        int meshesFrom = meshes.size();
+        int drawsFrom = draws.size();
+        addPlacedDraws(thing.id, thing.asset, model, thing.scale, thing.inAir, distance, 1f, selected, cameraPoint, draws, meshes);
+        float[] clip = sink > 0f ? new float[] {up[0], up[1], up[2], dot3(up, foot) - 0.003f} : null;
+        float top = 0f;
+        float wide = 0f;
+        for (int i = meshesFrom; i < meshes.size(); i++) {
+            ArGl.MeshDraw draw = meshes.get(i);
+            if (clip != null) draw.clip = clip;
+            draw.shadowAlpha *= shown;
+            if (measuring && !draw.skyOnly) {
+                float[] reach = reachOf(draw, foot, up);
+                top = Math.max(top, reach[0]);
+                wide = Math.max(wide, reach[1]);
+            }
+        }
+        for (int i = drawsFrom; i < draws.size(); i++) {
+            Draw draw = draws.get(i);
+            if (clip != null) draw.clip = clip;
+            if ("place:shadow".equals(draw.texture)) draw.alpha *= shown;
+        }
+        if (measuring) {
+            float height = Math.max(0.2f, top + sink);
+            thing.emergeDepth = height + 0.03f;
+            thing.emergeSeconds = ArEmerge.riseSeconds(height);
+            thing.emergeAt = now;
+            float radius = Math.max(0.25f, Math.min(4f, wide));
+            thing.burst = ArEmerge.burst(foot, up, radius, thing.emergeSeconds, false, now);
+            rumble(false, thing.emergeSeconds + 0.6f);
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "%s breaks up out of the ground: %.2f m tall, %.2f m across, %.1f s",
+                thing.asset.id, height, radius * 2f, thing.emergeSeconds));
+            return;
+        }
+        addBurstDraws(thing.burst, t, camera, cameraPoint, draws, meshes);
+        if (thing.burst == null || thing.burst.over(t)) {
+            thing.burst = null;
+            thing.emergeAt = 0;
+        }
+    }
+
+    // ---- The portal (far from Long Island) ----
+
+    // Its doorway's tap box (a tap shows the next place; its ✕ closes it) and its bubble.
+    private static final String PORTAL_ID = "portal:door";
+    private static final String PORTAL_ITEM = "portal-long-island";
+    private static final String PORTAL_WAIT = "portal:wait";
+    // How far ahead it opens, and how long it takes to rise out of the ground.
+    private static final float PORTAL_AHEAD_M = 2.4f;
+    private static final float PORTAL_RISE_S = 1.6f;
+    private static final float[] PORTAL_GOLD = {0.95f, 0.76f, 0.28f, 1f};
+    private static final float[] PORTAL_GLOW = {1f, 0.82f, 0.4f};
+    // Asked for from the card (UI thread), done on the GL thread.
+    private volatile boolean portalWanted;
+    private volatile boolean portalCloseWanted;
+    private volatile boolean portalOpen;
+    private volatile boolean portalInside;
+    // GL thread: where it stands, since when, its frame this frame (null: not shown), which side
+    // of the doorway the visitor was on last frame, and its dust as it rose.
+    private Anchor portalAnchor;
+    private long portalOpenedAt;
+    private volatile float[] portalModel;
+    // How far it is still below the ground as it rises (in its frame, the ground's height).
+    private volatile float portalSink;
+    private float portalLastZ = Float.NaN;
+    private ArEmerge.Burst portalBurst;
+    // The place shown, the place its panorama is of (-1 while loading), and the label drawn.
+    private volatile int portalIndex;
+    private volatile int portalShown = -1;
+    private int portalTicket;
+    private String portalLabelKey = "";
+
+    /** Far from Long Island, with places to show (and full AR): a bubble that opens the doorway. */
+    private void addPortalItem() {
+        if (scene.portal.isEmpty() || cameraOnly) return;
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < Math.min(3, scene.portal.size()); i++) names.add(scene.portal.get(i).title);
+        ArScene.Item item = new ArScene.Item();
+        item.id = PORTAL_ITEM;
+        item.layer = ArScene.LAYER_ARCHIVAL;
+        item.kind = ArScene.KIND_NOTE;
+        item.kicker = "A DOORWAY TO LONG ISLAND";
+        item.title = "Step through to Long Island";
+        item.caption = "Open a doorway here and walk through it to stand inside photographs of Long Island places: "
+            + String.join(", ", names) + (scene.portal.size() > 3 ? " and more." : ".");
+        item.more = "Each place's photograph is carried round you as a panorama. Tap inside for the next place, and step back out "
+            + "through the doorway to come back. Open AR on Long Island to see the places' own stories around you.";
+        item.image = scene.portal.get(0).image;
+        item.action = "portal";
+        scene.items.add(Math.min(1, scene.items.size()), item);
+    }
+
+    /**
+     * GL thread: opens or closes the doorway when asked; where it stands this frame (rising out
+     * of the ground as it opens); whether the visitor has walked through it; its gold edge, glow,
+     * name and tap box, and its dust.
+     */
+    private void collectPortal(Pose camera, float[] cameraPoint, List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        if (portalCloseWanted) {
+            portalCloseWanted = false;
+            closePortal();
+        }
+        if (portalWanted) {
+            portalWanted = false;
+            if (portalAnchor == null) openPortal(camera, cameraPoint);
+        }
+        Anchor anchor = portalAnchor;
+        if (anchor == null || anchor.getTrackingState() != TrackingState.TRACKING) {
+            portalModel = null;
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        float t = (now - portalOpenedAt) / 1000f;
+        float open = ArEmerge.rise(t / PORTAL_RISE_S);
+        Pose pose = anchor.getPose();
+        float[] model = new float[16];
+        pose.toMatrix(model, 0);
+        float[] up = {model[4], model[5], model[6]};
+        float[] foot = {model[12], model[13], model[14]};
+        float sink = (1f - open) * (2f * ArPortal.HALF_HEIGHT + 0.15f);
+        float[] ground = sink > 0f ? new float[] {up[0], up[1], up[2], dot3(up, foot) - 0.003f} : null;
+        if (sink > 0f) Matrix.translateM(model, 0, 0f, -sink, 0f);
+        portalSink = sink;
+        portalModel = model;
+        // Through the doorway (from its front, within it) is in; back out across its plane is out.
+        float[] local = pose.inverse().transformPoint(cameraPoint);
+        if (!Float.isNaN(portalLastZ) && open >= 1f) {
+            boolean inDoor = Math.abs(local[0]) < ArPortal.HALF_WIDTH + 0.3f && local[1] > -0.5f && local[1] < 2f * ArPortal.HALF_HEIGHT + 0.6f;
+            if (portalLastZ > 0f && local[2] <= 0f && inDoor && !portalInside) enterPortal();
+            else if (portalLastZ <= 0f && local[2] > 0f && portalInside) leavePortal();
+        }
+        portalLastZ = local[2];
+        float away = distance(foot, cameraPoint);
+        ArGl.MeshDraw rim = ArGl.MeshDraw.solid(ArPortal.rim(), model, PORTAL_GOLD);
+        rim.gloss = 0.7f;
+        rim.metal = 0.9f;
+        rim.shine = 40f;
+        rim.ambient = 0.75f;
+        rim.clip = ground;
+        meshes.add(rim);
+        float pulse = 0.8f + 0.2f * (float) Math.sin(now / 420.0);
+        float[] glow = model.clone();
+        Matrix.translateM(glow, 0, 0f, ArPortal.HALF_HEIGHT, 0.015f);
+        Matrix.scaleM(glow, 0, ArPortal.HALF_WIDTH * 2f * 1.55f, ArPortal.HALF_HEIGHT * 2f * 1.25f, 1f);
+        Draw light = Draw.of(null, glow, ArPortal.GLOW, pulse * open, away - 0.02f);
+        light.tint = PORTAL_GLOW;
+        light.additive = 1f;
+        light.clip = ground;
+        draws.add(light);
+        boolean inside = portalInside;
+        String labelKey = portalIndex + (inside ? ":in" : ":out");
+        if (!labelKey.equals(portalLabelKey)) {
+            portalLabelKey = labelKey;
+            int index = portalIndex;
+            ArScene.Highlight shown = scene.portal.get(index);
+            loader.execute(() -> gl.queueTexture(ArPortal.LABEL, ArPortal.label(shown.title, index, scene.portal.size(), inside)));
+        }
+        if (!inside) {
+            float[] label = model.clone();
+            Matrix.translateM(label, 0, 0f, 2f * ArPortal.HALF_HEIGHT + 0.3f, 0.03f);
+            Matrix.scaleM(label, 0, 1.1f, 1.1f * 248f / 1024f, 1f);
+            Draw name = Draw.of(null, label, ArPortal.LABEL, open, away - 0.03f);
+            name.clip = ground;
+            draws.add(name);
+            float[] close = model.clone();
+            Matrix.translateM(close, 0, 0.55f, 2f * ArPortal.HALF_HEIGHT + 0.43f, 0.05f);
+            Matrix.scaleM(close, 0, 0.13f, 0.13f, 1f);
+            if (open >= 1f) draws.add(Draw.of(DISMISS + PORTAL_ID, close, "ui:dismiss", 1f, away - 0.05f));
+            float[] door = model.clone();
+            Matrix.translateM(door, 0, 0f, ArPortal.HALF_HEIGHT, 0.02f);
+            Matrix.scaleM(door, 0, ArPortal.HALF_WIDTH * 2f, ArPortal.HALF_HEIGHT * 2f, 1f);
+            draws.add(Draw.of(PORTAL_ID, door, null, 0f, away));
+        }
+        if (portalBurst != null) {
+            addBurstDraws(portalBurst, t, camera, cameraPoint, draws, meshes);
+            if (portalBurst.over(t)) portalBurst = null;
+        }
+    }
+
+    /** GL thread, before the 3D things: the place round its sphere, seen through the doorway (outside) or all round (inside). */
+    private void drawPortalWorld(float[] viewProjection, float[] eye) {
+        float[] model = portalModel;
+        if (model == null || eye == null || !gl.canDrawPortal()) return;
+        int picture = gl.texture(portalShown >= 0 ? ArPortal.PANO : PORTAL_WAIT);
+        if (picture == 0) picture = gl.texture(PORTAL_WAIT);
+        float[] inverse = new float[16];
+        if (!Matrix.invertM(inverse, 0, model, 0)) return;
+        float[] local = new float[4];
+        Matrix.multiplyMV(local, 0, inverse, 0, new float[] {eye[0], eye[1], eye[2], 1f}, 0);
+        gl.drawPano(viewProjection, ArPortal.sphere(), model, picture, local,
+            new float[] {ArPortal.HALF_WIDTH, ArPortal.HALF_HEIGHT}, portalInside, portalSink);
+    }
+
+    /** GL thread: the doorway rises out of the ground a few steps ahead, facing the visitor, and its first place loads. */
+    private void openPortal(Pose camera, float[] cameraPoint) {
+        Session current = session;
+        if (current == null || scene.portal.isEmpty()) return;
+        float[] back = camera.getZAxis();
+        float length = (float) Math.hypot(back[0], back[2]);
+        float[] forward = length < 1e-3f ? new float[] {0f, 0f, -1f} : new float[] {-back[0] / length, 0f, -back[2] / length};
+        float floor = reach.floorLevel(cameraPoint);
+        if (Float.isNaN(floor) || cameraPoint[1] - floor < 0.6f || cameraPoint[1] - floor > 2.4f) floor = cameraPoint[1] - 1.45f;
+        float[] point = {cameraPoint[0] + forward[0] * PORTAL_AHEAD_M, floor, cameraPoint[2] + forward[2] * PORTAL_AHEAD_M};
+        float yaw = ArPlacement.yawTowards(point[0], point[2], cameraPoint[0], cameraPoint[2]);
+        try {
+            portalAnchor = current.createAnchor(new Pose(point, ArPlacement.yawQuaternion(yaw)));
+        } catch (RuntimeException error) {
+            android.util.Log.w("OnThisSiteAR", "Couldn't open the portal: " + error);
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        portalOpenedAt = now;
+        portalOpen = true;
+        portalInside = false;
+        portalLastZ = Float.NaN;
+        portalLabelKey = "";
+        portalBurst = ArEmerge.burst(point, new float[] {0f, 1f, 0f}, 0.75f, PORTAL_RISE_S, false, now);
+        rumble(false, PORTAL_RISE_S + 0.4f);
+        if (!gl.hasTexture(PORTAL_WAIT)) loader.execute(() -> gl.queueTexture(PORTAL_WAIT, ArPortal.waiting()));
+        if (!gl.hasTexture(ArPortal.GLOW)) loader.execute(() -> gl.queueTexture(ArPortal.GLOW, ArPortal.glow()));
+        showHighlight(portalIndex);
+        noticeText = "Walk through the doorway to step inside";
+        noticeUntil = now + 6_000;
+        android.util.Log.i("OnThisSiteAR", "Portal opened " + PORTAL_AHEAD_M + " m ahead, " + scene.portal.size() + " places");
+    }
+
+    /** GL thread: the doorway is gone. */
+    private void closePortal() {
+        Anchor anchor = portalAnchor;
+        portalAnchor = null;
+        portalModel = null;
+        portalOpen = false;
+        portalInside = false;
+        portalBurst = null;
+        if (anchor != null) anchor.detach();
+    }
+
+    private void enterPortal() {
+        portalInside = true;
+        portalLabelKey = "";
+        ArScene.Highlight place = scene.portal.get(portalIndex);
+        noticeText = "Inside: " + place.title + " · tap for the next place";
+        noticeUntil = SystemClock.uptimeMillis() + 8_000;
+        runOnUiThread(() -> (cameraOnly ? cameraField : surface).performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS));
+        android.util.Log.i("OnThisSiteAR", "Stepped into the portal: " + place.title);
+    }
+
+    private void leavePortal() {
+        portalInside = false;
+        portalLabelKey = "";
+        noticeText = "Back out · tap the doorway for another place";
+        noticeUntil = SystemClock.uptimeMillis() + 5_000;
+        runOnUiThread(this::vibrateConfirm);
+        android.util.Log.i("OnThisSiteAR", "Stepped back out of the portal");
+    }
+
+    /** The next place through the doorway. */
+    private void nextHighlight() {
+        if (scene.portal.isEmpty()) return;
+        showHighlight((portalIndex + 1) % scene.portal.size());
+        ArScene.Highlight place = scene.portal.get(portalIndex);
+        noticeText = (portalInside ? "Inside: " : "") + place.title + (place.text.isEmpty() ? "" : " · " + place.text);
+        noticeUntil = SystemClock.uptimeMillis() + 8_000;
+        runOnUiThread(this::vibrateConfirm);
+    }
+
+    /** Loads a place's photo and makes its panorama (off the GL thread); the newest asked for wins. */
+    private void showHighlight(int index) {
+        portalIndex = index;
+        portalShown = -1;
+        int ticket = ++portalTicket;
+        ArScene.Highlight place = scene.portal.get(index);
+        loader.execute(() -> {
+            Bitmap photo = decodeImage(place.image, 1600);
+            if (photo == null) {
+                android.util.Log.w("OnThisSiteAR", "Portal photo didn't load: " + place.image);
+                return;
+            }
+            Bitmap pano = ArPortal.fakePano(photo);
+            photo.recycle();
+            if (ticket != portalTicket) return;
+            gl.queueTexture(ArPortal.PANO, pano);
+            portalShown = index;
+        });
+    }
+
+    // The Shinnecock Monument rises out of the ground by itself once a visit, a few minutes in
+    // (Jeremy, 2026-12-11: "Shinnecock Monument appears randomly after a while emerging from the
+    // ground"): when it is due (uptime ms; 0 until tracking starts), and whether it has come.
+    private long monumentDueAt;
+    private boolean monumentRisen;
+    private static final long MONUMENT_AFTER_MS = 100_000;
+    private static final int MONUMENT_SPREAD_MS = 110_000;
+    // Its size and how far ahead: outside about 4.4 m tall, 4 to 9 m off; inside about 1.9 m, 2.2 to 3.6 m.
+    private static final float MONUMENT_OUT_SCALE = 0.24f;
+    private static final float MONUMENT_IN_SCALE = 0.1f;
+    // A line in the hint, for a while (the Monument rising).
+    private volatile String noticeText;
+    private volatile long noticeUntil;
+
+    /**
+     * GL thread: once it is due, the Monument comes up out of open ground ahead of the visitor,
+     * on the mapped floor where nothing stands, unless the visitor is busy (aiming, the bow, the
+     * seal story, a card or a selfie) or has placed one already. Looked at again every 1.5 s
+     * until there is room.
+     */
+    private void raiseMonument(float[] viewProjection, Pose cameraPose, float[] cameraPoint) {
+        if (monumentRisen || cameraOnly || session == null) return;
+        long now = SystemClock.uptimeMillis();
+        if (monumentDueAt == 0) {
+            boolean qa = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-monument-rise").exists();
+            monumentDueAt = now + (qa ? 6_000 : MONUMENT_AFTER_MS + random.nextInt(MONUMENT_SPREAD_MS));
+            return;
+        }
+        if (now < monumentDueAt) return;
+        monumentDueAt = now + 1_500;
+        if (shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode
+            || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)) return;
+        for (ArPlace.Placed thing : placed) {
+            if (!thing.removed && thing.asset.kind == ArPlace.Kind.BILLBOARD) {
+                monumentRisen = true;
+                return;
+            }
+        }
+        ArPlace.Asset asset = ArPlace.asset("monument:shinnecock-nation");
+        float floor = reach.floorLevel(cameraPoint);
+        if (asset == null || Float.isNaN(floor) || cameraPoint[1] - floor < 0.7f || cameraPoint[1] - floor > 2.4f) return;
+        boolean outside = outdoors();
+        float want = outside ? 9f : 3.6f;
+        float least = outside ? 4f : 2.2f;
+        float[] back = cameraPose.getZAxis();
+        double facing = Math.atan2(-back[0], back[2]);
+        for (float turn : new float[] {0f, 12f, -12f, 24f, -24f}) {
+            double heading = facing + Math.toRadians(turn);
+            float dx = (float) Math.sin(heading);
+            float dz = (float) -Math.cos(heading);
+            float away = freeDistance(viewProjection, cameraPoint, dx, dz, want, least);
+            if (away < 0) continue;
+            float[] point = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
+            if (inWigwam(point, WIGWAM_CLEAR_M) || nearPlaced(point, 1.5f)) continue;
+            Anchor anchor;
+            try {
+                anchor = session.createAnchor(new Pose(point,
+                    ArPlacement.placedRotation(new float[] {0f, 1f, 0f}, point, cameraPoint, true)));
+            } catch (RuntimeException error) {
+                return;
+            }
+            if (placed.size() >= PLACED_MAX) placed.get(0).removed = true;
+            ArPlace.Placed thing = new ArPlace.Placed(asset, anchor);
+            thing.scale = outside ? MONUMENT_OUT_SCALE : MONUMENT_IN_SCALE;
+            // Settled onto the floor as it is seen better, like a planted piece (settleGround).
+            thing.measuredFrom = away;
+            thing.lineFrom = cameraPoint.clone();
+            thing.lineWay = normalize3(point[0] - cameraPoint[0], point[1] - cameraPoint[1], point[2] - cameraPoint[2]);
+            thing.unsure = true;
+            thing.emergeAt = now;
+            placed.add(thing);
+            monumentRisen = true;
+            noticeText = "The Shinnecock Monument is rising out of the ground ahead of you";
+            noticeUntil = now + 7_000;
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "The Monument rises by itself %.1f m ahead (%s, scale %.2f)",
+                away, outside ? "outside" : "inside", thing.scale));
+            return;
+        }
+    }
+
+    /** Whether something placed stands within so many metres of a point (across the ground). */
+    private boolean nearPlaced(float[] point, float within) {
+        for (ArPlace.Placed thing : placed) {
+            if (thing.removed || thing.lastPose == null) continue;
+            float[] at = thing.lastPose.getTranslation();
+            if (Math.hypot(at[0] - point[0], at[2] - point[2]) < within) return true;
+        }
+        return false;
+    }
+
+    /** How far a mesh reaches above foot along up (metres) and out from it across the ground. */
+    private static float[] reachOf(ArGl.MeshDraw draw, float[] foot, float[] up) {
+        java.nio.FloatBuffer vertices = draw.mesh.vertices;
+        int count = vertices.capacity() / 8;
+        float top = 0f;
+        float wide = 0f;
+        float[] world = new float[4];
+        float[] local = new float[4];
+        // A large mesh is sampled (its outline is what counts).
+        int step = Math.max(1, count / 4000);
+        for (int i = 0; i < count; i += step) {
+            local[0] = vertices.get(i * 8);
+            local[1] = vertices.get(i * 8 + 1);
+            local[2] = vertices.get(i * 8 + 2);
+            local[3] = 1f;
+            Matrix.multiplyMV(world, 0, draw.model, 0, local, 0);
+            float dx = world[0] - foot[0];
+            float dy = world[1] - foot[1];
+            float dz = world[2] - foot[2];
+            float above = dx * up[0] + dy * up[1] + dz * up[2];
+            top = Math.max(top, above);
+            float ax = dx - up[0] * above;
+            float ay = dy - up[1] * above;
+            float az = dz - up[2] * above;
+            wide = Math.max(wide, (float) Math.sqrt(ax * ax + ay * ay + az * az));
+        }
+        return new float[] {top, wide};
+    }
+
+    /** A breaking-through's crack, its chunks of ground and its dust, t seconds in. */
+    private void addBurstDraws(ArEmerge.Burst burst, float t, Pose camera, float[] cameraPoint, List<Draw> draws,
+                               List<ArGl.MeshDraw> meshes) {
+        if (burst == null) return;
+        float crackAlpha = burst.crackAlpha(t);
+        if (crackAlpha > 0.01f) {
+            float size = burst.crackSize(t);
+            float[] model = surfaceMatrix(burst.point, burst.normal);
+            Matrix.rotateM(model, 0, burst.crackTurn, 0f, 0f, 1f);
+            Matrix.translateM(model, 0, 0f, 0f, 0.003f);
+            Matrix.scaleM(model, 0, size, size, 1f);
+            Draw crack = Draw.of(null, model, ArEmerge.CRACK, crackAlpha, distance(burst.point, cameraPoint) + 0.03f);
+            crack.occlude = ArGl.STICKER_SLACK;
+            draws.add(crack);
+        }
+        ArGl.Mesh chunk = ArEmerge.chunk();
+        // On a floor the chunks fall back into the ground and are gone there.
+        float[] ground = burst.normal[1] > 0.7f
+            ? new float[] {burst.normal[0], burst.normal[1], burst.normal[2], dot3(burst.normal, burst.point) - 0.01f} : null;
+        for (ArEmerge.Bit bit : burst.bits) {
+            float[] at = ArEmerge.bitAt(bit, t);
+            if (at == null) continue;
+            float[] model = new float[16];
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, at[0], at[1], at[2]);
+            Matrix.rotateM(model, 0, bit.spin * (t - bit.born), bit.axis[0], bit.axis[1], bit.axis[2]);
+            Matrix.scaleM(model, 0, bit.size, bit.size, bit.size);
+            ArGl.MeshDraw draw = ArGl.MeshDraw.solid(chunk, model,
+                new float[] {bit.color[0], bit.color[1], bit.color[2], ArEmerge.bitAlpha(bit, t)});
+            draw.ambient = 0.6f;
+            draw.clip = ground;
+            meshes.add(draw);
+        }
+        for (ArEmerge.Puff puff : burst.puffs) {
+            float age = t - puff.born;
+            if (age < 0f || age > puff.life) continue;
+            float f = age / puff.life;
+            float alpha = puff.alpha * Math.min(1f, f / 0.15f) * (1f - f);
+            float size = puff.size * (1f + puff.grow * f);
+            float[] at = {puff.from[0] + puff.drift[0] * age, puff.from[1] + puff.drift[1] * age, puff.from[2] + puff.drift[2] * age};
+            Draw dust = Draw.billboard(null, at, camera, ArEmerge.DUST, size, size, alpha, distance(at, cameraPoint));
+            dust.tint = DUST_TINT;
+            dust.occlude = 1f;
+            draws.add(dust);
+        }
+    }
+
+    /** A frame lying on a surface at point: its +Z is the surface's normal (a quad drawn with it lies flat on the surface). */
+    private static float[] surfaceMatrix(float[] point, float[] normal) {
+        float[] x = ArEmerge.perpendicular(normal);
+        float[] y = cross3(normal, x);
+        return new float[] {x[0], x[1], x[2], 0f, y[0], y[1], y[2], 0f, normal[0], normal[1], normal[2], 0f, point[0], point[1], point[2], 1f};
+    }
+
+    // The rumble's sound (made once a visit) and when its haptic knocks run.
+    private final android.os.Handler rumbleHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /**
+     * The ground giving way: a rumble (ArEmerge.rumble, played once, quieter for a sticker) and a
+     * few haptic knocks over it. Any thread.
+     */
+    private void rumble(boolean sticker, float seconds) {
+        new Thread(() -> {
+            try {
+                int rate = 22050;
+                short[] samples = ArEmerge.rumble(rate, seconds, sticker, System.nanoTime());
+                android.media.AudioTrack track = new android.media.AudioTrack.Builder()
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(rate)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(samples.length * 2).build();
+                track.write(samples, 0, samples.length);
+                track.setVolume(sticker ? 0.45f : 0.7f);
+                track.play();
+                Thread.sleep((long) (seconds * 1000) + 300);
+                track.release();
+            } catch (Exception | LinkageError error) {
+                android.util.Log.w("OnThisSiteAR", "No rumble: " + error);
+            }
+        }, "ar-rumble").start();
+        runOnUiThread(() -> {
+            View view = cameraOnly ? cameraField : surface;
+            if (view == null) return;
+            int knocks = sticker ? 2 : Math.max(3, Math.min(9, Math.round(seconds * 2.2f)));
+            long every = sticker ? 120 : (long) (seconds * 1000 / knocks);
+            for (int i = 0; i < knocks; i++) {
+                int feedback = i == 0 ? android.view.HapticFeedbackConstants.LONG_PRESS : android.view.HapticFeedbackConstants.VIRTUAL_KEY;
+                rumbleHandler.postDelayed(() -> view.performHapticFeedback(feedback), i * every + (sticker ? (long) (ArEmerge.STICKER_DELAY_S * 1000) : 0));
+            }
+        });
     }
 
     /**
@@ -3842,14 +4504,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             float[] edge = model.clone();
             Matrix.scaleM(edge, 0, width * 1.08f, width * aspect + width * 0.08f, 1f);
             Draw outline = Draw.of(null, edge, "place:outline", 1f, distance + 0.001f);
-            outline.occlude = true;
+            outline.occlude = ArGl.STICKER_SLACK;
             draws.add(outline);
         }
         Matrix.scaleM(model, 0, width, width * aspect, 1f);
         // Behind a real wall (round a corner, in the next room) it is out of sight, as the 3D
-        // things are, at 1x and .6 (Jeremy, 2026-12-09: placed things "dont hide with walls").
+        // things are, at 1x and .6 (Jeremy, 2026-12-09: placed things "dont hide with walls"); but
+        // never by the noise of its own surface's depth (STICKER_SLACK; Jeremy, 2026-12-11: they
+        // went "below the wall" and glitched).
         Draw sticker = Draw.of(id, model, key, alpha, distance);
-        sticker.occlude = true;
+        sticker.occlude = ArGl.STICKER_SLACK;
         draws.add(sticker);
     }
 
@@ -4781,7 +5445,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         // Lining up or saving a photo: the panel's buttons do the work.
         if (holdingPhoto != null || hosting != null) return;
+        // Inside the portal a tap anywhere shows the next place.
+        if (portalInside) {
+            nextHighlight();
+            return;
+        }
         Draw picked = pick(x, y, draws, viewProjection);
+        if (picked != null && PORTAL_ID.equals(picked.itemId)) {
+            nextHighlight();
+            return;
+        }
         if (picked != null && picked.itemId.startsWith(ArPhotoAnchor.DRAW_PREFIX)) {
             ArPhotoAnchor photo = photoByDrawId(picked.itemId);
             if (photo != null) runOnUiThread(() -> showPhotoPanel(photo));
@@ -5088,6 +5761,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return (placingAsset.standsUp() ? "Tap to plant the " + placingAsset.noun() + " here" : arrow ? "Tap to stick the arrow in here" : "Tap to place it here")
                 + " · pinch to size it";
         }
+        String notice = noticeText;
+        if (notice != null && SystemClock.uptimeMillis() < noticeUntil) return notice;
         if (selectedPlace != null) return "Pinch to make it bigger or smaller";
         if (bubblesHidden) return "";
         String id = reachHintId;
@@ -6964,6 +7639,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if ("place".equals(item.action) && (placeButton.getVisibility() == View.VISIBLE || qaSuggestion)) {
             addSuggestionTiles();
             pointOutPlace();
+        }
+        if ("portal".equals(item.action) && !cameraOnly) {
+            boolean open = portalOpen;
+            infoActions.addView(button(open ? "Close the doorway" : "Open the doorway", v -> {
+                if (open) portalCloseWanted = true;
+                else portalWanted = true;
+                infoPanel.setVisibility(View.GONE);
+            }));
         }
         infoActions.addView(doneButton());
         infoPanel.setVisibility(View.VISIBLE);
@@ -10500,8 +11183,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean skyOnly;
         // Its picture's colour multiplied by this (null: as drawn).
         float[] tint;
-        // Hidden where the real world stands in front of it (a placed sticker), as the 3D things are.
-        boolean occlude;
+        // Above 0, hidden where the real world stands in front of it (a placed sticker), as the 3D
+        // things are, with this much slack (ArGl.STICKER_SLACK for a sticker lying on its surface).
+        float occlude;
+        // Cut off below this world plane (ArGl.drawQuad): a sticker breaking out of its surface.
+        float[] clip;
         float[] model;
         float alpha;
         float distance;

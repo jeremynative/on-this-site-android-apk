@@ -85,6 +85,162 @@ final class ArModelPreview {
         return saved;
     }
 
+    /**
+     * QA: the portal off screen with AR's own shaders: its doorway from outside (the place seen
+     * only through it), from inside looking on and back at the doorway (the room seen through it),
+     * rising half out of the ground, and a sticker breaking out of a floor (the crack, chunks and
+     * dust): portal-*.png, and the panorama made from the photo as portal-pano.png.
+     */
+    static int renderPortal(Bitmap photo, File out) {
+        EGLDisplay display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+        int[] version = new int[2];
+        if (!EGL14.eglInitialize(display, version, 0, version, 1)) throw new IllegalStateException("EGL unavailable");
+        int[] attributes = {
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_NONE};
+        EGLConfig[] configs = new EGLConfig[1];
+        int[] count = new int[1];
+        EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0);
+        if (count[0] == 0) throw new IllegalStateException("No EGL config");
+        EGLContext context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
+            new int[] {EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+        EGLSurface surface = EGL14.eglCreatePbufferSurface(display, configs[0],
+            new int[] {EGL14.EGL_WIDTH, WIDTH, EGL14.EGL_HEIGHT, HEIGHT, EGL14.EGL_NONE}, 0);
+        EGL14.eglMakeCurrent(display, surface, surface, context);
+        int saved = 0;
+        try {
+            ArGl gl = new ArGl();
+            gl.init();
+            GLES20.glViewport(0, 0, WIDTH, HEIGHT);
+            if (!gl.canDrawPortal()) throw new IllegalStateException("portal shader did not build");
+            Bitmap pano = ArPortal.fakePano(photo);
+            saved += savePicture(pano, new File(out, "portal-pano.png"));
+            gl.queueTexture(ArPortal.PANO, pano);
+            gl.queueTexture(ArEmerge.CRACK, ArEmerge.crack());
+            gl.queueTexture(ArEmerge.DUST, ArEmerge.dust());
+            gl.processUploads();
+            float[] at = new float[16];
+            Matrix.setIdentityM(at, 0);
+            saved += savePicture(portalView(gl, at, 0f, new float[] {0.5f, 1.5f, 3.2f}, new float[] {0f, 1.1f, 0f}, false), new File(out, "portal-outside.png"));
+            saved += savePicture(portalView(gl, at, 0f, new float[] {2.6f, 1.5f, 1.4f}, new float[] {0f, 1.1f, -0.2f}, false), new File(out, "portal-outside-side.png"));
+            saved += savePicture(portalView(gl, at, 0f, new float[] {0.1f, 1.5f, -1.0f}, new float[] {-0.6f, 1.4f, -5f}, true), new File(out, "portal-inside.png"));
+            saved += savePicture(portalView(gl, at, 0f, new float[] {0.1f, 1.5f, -1.6f}, new float[] {0f, 1.1f, 2f}, true), new File(out, "portal-inside-back.png"));
+            saved += savePicture(portalView(gl, at, 1.0f, new float[] {0.5f, 1.5f, 3.2f}, new float[] {0f, 0.6f, 0f}, false), new File(out, "portal-rising.png"));
+            saved += savePicture(emergeView(gl), new File(out, "portal-emerge-sticker.png"));
+        } finally {
+            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+            EGL14.eglDestroySurface(display, surface);
+            EGL14.eglDestroyContext(display, context);
+            EGL14.eglTerminate(display);
+        }
+        return saved;
+    }
+
+    private static int savePicture(Bitmap picture, File file) {
+        try (FileOutputStream stream = new FileOutputStream(file)) {
+            picture.compress(Bitmap.CompressFormat.PNG, 100, stream);
+            return 1;
+        } catch (Exception error) {
+            android.util.Log.w("OnThisSiteAR", "QA portal " + file.getName() + " failed: " + error);
+            return 0;
+        }
+    }
+
+    /** The doorway (sunk this far below the ground) and its place, from eye towards target; grey stands for the room. */
+    private static Bitmap portalView(ArGl gl, float[] at, float sink, float[] eye, float[] target, boolean inside) {
+        gl.setRealLight(null, null, null);
+        float[] viewProjection = viewProjection(eye, target, 64f);
+        float[] model = at.clone();
+        if (sink > 0f) Matrix.translateM(model, 0, 0f, -sink, 0f);
+        float[] ground = sink > 0f ? new float[] {0f, 1f, 0f, -0.003f} : null;
+        clearRoom();
+        float[] local = {eye[0], eye[1] + sink, eye[2]};
+        gl.drawPano(viewProjection, ArPortal.sphere(), model, gl.texture(ArPortal.PANO), local,
+            new float[] {ArPortal.HALF_WIDTH, ArPortal.HALF_HEIGHT}, inside, sink);
+        ArGl.MeshDraw rim = ArGl.MeshDraw.solid(ArPortal.rim(), model, new float[] {0.95f, 0.76f, 0.28f, 1f});
+        rim.gloss = 0.7f;
+        rim.metal = 0.9f;
+        rim.shine = 40f;
+        rim.ambient = 0.75f;
+        rim.clip = ground;
+        gl.beginMeshes();
+        gl.drawMesh(viewProjection, rim, 0, 0f, eye);
+        gl.endMeshes();
+        return readBack();
+    }
+
+    /** A sticker 0.4 s into breaking up out of a floor: its crack, chunks flying and dust. */
+    private static Bitmap emergeView(ArGl gl) {
+        gl.setRealLight(null, null, null);
+        float[] eye = {0.4f, 1.4f, 1.6f};
+        float[] viewProjection = viewProjection(eye, new float[] {0f, 0f, 0f}, 60f);
+        clearRoom();
+        float[] point = {0f, 0f, 0f};
+        float[] up = {0f, 1f, 0f};
+        ArEmerge.Burst burst = ArEmerge.burst(point, up, 0.25f, 1.2f, true, 7L);
+        float t = 0.4f;
+        gl.beginMeshes();
+        for (ArEmerge.Bit bit : burst.bits) {
+            float[] where = ArEmerge.bitAt(bit, t);
+            float[] model = new float[16];
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, where[0], where[1], where[2]);
+            Matrix.scaleM(model, 0, bit.size, bit.size, bit.size);
+            ArGl.MeshDraw chunk = ArGl.MeshDraw.solid(ArEmerge.chunk(), model, new float[] {0.42f, 0.38f, 0.34f, ArEmerge.bitAlpha(bit, t)});
+            chunk.ambient = 0.6f;
+            chunk.clip = new float[] {0f, 1f, 0f, -0.001f};
+            gl.drawMesh(viewProjection, chunk, 0, 0f, eye);
+        }
+        gl.endMeshes();
+        float[] crack = new float[16];
+        Matrix.setIdentityM(crack, 0);
+        Matrix.translateM(crack, 0, 0f, 0.003f, 0f);
+        Matrix.rotateM(crack, 0, -90f, 1f, 0f, 0f);
+        float size = burst.crackSize(t);
+        Matrix.scaleM(crack, 0, size, size, 1f);
+        gl.beginQuads();
+        gl.drawQuad(viewProjection, crack, gl.texture(ArEmerge.CRACK), burst.crackAlpha(t), true, 0f, false, null, 0f, null);
+        // The sticker itself, standing half out of the floor (clipped at it), as a plain card.
+        float[] card = new float[16];
+        Matrix.setIdentityM(card, 0);
+        Matrix.translateM(card, 0, 0f, 0.05f, 0f);
+        Matrix.scaleM(card, 0, 0.4f, 0.3f, 1f);
+        gl.drawQuad(viewProjection, card, gl.texture(ArEmerge.DUST), 1f, true, 0f, false, new float[] {0.9f, 0.3f, 0.2f}, 0f,
+            new float[] {0f, 1f, 0f, 0f});
+        gl.endQuads();
+        return readBack();
+    }
+
+    private static float[] viewProjection(float[] eye, float[] target, float fov) {
+        float[] projection = new float[16];
+        float[] camera = new float[16];
+        float[] viewProjection = new float[16];
+        Matrix.perspectiveM(projection, 0, fov, WIDTH / (float) HEIGHT, 0.05f, 100f);
+        Matrix.setLookAtM(camera, 0, eye[0], eye[1], eye[2], target[0], target[1], target[2], 0f, 1f, 0f);
+        Matrix.multiplyMM(viewProjection, 0, projection, 0, camera, 0);
+        return viewProjection;
+    }
+
+    private static void clearRoom() {
+        GLES20.glClearColor(0.62f, 0.6f, 0.57f, 1f);
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+    }
+
+    private static Bitmap readBack() {
+        ByteBuffer pixels = ByteBuffer.allocateDirect(WIDTH * HEIGHT * 4).order(ByteOrder.nativeOrder());
+        GLES20.glReadPixels(0, 0, WIDTH, HEIGHT, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels);
+        Bitmap upsideDown = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        pixels.position(0);
+        upsideDown.copyPixelsFromBuffer(pixels);
+        android.graphics.Matrix flip = new android.graphics.Matrix();
+        flip.preScale(1f, -1f);
+        Bitmap picture = Bitmap.createBitmap(upsideDown, 0, 0, WIDTH, HEIGHT, flip, false);
+        upsideDown.recycle();
+        return picture;
+    }
+
     /** The monument's event slides flat, as drawn for its screen: model-billboard-event-<n>.png (and without pictures). */
     private static int saveEventSlides(Resources resources, File out) {
         int saved = 0;

@@ -62,8 +62,13 @@ final class ArGl {
     // front of this fragment. The depth is the main lens's view: found by where the fragment is
     // on the screen when the screen is that view, or by the main lens's view of the fragment
     // (v_MainClip) when the screen is another's (.6) or a video's differently framed picture.
+    // u_Slack widens the margin: 1 for 3D things, more for a sticker lying flat on a wall or floor,
+    // whose own surface is noisy in the depth and must never cut it away (Jeremy, 2026-12-11: stickers
+    // went "below the wall" and glitched after .6 occlusion came in); only what clearly stands in
+    // front of that surface (a person, a corner, the next room's wall) hides it.
     private static final String HIDDEN =
-        "float hidden() {\n"
+        "uniform float u_Slack;\n"
+            + "float hidden() {\n"
             + "  if (u_Occlude < 0.5 || v_Depth < 0.4) return 0.0;\n"
             + "  vec3 v = vec3(gl_FragCoord.x * u_DepthMapX.w, 1.0 - gl_FragCoord.y * u_DepthMapY.w, 1.0);\n"
             + "  if (u_DepthFromMain > 0.5) {\n"
@@ -76,7 +81,7 @@ final class ArGl {
             + "  vec4 d = texture2D(u_Depth, at);\n"
             + "  float real = (d.r * 255.0 + d.a * 65280.0) * 0.001;\n"
             + "  if (real <= 0.05) return 0.0;\n"
-            + "  float margin = 0.08 + 0.03 * real;\n"
+            + "  float margin = (0.08 + 0.03 * real) * max(u_Slack, 1.0);\n"
             + "  return smoothstep(real + 0.5 * margin, real + 1.5 * margin, v_Depth);\n"
             + "}\n";
     // A flat picture (a placed sticker) is hidden behind real walls like the 3D things.
@@ -86,17 +91,20 @@ final class ArGl {
             + "uniform vec3 u_ViewEye;\n"
             + "uniform vec3 u_Forward;\n"
             + "uniform mat4 u_MainViewProjection;\n"
+            + "uniform vec4 u_Clip;\n"
             + "attribute vec4 a_Position;\n"
             + "attribute vec2 a_TexCoord;\n"
             + "varying vec2 v_TexCoord;\n"
             + "varying float v_Depth;\n"
             + "varying vec3 v_MainClip;\n"
+            + "varying float v_Above;\n"
             + "void main() {\n"
             + "  gl_Position = u_Mvp * a_Position;\n"
             + "  v_TexCoord = a_TexCoord;\n"
             + "  vec4 world = u_Model * a_Position;\n"
             + "  v_Depth = dot(world.xyz - u_ViewEye, u_Forward);\n"
             + "  v_MainClip = (u_MainViewProjection * world).xyw;\n"
+            + "  v_Above = dot(world.xyz, u_Clip.xyz) - u_Clip.w;\n"
             + "}\n";
     private static final String QUAD_FRAGMENT =
         "#extension GL_OES_EGL_image_external : require\n"
@@ -116,6 +124,7 @@ final class ArGl {
             + "uniform vec4 u_CamMapY;\n"
             + "varying float v_Depth;\n"
             + "varying vec3 v_MainClip;\n"
+            + "varying float v_Above;\n"
             + "uniform float u_Occlude;\n"
             + "uniform float u_DepthFromMain;\n"
             + "uniform vec4 u_DepthMapX;\n"
@@ -132,7 +141,7 @@ final class ArGl {
             + "  float key = max(smoothstep(0.5 * u_CamMapX.w, 0.8 * u_CamMapX.w, y), smoothstep(0.04, 0.12, c.b - c.r));\n"
             + "  return label.a * mix(key, max(key, 0.85), label.r);\n"
             + "}\n"
-            + "void main() { float behind = hidden(); if (behind > 0.98) discard;"
+            + "void main() { if (v_Above < 0.0) discard; float behind = hidden(); if (behind > 0.98) discard;"
             + " vec4 c = texture2D(u_Texture, v_TexCoord); float sky = skyHere() * (1.0 - behind);"
             + " gl_FragColor = vec4(c.rgb * u_Tint * mix(1.0, u_Alpha * sky, u_Premultiplied), c.a * u_Alpha * sky * (1.0 - u_Additive)); }\n";
 
@@ -170,6 +179,7 @@ final class ArGl {
             + "uniform vec3 u_ViewEye;\n"
             + "uniform vec3 u_Forward;\n"
             + "uniform mat4 u_MainViewProjection;\n"
+            + "uniform vec4 u_Clip;\n"
             + "attribute vec3 a_Position;\n"
             + "attribute vec3 a_Normal;\n"
             + "attribute vec2 a_TexCoord;\n"
@@ -177,7 +187,7 @@ final class ArGl {
             + "varying vec3 v_Normal;\n"
             + "varying vec3 v_ToEye;\n"
             + "varying vec3 v_FromFire;\n"
-            + "varying float v_Fade;\n"
+            + "varying vec2 v_Fade;\n"
             + "varying float v_Depth;\n"
             + "varying vec3 v_MainClip;\n"
             + "void main() {\n"
@@ -211,12 +221,12 @@ final class ArGl {
             + "  vec4 world = u_Model * vec4(p, 1.0);\n"
             + "  v_ToEye = u_Eye - world.xyz;\n"
             + "  v_FromFire = world.xyz - u_FirePos;\n"
-            + "  v_Fade = 1.0;\n"
+            + "  v_Fade = vec2(1.0, dot(world.xyz, u_Clip.xyz) - u_Clip.w);\n"
             + "  if (u_Flatten > 0.0) {\n"
             + "    float above = dot(world.xyz - u_Foot, u_PlaneNormal);\n"
             + "    world.xyz -= u_ShadowDir * (above / dot(u_ShadowDir, u_PlaneNormal));\n"
             + "    world.xyz += u_PlaneNormal * 0.003;\n"
-            + "    v_Fade = 1.0 - clamp(distance(world.xyz, u_Foot) / u_FadeLength, 0.0, 1.0);\n"
+            + "    v_Fade.x = 1.0 - clamp(distance(world.xyz, u_Foot) / u_FadeLength, 0.0, 1.0);\n"
             + "    gl_Position = u_ViewProjection * world;\n"
             + "    gl_Position.z = 0.9999 * gl_Position.w;\n"
             + "  } else {\n"
@@ -247,7 +257,7 @@ final class ArGl {
             + "varying vec3 v_Normal;\n"
             + "varying vec3 v_ToEye;\n"
             + "varying vec3 v_FromFire;\n"
-            + "varying float v_Fade;\n"
+            + "varying vec2 v_Fade;\n"
             + "varying float v_Depth;\n"
             + "varying vec3 v_MainClip;\n"
             + "uniform sampler2D u_Texture;\n"
@@ -293,6 +303,7 @@ final class ArGl {
             + "}\n"
             + HIDDEN
             + "void main() {\n"
+            + "  if (v_Fade.y < 0.0) discard;\n"
             + "  float behind = hidden();\n"
             + "  if (behind > 0.98) discard;\n"
             + "  vec4 cloth = u_UseTexture > 0.5 ? texture2D(u_Texture, v_TexCoord) : vec4(1.0);\n"
@@ -310,7 +321,7 @@ final class ArGl {
             + "  }\n"
             + "  if (cloth.a < 0.5) discard;\n"
             + "  if (u_ShadowAlpha > 0.0) {\n"
-            + "    gl_FragColor = vec4(0.0, 0.0, 0.0, u_ShadowAlpha * v_Fade * (1.0 - behind));\n"
+            + "    gl_FragColor = vec4(0.0, 0.0, 0.0, u_ShadowAlpha * v_Fade.x * (1.0 - behind));\n"
             + "    return;\n"
             + "  }\n"
             + "  vec3 normal = normalize(v_Normal);\n"
@@ -348,6 +359,49 @@ final class ArGl {
             + "  float sky = skyHere();\n"
             + "  if (sky < 0.04) discard;\n"
             + "  gl_FragColor = vec4(colour, base.a * sky * (1.0 - behind));\n"
+            + "}\n";
+
+    // The portal's place (ArPortal): a picture on a sphere, unlit, seen only through its doorway
+    // from outside, or all round but through the doorway from inside. Worked out in the
+    // portal's own frame (the doorway an oval in z = 0 standing on y = 0): where the line from
+    // the eye to each point crosses the doorway's plane decides it, so nothing else in the scene
+    // is hidden and no stencil is needed. u_Mode: 1 outside, -1 inside. u_Floor: the ground's
+    // height in that frame (while the doorway rises out of it, nothing shows below it).
+    private static final String PANO_VERTEX =
+        "uniform mat4 u_Mvp;\n"
+            + "attribute vec3 a_Position;\n"
+            + "attribute vec2 a_TexCoord;\n"
+            + "varying vec2 v_TexCoord;\n"
+            + "varying vec3 v_Local;\n"
+            + "void main() {\n"
+            + "  gl_Position = u_Mvp * vec4(a_Position, 1.0);\n"
+            + "  v_TexCoord = a_TexCoord;\n"
+            + "  v_Local = a_Position;\n"
+            + "}\n";
+    private static final String PANO_FRAGMENT =
+        "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+            + "precision highp float;\n"
+            + "#else\n"
+            + "precision mediump float;\n"
+            + "#endif\n"
+            + "varying vec2 v_TexCoord;\n"
+            + "varying vec3 v_Local;\n"
+            + "uniform sampler2D u_Texture;\n"
+            + "uniform vec3 u_Eye;\n"
+            + "uniform vec2 u_Door;\n"
+            + "uniform float u_Mode;\n"
+            + "uniform float u_Floor;\n"
+            + "uniform float u_Alpha;\n"
+            + "void main() {\n"
+            + "  float through = 0.0;\n"
+            + "  if ((u_Eye.z > 0.0) != (v_Local.z > 0.0)) {\n"
+            + "    vec3 cross = mix(u_Eye, v_Local, u_Eye.z / (u_Eye.z - v_Local.z));\n"
+            + "    vec2 o = vec2(cross.x / u_Door.x, (cross.y - u_Door.y) / u_Door.y);\n"
+            + "    if (dot(o, o) <= 1.0 && cross.y >= u_Floor) through = 1.0;\n"
+            + "  }\n"
+            + "  if (u_Mode > 0.0 && (through < 0.5 || v_Local.z > 0.0)) discard;\n"
+            + "  if (u_Mode < 0.0 && through > 0.5) discard;\n"
+            + "  gl_FragColor = vec4(texture2D(u_Texture, v_TexCoord).rgb, u_Alpha);\n"
             + "}\n";
 
     /** A placed 3D thing's triangles: interleaved position, normal and texture coordinates. */
@@ -398,9 +452,12 @@ final class ArGl {
     private int quadTint;
     private int quadModel;
     private int quadOcclude;
+    private int quadSlack;
+    private int quadClip;
     private int quadPosition;
     private int quadTexCoord;
     private int meshProgram;
+    private int panoProgram;
     private FloatBuffer ndcCoords;
     private FloatBuffer cameraTexCoords;
     private FloatBuffer unitQuad;
@@ -440,6 +497,8 @@ final class ArGl {
         quadTint = GLES20.glGetUniformLocation(quadProgram, "u_Tint");
         quadModel = GLES20.glGetUniformLocation(quadProgram, "u_Model");
         quadOcclude = GLES20.glGetUniformLocation(quadProgram, "u_Occlude");
+        quadSlack = GLES20.glGetUniformLocation(quadProgram, "u_Slack");
+        quadClip = GLES20.glGetUniformLocation(quadProgram, "u_Clip");
         quadPosition = GLES20.glGetAttribLocation(quadProgram, "a_Position");
         quadTexCoord = GLES20.glGetAttribLocation(quadProgram, "a_TexCoord");
         try {
@@ -448,6 +507,12 @@ final class ArGl {
             // A GPU that rejects it loses only the 3D things, not AR.
             android.util.Log.w("OnThisSiteAR", "3D shader unavailable: " + error.getMessage());
             meshProgram = 0;
+        }
+        try {
+            panoProgram = program(PANO_VERTEX, PANO_FRAGMENT);
+        } catch (IllegalStateException error) {
+            android.util.Log.w("OnThisSiteAR", "Portal shader unavailable: " + error.getMessage());
+            panoProgram = 0;
         }
         for (int program : new int[] {quadProgram, meshProgram}) {
             if (program == 0) continue;
@@ -667,15 +732,22 @@ final class ArGl {
     /** tint: the texture's colour multiplied by it (null: as drawn). */
     void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly,
                   float[] tint) {
-        drawQuad(viewProjection, model, texture, alpha, premultiplied, additive, skyOnly, tint, false);
+        drawQuad(viewProjection, model, texture, alpha, premultiplied, additive, skyOnly, tint, 0f, null);
     }
 
-    /** occlude: hidden where the real world stands in front of it (setOcclusion), as the 3D things are. */
+    /**
+     * occlude: above 0, hidden where the real world stands in front of it (setOcclusion), as the
+     * 3D things are, with that much more slack than they have (STICKER_SLACK for a sticker on its
+     * surface). clip: a world plane (normal, offset) below which nothing is drawn (null: none),
+     * as a piece rising out of the ground is cut off at it.
+     */
     void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly,
-                  float[] tint, boolean occlude) {
+                  float[] tint, float occlude, float[] clip) {
         if (texture == 0 || alpha <= 0.01f) return;
         GLES20.glUniformMatrix4fv(quadModel, 1, false, model, 0);
-        GLES20.glUniform1f(quadOcclude, occlude && occludeOn ? 1f : 0f);
+        GLES20.glUniform1f(quadOcclude, occlude > 0f && occludeOn ? 1f : 0f);
+        GLES20.glUniform1f(quadSlack, occlude);
+        GLES20.glUniform4fv(quadClip, 1, clip != null ? clip : NO_CLIP, 0);
         bindSky(quadProgram, skyOnly);
         GLES20.glBlendFunc(premultiplied ? GLES20.GL_ONE : GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, model, 0);
@@ -774,6 +846,9 @@ final class ArGl {
         // depth steps towards the eye, so from far off the two can't flicker through
         // each other in stripes (z-fighting) however small the gap between them.
         boolean decal;
+        // Cut off below this world plane (normal x, y, z, offset; kept where dot(p, n) >= offset):
+        // a piece rising out of the ground (ArEmerge) shows only above it. Null: never cut.
+        float[] clip;
 
         static MeshDraw solid(Mesh mesh, float[] model, float[] color) {
             MeshDraw draw = new MeshDraw();
@@ -809,6 +884,10 @@ final class ArGl {
     }
 
     private static final float[] NO_FIRE = {0f, 0f, 0f};
+    // A clip plane that keeps everything (dot(p, 0) - (-1) = 1, never below).
+    static final float[] NO_CLIP = {0f, 0f, 0f, -1f};
+    // How much more slack (ArGl.HIDDEN's margin, times this) a sticker lying on its surface has.
+    static final float STICKER_SLACK = 3f;
 
     /** How bright a fire is at this moment: a steady glow with a quick, uneven flicker. */
     static float fireStrength(float time) {
@@ -851,6 +930,7 @@ final class ArGl {
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Color"), 1, draw.color, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_ShadowAlpha"), 0f);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Clip"), 1, draw.clip != null ? draw.clip : NO_CLIP, 0);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(meshProgram, "u_Texture"), 0);
@@ -880,6 +960,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Calm"), draw.calm ? 1f : 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Time"), time);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 1f);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Clip"), 1, draw.clip != null ? draw.clip : NO_CLIP, 0);
         bindSky(meshProgram, false);
         bindDepth(meshProgram, true);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_Foot"), 1, draw.shadowFoot, 0);
@@ -905,6 +986,46 @@ final class ArGl {
         -0.5f, 1f, 0f, 0f, 0f, 1f, 0f, 1f,
         0.5f, 1f, 0f, 0f, 0f, 1f, 1f, 1f,
     }, new short[] {0, 1, 2, 2, 1, 3});
+
+    /** Whether the portal's place can be drawn (its shader built). */
+    boolean canDrawPortal() {
+        return panoProgram != 0;
+    }
+
+    /**
+     * The portal's place: a picture on its sphere (in the portal's frame, model), as it is
+     * (unlit), shown through the doorway (half sizes door[0] across, door[1] up, its foot at the
+     * frame's origin) from outside, or all round but through it from inside; eye in that frame.
+     */
+    void drawPano(float[] viewProjection, Mesh mesh, float[] model, int texture, float[] eye, float[] door, boolean inside, float floor) {
+        if (panoProgram == 0 || texture == 0) return;
+        GLES20.glUseProgram(panoProgram);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+        GLES20.glDepthMask(true);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        Matrix.multiplyMM(mvp, 0, viewProjection, 0, model, 0);
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(panoProgram, "u_Mvp"), 1, false, mvp, 0);
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(panoProgram, "u_Eye"), eye[0], eye[1], eye[2]);
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(panoProgram, "u_Door"), door[0], door[1]);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(panoProgram, "u_Mode"), inside ? -1f : 1f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(panoProgram, "u_Floor"), floor);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(panoProgram, "u_Alpha"), 1f);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(panoProgram, "u_Texture"), 0);
+        int position = GLES20.glGetAttribLocation(panoProgram, "a_Position");
+        int texCoord = GLES20.glGetAttribLocation(panoProgram, "a_TexCoord");
+        mesh.vertices.position(0);
+        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 32, mesh.vertices);
+        mesh.vertices.position(6);
+        GLES20.glVertexAttribPointer(texCoord, 2, GLES20.GL_FLOAT, false, 32, mesh.vertices);
+        GLES20.glEnableVertexAttribArray(position);
+        GLES20.glEnableVertexAttribArray(texCoord);
+        mesh.indices.position(0);
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, mesh.count, GLES20.GL_UNSIGNED_SHORT, mesh.indices);
+        GLES20.glDisableVertexAttribArray(position);
+        GLES20.glDisableVertexAttribArray(texCoord);
+    }
 
     private void drawElements(Mesh mesh) {
         int position = GLES20.glGetAttribLocation(meshProgram, "a_Position");
@@ -1117,6 +1238,7 @@ final class ArGl {
     private void bindDepth(int program, boolean allowed) {
         boolean on = occludeOn && allowed;
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_Occlude"), on ? 1f : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_Slack"), 1f);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_ViewEye"), 1, occlusionEye, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "u_Forward"), 1, occlusionForward, 0);
         if (!on) return;
