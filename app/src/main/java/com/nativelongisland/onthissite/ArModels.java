@@ -61,6 +61,10 @@ final class ArModels {
             ArMonument.addMeshes(base, scale, ready, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.MIDDEN) {
+            ArMidden.addMeshes(base, scale, ready, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
             ArBillboard.addMeshes(base, scale, 0f, ready, meshes);
             return;

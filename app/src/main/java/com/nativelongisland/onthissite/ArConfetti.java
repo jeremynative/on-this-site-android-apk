@@ -13,13 +13,20 @@ import java.util.Random;
 /**
  * Confetti for finding every bubble (ArActivity.celebrate): pieces in the map's colours burst up
  * from the bottom corners, then flutter down across the view, turning as they fall. About four
- * seconds, then the view draws nothing.
+ * seconds, then the view draws nothing. In its shells form (finding a shell midden,
+ * ArActivity.middenFound) the pieces are little shells instead: scallop fans in tan and orange,
+ * white and grey clams, and open quahogs with their purple edge.
  */
 final class ArConfetti extends View {
     // The map's gold, the Shinnecock yellow, red, white, the orbs' blue, green and the Matinecock purple.
     private static final int[] COLOURS = {
         Color.rgb(242, 196, 70), Color.rgb(255, 217, 61), Color.rgb(204, 0, 0), Color.WHITE,
         Color.rgb(74, 163, 255), Color.rgb(46, 160, 100), Color.rgb(181, 44, 191),
+    };
+    // Scallop tan and orange, shell white, cream, grey, and the quahog's purple.
+    private static final int[] SHELLS = {
+        Color.rgb(214, 160, 104), Color.rgb(196, 128, 78), Color.rgb(242, 239, 232), Color.rgb(228, 218, 196),
+        Color.rgb(190, 184, 172), Color.rgb(122, 64, 140),
     };
     private static final int PIECES = 150;
     private static final long LAST_MS = 4500;
@@ -40,10 +47,19 @@ final class ArConfetti extends View {
     private long startedAt;
     private long lastAt;
     private boolean running;
+    private final boolean shells;
+    private final android.graphics.Path fan = new android.graphics.Path();
+    private final Paint rib = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     ArConfetti(Context context) {
+        this(context, false);
+    }
+
+    ArConfetti(Context context, boolean shells) {
         super(context);
+        this.shells = shells;
         setClickable(false);
+        rib.setStyle(Paint.Style.STROKE);
     }
 
     void start() {
@@ -80,8 +96,9 @@ final class ArConfetti extends View {
             turn[i] = 360f * random.nextFloat();
             size[i] = (5f + 5f * random.nextFloat()) * density;
             sway[i] = random.nextFloat() * 6.28f;
-            colour[i] = COLOURS[random.nextInt(COLOURS.length)];
-            round[i] = random.nextInt(4) == 0;
+            colour[i] = shells ? SHELLS[random.nextInt(SHELLS.length)] : COLOURS[random.nextInt(COLOURS.length)];
+            round[i] = random.nextInt(shells ? 3 : 4) == 0;
+            if (shells) size[i] *= 1.6f;
         }
     }
 
@@ -124,7 +141,9 @@ final class ArConfetti extends View {
             canvas.rotate(turn[i]);
             // Seen edge-on as it tumbles: the piece narrows and widens.
             float across = size[i] * (0.35f + 0.65f * Math.abs((float) Math.cos(Math.toRadians(turn[i] * 1.7f))));
-            if (round[i]) {
+            if (shells) {
+                drawShell(canvas, i, across, fade);
+            } else if (round[i]) {
                 canvas.drawCircle(0f, 0f, size[i] * 0.45f, paint);
             } else {
                 shape.set(-across / 2f, -size[i] * 0.35f, across / 2f, size[i] * 0.35f);
@@ -136,6 +155,38 @@ final class ArConfetti extends View {
             postInvalidateOnAnimation();
         } else {
             running = false;
+        }
+    }
+
+    /** A little shell: an open quahog (white, its purple lip) for the round pieces, else a ribbed scallop fan. */
+    private void drawShell(Canvas canvas, int i, float across, float fade) {
+        float r = size[i] * 0.5f;
+        float squeeze = across / size[i];
+        canvas.scale(squeeze, 1f);
+        int alpha = Math.round(255 * fade);
+        if (round[i]) {
+            paint.setColor(Color.rgb(122, 64, 140));
+            paint.setAlpha(alpha);
+            shape.set(-r, -r * 0.82f, r, r * 0.82f);
+            canvas.drawOval(shape, paint);
+            paint.setColor(Color.rgb(244, 241, 234));
+            paint.setAlpha(alpha);
+            shape.set(-r * 0.78f, -r * 0.62f, r * 0.78f, r * 0.62f);
+            canvas.drawOval(shape, paint);
+            return;
+        }
+        fan.reset();
+        fan.moveTo(0f, r * 0.55f);
+        shape.set(-r, -r * 1.05f, r, r * 0.95f);
+        fan.arcTo(shape, 200f, 140f);
+        fan.close();
+        paint.setAlpha(alpha);
+        canvas.drawPath(fan, paint);
+        rib.setColor(Color.argb(Math.round(110 * fade), 90, 60, 40));
+        rib.setStrokeWidth(Math.max(1f, r * 0.08f));
+        for (int k = -2; k <= 2; k++) {
+            double a = Math.toRadians(-90 + k * 22);
+            canvas.drawLine(0f, r * 0.55f, (float) Math.cos(a) * r * 0.95f, r * 0.55f + (float) Math.sin(a) * r * 1.4f, rib);
         }
     }
 }

@@ -1083,6 +1083,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         ArScene.Item monumentCard = ArMonument.item(openId);
         if (monumentCard != null) infoPanel.postDelayed(() -> showItem(monumentCard), 1500);
+        ArScene.Item middenCard = ArMidden.item(openId);
+        if (middenCard != null) infoPanel.postDelayed(() -> showItem(middenCard), 1500);
         for (ArScene.Item item : scene.items) {
             if (item.id.equals(openId)) {
                 infoPanel.postDelayed(() -> showItem(item), 1500);
@@ -1880,6 +1882,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             collectPlaced(frame, draws, meshes, cameraPoint);
             collectPortal(cameraPose, cameraPoint, draws, meshes);
             raiseMonument(viewProjection, cameraPose, cameraPoint);
+            revealMidden(viewProjection, cameraPose, cameraPoint);
             updateFireSound(cameraPose);
             collectPhotos(current, draws, cameraPose);
             collectSeal(frame, draws, cameraPoint);
@@ -2383,7 +2386,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** An opened card a pinch can size: a bubble's, the pin's, or one of Princess Nowedonah's. */
     private boolean pinchableCard(String id) {
         if (id == null || !discovered.contains(id)) return false;
-        return discoverAnchors.containsKey(id) || id.startsWith(ArMonument.ITEM_PREFIX);
+        return discoverAnchors.containsKey(id) || id.startsWith(ArMonument.ITEM_PREFIX) || id.startsWith(ArMidden.ITEM_PREFIX);
     }
 
     private void addCard(List<Draw> draws, ArScene.Item item, float[] point, float[] cameraPoint, float width) {
@@ -3945,6 +3948,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if ("place:shadow".equals(draw.texture)) draw.alpha *= shown;
         }
         if (measuring) {
+            if (meshes.size() == meshesFrom) {
+                // Its model isn't built yet (one that came up by itself, before its textures were
+                // read): it waits out of sight, rather than being measured as nothing.
+                thing.emergeAt = now;
+                return;
+            }
             float height = Math.max(0.2f, top + sink);
             thing.emergeDepth = height + 0.03f;
             thing.emergeSeconds = ArEmerge.riseSeconds(height);
@@ -3961,6 +3970,233 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             thing.burst = null;
             thing.emergeAt = 0;
         }
+    }
+
+    // ---- The shell midden ----
+
+    // Jeremy, 2026-12-12: "a shell midden that can appear on the ground when a user is using AR
+    // outdoors. It can reward the user when approached and appear rarely." Outdoors only, on about
+    // one visit in three and at most once a day, one to three and a half minutes in.
+    private static final long MIDDEN_AFTER_MS = 60_000;
+    private static final int MIDDEN_SPREAD_MS = 150_000;
+    private static final float MIDDEN_CHANCE = 0.35f;
+    private static final String MIDDEN_DAY = "ar_midden_day";
+    private static final String MIDDEN_UNLOCKED = "ar_midden_unlocked";
+    private long middenDueAt;
+    private boolean middenDone;
+    // The one that came up by itself (its placed id), and whether walking up to it was rewarded.
+    private volatile String middenFoundId;
+    private volatile boolean middenRewarded;
+    private long monumentRoseAt;
+
+    private static String today() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+    }
+
+    /** Whether this phone has found a midden, which puts one in the Place drawer. */
+    private boolean middenUnlocked() {
+        return getPreferences(MODE_PRIVATE).getBoolean(MIDDEN_UNLOCKED, false)
+            || (BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-midden").exists());
+    }
+
+    /**
+     * GL thread: on Long Island, on a visit chosen for one, once it is due and the visitor is
+     * outdoors (ARCore has seen sky lately), a shell midden comes up out of open ground a few metres ahead, unless the
+     * visitor is busy or the Monument has just risen. Looked at again every 1.5 s until there is
+     * room. QA builds with files/qa-ar-midden bring one up 6 s in on every visit.
+     */
+    private void revealMidden(float[] viewProjection, Pose cameraPose, float[] cameraPoint) {
+        if (middenDone || cameraOnly || session == null || portalInside) return;
+        long now = SystemClock.uptimeMillis();
+        if (middenDueAt == 0) {
+            // Its cards tell Long Island's middens: none far away.
+            if (scene == null || scene.far) {
+                middenDone = scene != null;
+                return;
+            }
+            boolean qa = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-midden").exists();
+            if (!qa && (today().equals(getPreferences(MODE_PRIVATE).getString(MIDDEN_DAY, "")) || random.nextFloat() >= MIDDEN_CHANCE)) {
+                middenDone = true;
+                android.util.Log.i("OnThisSiteAR", "No shell midden this visit");
+                return;
+            }
+            middenDueAt = now + (qa ? 6_000 : MIDDEN_AFTER_MS + random.nextInt(MIDDEN_SPREAD_MS));
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "A shell midden may come up in %.0f s, outdoors", (middenDueAt - now) / 1000f));
+            return;
+        }
+        if (now < middenDueAt) return;
+        middenDueAt = now + 1_500;
+        if (!outdoors() || shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode
+            || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
+            || (monumentRoseAt != 0 && now - monumentRoseAt < 30_000)) return;
+        ArPlace.Asset asset = ArPlace.asset(ArPlace.MIDDEN);
+        float floor = reach.floorLevel(cameraPoint);
+        if (asset == null || Float.isNaN(floor) || cameraPoint[1] - floor < 0.7f || cameraPoint[1] - floor > 2.4f) return;
+        float[] back = cameraPose.getZAxis();
+        double facing = Math.atan2(-back[0], back[2]);
+        for (float turn : new float[] {0f, 15f, -15f, 30f, -30f}) {
+            double heading = facing + Math.toRadians(turn);
+            float dx = (float) Math.sin(heading);
+            float dz = (float) -Math.cos(heading);
+            float away = freeDistance(viewProjection, cameraPoint, dx, dz, 5f, 3f);
+            if (away < 0) continue;
+            float[] point = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
+            if (inWigwam(point, WIGWAM_CLEAR_M) || nearPlaced(point, 2.2f)) continue;
+            Anchor anchor;
+            try {
+                anchor = session.createAnchor(new Pose(point,
+                    ArPlacement.placedRotation(new float[] {0f, 1f, 0f}, point, cameraPoint, true)));
+            } catch (RuntimeException error) {
+                return;
+            }
+            if (placed.size() >= PLACED_MAX) placed.get(0).removed = true;
+            ArPlace.Placed thing = new ArPlace.Placed(asset, anchor);
+            thing.scale = ArMidden.DEFAULT_SCALE;
+            // Settled onto the ground as it is seen better, like a planted piece (settleGround).
+            thing.measuredFrom = away;
+            thing.lineFrom = cameraPoint.clone();
+            thing.lineWay = normalize3(point[0] - cameraPoint[0], point[1] - cameraPoint[1], point[2] - cameraPoint[2]);
+            thing.unsure = true;
+            thing.emergeAt = now;
+            placed.add(thing);
+            middenFoundId = thing.id;
+            middenDone = true;
+            getPreferences(MODE_PRIVATE).edit().putString(MIDDEN_DAY, today()).apply();
+            noticeText = "Something is coming up out of the ground ahead. Walk up to it";
+            noticeUntil = now + 8_000;
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "A shell midden comes up %.1f m ahead", away));
+            return;
+        }
+    }
+
+    /**
+     * UI thread: the visitor walked up to the shell midden that came up by itself (or QA asked).
+     * Shells shower down, they clink, the phone buzzes, and a card says what was found, with its
+     * first card a tap away; the midden joins the Place drawer.
+     */
+    private void middenFound() {
+        if (uiRoot == null || isFinishing()) return;
+        boolean busy = (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
+            || (photoViewer != null && photoViewer.getVisibility() == View.VISIBLE)
+            || (photoSaved != null && photoSaved.getVisibility() == View.VISIBLE)
+            || (shareSheet != null && shareSheet.getVisibility() == View.VISIBLE)
+            || (foundDrawer != null && foundDrawer.getVisibility() == View.VISIBLE)
+            || (placeDrawer != null && placeDrawer.getVisibility() == View.VISIBLE)
+            || celebration != null || video != null;
+        if (busy) {
+            uiRoot.postDelayed(this::middenFound, 600);
+            return;
+        }
+        boolean first = !getPreferences(MODE_PRIVATE).getBoolean(MIDDEN_UNLOCKED, false);
+        getPreferences(MODE_PRIVATE).edit().putBoolean(MIDDEN_UNLOCKED, true).apply();
+        // The drawer is built again, with the midden in it, the next time it opens.
+        if (placeList != null) placeList.removeAllViews();
+        ArScene.Item story = ArMidden.item(ArMidden.ITEM_PREFIX + ArMidden.CARDS[0].key);
+        rememberFound(story);
+        FrameLayout layer = new FrameLayout(this);
+        layer.setClickable(true);
+        layer.setBackgroundColor(Color.argb(70, 0, 0, 0));
+        ArConfetti shells = new ArConfetti(this, true);
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        GradientDrawable back = rounded(Color.argb(242, 24, 22, 28), 26);
+        back.setStroke(dp(2), Color.rgb(176, 120, 196));
+        card.setBackground(back);
+        card.setPadding(dp(22), dp(20), dp(22), dp(18));
+        TextView mark = text(40, false, "\uD83D\uDC1A");
+        mark.setGravity(Gravity.CENTER);
+        card.addView(mark);
+        TextView title = text(24, true, "You found a shell midden!");
+        title.setGravity(Gravity.CENTER);
+        title.setTextColor(Color.rgb(226, 206, 236));
+        card.addView(title);
+        TextView words = text(15, false, "Few middens can still be seen. Walk round it to read its cards: what it is, why it matters, "
+            + "and what happened to Long Island's middens.");
+        words.setGravity(Gravity.CENTER);
+        words.setTextColor(Color.rgb(222, 226, 228));
+        words.setPadding(0, dp(8), 0, first ? dp(6) : dp(14));
+        card.addView(words);
+        if (first) {
+            TextView unlocked = text(13, true, "New in Place: a shell midden to set down and show others");
+            unlocked.setGravity(Gravity.CENTER);
+            unlocked.setTextColor(Color.rgb(242, 196, 70));
+            unlocked.setPadding(0, 0, 0, dp(12));
+            card.addView(unlocked);
+        }
+        Runnable close = () -> {
+            shells.stop();
+            layer.animate().alpha(0f).setDuration(250).withEndAction(() -> uiRoot.removeView(layer)).start();
+            celebration = null;
+        };
+        card.addView(choice("Read its story", true, v -> {
+            close.run();
+            discovered.add(story.id);
+            showItem(story);
+        }));
+        card.addView(choice("Keep exploring", false, v -> close.run()));
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        cardParams.setMargins(dp(28), 0, dp(28), 0);
+        layer.addView(card, cardParams);
+        layer.addView(shells, new FrameLayout.LayoutParams(-1, -1));
+        layer.setOnClickListener(v -> close.run());
+        uiRoot.addView(layer, new FrameLayout.LayoutParams(-1, -1));
+        celebration = layer;
+        card.setScaleX(0.8f);
+        card.setScaleY(0.8f);
+        card.setAlpha(0f);
+        card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(380)
+            .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+        shells.start();
+        clinks();
+        View buzz = cameraOnly ? cameraField : surface;
+        if (buzz != null) {
+            for (int i = 0; i < 4; i++) {
+                int feedback = i == 0 ? android.view.HapticFeedbackConstants.LONG_PRESS : android.view.HapticFeedbackConstants.VIRTUAL_KEY;
+                buzz.postDelayed(() -> buzz.performHapticFeedback(feedback), i * 140L);
+            }
+        }
+        android.util.Log.i("OnThisSiteAR", "Shell midden: found" + (first ? ", and now in Place" : ""));
+    }
+
+    /** Shells clinking as they land: short bright knocks at uneven pitches over half a second. */
+    private void clinks() {
+        new Thread(() -> {
+            try {
+                int rate = 22050;
+                float seconds = 1.1f;
+                short[] samples = new short[(int) (rate * seconds)];
+                java.util.Random noise = new java.util.Random(System.nanoTime());
+                for (int k = 0; k < 14; k++) {
+                    int start = (int) (rate * (0.02f + 0.75f * noise.nextFloat() * noise.nextFloat()));
+                    float pitch = 1800f + 2600f * noise.nextFloat();
+                    float second = pitch * (2.3f + 0.4f * noise.nextFloat());
+                    float loud = 0.18f + 0.22f * noise.nextFloat();
+                    for (int i = start; i < samples.length; i++) {
+                        float t = (i - start) / (float) rate;
+                        float fade = (float) Math.exp(-t * 38f);
+                        if (fade < 0.002f) break;
+                        float value = loud * fade * ((float) Math.sin(2 * Math.PI * pitch * t) + 0.4f * (float) Math.sin(2 * Math.PI * second * t));
+                        samples[i] = (short) Math.max(-32767, Math.min(32767, samples[i] + value * 32767f));
+                    }
+                }
+                android.media.AudioTrack track = new android.media.AudioTrack.Builder()
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(rate)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(samples.length * 2).build();
+                track.write(samples, 0, samples.length);
+                track.setVolume(0.6f);
+                track.play();
+                Thread.sleep((long) (seconds * 1000) + 300);
+                track.release();
+            } catch (Exception | LinkageError error) {
+                android.util.Log.w("OnThisSiteAR", "No clinks: " + error);
+            }
+        }, "ar-clinks").start();
     }
 
     // ---- The portal (far from Long Island) ----
@@ -4280,6 +4516,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             thing.emergeAt = now;
             placed.add(thing);
             monumentRisen = true;
+            monumentRoseAt = now;
             noticeText = "The Shinnecock Monument is rising out of the ground ahead of you";
             noticeUntil = now + 7_000;
             android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "The Monument rises by itself %.1f m ahead (%s, scale %.2f)",
@@ -4440,6 +4677,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (asset.kind == ArPlace.Kind.MONUMENT) {
             addMonumentDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
+            return;
+        }
+        if (asset.kind == ArPlace.Kind.MIDDEN) {
+            addMiddenDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
             return;
         }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
@@ -4632,6 +4873,72 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (!gl.hasTexture(key)) continue;
                 draws.add(Draw.of(itemId, ArMonument.facing(point, cameraPoint, ArMonument.LABEL_WIDTH,
                     ArMonument.LABEL_WIDTH * ArMonument.LABEL_ASPECT), key, 0.96f, far));
+            }
+        }
+    }
+
+    /**
+     * A shell midden (ArMidden): its mound and shells, its cards standing round it (hidden by Hide
+     * all), and a low wide tap box that turns to the visitor; while aiming, a ring the size of its
+     * foot. The one that came up by itself is found when the visitor walks up to it, once it is
+     * up out of the ground.
+     */
+    private void addMiddenDraws(String id, float[] base, float scale, float distance, boolean selected, float[] cameraPoint,
+                                List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        ArMidden.addMeshes(base, scale, gl::hasTexture, meshes);
+        if (id != null && !bubblesOff()) addMiddenCards(base, scale, cameraPoint, draws);
+        float[] model = base.clone();
+        Matrix.scaleM(model, 0, scale, scale, scale);
+        if (id != null) {
+            float[] middle = new float[4];
+            Matrix.multiplyMV(middle, 0, model, 0, new float[] {0f, ArMidden.HEIGHT / 2f, 0f, 1f}, 0);
+            float[] point = {middle[0], middle[1], middle[2]};
+            float yaw = ArPlacement.yawTowards(point[0], point[2], cameraPoint[0], cameraPoint[2]);
+            draws.add(Draw.posed(id, new Pose(point, ArPlacement.yawQuaternion(yaw)), null,
+                2f * ArMidden.RADIUS * scale, ArMidden.HEIGHT * scale, 0f, distance(point, cameraPoint)));
+            if (id.equals(middenFoundId) && !middenRewarded) {
+                ArPlace.Placed thing = placedById(id);
+                float across = (float) Math.hypot(point[0] - cameraPoint[0], point[2] - cameraPoint[2]);
+                if (thing != null && thing.emergeAt == 0 && across < ArMidden.RADIUS * scale + ArMidden.FOUND_WITHIN) {
+                    middenRewarded = true;
+                    android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Shell midden found: walked to %.1f m of its middle", across));
+                    runOnUiThread(this::middenFound);
+                }
+            }
+        }
+        if (selected && id == null) {
+            float[] ring = model.clone();
+            Matrix.rotateM(ring, 0, -90f, 1f, 0f, 0f);
+            Matrix.translateM(ring, 0, 0f, 0f, 0.005f);
+            Matrix.scaleM(ring, 0, 2f * ArMidden.RADIUS, 2f * ArMidden.RADIUS, 1f);
+            draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
+        }
+    }
+
+    /** The midden's cards, as Princess Nowedonah's: a title until the visitor walks up to one, then the opened card with its ✕. */
+    private void addMiddenCards(float[] base, float scale, float[] cameraPoint, List<Draw> draws) {
+        float time = placeSeconds();
+        for (int i = 0; i < ArMidden.CARDS.length; i++) {
+            ArMidden.Card card = ArMidden.CARDS[i];
+            String itemId = ArMidden.ITEM_PREFIX + card.key;
+            if (dismissed.contains(itemId)) continue;
+            float[] point = ArMidden.cardPoint(base, scale, i, time);
+            float far = distance(point, cameraPoint);
+            if (!discovered.contains(itemId) && far < ArMidden.OPEN_WITHIN) {
+                discovered.add(itemId);
+                ArScene.Item found = ArMidden.item(itemId);
+                runOnUiThread(() -> onDiscovered(found));
+            }
+            int drawn = draws.size();
+            if (discovered.contains(itemId)) {
+                float wide = cardWidth(itemId, ArMidden.CARD_WIDTH);
+                addCard(draws, ArMidden.item(itemId), point, cameraPoint, wide);
+                addCardDismiss(draws, drawn, wide, far);
+            } else {
+                String key = ArMidden.labelTexture(card);
+                if (!gl.hasTexture(key)) continue;
+                draws.add(Draw.of(itemId, ArMonument.facing(point, cameraPoint, ArMidden.LABEL_WIDTH,
+                    ArMidden.LABEL_WIDTH * ArMidden.LABEL_ASPECT), key, 0.96f, far));
             }
         }
     }
@@ -5070,6 +5377,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArActivity activity = running.get();
         if (activity != null && !activity.isDestroyed()) return;
         ArMonument.releaseMemory();
+        ArMidden.releaseMemory();
         ArSkyArcher.releaseMemory();
         ArWigwam.releaseMemory();
         ArLandback.releaseMemory();
@@ -5471,9 +5779,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return;
             }
         }
-        if (picked != null && picked.itemId.startsWith(ArMonument.ITEM_PREFIX)) {
-            // One of Princess Nowedonah's cards: a tap opens it, from afar too, and reads it in full.
-            ArScene.Item card = ArMonument.item(picked.itemId);
+        if (picked != null && (picked.itemId.startsWith(ArMonument.ITEM_PREFIX) || picked.itemId.startsWith(ArMidden.ITEM_PREFIX))) {
+            // One of Princess Nowedonah's cards or the shell midden's: a tap opens it, from afar too, and reads it in full.
+            ArScene.Item card = picked.itemId.startsWith(ArMidden.ITEM_PREFIX) ? ArMidden.item(picked.itemId) : ArMonument.item(picked.itemId);
             if (card != null) {
                 discovered.add(card.id);
                 runOnUiThread(() -> showItem(card));
@@ -6791,6 +7099,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 arrowsHeld = true;
                 continue;
             }
+            if (asset.kind == ArPlace.Kind.MIDDEN && !middenUnlocked()) continue;
             if (!groups.containsKey(asset.group)) groups.put(asset.group, new ArrayList<>());
             groups.get(asset.group).add(asset);
         }
@@ -7481,6 +7790,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             java.io.File celebrateFile = new java.io.File(getFilesDir(), "qa-ar-celebrate");
             java.io.File searchFile = new java.io.File(getFilesDir(), "qa-ar-search");
             if (celebrateFile.exists()) root.postDelayed(() -> celebrate(12), 4000);
+            // files/qa-ar-midden-found shows finding a shell midden (files/qa-ar-midden brings one up in full AR).
+            if (new java.io.File(getFilesDir(), "qa-ar-midden-found").exists()) root.postDelayed(this::middenFound, 4000);
             if (searchFile.exists()) root.postDelayed(() -> {
                 String words = "";
                 try (java.io.FileInputStream in = new java.io.FileInputStream(searchFile)) {
@@ -8963,6 +9274,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         int found = 0;
         for (ArPlace.Asset asset : ArPlace.ASSETS) {
             if (asset.kind == ArPlace.Kind.ARROW && !scene.signedIn) continue;
+            if (asset.kind == ArPlace.Kind.MIDDEN && !middenUnlocked()) continue;
             if (!searchMatches(searchText(asset), typed)) continue;
             found++;
             if (found > SEARCH_SHOWN_MAX) continue;
