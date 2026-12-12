@@ -203,6 +203,92 @@ final class ArModelPreview {
         return saved;
     }
 
+    /**
+     * QA: the native plants (ArPlants) off screen with AR's own shaders: every plant in every look
+     * it has through the year, grown on a floor with its shade and its card beside it
+     * (plants-<key>-<look>.png), each card's face (plants-face-<key>-<look>.png) and the atlas.
+     */
+    static int renderPlants(File out) {
+        EGLDisplay display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+        int[] version = new int[2];
+        if (!EGL14.eglInitialize(display, version, 0, version, 1)) throw new IllegalStateException("EGL unavailable");
+        int[] attributes = {
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_NONE};
+        EGLConfig[] configs = new EGLConfig[1];
+        int[] count = new int[1];
+        EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0);
+        if (count[0] == 0) throw new IllegalStateException("No EGL config");
+        EGLContext context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
+            new int[] {EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+        EGLSurface surface = EGL14.eglCreatePbufferSurface(display, configs[0],
+            new int[] {EGL14.EGL_WIDTH, WIDTH, EGL14.EGL_HEIGHT, HEIGHT, EGL14.EGL_NONE}, 0);
+        EGL14.eglMakeCurrent(display, surface, surface, context);
+        int saved = 0;
+        try {
+            ArGl gl = new ArGl();
+            gl.init();
+            GLES20.glViewport(0, 0, WIDTH, HEIGHT);
+            gl.setRealLight(null, null, null);
+            for (String key : ArPlants.textures()) {
+                Bitmap picture = ArPlants.texture(key);
+                if (key.startsWith(ArPlants.FACE)) {
+                    saved += savePicture(picture, new File(out, "plants-face-" + key.substring(ArPlants.FACE.length()).replace(':', '-') + ".png"));
+                } else if (key.equals(ArPlants.ATLAS)) {
+                    saved += savePicture(picture, new File(out, "plants-atlas.png"));
+                }
+                gl.queueTexture(key, picture);
+            }
+            gl.processUploads();
+            for (ArPlants.Species species : ArPlants.SPECIES) {
+                for (int look = 0; look < species.stages.length; look++) {
+                    long start = android.os.SystemClock.uptimeMillis();
+                    ArGl.Mesh mesh = ArPlants.mesh(species, look);
+                    android.util.Log.i("OnThisSiteAR", "QA plant " + species.key + ":" + look + " built in "
+                        + (android.os.SystemClock.uptimeMillis() - start) + " ms");
+                    saved += savePicture(plantView(gl, species, look), new File(out, "plants-" + species.key + "-" + look + ".png"));
+                }
+            }
+        } finally {
+            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+            EGL14.eglDestroySurface(display, surface);
+            EGL14.eglDestroyContext(display, context);
+            EGL14.eglTerminate(display);
+        }
+        return saved;
+    }
+
+    /** One plant in one look, grown on the floor in front of a visitor standing near it, its shade under it and its card beside it. */
+    private static Bitmap plantView(ArGl gl, ArPlants.Species species, int look) {
+        float tall = ArPlants.height(species);
+        float[] eye = {0f, 1.45f, Math.max(1.5f, tall * 1.05f + species.spread * 0.6f)};
+        float[] foot = {0f, 0f, 0f};
+        float[] target = {0.2f, Math.min(0.75f, tall * 0.5f), 0f};
+        float[] viewProjection = viewProjection(eye, target, 55f);
+        clearRoom();
+        List<ArGl.MeshDraw> meshes = new ArrayList<>();
+        ArPlants.addMesh(species, look, ArPlants.model(foot, 0.6f, 1f, 0f, 1f), 1f, gl::hasTexture, meshes);
+        gl.beginMeshes();
+        for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), 0f, eye);
+        gl.endMeshes();
+        gl.beginQuads();
+        float[] pool = new float[16];
+        Matrix.setIdentityM(pool, 0);
+        Matrix.translateM(pool, 0, 0f, 0.003f, 0f);
+        Matrix.rotateM(pool, 0, -90f, 1f, 0f, 0f);
+        float poolSize = Math.max(0.35f, species.spread * 1.2f);
+        Matrix.scaleM(pool, 0, poolSize, poolSize, 1f);
+        gl.drawQuad(viewProjection, pool, gl.texture(ArPlants.SHADE), 0.6f, true);
+        float aside = Math.max(0.3f, species.spread * 0.5f) + 0.28f;
+        float lift = Math.max(0.65f, Math.min(tall * 0.75f, eye[1] - 0.25f));
+        float[] card = {aside, lift, 0f};
+        gl.drawQuad(viewProjection, ArMonument.facing(card, eye, ArPlants.CARD_WIDTH, ArPlants.CARD_WIDTH * ArPlants.CARD_ASPECT),
+            gl.texture(ArPlants.faceTexture(species, look)), 0.97f, true, 0f, false, null);
+        gl.endQuads();
+        return readBack();
+    }
+
     private static final float[] POINT_GOLD = {1f, 0.84f, 0.5f};
 
     /** The six points at row (x, y, z each), risen this far (0 lying, 1 stood up at hover over the floor), with their floor glow. */
