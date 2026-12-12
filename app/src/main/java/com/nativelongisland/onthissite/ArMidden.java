@@ -19,16 +19,16 @@ import java.util.Random;
 
 /**
  * A shell midden (Jeremy, 2026-12-12: "a shell midden that can appear on the ground when a user is
- * using AR outdoors ... reward the user when approached and appear rarely"): a low mound of dark
- * soil about two metres across, covered in the shells of hard clams (quahogs), soft clams, oysters,
- * bay scallops and whelks, whole and broken, some lying open with the quahog's purple edge
- * showing, a few whelk columellae (the white cores wampum was made from), a hearth of
- * fire-cracked rock and charcoal, and a few bones. Its side towards the visitor is cut back like an
- * eroding bank, showing its layers: soil, shell, charcoal and ash, shell again, and sand.
+ * using AR outdoors ... reward the user when approached and appear rarely"; then "Make the pile
+ * more uniform ... more clear local shellfish in the pile"): an even, rounded heap about two
+ * metres across of crushed shell, covered in whole shells of Long Island's shellfish: hard clams
+ * (quahogs), soft clams, oysters and bay scallops, many lying open (the quahogs with their purple
+ * on one side), the white cores of whelk shells (columellae, which white wampum was cut from),
+ * and a few fire-cracked stones, bits of charcoal and bones.
  *
- * Built here from code (no packed mesh), the same every visit, in two parts: the matte one (soil,
- * the shells' outsides, stone, charcoal, bone) and a glossy one (the shells' polished insides),
- * over one painted atlas.
+ * Built here from code (no packed mesh), the same every visit, in two parts: the matte one (the
+ * heap, the shells' outsides, stone, charcoal, bone) and a glossy one (the shells' polished
+ * insides), over one painted atlas.
  *
  * Five cards stand round it, as Princess Nowedonah's stand round her (ArMonument): what a midden
  * is, why middens matter, why they are hard to find, what happened to them on Long Island, and
@@ -45,10 +45,6 @@ final class ArMidden {
     static final float RADIUS = 1.05f;
     static final float HEIGHT = 0.42f;
     static final float DEFAULT_SCALE = 1f;
-    // The bank is cut back on the side towards the visitor (+Z) this far from the middle; the
-    // earth slumped at its foot is this high there.
-    private static final float CUT_Z = 0.4f;
-    private static final float SLUMP = 0.085f;
     private static final long SEED = 1859L;
 
     /** A card: its kicker, its title, what the floating card and the opened card say, and its sources. */
@@ -285,8 +281,8 @@ final class ArMidden {
             ArGl.MeshDraw draw = ArGl.MeshDraw.textured(loaded[i], model, TEXTURE);
             draw.ambient = 0.6f;
             if (i == 1) {
-                draw.gloss = 0.35f;
-                draw.shine = 40f;
+                draw.gloss = 0.2f;
+                draw.shine = 30f;
             }
             draw.shadow(foot, up, ArGl.SUN, 1.6f * scale, 0.3f);
             meshes.add(draw);
@@ -295,29 +291,17 @@ final class ArMidden {
 
     /** Where the mound's foot reaches at angle a (metres; x = cos a, z = sin a). */
     private static float footAt(double a) {
-        return RADIUS * (1f + 0.07f * (float) Math.sin(3 * a + 1.1) + 0.04f * (float) Math.sin(5 * a + 0.4));
+        return RADIUS * (1f + 0.035f * (float) Math.sin(3 * a + 1.1) + 0.02f * (float) Math.sin(5 * a + 0.4));
     }
 
-    /** The mound's height at (x, z) as it was before its bank was cut (metres); 0 beyond its foot. */
-    private static float moundAt(float x, float z) {
+    /** The heap's height at (x, z) (metres): an even rounded dome, 0 beyond its foot. */
+    static float surfaceAt(float x, float z) {
         double a = Math.atan2(z, x);
         float t = (float) Math.hypot(x, z) / footAt(a);
         if (t >= 1f) return 0f;
-        float body = (float) Math.pow(1f - t * t, 1.4);
-        float lumps = 1f + 0.06f * (float) Math.sin(x * 9f + z * 4f) + 0.04f * (float) Math.sin(x * 17f - z * 13f + 1f)
-            + 0.03f * (float) Math.sin(x * 29f + z * 23f + 2f);
+        float body = (float) Math.pow(1f - t * t, 1.15);
+        float lumps = 1f + 0.025f * (float) Math.sin(x * 9f + z * 4f) + 0.015f * (float) Math.sin(x * 17f - z * 13f + 1f);
         return HEIGHT * body * lumps;
-    }
-
-    /** The earth slumped at the foot of the cut bank. */
-    private static float slumpAt(float x, float z) {
-        return SLUMP * Math.max(0f, 1f - (z - CUT_Z) / 0.42f) * (1f + 0.15f * (float) Math.sin(x * 11f));
-    }
-
-    /** The ground's height at (x, z): the mound behind the cut, the slumped earth in front of it. */
-    static float surfaceAt(float x, float z) {
-        float mound = moundAt(x, z);
-        return z <= CUT_Z ? mound : Math.min(mound, slumpAt(x, z));
     }
 
     /** Where the soil atlas is sampled for a point on the mound: by how far out it is towards the foot. */
@@ -476,7 +460,6 @@ final class ArMidden {
     private static final float[][] INSIDE = {{0.25f, 0.5f}, {0.25f, 0.75f}, {0.75f, 0.5f}, {0.25f, 0.75f}};
     // Half its width, half its length (hinge to lip) and how high it domes, as fractions of its size.
     private static final float[][] SHAPE = {{0.5f, 0.45f, 0.17f}, {0.5f, 0.29f, 0.11f}, {0.34f, 0.5f, 0.09f}, {0.5f, 0.47f, 0.1f}};
-    private static final float[] WHELK = {0.5f, 0.75f};
     private static final float[] COLUMELLA = {0.25f, 0.75f};
 
     /** How far a kind's outline reaches at angle a, 0 to 1 (sin a = -1 is the hinge). */
@@ -637,27 +620,6 @@ final class ArMidden {
         into.transform(from, m);
     }
 
-    // A knobbed whelk's outline, tip of its canal to the top of its spire (t, radius as a fraction of its length).
-    private static final float[][] WHELK_OUTLINE = {
-        {0f, 0.015f}, {0.15f, 0.06f}, {0.3f, 0.13f}, {0.45f, 0.21f}, {0.58f, 0.25f}, {0.68f, 0.25f},
-        {0.74f, 0.17f}, {0.82f, 0.12f}, {0.9f, 0.065f}, {1f, 0.008f},
-    };
-
-    private static float whelkRadius(float t, double angle) {
-        float r = WHELK_OUTLINE[WHELK_OUTLINE.length - 1][1];
-        for (int i = 0; i + 1 < WHELK_OUTLINE.length; i++) {
-            if (t <= WHELK_OUTLINE[i + 1][0]) {
-                float f = (t - WHELK_OUTLINE[i][0]) / (WHELK_OUTLINE[i + 1][0] - WHELK_OUTLINE[i][0]);
-                r = WHELK_OUTLINE[i][1] + f * (WHELK_OUTLINE[i + 1][1] - WHELK_OUTLINE[i][1]);
-                break;
-            }
-        }
-        // Knobs round its shoulder, and the spiral of its whorls.
-        float knob = (float) Math.pow(0.5 + 0.5 * Math.cos(angle * 8), 2) * (float) Math.exp(-Math.pow((t - 0.68f) / 0.05f, 2));
-        float whorl = 0.05f * (float) (0.5 + 0.5 * Math.sin(angle + t * 40)) * Math.max(0f, (t - 0.7f) / 0.3f);
-        return r * (1f + 0.14f * knob + whorl);
-    }
-
     /** A lump of stone, charcoal or the like: a rough ball, flattened, its atlas a region of the given size. */
     private static void lump(Builder into, float size, float flatten, float rough, Random random, float u0, float v0, float uSpan, float vSpan,
                              float[] m) {
@@ -715,21 +677,15 @@ final class ArMidden {
     }
 
     /**
-     * Where a piece goes: at (x, z) on the mound (or, wall, on the cut bank at height y), lifted
-     * along the surface's normal by lift, tipped by tilt degrees, turned by yaw, upside down if
-     * flip, at its size (its own space is already in metres).
+     * Where a piece goes: at (x, z) on the heap, lifted along the surface's normal by lift, tipped
+     * by tilt degrees, turned by yaw, upside down if flip (its own space is already in metres).
      */
-    private static float[] pose(float x, float y, float z, boolean wall, float lift, float tilt, float yaw, boolean flip, Random random) {
-        float[] normal;
-        if (wall) {
-            normal = new float[] {0f, 0.15f, 1f};
-        } else {
-            float e = 0.02f;
-            float dx = (surfaceAt(x + e, z) - surfaceAt(x - e, z)) / (2 * e);
-            float dz = (surfaceAt(x, z + e) - surfaceAt(x, z - e)) / (2 * e);
-            normal = new float[] {-dx, 1f, -dz};
-            y = surfaceAt(x, z);
-        }
+    private static float[] pose(float x, float z, float lift, float tilt, float yaw, boolean flip, Random random) {
+        float e = 0.02f;
+        float dx = (surfaceAt(x + e, z) - surfaceAt(x - e, z)) / (2 * e);
+        float dz = (surfaceAt(x, z + e) - surfaceAt(x, z - e)) / (2 * e);
+        float y = surfaceAt(x, z);
+        float[] normal = {-dx, 1f, -dz};
         normal = unit(normal[0], normal[1], normal[2]);
         float[] m = new float[16];
         Matrix.setIdentityM(m, 0);
@@ -743,10 +699,10 @@ final class ArMidden {
         return m;
     }
 
-    /** A place on the mound for a piece: mostly on its top and sides, some spilled onto the slump and beyond its foot. */
+    /** A place on the heap for a piece, spread evenly over it, a few spilled just beyond its foot. */
     private static float[] spot(Random random, float spill) {
         double a = random.nextDouble() * Math.PI * 2;
-        float t = random.nextFloat() < spill ? 1f + 0.3f * random.nextFloat() : 0.93f * (float) Math.pow(random.nextFloat(), 0.7);
+        float t = random.nextFloat() < spill ? 1f + 0.18f * random.nextFloat() : 0.96f * (float) Math.sqrt(random.nextFloat());
         float reach = t * footAt(a);
         return new float[] {reach * (float) Math.cos(a), reach * (float) Math.sin(a)};
     }
@@ -757,92 +713,61 @@ final class ArMidden {
         Builder matte = new Builder();
         Builder shiny = new Builder();
         addMound(matte);
-        // The hearth: a ring of fire-cracked rock round charcoal, up on the mound's back.
-        float hx = -0.3f;
-        float hz = -0.28f;
-        for (int i = 0; i < 9; i++) {
-            double a = Math.PI * 2 * i / 9 + random.nextFloat() * 0.3f;
-            float x = hx + 0.17f * (float) Math.cos(a);
-            float z = hz + 0.17f * (float) Math.sin(a);
-            float size = 0.07f + 0.06f * random.nextFloat();
-            lump(matte, size, 0.62f, 0.22f, random, 0.75f, 0.75f, 0.125f, 0.25f,
-                pose(x, 0f, z, false, -0.12f * size, 18f * random.nextFloat(), 360f * random.nextFloat(), false, random));
-        }
-        for (int i = 0; i < 16; i++) {
-            float x = hx + 0.12f * (random.nextFloat() * 2f - 1f);
-            float z = hz + 0.12f * (random.nextFloat() * 2f - 1f);
-            float size = 0.015f + 0.022f * random.nextFloat();
-            lump(matte, size, 0.6f, 0.35f, random, 0.875f, 0.75f, 0.125f, 0.125f,
-                pose(x, 0f, z, false, -0.1f * size, 25f * random.nextFloat(), 360f * random.nextFloat(), false, random));
-        }
-        // A few more cracked stones about the mound.
-        for (int i = 0; i < 5; i++) {
-            float[] at = spot(random, 0.2f);
-            float size = 0.06f + 0.05f * random.nextFloat();
+        // A few fire-cracked stones and bits of charcoal from cooking fires, and bones.
+        for (int i = 0; i < 6; i++) {
+            float[] at = spot(random, 0.15f);
+            float size = 0.06f + 0.04f * random.nextFloat();
             lump(matte, size, 0.6f, 0.25f, random, 0.75f, 0.75f, 0.125f, 0.25f,
-                pose(at[0], 0f, at[1], false, -0.15f * size, 20f * random.nextFloat(), 360f * random.nextFloat(), false, random));
+                pose(at[0], at[1], -0.2f * size, 20f * random.nextFloat(), 360f * random.nextFloat(), false, random));
         }
-        // Whole valves: quahogs, soft clams, oysters and scallops, some on their backs.
-        int[][] counts = {{QUAHOG, 86}, {CLAM, 50}, {OYSTER, 60}, {SCALLOP, 42}};
-        float[][] sizes = {{0.07f, 0.04f}, {0.06f, 0.03f}, {0.08f, 0.06f}, {0.045f, 0.025f}};
-        float[] open = {0.42f, 0.5f, 0.35f, 0.4f};
+        for (int i = 0; i < 10; i++) {
+            float[] at = spot(random, 0f);
+            float size = 0.02f + 0.02f * random.nextFloat();
+            lump(matte, size, 0.6f, 0.35f, random, 0.875f, 0.75f, 0.125f, 0.125f,
+                pose(at[0], at[1], -0.15f * size, 25f * random.nextFloat(), 360f * random.nextFloat(), false, random));
+        }
+        for (int i = 0; i < 3; i++) {
+            float[] at = spot(random, 0.05f);
+            float length = 0.06f + 0.04f * random.nextFloat();
+            turned(matte, length, 10, 8, (t, angle) -> 0.06f * (1f + 0.7f * (float) (Math.exp(-Math.pow(t / 0.1f, 2)) + Math.exp(-Math.pow((1f - t) / 0.1f, 2)))),
+                0.875f, 0.875f, 0.125f, 0.125f,
+                pose(at[0], at[1], 0.02f * length, 10f * random.nextFloat(), 360f * random.nextFloat(), false, random));
+        }
+        // Whole valves of Long Island's shellfish, shown a little larger than life so they read from
+        // a few steps away: quahogs, soft clams, oysters and bay scallops, many lying open.
+        int[][] counts = {{QUAHOG, 104}, {CLAM, 62}, {OYSTER, 72}, {SCALLOP, 54}};
+        float[][] sizes = {{0.095f, 0.035f}, {0.085f, 0.03f}, {0.11f, 0.05f}, {0.08f, 0.02f}};
+        float[] open = {0.5f, 0.5f, 0.45f, 0.45f};
         for (int[] kindCount : counts) {
             int kind = kindCount[0];
             for (int i = 0; i < kindCount[1]; i++) {
-                float[] at = spot(random, 0.12f);
+                float[] at = spot(random, 0.08f);
                 float size = sizes[kind][0] + sizes[kind][1] * random.nextFloat();
                 boolean up = random.nextFloat() < open[kind];
                 float dome = SHAPE[kind][2] * size;
                 valve(matte, shiny, kind, size, 0.0, Math.PI * 2, random.nextFloat() * 6f,
-                    pose(at[0], 0f, at[1], false, up ? 0.85f * dome : -0.3f * dome, 22f * random.nextFloat(), 360f * random.nextFloat(), up, random));
+                    pose(at[0], at[1], up ? dome + 0.004f : -0.3f * dome, 18f * random.nextFloat(), 360f * random.nextFloat(), up, random));
             }
         }
-        // Broken pieces.
-        for (int i = 0; i < 170; i++) {
+        // A few broken halves.
+        for (int i = 0; i < 50; i++) {
             int kind = random.nextInt(4);
-            float[] at = spot(random, 0.15f);
-            float size = 0.04f + 0.04f * random.nextFloat();
+            float[] at = spot(random, 0.1f);
+            float size = sizes[kind][0] * (0.8f + 0.3f * random.nextFloat());
             boolean up = random.nextBoolean();
             float dome = SHAPE[kind][2] * size;
-            valve(matte, shiny, kind, size, random.nextDouble() * Math.PI * 2, Math.toRadians(70 + 90 * random.nextFloat()), random.nextFloat() * 6f,
-                pose(at[0], 0f, at[1], false, up ? 0.8f * dome : -0.35f * dome, 30f * random.nextFloat(), 360f * random.nextFloat(), up, random));
+            valve(matte, shiny, kind, size, random.nextDouble() * Math.PI * 2, Math.toRadians(150 + 60 * random.nextFloat()), random.nextFloat() * 6f,
+                pose(at[0], at[1], up ? dome + 0.004f : -0.35f * dome, 25f * random.nextFloat(), 360f * random.nextFloat(), up, random));
         }
-        // Whelks on their sides, and the white cores (columellae) wampum was cut from.
-        for (int i = 0; i < 9; i++) {
-            float[] at = spot(random, 0.1f);
-            float length = 0.11f + 0.07f * random.nextFloat();
-            turned(matte, length, 18, 16, ArMidden::whelkRadius, WHELK[0], WHELK[1], CELL, CELL,
-                pose(at[0], 0f, at[1], false, 0.12f * length, 15f * random.nextFloat(), 360f * random.nextFloat(), false, random));
-        }
-        for (int i = 0; i < 7; i++) {
-            float[] at = spot(random, 0.1f);
-            float length = 0.06f + 0.035f * random.nextFloat();
+        // The white cores (columellae) of whelk shells, which white wampum was cut from.
+        for (int i = 0; i < 5; i++) {
+            float[] at = spot(random, 0.05f);
+            float length = 0.07f + 0.03f * random.nextFloat();
             float twist = random.nextFloat() * 6f;
             turned(matte, length, 10, 10, (t, angle) -> 0.085f * (1f + 0.22f * (float) Math.sin(2 * angle + t * 14 + twist))
                     * (0.55f + 0.45f * (float) Math.sin(Math.PI * Math.min(1f, 0.15f + t * 0.85f))),
                 COLUMELLA[0], COLUMELLA[1], CELL, CELL,
-                pose(at[0], 0f, at[1], false, 0.04f * length, 12f * random.nextFloat(), 360f * random.nextFloat(), false, random));
-        }
-        // Bones of deer and birds.
-        for (int i = 0; i < 4; i++) {
-            float[] at = spot(random, 0.05f);
-            float length = 0.05f + 0.05f * random.nextFloat();
-            turned(matte, length, 10, 8, (t, angle) -> 0.06f * (1f + 0.7f * (float) (Math.exp(-Math.pow(t / 0.1f, 2)) + Math.exp(-Math.pow((1f - t) / 0.1f, 2)))),
-                0.875f, 0.875f, 0.125f, 0.125f,
-                pose(at[0], 0f, at[1], false, 0.02f * length, 10f * random.nextFloat(), 360f * random.nextFloat(), false, random));
-        }
-        // Shells half out of the cut bank's face.
-        float[] wall = wallSpan();
-        for (int i = 0; i < 18; i++) {
-            float x = wall[0] + (wall[1] - wall[0]) * (0.1f + 0.8f * random.nextFloat());
-            float top = moundAt(x, CUT_Z);
-            float bottom = slumpAt(x, CUT_Z);
-            if (top - bottom < 0.06f) continue;
-            float y = bottom + (top - bottom) * (0.15f + 0.7f * random.nextFloat());
-            int kind = random.nextInt(4);
-            float size = sizes[kind][0] + sizes[kind][1] * random.nextFloat() * 0.6f;
-            valve(matte, shiny, kind, size, 0.0, Math.PI * 2, random.nextFloat() * 6f,
-                pose(x, y, CUT_Z - 0.008f, true, -0.2f * SHAPE[kind][2] * size, 25f * random.nextFloat(), 360f * random.nextFloat(), random.nextBoolean(), random));
+                pose(at[0], at[1], 0.04f * length, 12f * random.nextFloat(), 360f * random.nextFloat(), false, random));
         }
         ArGl.Mesh[] built = {matte.mesh(), shiny.mesh()};
         android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US, "Shell midden built: %d + %d vertices, %d + %d triangles in %d ms",
@@ -850,93 +775,37 @@ final class ArMidden {
         return built;
     }
 
-    /** Where the cut bank runs across (x from, x to): where the mound stands above the slumped earth on the cut line. */
-    private static float[] wallSpan() {
-        float from = Float.NaN;
-        float to = Float.NaN;
-        for (int i = 0; i <= 400; i++) {
-            float x = -1.3f * RADIUS + 2.6f * RADIUS * i / 400f;
-            if (moundAt(x, CUT_Z) > slumpAt(x, CUT_Z) + 0.004f) {
-                if (Float.isNaN(from)) from = x;
-                to = x;
-            }
-        }
-        return new float[] {from, to};
-    }
-
-    /**
-     * The mound: its back (up to the cut line), the slumped earth in front of the cut, and the cut
-     * bank's face between them, its layers squeezed into every column like a lens.
-     */
+    /** The heap: one even dome over the whole disc. */
     private static void addMound(Builder into) {
         int rings = 24;
         int segments = 64;
-        for (int part = 0; part < 2; part++) {
-            boolean back = part == 0;
-            int from = into.vertices;
-            int fromIndex = into.indices;
-            int[][] ids = new int[rings + 1][];
-            boolean[][] moved = new boolean[rings + 1][];
-            for (int r = 0; r <= rings; r++) {
-                int count = r == 0 ? 1 : segments;
-                ids[r] = new int[count];
-                moved[r] = new boolean[count];
-                for (int c = 0; c < count; c++) {
-                    double a = Math.PI * 2 * c / segments;
-                    float t = r / (float) rings;
-                    float x = t * footAt(a) * (float) Math.cos(a);
-                    float z = t * footAt(a) * (float) Math.sin(a);
-                    if (back && z > CUT_Z) {
-                        z = CUT_Z;
-                        moved[r][c] = true;
-                    } else if (!back && z < CUT_Z) {
-                        z = CUT_Z;
-                        moved[r][c] = true;
-                    }
-                    float y = back ? moundAt(x, z) : Math.min(moundAt(x, z), slumpAt(x, z));
-                    float[] uv = soilUv(x, z);
-                    ids[r][c] = into.vertex(x, y, z, uv[0], uv[1]);
-                }
-            }
-            for (int r = 0; r < rings; r++) {
-                for (int c = 0; c < segments; c++) {
-                    int c1 = (c + 1) % segments;
-                    if (r == 0) {
-                        if (!(moved[0][0] && moved[1][c] && moved[1][c1])) into.triangle(ids[0][0], ids[1][c], ids[1][c1]);
-                        continue;
-                    }
-                    if (!(moved[r][c] && moved[r + 1][c] && moved[r + 1][c1])) into.triangle(ids[r][c], ids[r + 1][c], ids[r + 1][c1]);
-                    if (!(moved[r][c] && moved[r + 1][c1] && moved[r][c1])) into.triangle(ids[r][c], ids[r + 1][c1], ids[r][c1]);
-                }
-            }
-            into.normals(from, fromIndex, UP);
-        }
-        // The face: leaning back a little, its top tucked under the mound's edge and its foot under the slump.
-        float[] span = wallSpan();
-        if (Float.isNaN(span[0])) return;
         int from = into.vertices;
         int fromIndex = into.indices;
-        int columns = 48;
-        int[] top = new int[columns + 1];
-        int[] bottom = new int[columns + 1];
-        for (int c = 0; c <= columns; c++) {
-            float f = c / (float) columns;
-            float x = span[0] + (span[1] - span[0]) * f;
-            float high = moundAt(x, CUT_Z) + 0.006f;
-            float low = Math.max(-0.01f, slumpAt(x, CUT_Z) - 0.012f);
-            float u = 0.505f + 0.49f * f;
-            top[c] = into.vertex(x, high, CUT_Z - 0.012f, u, 0.005f);
-            bottom[c] = into.vertex(x, low, CUT_Z + 0.004f, u, 0.495f);
+        int[][] ids = new int[rings + 1][];
+        for (int r = 0; r <= rings; r++) {
+            int count = r == 0 ? 1 : segments;
+            ids[r] = new int[count];
+            for (int c = 0; c < count; c++) {
+                double a = Math.PI * 2 * c / segments;
+                float t = r / (float) rings;
+                float x = t * footAt(a) * (float) Math.cos(a);
+                float z = t * footAt(a) * (float) Math.sin(a);
+                float[] uv = soilUv(x, z);
+                ids[r][c] = into.vertex(x, surfaceAt(x, z), z, uv[0], uv[1]);
+            }
         }
-        for (int c = 0; c < columns; c++) {
-            into.triangle(top[c], bottom[c], bottom[c + 1]);
-            into.triangle(top[c], bottom[c + 1], top[c + 1]);
+        for (int r = 0; r < rings; r++) {
+            for (int c = 0; c < segments; c++) {
+                int c1 = (c + 1) % segments;
+                if (r == 0) {
+                    into.triangle(ids[0][0], ids[1][c], ids[1][c1]);
+                    continue;
+                }
+                into.triangle(ids[r][c], ids[r + 1][c], ids[r + 1][c1]);
+                into.triangle(ids[r][c], ids[r + 1][c1], ids[r][c1]);
+            }
         }
-        into.normals(from, fromIndex, (x, y, z, out) -> {
-            out[0] = 0f;
-            out[1] = 0f;
-            out[2] = 1f;
-        });
+        into.normals(from, fromIndex, UP);
     }
 
     // ---- The atlas ----
@@ -944,9 +813,9 @@ final class ArMidden {
     private static final int SIZE = 1024;
 
     /**
-     * The atlas, painted: the soil (top left; a disc whose ragged edge is cut away where the mound
-     * meets the ground), the cut bank's layers (top right), then the shells' outsides and insides,
-     * a whelk, and stone, charcoal and bone (each a quarter of the atlas across, below).
+     * The atlas, painted: the heap's crushed shell (top left; a disc whose ragged edge is cut away
+     * where it meets the ground), then the shells' outsides and insides, and stone, charcoal and
+     * bone (each a quarter of the atlas across, below). The top right is unused.
      */
     private static Bitmap atlas() {
         Bitmap bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
@@ -954,7 +823,6 @@ final class ArMidden {
         Random random = new Random(SEED + 1);
         paintSoil(canvas, random);
         cutSoilEdge(bitmap, random);
-        paintLayers(bitmap, canvas, random);
         int cell = SIZE / 4;
         paintValve(canvas, random, 0, 2 * cell, QUAHOG, false);
         paintValve(canvas, random, cell, 2 * cell, QUAHOG, true);
@@ -962,7 +830,6 @@ final class ArMidden {
         paintValve(canvas, random, 3 * cell, 2 * cell, OYSTER, true);
         paintValve(canvas, random, 0, 3 * cell, SCALLOP, false);
         paintValve(canvas, random, cell, 3 * cell, CLAM, false);
-        paintWhelk(canvas, random, 2 * cell, 3 * cell);
         paintStoneCharcoalBone(canvas, random, 3 * cell, 3 * cell);
         return bitmap;
     }
@@ -975,54 +842,55 @@ final class ArMidden {
         return Math.max(0, Math.min(255, Math.round(v)));
     }
 
+    /**
+     * The heap's surface: crushed shell, pale grey and cream with broken bits of white, grey and a
+     * little purple, and a little dark earth showing between them.
+     */
     private static void paintSoil(Canvas canvas, Random random) {
         int half = SIZE / 2;
         canvas.save();
         canvas.clipRect(0, 0, half, half);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(Color.rgb(72, 56, 40));
+        paint.setColor(Color.rgb(150, 142, 128));
         canvas.drawRect(0, 0, half, half, paint);
-        int[] earth = {Color.rgb(58, 45, 33), Color.rgb(88, 69, 49), Color.rgb(104, 84, 60), Color.rgb(44, 34, 26), Color.rgb(80, 66, 50)};
-        for (int i = 0; i < 2600; i++) {
+        int[] earth = {Color.rgb(96, 82, 64), Color.rgb(120, 106, 86), Color.rgb(138, 128, 112), Color.rgb(84, 72, 58)};
+        for (int i = 0; i < 1200; i++) {
             paint.setColor(earth[random.nextInt(earth.length)]);
-            paint.setAlpha(120 + random.nextInt(120));
-            canvas.drawCircle(random.nextFloat() * half, random.nextFloat() * half, 1.5f + random.nextFloat() * 8f, paint);
+            paint.setAlpha(110 + random.nextInt(100));
+            canvas.drawCircle(random.nextFloat() * half, random.nextFloat() * half, 1.5f + random.nextFloat() * 6f, paint);
         }
-        // The hearth's ash and soot, where its stones stand (mound (-0.3, -0.28)).
-        float[] hearth = soilUv(-0.3f, -0.28f);
-        float hx = hearth[0] * SIZE;
-        float hy = hearth[1] * SIZE;
-        paint.setAlpha(255);
-        paint.setShader(new RadialGradient(hx, hy, 46, new int[] {Color.argb(250, 22, 19, 17), Color.argb(200, 48, 44, 40), Color.argb(0, 70, 60, 50)},
-            new float[] {0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
-        canvas.drawCircle(hx, hy, 46, paint);
-        paint.setShader(null);
-        for (int i = 0; i < 160; i++) {
-            float a = random.nextFloat() * 6.283f;
-            float r = 34f * (float) Math.sqrt(random.nextFloat());
-            paint.setColor(random.nextInt(3) == 0 ? Color.rgb(120, 116, 110) : Color.rgb(16, 14, 13));
-            canvas.drawCircle(hx + r * (float) Math.cos(a), hy + r * (float) Math.sin(a), 1f + random.nextFloat() * 2.5f, paint);
-        }
-        // Crumbs of shell through the soil: white, grey, cream and a little purple; and flecks of charcoal.
-        int[] crumbs = {Color.rgb(236, 232, 222), Color.rgb(214, 208, 196), Color.rgb(188, 182, 170), Color.rgb(226, 214, 186),
-            Color.rgb(120, 72, 132), Color.rgb(24, 20, 18)};
-        for (int i = 0; i < 3600; i++) {
-            int colour = crumbs[random.nextInt(crumbs.length)];
+        int[] crumbs = {Color.rgb(240, 237, 230), Color.rgb(226, 222, 212), Color.rgb(204, 198, 186), Color.rgb(232, 222, 198),
+            Color.rgb(176, 170, 160), Color.rgb(214, 206, 192), Color.rgb(132, 82, 146)};
+        Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(0.8f);
+        for (int i = 0; i < 9000; i++) {
+            int colour = crumbs[random.nextInt(crumbs.length - 1)];
+            if (random.nextInt(40) == 0) colour = crumbs[crumbs.length - 1];
             paint.setColor(colour);
+            paint.setAlpha(255);
             float x = random.nextFloat() * half;
             float y = random.nextFloat() * half;
-            float w = 1.2f + random.nextFloat() * random.nextFloat() * 7f;
+            float w = colour == crumbs[crumbs.length - 1] ? 1.2f + random.nextFloat() * 2.5f : 1.5f + random.nextFloat() * random.nextFloat() * 8f;
             canvas.save();
             canvas.rotate(random.nextFloat() * 180f, x, y);
-            canvas.drawOval(new RectF(x - w, y - w * 0.55f, x + w, y + w * 0.55f), paint);
+            RectF bit = new RectF(x - w, y - w * 0.6f, x + w, y + w * 0.6f);
+            canvas.drawOval(bit, paint);
+            edge.setColor(shade(colour, 0.7f));
+            canvas.drawArc(bit, 20, 140, false, edge);
             canvas.restore();
         }
-        // Thin dry grass towards its foot.
+        // A few flecks of charcoal.
+        for (int i = 0; i < 120; i++) {
+            paint.setColor(Color.rgb(30, 26, 24));
+            canvas.drawCircle(random.nextFloat() * half, random.nextFloat() * half, 0.8f + random.nextFloat() * 1.8f, paint);
+        }
+        // Thin dry grass at its foot.
         Paint grass = new Paint(Paint.ANTI_ALIAS_FLAG);
         grass.setStrokeWidth(1.4f);
-        for (int i = 0; i < 700; i++) {
+        for (int i = 0; i < 500; i++) {
             float a = random.nextFloat() * 6.283f;
-            float t = 0.7f + 0.27f * random.nextFloat();
+            float t = 0.8f + 0.17f * random.nextFloat();
             float x = half / 2f + t * 250f * (float) Math.cos(a);
             float y = half / 2f + t * 250f * (float) Math.sin(a);
             grass.setColor(random.nextBoolean() ? Color.rgb(132, 120, 76) : Color.rgb(98, 104, 60));
@@ -1047,95 +915,12 @@ final class ArMidden {
                 float dy = y + 0.5f - centre;
                 float t = (float) Math.hypot(dx, dy) / reach;
                 double a = Math.atan2(dy, dx);
-                float edge = 0.94f + 0.025f * (float) Math.sin(a * 23 + phase) + 0.015f * (float) Math.sin(a * 61 + 2 * phase)
+                float edge = 0.95f + 0.02f * (float) Math.sin(a * 23 + phase) + 0.015f * (float) Math.sin(a * 61 + 2 * phase)
                     + 0.01f * (random.nextFloat() * 2f - 1f);
                 if (t > edge) pixels[y * half + x] = 0;
             }
         }
         bitmap.setPixels(pixels, 0, half, 0, 0, half, half);
-    }
-
-    /**
-     * The cut bank's face, top to bottom: dark topsoil with roots, a thick layer of shell, black
-     * charcoal and grey ash from fires, more shell (greyer, oysters), a brown lens, then pale sand.
-     */
-    private static void paintLayers(Bitmap bitmap, Canvas canvas, Random random) {
-        int left = SIZE / 2;
-        int width = SIZE / 2;
-        int height = SIZE / 2;
-        float[] tops = {0f, 0.08f, 0.36f, 0.47f, 0.72f, 0.79f};
-        int[] colours = {Color.rgb(46, 37, 28), Color.rgb(190, 182, 166), Color.rgb(30, 26, 23), Color.rgb(160, 154, 142),
-            Color.rgb(92, 70, 50), Color.rgb(174, 142, 96)};
-        int[] pixels = new int[width * height];
-        for (int x = 0; x < width; x++) {
-            float[] edges = new float[tops.length];
-            for (int i = 0; i < tops.length; i++) {
-                edges[i] = i == 0 ? 0f : tops[i] + 0.02f * (float) Math.sin(x * 0.03f + i * 1.3f) + 0.01f * (float) Math.sin(x * 0.11f + i * 2.1f);
-            }
-            for (int y = 0; y < height; y++) {
-                float f = y / (float) height;
-                int layer = 0;
-                for (int i = 0; i < edges.length; i++) if (f >= edges[i]) layer = i;
-                float grain = 0.86f + 0.28f * random.nextFloat();
-                pixels[y * width + x] = shade(colours[layer], grain);
-            }
-        }
-        bitmap.setPixels(pixels, 0, width, left, 0, width, height);
-        canvas.save();
-        canvas.clipRect(left, 0, left + width, height);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        // Roots and grass along the top.
-        paint.setStrokeWidth(1.5f);
-        for (int i = 0; i < 260; i++) {
-            float x = left + random.nextFloat() * width;
-            float y = random.nextFloat() * height * 0.1f;
-            paint.setColor(i % 3 == 0 ? Color.rgb(120, 108, 70) : Color.rgb(96, 74, 52));
-            canvas.drawLine(x, y, x + (random.nextFloat() - 0.5f) * 10f, y + 4f + random.nextFloat() * 18f, paint);
-        }
-        // Shells packed in their layers, lying flat as they were dropped: white and cream above,
-        // greyer oysters below, with a little purple.
-        int[] upper = {Color.rgb(240, 236, 226), Color.rgb(222, 216, 202), Color.rgb(200, 194, 180), Color.rgb(230, 220, 196),
-            Color.rgb(110, 62, 124), Color.rgb(170, 160, 146)};
-        int[] lower = {Color.rgb(176, 170, 158), Color.rgb(146, 140, 128), Color.rgb(206, 202, 194), Color.rgb(120, 114, 104),
-            Color.rgb(98, 60, 110)};
-        shellBand(canvas, paint, random, left, width, height * 0.09f, height * 0.35f, upper, 900);
-        shellBand(canvas, paint, random, left, width, height * 0.48f, height * 0.71f, lower, 650);
-        // Ash lenses and burnt red earth in the charcoal layer.
-        for (int i = 0; i < 70; i++) {
-            float x = left + random.nextFloat() * width;
-            float y = height * (0.37f + 0.09f * random.nextFloat());
-            paint.setColor(random.nextInt(4) == 0 ? Color.rgb(120, 62, 44) : Color.rgb(112, 108, 102));
-            paint.setAlpha(150);
-            canvas.drawOval(new RectF(x - 12 - random.nextFloat() * 20, y - 1.5f, x + 12 + random.nextFloat() * 20, y + 1.5f + random.nextFloat() * 2), paint);
-        }
-        paint.setAlpha(255);
-        // Pebbles in the sand.
-        for (int i = 0; i < 160; i++) {
-            float x = left + random.nextFloat() * width;
-            float y = height * (0.81f + 0.18f * random.nextFloat());
-            paint.setColor(shade(Color.rgb(150, 128, 98), 0.7f + 0.5f * random.nextFloat()));
-            canvas.drawCircle(x, y, 1f + random.nextFloat() * 3f, paint);
-        }
-        canvas.restore();
-    }
-
-    private static void shellBand(Canvas canvas, Paint paint, Random random, int left, int width, float from, float to, int[] colours, int count) {
-        for (int i = 0; i < count; i++) {
-            float x = left + random.nextFloat() * width;
-            float y = from + (to - from) * random.nextFloat();
-            float w = 3f + random.nextFloat() * 9f;
-            float h = 1f + random.nextFloat() * 2.5f;
-            paint.setColor(colours[random.nextInt(colours.length)]);
-            canvas.save();
-            canvas.rotate((random.nextFloat() - 0.5f) * 30f, x, y);
-            // A curved sliver, as a shell seen edge-on in a section is.
-            RectF arc = new RectF(x - w, y - h * 2f, x + w, y + h * 2f);
-            Paint stroke = new Paint(paint);
-            stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeWidth(h);
-            canvas.drawArc(arc, random.nextBoolean() ? 200 : 20, 140, false, stroke);
-            canvas.restore();
-        }
     }
 
     /** The outline of a valve in its cell, as the mesh samples it (0.46 of the cell out from its middle). */
@@ -1240,30 +1025,34 @@ final class ArMidden {
                 canvas.drawCircle(hingeX, hingeY + reach * 0.12f, reach * 0.12f, paint);
             }
         } else {
-            // Polished, brighter towards the middle.
-            paint.setShader(new RadialGradient(cx, cy, reach, new int[] {Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255)},
+            // Its hollow: a little shadow deepest in the middle, under the hinge.
+            paint.setShader(new RadialGradient(cx, cy - reach * 0.15f, reach, new int[] {Color.argb(46, 90, 84, 76), Color.argb(0, 90, 84, 76)},
                 null, Shader.TileMode.CLAMP));
             canvas.drawRect(left, top, left + cell, top + cell, paint);
             paint.setShader(null);
             if (kind == QUAHOG) {
-                // The purple edge wampum makers look for, deepest at the lip, and the purple muscle scar.
+                // The purple wampum makers look for: a stain along one end of the inner margin
+                // (the mesh mirrors the inside, so the shell's back end is the cell's left), deepest
+                // at the edge, with a faint purple muscle scar near it.
+                canvas.save();
+                canvas.clipPath(valvePath(kind, cx, cy, reach, 0f));
                 Paint purple = new Paint(Paint.ANTI_ALIAS_FLAG);
                 purple.setStyle(Paint.Style.STROKE);
-                for (int i = 0; i < 14; i++) {
-                    float f = 0.78f + 0.22f * i / 13f;
-                    purple.setColor(Color.rgb(clamp(124 - 50 * f), clamp(70 - 34 * f), clamp(142 - 46 * f)));
-                    purple.setStrokeWidth(reach * 0.035f);
-                    canvas.save();
-                    canvas.translate(cx, cy);
-                    canvas.scale(f, f);
-                    canvas.translate(-cx, -cy);
-                    canvas.drawPath(valvePath(kind, cx, cy, reach, 0f), purple);
-                    canvas.restore();
+                purple.setStrokeCap(Paint.Cap.ROUND);
+                for (int i = 0; i < 40; i++) {
+                    float from = 70f + 140f * i / 40f;
+                    float strength = (float) Math.sin(Math.PI * i / 39f);
+                    for (int band = 0; band < 3; band++) {
+                        float f = 1f - band * 0.07f;
+                        purple.setColor(Color.argb(clamp(255 * strength * (1f - band * 0.3f)), 104, 52, 122));
+                        purple.setStrokeWidth(reach * (0.16f - band * 0.04f));
+                        RectF oval = new RectF(cx - reach * f, cy - reach * f, cx + reach * f, cy + reach * f);
+                        canvas.drawArc(oval, from, 140f / 40f + 0.5f, false, purple);
+                    }
                 }
-                paint.setColor(Color.argb(150, 112, 62, 128));
-                canvas.drawOval(new RectF(cx - reach * 0.62f, cy - reach * 0.42f, cx - reach * 0.34f, cy - reach * 0.1f), paint);
-                paint.setColor(Color.argb(90, 112, 62, 128));
-                canvas.drawOval(new RectF(cx + reach * 0.36f, cy - reach * 0.38f, cx + reach * 0.6f, cy - reach * 0.08f), paint);
+                canvas.restore();
+                paint.setColor(Color.argb(45, 112, 62, 128));
+                canvas.drawOval(new RectF(cx - reach * 0.66f, cy - reach * 0.44f, cx - reach * 0.32f, cy - reach * 0.06f), paint);
             } else if (kind == OYSTER) {
                 // Pearly, with a dark muscle scar.
                 for (int i = 0; i < 40; i++) {
@@ -1275,31 +1064,6 @@ final class ArMidden {
                 paint.setColor(Color.argb(170, 84, 70, 92));
                 canvas.drawOval(new RectF(cx + reach * 0.05f, cy + reach * 0.05f, cx + reach * 0.35f, cy + reach * 0.32f), paint);
             }
-        }
-        canvas.restore();
-    }
-
-    /** A whelk, round (u) and along (v): cream and tan with its spiral, an orange blush, pale knob tips. */
-    private static void paintWhelk(Canvas canvas, Random random, int left, int top) {
-        int cell = SIZE / 4;
-        canvas.save();
-        canvas.clipRect(left, top, left + cell, top + cell);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setShader(new LinearGradient(left, top, left + cell, top, new int[] {Color.rgb(222, 200, 160), Color.rgb(214, 160, 104),
-            Color.rgb(226, 206, 168), Color.rgb(222, 200, 160)}, null, Shader.TileMode.CLAMP));
-        canvas.drawRect(left, top, left + cell, top + cell, paint);
-        paint.setShader(null);
-        paint.setStrokeWidth(2.2f);
-        for (int i = -12; i < 24; i++) {
-            paint.setColor(i % 3 == 0 ? Color.argb(150, 140, 104, 70) : Color.argb(80, 170, 130, 90));
-            float y = top + i * cell / 12f;
-            canvas.drawLine(left, y, left + cell, y + cell * 0.35f, paint);
-        }
-        for (int i = 0; i < 120; i++) {
-            paint.setColor(Color.argb(60, 120, 90, 60));
-            float x = left + random.nextFloat() * cell;
-            float y = top + random.nextFloat() * cell;
-            canvas.drawLine(x, y, x + 6, y + 1, paint);
         }
         canvas.restore();
     }
@@ -1361,7 +1125,7 @@ final class ArMidden {
         canvas.restore();
     }
 
-    /** The drawer's tile: a low mound of dark earth with white shells, a whelk and a quahog's purple edge. */
+    /** The drawer's tile: a rounded heap of pale crushed shell, with an open quahog (purple on one side) and a scallop on it. */
     static Bitmap tile() {
         int size = 256;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
@@ -1372,38 +1136,48 @@ final class ArMidden {
         mound.moveTo(14, 196);
         mound.cubicTo(52, 86, 204, 86, 242, 196);
         mound.close();
-        paint.setShader(new LinearGradient(0, 100, 0, 200, Color.rgb(96, 76, 54), Color.rgb(58, 45, 33), Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(0, 100, 0, 200, Color.rgb(196, 190, 178), Color.rgb(140, 132, 118), Shader.TileMode.CLAMP));
         canvas.drawPath(mound, paint);
         paint.setShader(null);
         canvas.save();
         canvas.clipPath(mound);
-        for (int i = 0; i < 70; i++) {
-            float x = 30 + random.nextFloat() * 196;
-            float y = 110 + random.nextFloat() * 86;
-            float w = 6 + random.nextFloat() * 9;
-            paint.setColor(random.nextInt(5) == 0 ? Color.rgb(190, 182, 168) : Color.rgb(238, 234, 224));
+        for (int i = 0; i < 110; i++) {
+            float x = 24 + random.nextFloat() * 208;
+            float y = 104 + random.nextFloat() * 92;
+            float w = 5 + random.nextFloat() * 8;
+            int pick = random.nextInt(6);
+            paint.setColor(pick == 0 ? Color.rgb(150, 142, 128) : pick == 1 ? Color.rgb(222, 210, 186) : Color.rgb(242, 239, 232));
             canvas.save();
             canvas.rotate(random.nextFloat() * 180f, x, y);
             canvas.drawOval(new RectF(x - w, y - w * 0.7f, x + w, y + w * 0.7f), paint);
             canvas.restore();
         }
         canvas.restore();
-        // A quahog lying open, its purple edge showing.
-        paint.setColor(Color.rgb(112, 58, 130));
-        canvas.drawOval(new RectF(126, 118, 186, 166), paint);
-        paint.setColor(Color.rgb(244, 241, 234));
-        canvas.drawOval(new RectF(133, 124, 179, 159), paint);
-        // A whelk on its side.
-        paint.setColor(Color.rgb(220, 190, 146));
-        Path whelk = new Path();
-        whelk.moveTo(56, 150);
-        whelk.quadTo(84, 118, 118, 140);
-        whelk.quadTo(94, 170, 56, 150);
-        whelk.close();
-        canvas.drawPath(whelk, paint);
-        paint.setColor(Color.argb(140, 140, 104, 70));
-        paint.setStrokeWidth(2f);
-        for (int i = 0; i < 4; i++) canvas.drawLine(70 + i * 11, 136 + i * 2, 76 + i * 11, 156 - i, paint);
+        // A quahog lying open: white inside, purple along one end.
+        RectF quahog = new RectF(122, 116, 186, 166);
+        paint.setColor(Color.rgb(196, 190, 178));
+        canvas.drawOval(quahog, paint);
+        paint.setColor(Color.rgb(246, 243, 236));
+        canvas.drawOval(new RectF(126, 120, 182, 162), paint);
+        Paint purple = new Paint(Paint.ANTI_ALIAS_FLAG);
+        purple.setStyle(Paint.Style.STROKE);
+        purple.setStrokeWidth(7f);
+        purple.setColor(Color.rgb(108, 54, 126));
+        canvas.drawArc(new RectF(129, 123, 179, 159), 100, 120, false, purple);
+        // A bay scallop: a ribbed fan.
+        Path fan = new Path();
+        fan.moveTo(84, 150);
+        fan.arcTo(new RectF(54, 108, 114, 162), 200, 140);
+        fan.close();
+        paint.setColor(Color.rgb(200, 146, 96));
+        canvas.drawPath(fan, paint);
+        Paint rib = new Paint(Paint.ANTI_ALIAS_FLAG);
+        rib.setStrokeWidth(2f);
+        rib.setColor(Color.rgb(150, 98, 58));
+        for (int i = -3; i <= 3; i++) {
+            double a = Math.toRadians(-90 + i * 17);
+            canvas.drawLine(84, 150, 84 + (float) Math.cos(a) * 30, 150 + (float) Math.sin(a) * 40, rib);
+        }
         return bitmap;
     }
 }

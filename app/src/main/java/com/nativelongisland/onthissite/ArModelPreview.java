@@ -669,18 +669,17 @@ final class ArModelPreview {
             return views;
         }
         if (asset.kind == ArPlace.Kind.MIDDEN) {
-            // As a visitor comes on it: from the front (its cut bank and layers), three-quarter, the
-            // side, behind (the hearth), from above, close to the bank, close to the shells, and with
-            // its cards round it.
+            // As a visitor comes on it: from the front, three-quarter, the side, behind, from above,
+            // low at its foot, close to the shells, and with its cards round it.
             float[] middle = {0f, 0.15f, 0f};
             views.add(new View("front", new float[] {0.3f, 1.5f, 3.4f}, middle, up, false, 0f));
             views.add(new View("three-quarter", new float[] {2.4f, 1.45f, 2.4f}, middle, up, false, 0f));
             views.add(new View("side", new float[] {3.3f, 1.3f, -0.2f}, middle, up, false, 0f));
             views.add(new View("back", new float[] {-1.2f, 1.5f, -3.0f}, middle, up, false, 0f));
             views.add(new View("from-above", new float[] {0.5f, 2.6f, 1.2f}, new float[] {0f, 0f, -0.1f}, up, false, 0f));
-            views.add(new View("bank", new float[] {0.15f, 0.55f, 1.25f}, new float[] {0f, 0.18f, 0.4f}, up, false, 0f));
-            views.add(new View("shells", new float[] {0.35f, 0.95f, 0.55f}, new float[] {0.1f, 0.3f, -0.1f}, up, false, 0f));
-            views.add(new View("hearth", new float[] {-0.1f, 0.95f, 0.35f}, new float[] {-0.3f, 0.35f, -0.28f}, up, false, 0f));
+            views.add(new View("low", new float[] {0.2f, 0.45f, 1.9f}, new float[] {0f, 0.2f, 0f}, up, false, 0f));
+            views.add(new View("shells", new float[] {0.35f, 1.0f, 0.75f}, new float[] {0.05f, 0.3f, -0.05f}, up, false, 0f));
+            views.add(new View("close", new float[] {0.2f, 0.75f, 0.5f}, new float[] {0.05f, 0.36f, -0.1f}, up, false, 0f));
             views.add(new View("cards", new float[] {0.4f, 1.7f, 4.6f}, new float[] {0f, 0.8f, 0f}, up, false, 0f));
             return views;
         }

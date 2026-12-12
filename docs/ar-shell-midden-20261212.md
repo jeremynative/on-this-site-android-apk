@@ -11,7 +11,15 @@ Jeremy's request: "model and implement a shell midden that can appear on the gro
 
 ## The model (`ArMidden`)
 
-Built in code, the same every visit (seed 1859): a mound about 2.1 m across and 0.42 m high with a cut bank on the visitor's side showing its layers (topsoil, shell, charcoal and ash, shell, a brown lens, sand). On it: about 240 whole valves (quahog, soft clam, oyster, bay scallop; some lying open, the quahogs showing their purple edge), about 170 broken pieces, whelks, whelk columellae, a hearth ring of fire-cracked rock with charcoal, a few more cracked stones and bones, and shells sticking out of the bank. Two meshes (matte, and the glossy shell insides) over one painted 1024² atlas, built on the texture loader in about 1–1.5 s on tablet A.
+Built in code, the same every visit (seed 1859). After Jeremy's first look ("Make the pile more uniform looks like weird snail on there. Also more clear local shellfish in the pile"), it is an even, rounded heap about 2.1 m across and 0.42 m high of crushed shell, with no cut bank (its band of layers looked like a slug) and no whole whelks (they looked like odd snails).
+
+On it: about 290 whole valves shown a little larger than life, many lying open:
+- quahogs (white inside, purple along one end);
+- soft clams;
+- oysters;
+- bay scallops.
+
+Also 50 broken halves, a few white whelk columellae, a few fire-cracked stones, bits of charcoal and bones. Two meshes (matte, and the glossy shell insides; about 44k + 22k vertices) over one painted 1024² atlas, built on the texture loader (0.6–1.6 s on the emulator).
 
 ## Sources of the card text
 
