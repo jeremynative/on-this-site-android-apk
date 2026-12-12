@@ -60,7 +60,11 @@ android {
         noCompress += ["flac"]
         // Keep source snapshots available for parity verification without
         // shipping duplicate self-contained shells or desktop-only map files.
-        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:mobile-app.html:mobile-app-live-bundled.html:long-island-land-mask.geojson:native-long-island-map.js"
+        // Also left out (2026-12-12): the desktop and admin style sheets, and the plain-named copies of scripts
+        // whose hashed copies are the ones the packaged pages name. Nothing packaged names them, which
+        // verify-bundle-ignored-assets.js holds: a file listed here that a packaged page, script or the
+        // app's own code names fails the release.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:mobile-app.html:mobile-app-live-bundled.html:long-island-land-mask.geojson:native-long-island-map.js:native-long-island-map.css:poster-admin.css:userviews-admin.css:monthly-support-goal.css:land-history-data.js:shared-activity-utils.js:shared-calendar-utils.js:shared-comment-utils.js:shared-directus-client.js:shared-feedback-utils.js:shared-geometry-utils.js:shared-html-utils.js:shared-map-idle.js:shared-map-story-utils.js:shared-map-utils.js:shared-media-utils.js:shared-profile-utils.js:shared-scan-spaces.js:shared-timeline-utils.js:shared-utils.js"
     }
 
     defaultConfig {
