@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://directus.nativelongisland.com">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link href="assets/vendor/maplibre-gl/maplibre-gl.css?v=ab1e70d59ec4" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/mobile-app.css?v=dcb8c57d4f9b">
+  <link rel="stylesheet" href="assets/css/mobile-app.css?v=4e77b5be06ec">
   <link rel="stylesheet" href="assets/css/shared-research-question.css?v=c677a8023a74">
   <link rel="stylesheet" href="assets/css/shared-plant-insights.css?v=70518b5cdce9">
   <link rel="stylesheet" href="assets/css/shared-learning-hub.css?v=6bda318de78d">
@@ -26,13 +26,80 @@
   <link rel="stylesheet" href="assets/css/shared-blog.css?v=0818400c7399">
 </head>
 <body>
-  <div class="loading-screen" id="loading-screen" role="status" aria-live="polite">
+  <div class="loading-screen" id="loading-screen" role="progressbar" aria-label="Loading On This Site" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <div class="loading-card">
-      <div class="long-island-loader" aria-hidden="true"><span></span></div>
-      <strong>Loading On This Site</strong>
+      <!-- Long Island from the map's land mask (NYS shoreline minus water), smoothed; it fills west to east as the app loads. -->
+      <svg class="long-island-loader" viewBox="0 0 660 302" aria-hidden="true" focusable="false">
+        <defs>
+          <path id="loading-island-shape" fill-rule="evenodd" clip-rule="evenodd" d="M1.2 262.1l-.7 9.9l2.4 3.7l6.1 1.9l2.9 2.5l.8 4.2l-3.4 1.9l-.3 1.7l5.2 2l18.8-2.1l1-2.9l5.2 .5l1.8-2.2l2.2 .5l1.3 3.4l4.4-1.1l.9-1.9l-1.8-7.6l-2-1.3l-1.8-5.6l5-5.3l7.3-4.3l2.5 .8l7.5-2l11 6.8l-1.3 3.3l-3.4-1.1l-2.4 1l-3.4-1.7l-1.1-4.4l-2.5 .2l.5 3.2l-1.8 1.7l.1 3.5l-5.9 2.6l0 2.4l-2.2 2.1l2.4 1.2l1.9-2.7l3.6-1.1l2.2 1.7l-1 1.7l-2.8 .9l2 2.7l1.5-2.4l2.7-.3l1.6-1.6l1.8 .7l-.1 1.9l-4.6 2.8l-2.4-.8l-1.9 2.2l-4 .3l-7.4 4.9l-14.6 3.1l-4.5 3.1l.7 3.9l37.4-15.7l13-3.1l4.4 .2l1 2.8l5.8-.9l25.7 1.4l9.8-1.4l11.8 .1l1.3 1.1l.1 3.1l62.3-20.3l7.6-1.4l4.6-2.3l4.9 .6l1.8-2.2l14.8 .7l4-6l5 .7l-4.1-3.8l-5.4 1.6l-2.3-1.4l-5.8 2.4l-2.1-1.1l-2 .6l-1 2.9l-2 1l-10.7-2.5l-3.7 1.3l-6.1 5l-2.6-3.6l-8.5-.1l-1.7 2.7l-3.4-1.4l-4 1.6l0 3.6l-2 2.9l-4.3 1l-2 2l-1.9-1.3l1.4-3.1l-.4-2.9l-2-2.1l2-5.5l3.8 1.4l3.2-2.4l5.5 1.2l1.7-2.3l11.8-.5l13.6-5.5l4-3.8l3.8 .1l1.2-2.6l10.2 .8l14-12.7l1.9 .5l.2 2.7l1.4 .9l4.5-1.2l10.7 4.1l6.1 .2l1.6-5.2l4.7-5.4l2.6-.5l4.9 3l10.1-1.8l2.4-1.9l7.8-.7l2.9-6.1l2-1.1l11.3-.8l11.1 3.5l5.8-7l5.9 .3l5.6-1.8l1.5 1.8l.3 5.8l1.8 2.8l-1.4 1.6l-3.3 .1l-1.2 3.2l1.6 .3l31.3-13l46.6-15.9l29.5-11.5l-2.5-1.6l-9.4 3.2l-1.7-1.9l3.1-6.1l5.7 .2l.4-3.8l3.6-5.2l2.5 1.5l-1.6 2.9l.9 .8l3.2 .9l2.4-1.7l3.2 1l3.6-8.5l-.2-1.4l-2.5-1.1l1.1-2.3l7.8 .2l8.1 2.5l2.7 6.9l-8.5 3.2l-3.7 2.9l-3.4 .4l-1.8-2.2l-2.6 .2l-.5 2.1l-2.4 1.8l-4.1 .5l-2.4 4l14.3-5.4l3.1 .1l41.4-19.6l-2.4-2.8l0-2.4l3.3-2.5l4.4 2l.5 2.9l107.8-52.3l13.1-5.2l4.6-.4l8.5-4.5l5.4-8l-2.5-1.9l-8.7 .1l-3-3.9l-16.1 5.2l-1.5 3.5l1.3 6l-1.6 2.4l-2.7 .9l-3.2-2.9l-3 .2l-8.7 10.3l-10.4 .2l4.9 3.4l.9 2.5l-1.2 1.7l-5 .6l-.5-6.9l-1.9 2.8l-4.2 1.3l-1.8 4.8l-3.4 1.7l-3.6-.8l-2.8-2.7l-5.9-9.1l-.5-7.2l-6.7-5.1l-4.2 2.8l-2.5 4.3l-4.6 1.7l4.7 3.1l.4 3.3l-1.3 3l-1.9-.2l-2.8-3.7l-.8-3.5l1.3-2.1l-7.5-4.3l-4.7-.8l-1.2 .6l1.3 3.4l-.9 5.8l-1.5 2.5l-4.8 .5l-2.2 4.2l-3.5 .8l-5.3-2.5l.5-4.8l-6.1-12.4l1.4-1.7l1.9 .4l7.7 6.3l.2 3.6l3.1 .4l-3.2-7.3l2.3-2.8l-2.4-5.7l1.1-4.9l-6.3-1l-3.3-2l.7 4.5l2.9-1.4l3.6 3.6l-1.9 2.1l-4.8-1.1l-.8-2.3l-2.9-2.2l-.2-2.2l1.7-1.4l-1.8-2.5l0-2.7l-3.8-2.7l-1.9 3.6l-2.2 1.2l-.3 2.3l-3 .9l-2.5 4.8l-2-.3l-2.2-4.4l1.3-2.8l3.6 .3l4.9-7.3l2.8-1.4l6.5-9.9l-3.8 .9l-2.9-1.5l-3.1 .2l-4 6.2l-5.9 4.2l-4 7.1l-6.5 3.6l-8.9 .9l-3.9 7.2l-5.3 6.1l-12.6 5l-20.2 16.9l-15.6 6.3l-18.9 .9l-22 5.6l-17.3-2l-20.1 3.1l-21.5-1.6l-23.9 1l-10-3.5l-1.7 .8l4.3 5.5l-1.4 2.4l-6.5-3.6l3.2-4.5l-4.4 1l-5.1-3.2l-4.6 3.8l-7.1 .3l4.1 4.4l-1.2 10.1l-23 9.2l-29.7-8.7l-7.8 1.3l-4.3-1.7l3.2 3.6l-2.9 5.9l-3.9-2.6l-2.1 3.6l-4.6-2l-3.6 1.8l-6.7-.6l-3.8-1.2l-1.6-2.2l1.6-2.3l2.9 1.1l1.4-.8l-.1-3.3l-1.8-2.3l-8.6-1.5l-6.5-3.7l-2.2 2.2l-1.2 6.9l7 11.6l.8 6.9l-1 1.9l-4.1-1.6l-2.4-7.4l-4 .8l.6 5.7l-.9 1.4l-2.8 .8l-2.6-1.7l-4.1-.1l-2-3.3l.4-6.6l3.2-1l1.9-2.3l1.9 .5l-.2 5.2l-2.9 2.9l.4 1.5l2.1-.1l1.4-.6l1.2-5.3l2.6-.8l-.2-2.1l-4.2-4l-7.5 3.6l-6.9-2.6l-14.1 6.8l-4.7-1.2l-6.9 10.8l0 4.1l1.9 4l-2.1 6.9l-2.4-1l-4.6-7.8l-10.4-4.5l-2.3 1.8l-2.4-.1l.6 4.2l-3 2.8l2.3 2.4l.4 3l4.1-1.1l2.9 2.3l.3 6.1l-3 1.6l-2.2-3.8l-9.7-5.9l-.9 1.5l1 4.6l-3.5 3.3l.5 2.5l2.9 3.2l.8 6l-2 4.9l-2.3-1l-3.3-8.8l-4.1 2.3l-1.7-1.7l-7.4-2.3l-3.7 2.4l-2.2-1l-4.1 1.2l-1.8 3.3l3 3l-1.2 2.3l-4.7-2.6l-.5-2.8l-11.7-1.9l-4.7 4.8l-3.2 .4l-.7 3.2l-7.2 11l-.2 7.2l-2.3 5.3l-2.3 2l-4.9 .6l-3.1 6.2l-4.6 3.7l1 7.4zM70.3 269l2.6 4.6l-2.5 3.3l-1.8-1.2l-.7-4.6zM636.6 93.5l1.3-3.5l3.1 .1l3.4 4.5l-.3 3.4l-2.2 .7zM430.3 149.4l1.8-3.7l2.5-1l3.5 1.5l2.3-1.9l2.3 .4l8.5-8.9l4.8-8.3l11.2-5.4l7.1 .3l.1-4.1l2.1-2.6l1.7 .2l1.7 3.1l4.8 3.2l-3.5-11.3l1.2-3.4l3.1-2.9l11 1.9l3.2-1.5l-.7-2.2l.9-3.6l-8.8-2.8l4.5-8.4l5.3-.9l-.5 3.5l3.4 3.7l0 3.2l4.9 3.6l3.4 .7l3.1-3.3l3.2 3.2l-.1 1.6l-2.2 1.9l4.8 9.1l-1.2 3.6l-3.3 2.3l-3.7-2.4l-5.6 1.9l-2.3-1.2l-2.7 6.7l-7.3 12.1l-2.5 1.6l-9.3 1.1l-2.4 10.6l-7 7.7l-7.7 2l-15.8-7.7l-3.6-.5l-2 3.2l-3.5 .1l-4.2-1.1l-1.9-2.1l-2.9-.1zM364.1 216.6l7-3.5l.2-4.8l3.1-3.8l13.8 1.2l3.6-2.9l-.7-2.2l-1.9-1.1l.1-1.9l5.9 .6l1.4-3.6l8.5 4.8l1.9-.1l1.4-2.3l3.9 .8l3.3-1.2l3 2.3l-.7 1.9l-8.2 2.2l-3.9 2.6l-2-.5l-4.2 2.1l-2.1-1l-4.2 .1l-1.8 1.6l-3.2-.7l.2 2.4l-1.6 1.7l-4 1.6l-6 .1l-6.7 5.4l-4.9 1.3l-1.4-1.5zM149.7 264.6l1.2-3.3l3 1.3l1.9-1.1l4.7 2.1l.6 2.1l-1.4 1.4l-3.9 .2l-1.8-1.4l-2.4 1.1zM140.9 281.3l0-2.1l1.7-1.5l5.5 1l1.1 1.2l-1 1.8l-5.5 1.4zM130.3 272.4l-2.4-2l1.4-1.8l3.9 .4l2.1 1.8l-2.3 5.7l-1.7-.7zM77.7 270.2l1.2-2.2l1.5-.3l1.6 4l-2.4 1.2zM605.2 17.7l2.9 .5l3.5-1.9l5.5 .4l3-3.8l7.1-4.8l3.7 .1l5.3-2.1l2.6-4.1l-3.9-.1l-2.1 2.4l-6.6 .1l-2.6 1.9l-4.3-.4l-1.1 4.3l-2 1.5l-6.2-3.5zM573.5 79.6l1.1 1.6l6 0l4.2 1.8l2.5 5.3l0 7.8l2.3-.6l.7-4.4l1.5-1.5l-1.5-6.3l2.6-5l-11.1-4l-3.1-2.9l-1.4 4.1zM552.4 48.5l4.3 3.9l3.6-7.3l3.4-1.2l-4.7-.9l-5.8 3.6zM520.6 61.6l9 5.6l.2 3.4l4.1-2.8l-1.7-1.6l.1-2.8l3.5-1.3l1.7 1.8l-1.6 2.8l2.3-.5l7.1-11.4l-4.4-.7l-5.5 2.6l-2.9-1.8l-2.4 .5l-6.1 3.8l-1.9 0zM474.9 127.8l.6 3.8l3.6 2.7l-1-6.3zM312.4 244.4l.5 .8l30.8-15.9l-3.6-3.2l-.6 2.4l-3.9 3.4l-5.1 1.4l-5.4 4.3l-2.7-.2zM286 254.5l1 .6l11-4.1l-5.6 .6zM221.7 266.4l-2.2 1.7l2.6 1.8l16.5-1.1l45.5-13.3l-16.9 2.8l-6.4 3l-5-.4l-4.5 2.9l-13.7 4l-11 .3zM253.1 254.8l1.7 1.8l2.4-.9l3.5 1.1l.8-1.1l-.8-1.2zM194 136l-1.3 5.3l.3 6.5l2-.3l2.2 1.4l4.5-2.6l2.3-.1l-7.8-9.7zM49.1 271.2l3.8-.4l1.7-1.6l-.6-1.9l-4.1 1.7z"/>
+          <clipPath id="loading-island-clip"><use href="#loading-island-shape"/></clipPath>
+          <linearGradient id="loading-island-fill" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#244c3c"/><stop offset="1" stop-color="#4f7f67"/></linearGradient>
+          <linearGradient id="loading-island-edge" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f2c446" stop-opacity="0"/><stop offset=".84" stop-color="#f2c446" stop-opacity=".95"/><stop offset="1" stop-color="#f2c446" stop-opacity="0"/></linearGradient>
+          <linearGradient id="loading-island-sheen" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        </defs>
+        <use class="loading-island-land" href="#loading-island-shape"/>
+        <g clip-path="url(#loading-island-clip)">
+          <rect class="loading-island-progress" width="660" height="302" fill="url(#loading-island-fill)"/>
+          <rect class="loading-island-edge" x="-21" width="25" height="302" fill="url(#loading-island-edge)"/>
+          <rect class="loading-island-sheen" x="-150" width="150" height="302" fill="url(#loading-island-sheen)"/>
+        </g>
+      </svg>
+      <strong class="loading-title">On This Site</strong>
+      <span class="loading-status">Loading <span class="loading-percent" id="loading-percent">0%</span></span>
       <span id="loading-message"></span>
     </div>
   </div>
+  <script>
+    // The loading number: each startup step (window.NLI_LOADING_PROGRESS.stage) raises a floor and a ceiling, and the
+    // number eases toward the ceiling while the step runs, so it keeps moving without claiming more than is done.
+    // 100% when mobile-app.js calls finish(), once the map is ready.
+    (function () {
+      var screen = document.getElementById("loading-screen");
+      var label = document.getElementById("loading-percent");
+      if (!screen || !label || !window.requestAnimationFrame) return;
+      var stages = { page: [0, 40], scripts: [40, 66], data: [66, 80], map: [80, 97] };
+      var floor = 0, ceiling = 40, target = 0, shown = 0, last = 0, frame = 0, finished = false, painted = -1;
+      function paint() {
+        var value = Math.min(100, Math.floor(shown));
+        screen.style.setProperty("--loading-progress", (shown / 100).toFixed(4));
+        if (value === painted) return;
+        painted = value;
+        label.textContent = value + "%";
+        screen.setAttribute("aria-valuenow", String(value));
+      }
+      function step(now) {
+        frame = 0;
+        if (finished || screen.hidden || screen.classList.contains("hidden")) return;
+        // A frame after a long script counts as one ordinary frame, so the number counts up after it instead of jumping.
+        var seconds = last ? Math.min(0.05, (now - last) / 1000) : 0;
+        last = now;
+        target = Math.max(target, floor);
+        target += (ceiling - target) * (1 - Math.exp(-seconds / 1.6));
+        shown += Math.min((target - shown) * (1 - Math.exp(-seconds / 0.12)), seconds * 150);
+        paint();
+        frame = window.requestAnimationFrame(step);
+      }
+      window.NLI_LOADING_PROGRESS = {
+        stage: function (name) {
+          var range = stages[name];
+          if (!range || finished) return;
+          floor = Math.max(floor, range[0]);
+          ceiling = Math.max(ceiling, range[1]);
+        },
+        // At once: the frames after the map is ready are busy, and the screen fades out over 100%.
+        finish: function () {
+          if (finished) return;
+          finished = true;
+          shown = 100;
+          paint();
+          if (frame) window.cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      };
+      paint();
+      frame = window.requestAnimationFrame(step);
+    })();
+  </script>
   <main class="app">
     <header>
       <div class="title-row">
@@ -726,7 +793,7 @@
   <script src="assets/js/shared-route-utils.js?v=d9a13190c21a" defer></script>
   <script src="assets/js/shared-html-utils.6409c605da57.js?v=6409c605da57" defer></script>
   <script src="assets/js/shared-directus-client.5773ef9683cc.js?v=5773ef9683cc" defer></script>
-  <script src="assets/js/shared-scan-spaces.4bebaa22f157.js?v=4bebaa22f157" defer></script>
+  <script src="assets/js/shared-scan-spaces.92ba838ec33c.js?v=92ba838ec33c" defer></script>
   <script src="assets/js/shared-map-idle.474816b743b4.js?v=474816b743b4" defer></script>
   <script src="assets/js/shared-google-signin.70125ce9cf37.js?v=70125ce9cf37" defer></script>
   <script src="assets/js/shared-media-utils.d4ef77940655.js?v=d4ef77940655" defer></script>
@@ -738,7 +805,7 @@
   <script src="assets/js/shared-research-question-utils.js?v=758b6a7afd9f" defer></script>
   <script src="assets/js/language-quiz-words.js?v=b5c7fb3047d4" defer></script>
   <script src="assets/js/userviews-tracker.js?v=c3326553d1b0" defer></script>
-  <script src="assets/js/mobile-app.js?v=3885b7a40ed7" defer></script>
+  <script src="assets/js/mobile-app.js?v=3e48dd1244bf" defer></script>
   <script src="assets/js/shared-article-contents.js?v=754bc6a2e112" defer></script>
 </body>
 </html>

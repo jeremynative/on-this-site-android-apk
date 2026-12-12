@@ -105,10 +105,19 @@ public class MainActivity extends Activity {
     private static final long ACTIVE_WORK_RECHECK_DELAY_MS = 15000;
     private static final long OFFLINE_COVER_REVEAL_DELAY_MS = 900;
     private static final long LOADING_COVER_MINIMUM_MS = 1500;
-    private static final long LOADING_OUTLINE_PRE_READY_MS = 1400;
     private static final long LOADING_OUTLINE_COMPLETION_MS = 220;
     private static final long LOADING_OUTLINE_COMPLETE_HOLD_MS = 120;
-    private static final float LOADING_OUTLINE_PRE_READY_MAX = 0.90f;
+    // The page's number runs to 97% while the map finishes (web PR 1131); the cover holds there until ready.
+    private static final float LOADING_OUTLINE_PRE_READY_MAX = 0.97f;
+    private static final float LOADING_OUTLINE_NATIVE_MAX = 0.35f;
+    private static final float LOADING_OUTLINE_PAGE_MAX = 0.90f;
+    private static final float LOADING_OUTLINE_MAX_RATE = 1.5f;
+    private static final long LOADING_WEB_POLL_MS = 150;
+    private static final String LOADING_WEB_PERCENT_SCRIPT =
+        "(function(){var s=document.getElementById('loading-screen');"
+            + "if(!s||!s.hasAttribute('aria-valuenow'))return -1;"
+            + "if(s.hidden||s.classList.contains('hidden'))return 100;"
+            + "var v=Number(s.getAttribute('aria-valuenow'));return isFinite(v)?v:-1;})()";
     private static final long STARTUP_VISUAL_STABLE_MS = 600;
     private static final long STARTUP_DOM_STABLE_MS = 350;
     private static final int OFFLINE_RENDER_MAX_ATTEMPTS = 12;
@@ -154,61 +163,78 @@ public class MainActivity extends Activity {
     private TextView loadingCoverLabel;
     private TextView loadingCoverDetail;
     private LinearLayout loadingCoverActions;
-    private ImageView loadingOutlineReveal;
+    private TextView loadingCoverTitle;
+    private TextView loadingCoverPercent;
+    private LinearLayout loadingCoverStatusRow;
+    private String loadingCoverStatus = "Loading";
+    private int loadingCoverPercentPainted = -1;
+    private LoadingIslandView loadingOutlineReveal;
     private boolean loadingOutlinePassActive;
     private boolean loadingOutlineRevealRunning;
     private boolean loadingOutlineCompletionRequested;
     private boolean loadingCoverFadeStarted;
     private long loadingOutlineRevealStartedAt;
     private long loadingOutlineCompletionStartedAt;
+    private long loadingOutlineFrameAt;
     private float loadingOutlineRevealProgress;
     private float loadingOutlineCompletionStartProgress;
+    // The app page's own loading number (web PR 1131: #loading-screen's aria-valuenow), read while the cover shows.
+    private float loadingWebPercent = -1f;
+    private boolean loadingWebPercentSeenRising;
+    private boolean loadingWebPollInFlight;
+    private long loadingWebPolledAt;
+    private long loadingWebDoneAt;
     private final Runnable loadingOutlineRevealFrame = new Runnable() {
         @Override
         public void run() {
             if (!loadingOutlineRevealRunning || loadingOutlineReveal == null) return;
-            int width = loadingOutlineReveal.getWidth();
-            int height = loadingOutlineReveal.getHeight();
-            if (width > 0 && height > 0) {
-                long now = SystemClock.uptimeMillis();
-                float targetProgress;
-                if (loadingOutlineCompletionRequested) {
-                    float completionProgress = Math.min(1f,
-                        Math.max(0L, now - loadingOutlineCompletionStartedAt)
-                            / (float) LOADING_OUTLINE_COMPLETION_MS
-                    );
-                    targetProgress = loadingOutlineCompletionStartProgress
-                        + ((1f - loadingOutlineCompletionStartProgress) * completionProgress);
-                } else {
-                    float preReadyProgress = Math.min(1f,
-                        Math.max(0L, now - loadingOutlineRevealStartedAt)
-                            / (float) LOADING_OUTLINE_PRE_READY_MS
-                    );
-                    targetProgress = LOADING_OUTLINE_PRE_READY_MAX * preReadyProgress;
+            long now = SystemClock.uptimeMillis();
+            float targetProgress;
+            if (loadingOutlineCompletionRequested) {
+                float completionProgress = Math.min(1f,
+                    Math.max(0L, now - loadingOutlineCompletionStartedAt)
+                        / (float) LOADING_OUTLINE_COMPLETION_MS
+                );
+                targetProgress = loadingOutlineCompletionStartProgress
+                    + ((1f - loadingOutlineCompletionStartProgress) * completionProgress);
+            } else {
+                pollWebLoadingPercent(now);
+                // Until the page's number runs, ease toward the page's first step; then follow the page,
+                // held under LOADING_OUTLINE_PRE_READY_MAX until the app is ready.
+                float seconds = Math.max(0L, now - loadingOutlineRevealStartedAt) / 1000f;
+                float estimate = LOADING_OUTLINE_NATIVE_MAX * (1f - (float) Math.exp(-seconds / 1.6f));
+                // The page's 0-100 fills to LOADING_OUTLINE_PAGE_MAX; once its own screen has gone (map ready),
+                // the cover keeps creeping toward LOADING_OUTLINE_PRE_READY_MAX through the app's last checks.
+                float page = 0f;
+                if (loadingWebPercentSeenRising && loadingWebPercent >= 100f && loadingWebDoneAt > 0L) {
+                    float settling = Math.max(0L, now - loadingWebDoneAt) / 1000f;
+                    page = LOADING_OUTLINE_PAGE_MAX + (LOADING_OUTLINE_PRE_READY_MAX - LOADING_OUTLINE_PAGE_MAX)
+                        * (1f - (float) Math.exp(-settling / 1.2f));
+                } else if (loadingWebPercentSeenRising && loadingWebPercent >= 0f) {
+                    page = (loadingWebPercent / 100f) * LOADING_OUTLINE_PAGE_MAX;
                 }
-                loadingOutlineRevealProgress = Math.max(loadingOutlineRevealProgress, targetProgress);
-                int revealedWidth = Math.max(1, Math.round(width * loadingOutlineRevealProgress));
-                loadingOutlineReveal.setClipBounds(new Rect(0, 0, revealedWidth, height));
-                loadingOutlineReveal.setAlpha(0.82f + (0.18f * loadingOutlineRevealProgress));
+                float goal = Math.min(LOADING_OUTLINE_PRE_READY_MAX, Math.max(estimate, page));
+                float frameSeconds = loadingOutlineFrameAt == 0L
+                    ? 0f
+                    : Math.min(0.05f, (now - loadingOutlineFrameAt) / 1000f);
+                float step = (goal - loadingOutlineRevealProgress) * (1f - (float) Math.exp(-frameSeconds / 0.12f));
+                targetProgress = loadingOutlineRevealProgress + Math.min(step, frameSeconds * LOADING_OUTLINE_MAX_RATE);
+            }
+            loadingOutlineFrameAt = now;
+            loadingOutlineRevealProgress = Math.max(loadingOutlineRevealProgress, targetProgress);
+            loadingOutlineReveal.setProgress(loadingOutlineRevealProgress);
+            paintLoadingPercent();
 
-                if (loadingOutlineCompletionRequested && loadingOutlineRevealProgress >= 1f) {
-                    loadingOutlineRevealRunning = false;
-                    long completedGeneration = loadingCoverGeneration;
-                    loadingOutlineReveal.postDelayed(() -> {
-                        if (completedGeneration == loadingCoverGeneration
-                            && loadingOutlineCompletionRequested) {
-                            finishLoadingCoverDismissal();
-                        }
-                    }, LOADING_OUTLINE_COMPLETE_HOLD_MS);
-                    return;
-                }
-                if (!loadingOutlineCompletionRequested
-                    && loadingOutlineRevealProgress >= LOADING_OUTLINE_PRE_READY_MAX) {
-                    // Hold at 90% without restarting. Readiness advances the
-                    // same pass through its final 10% before the cover closes.
-                    loadingOutlineRevealRunning = false;
-                    return;
-                }
+            if (loadingOutlineCompletionRequested && loadingOutlineRevealProgress >= 1f) {
+                loadingOutlineRevealRunning = false;
+                long completedGeneration = loadingCoverGeneration;
+                loadingOutlineReveal.postDelayed(() -> {
+                    if (completedGeneration == loadingCoverGeneration
+                        && loadingOutlineCompletionRequested) {
+                        finishLoadingCoverDismissal();
+                    }
+                }, LOADING_OUTLINE_COMPLETE_HOLD_MS);
+                return;
             }
             loadingOutlineReveal.postOnAnimation(this);
         }
@@ -830,58 +856,71 @@ public class MainActivity extends Activity {
         cover.setBackgroundColor(Color.rgb(238, 243, 237));
         cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
+        // The app page's loading screen (web PR 1131): no card, the island filling west to east,
+        // "On This Site" and "Loading N%" under it.
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         int cardPadding = dp(22);
         card.setPadding(cardPadding, cardPadding, cardPadding, cardPadding);
-        GradientDrawable cardBackground = new GradientDrawable();
-        cardBackground.setColor(Color.WHITE);
-        cardBackground.setCornerRadius(dp(18));
-        cardBackground.setStroke(dp(1), Color.rgb(207, 218, 208));
-        card.setBackground(cardBackground);
-        card.setElevation(dp(8));
 
-        FrameLayout islandAnimation = new FrameLayout(this);
-        ImageView outline = new ImageView(this);
-        ImageView reveal = new ImageView(this);
-        outline.setAdjustViewBounds(true);
-        outline.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        reveal.setAdjustViewBounds(true);
-        reveal.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        Bitmap outlineBitmap = null;
-        try (InputStream stream = getAssets().open("assets/images/long-island-loading-outline.png")) {
-            outlineBitmap = BitmapFactory.decodeStream(stream);
-            outline.setImageBitmap(outlineBitmap);
-            reveal.setImageBitmap(outlineBitmap);
-        } catch (IOException error) {
-            Log.w(LOG_TAG, "Native Long Island loading outline could not be opened.", error);
-        }
-        outline.setAlpha(0.16f);
-        reveal.setColorFilter(Color.rgb(47, 90, 73));
-        reveal.setClipBounds(new Rect(0, 0, 0, 0));
-        islandAnimation.addView(outline, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
+        LoadingIslandView island = new LoadingIslandView(this);
+        card.addView(island, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
         ));
-        islandAnimation.addView(reveal, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ));
-        card.addView(islandAnimation, new LinearLayout.LayoutParams(dp(240), dp(116)));
 
-        loadingCoverLabel = new TextView(this);
-        loadingCoverLabel.setText(R.string.loading_app);
-        loadingCoverLabel.setTextColor(Color.rgb(18, 34, 25));
-        loadingCoverLabel.setTextSize(22);
-        loadingCoverLabel.setTypeface(Typeface.DEFAULT_BOLD);
-        loadingCoverLabel.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+        loadingCoverTitle = new TextView(this);
+        loadingCoverTitle.setText(R.string.loading_title);
+        loadingCoverTitle.setTextColor(Color.rgb(0x17, 0x21, 0x19));
+        loadingCoverTitle.setTextSize(28);
+        loadingCoverTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        loadingCoverTitle.setLetterSpacing(-0.01f);
+        loadingCoverTitle.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        labelParams.topMargin = dp(8);
-        card.addView(loadingCoverLabel, labelParams);
+        titleParams.topMargin = dp(24);
+        card.addView(loadingCoverTitle, titleParams);
+
+        int statusColor = Color.rgb(0x2f, 0x5a, 0x49);
+        loadingCoverStatusRow = new LinearLayout(this);
+        loadingCoverStatusRow.setOrientation(LinearLayout.HORIZONTAL);
+        loadingCoverStatusRow.setGravity(Gravity.CENTER);
+        loadingCoverLabel = new TextView(this);
+        loadingCoverLabel.setText(R.string.loading_status);
+        loadingCoverLabel.setTextColor(statusColor);
+        loadingCoverLabel.setTextSize(15);
+        loadingCoverLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        loadingCoverLabel.setLetterSpacing(0.02f);
+        loadingCoverLabel.setGravity(Gravity.CENTER);
+        loadingCoverStatusRow.addView(loadingCoverLabel, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+        // The number keeps one width (tabular digits, room for "100%"), so the line doesn't shift as it counts.
+        loadingCoverPercent = new TextView(this);
+        loadingCoverPercent.setTextColor(statusColor);
+        loadingCoverPercent.setTextSize(15);
+        loadingCoverPercent.setTypeface(Typeface.DEFAULT_BOLD);
+        loadingCoverPercent.setLetterSpacing(0.02f);
+        loadingCoverPercent.setFontFeatureSettings("tnum");
+        loadingCoverPercent.setGravity(Gravity.START);
+        loadingCoverPercent.setText("0%");
+        loadingCoverPercent.setMinWidth(Math.round(loadingCoverPercent.getPaint().measureText("100%")) + dp(1));
+        LinearLayout.LayoutParams percentParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        percentParams.leftMargin = dp(4);
+        loadingCoverStatusRow.addView(loadingCoverPercent, percentParams);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        statusParams.topMargin = dp(6);
+        card.addView(loadingCoverStatusRow, statusParams);
 
         loadingCoverDetail = new TextView(this);
         loadingCoverDetail.setTextColor(Color.rgb(57, 76, 64));
@@ -925,7 +964,7 @@ public class MainActivity extends Activity {
         );
         cover.addView(card, cardParams);
 
-        loadingOutlineReveal = reveal;
+        loadingOutlineReveal = island;
         return cover;
     }
 
@@ -940,8 +979,15 @@ public class MainActivity extends Activity {
         loadingOutlineCompletionStartedAt = 0L;
         loadingOutlineRevealProgress = 0f;
         loadingOutlineCompletionStartProgress = 0f;
-        loadingOutlineReveal.setAlpha(0.82f);
-        loadingOutlineReveal.setClipBounds(new Rect(0, 0, 0, 0));
+        loadingOutlineFrameAt = 0L;
+        loadingWebPercent = -1f;
+        loadingWebPercentSeenRising = false;
+        loadingWebPolledAt = 0L;
+        loadingWebDoneAt = 0L;
+        loadingCoverPercentPainted = -1;
+        loadingOutlineReveal.setProgress(0f);
+        loadingOutlineReveal.setRunning(true);
+        paintLoadingPercent();
         loadingOutlineReveal.postOnAnimation(loadingOutlineRevealFrame);
     }
 
@@ -952,7 +998,40 @@ public class MainActivity extends Activity {
         loadingCoverFadeStarted = false;
         if (loadingOutlineReveal != null) {
             loadingOutlineReveal.removeCallbacks(loadingOutlineRevealFrame);
+            loadingOutlineReveal.setRunning(false);
         }
+    }
+
+    private void pollWebLoadingPercent(long now) {
+        if (webView == null || loadingWebPollInFlight || now - loadingWebPolledAt < LOADING_WEB_POLL_MS) return;
+        loadingWebPolledAt = now;
+        loadingWebPollInFlight = true;
+        long generation = loadingCoverGeneration;
+        webView.evaluateJavascript(LOADING_WEB_PERCENT_SCRIPT, value -> {
+            loadingWebPollInFlight = false;
+            if (generation != loadingCoverGeneration || value == null) return;
+            float percent;
+            try {
+                percent = Float.parseFloat(value.replace("\"", "").trim());
+            } catch (NumberFormatException error) {
+                return;
+            }
+            if (percent < 0f) return;
+            // A number under 100 shows the page now loading is the new one: a reload's previous page
+            // still reports its finished 100 until the new page commits.
+            if (percent < 100f) loadingWebPercentSeenRising = true;
+            if (!loadingWebPercentSeenRising) return;
+            if (percent >= 100f && loadingWebDoneAt == 0L) loadingWebDoneAt = SystemClock.uptimeMillis();
+            loadingWebPercent = Math.max(loadingWebPercent, percent);
+        });
+    }
+
+    private void paintLoadingPercent() {
+        if (loadingCoverPercent == null) return;
+        int percent = Math.min(100, (int) Math.floor(loadingOutlineRevealProgress * 100f));
+        if (percent == loadingCoverPercentPainted) return;
+        loadingCoverPercentPainted = percent;
+        loadingCoverPercent.setText(percent + "%");
     }
 
     private void enforceExclusiveMobilePanels(WebView view) {
@@ -1104,9 +1183,19 @@ public class MainActivity extends Activity {
         }
         if (loadingCoverDetail != null) loadingCoverDetail.setVisibility(View.GONE);
         if (loadingCoverActions != null) loadingCoverActions.setVisibility(View.GONE);
-        if (loadingCoverLabel != null) loadingCoverLabel.setText(message == null || message.trim().isEmpty()
-            ? "Loading On This Site"
-            : message);
+        // "Loading N%", or the fallback's own words before the number ("Opening saved map N%").
+        String status = message == null ? "" : message.trim().replaceAll("\\.+$", "");
+        loadingCoverStatus = status.isEmpty() || "Loading On This Site".equals(status)
+            ? getString(R.string.loading_status)
+            : status;
+        if (loadingCoverTitle != null) {
+            loadingCoverTitle.setText(R.string.loading_title);
+            loadingCoverTitle.setTextSize(28);
+        }
+        if (loadingCoverLabel != null) loadingCoverLabel.setText(loadingCoverStatus);
+        if (loadingCoverStatusRow != null) loadingCoverStatusRow.setVisibility(View.VISIBLE);
+        loadingCoverPercentPainted = -1;
+        paintLoadingPercent();
         loadingCover.animate().cancel();
         loadingCover.setAlpha(1f);
         loadingCover.setVisibility(View.VISIBLE);
@@ -1124,9 +1213,13 @@ public class MainActivity extends Activity {
         // app is force stopped until the device restarts; a browser won't help.
         boolean rendererNeverStarted = webView != null && webView.getProgress() <= 10;
         if (rendererNeverStarted) Log.w(LOG_TAG, "WebView renderer never started; asking for a device restart.");
-        if (loadingCoverLabel != null) loadingCoverLabel.setText(rendererNeverStarted
-            ? "Restart this device to open the map"
-            : "This map needs a browser on this device");
+        if (loadingCoverTitle != null) {
+            loadingCoverTitle.setText(rendererNeverStarted
+                ? "Restart this device to open the map"
+                : "This map needs a browser on this device");
+            loadingCoverTitle.setTextSize(22);
+        }
+        if (loadingCoverStatusRow != null) loadingCoverStatusRow.setVisibility(View.GONE);
         if (loadingCoverDetail != null) {
             loadingCoverDetail.setText(rendererNeverStarted
                 ? "Android could not start the map's web display after the app was force stopped. Restart the device, then open On This Site again."

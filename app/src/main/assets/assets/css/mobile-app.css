@@ -88,7 +88,8 @@
         max(22px, var(--app-bottom-safe))
         max(22px, var(--app-left-safe));
       box-sizing: border-box;
-      background: linear-gradient(180deg, #e8f4ee 0%, #f7faf6 58%, #d9edf3 100%);
+      /* The Android launch colour (#EEF3ED, launch_background.xml), so the native start screen hands over without a flash. */
+      background: #eef3ed;
       color: var(--ink);
       transition: opacity 360ms cubic-bezier(.2, .72, .2, 1), visibility 360ms ease;
     }
@@ -111,22 +112,36 @@
     .loading-card {
       display: grid;
       justify-items: center;
-      gap: 10px;
-      width: min(340px, calc(100dvw - 32px));
-      padding: 24px 20px;
-      border: 1px solid rgba(31, 39, 31, 0.14);
-      border-radius: 10px;
-      background: rgba(251, 252, 250, 0.95);
-      box-shadow: 0 18px 44px rgba(23, 31, 25, 0.18);
+      gap: 6px;
+      width: min(460px, calc(100dvw - 40px));
       text-align: center;
     }
 
-    .loading-card strong {
-      font-size: 18px;
-      line-height: 1.2;
+    .loading-card .loading-title {
+      margin-top: 18px;
+      color: var(--ink);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
     }
 
-    .loading-card span {
+    .loading-card .loading-status {
+      color: var(--accent-strong);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: 0.02em;
+    }
+
+    .loading-card .loading-percent {
+      display: inline-block;
+      min-width: 4ch;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #loading-message {
       color: var(--muted);
       font-size: 13px;
       line-height: 1.35;
@@ -137,74 +152,42 @@
     }
 
     .long-island-loader {
-      position: relative;
-      width: min(230px, 72dvw);
-      aspect-ratio: 1920 / 923;
-      overflow: hidden;
-      background: transparent;
-      isolation: isolate;
-    }
-
-    .long-island-loader::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: url("../images/long-island-loading-outline.png") center / contain no-repeat;
-      opacity: 0.72;
-      pointer-events: none;
-      z-index: 2;
-    }
-
-    .long-island-loader::after {
-      display: none;
-    }
-
-    .long-island-loader span {
-      position: absolute;
-      inset: 0;
       display: block;
-      overflow: hidden;
-      clip-path: inset(0 100% 0 0);
-      animation: loading-island-fill 2200ms cubic-bezier(.2, .74, .22, 1) infinite;
-      z-index: 1;
+      width: min(440px, 80dvw);
+      max-height: 34dvh;
+      aspect-ratio: 660 / 302;
+      overflow: visible;
     }
 
-    .long-island-loader span::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: url("../images/long-island-loading-outline.png") center / contain no-repeat;
-      filter: invert(31%) sepia(13%) saturate(1322%) hue-rotate(101deg) brightness(91%) contrast(87%);
+    .long-island-loader .loading-island-land {
+      fill: #d4e2d8;
     }
 
-    @keyframes loading-island-fill {
-      0% {
-        clip-path: inset(0 100% 0 0);
-        opacity: 0.18;
-      }
-      8% {
-        opacity: 1;
-      }
-      68%,
-      84% {
-        clip-path: inset(0 0 0 0);
-        opacity: 1;
-      }
-      100% {
-        opacity: 0;
-        clip-path: inset(0 0 0 0);
-      }
+    /* --loading-progress (0–1) is set on #loading-screen by the page's loading script. */
+    .long-island-loader .loading-island-progress {
+      transform-box: view-box;
+      transform-origin: 0 0;
+      transform: scaleX(var(--loading-progress, 0));
+    }
+
+    .long-island-loader .loading-island-edge {
+      transform: translateX(calc(var(--loading-progress, 0) * 660px));
+      opacity: calc(1 - var(--loading-progress, 0) * var(--loading-progress, 0) * var(--loading-progress, 0));
+    }
+
+    .long-island-loader .loading-island-sheen {
+      animation: loading-island-sheen 2600ms cubic-bezier(.45, 0, .3, 1) infinite;
+    }
+
+    @keyframes loading-island-sheen {
+      from { transform: translateX(0); }
+      to { transform: translateX(810px); }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .long-island-loader::after,
-      .long-island-loader span,
-      .long-island-loader span::after {
+      .long-island-loader .loading-island-sheen {
         animation: none;
-      }
-
-      .long-island-loader span {
-        clip-path: none;
+        visibility: hidden;
       }
 
       .loading-screen,

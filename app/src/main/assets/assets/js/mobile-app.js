@@ -215,6 +215,7 @@
     });
     const LAND_MASK_URL = `long-island-land-ma${"sk"}-lite.json`;
     const LAND_MASK_VERSION = "2026-07-18-compressible-runtime-mask";
+    const LOADING_SCREEN_MAP_WAIT_MS = 6000;
     const LONG_ISLAND_BOUNDS = [[-75.15, 39.75], [-70.65, 42.05]];
     const LONG_ISLAND_VIEW_BOUNDS = [[-74.35, 40.32], [-71.48, 41.36]];
     // All of Long Island, from Brooklyn and Queens to Montauk Point, with Fishers Island. The map zooms out as far as
@@ -3493,14 +3494,18 @@
       }
     }
 
-    function setLoadingMessage(message) {
+    // stage raises the loading screen's number (the page's inline script, window.NLI_LOADING_PROGRESS).
+    function setLoadingMessage(message, stage) {
+      window.NLI_LOADING_PROGRESS?.stage?.(stage);
       if (!loadingMessageEl || !message) return;
       if (/could not|failed|trouble|error/i.test(message)) loadingMessageEl.textContent = message;
     }
 
     function hideLoadingScreen() {
-      loadingScreenEl?.classList.add("hidden");
       if (!loadingScreenEl) return;
+      // 100% first, so the screen fades out over it.
+      window.NLI_LOADING_PROGRESS?.finish?.();
+      loadingScreenEl.classList.add("hidden");
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
       window.setTimeout(() => {
         loadingScreenEl.hidden = true;
@@ -26548,13 +26553,13 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           appEl?.classList.add("mobile-map-initializing");
           hideLoadingScreen();
         }
-        setLoadingMessage("Loading sites and nearby tools.");
+        setLoadingMessage("Loading sites and nearby tools.", "scripts");
         const startupLandMask = window.NLI_MOBILE_DATA && !isOfflineTextMode()
           ? ensureLandMask()
           : Promise.resolve(null);
         await loadData();
         await startupLandMask;
-        setLoadingMessage("Preparing the mobile interface.");
+        setLoadingMessage("Preparing the mobile interface.", "data");
         prepareSites();
         renderProfile();
         if (nativeAndroid) idleTask(renderRewards);
@@ -26609,11 +26614,13 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           && !state.passwordResetToken
         );
         appEl?.classList.toggle("mobile-site-reveal-pending", state.mobileStartupSiteRevealPending);
-        // The local index and search are usable before Mapbox. Replace the
-        // full-screen startup cover with an explicit in-map loading surface,
-        // then reveal the live map or text fallback only when it is ready.
+        // The loading screen (with its number) stays until the map is ready, so the app opens in one step (Jeremy,
+        // 2026-12-12: "include a percentage of loading number"). Should the map take longer than
+        // LOADING_SCREEN_MAP_WAIT_MS, the screen goes and the in-map loading surface covers the map, with the local
+        // index and search usable meanwhile.
         appEl?.classList.add("mobile-map-initializing");
-        hideLoadingScreen();
+        setLoadingMessage(null, "map");
+        const loadingScreenMapWait = window.setTimeout(hideLoadingScreen, LOADING_SCREEN_MAP_WAIT_MS);
         // Build the native map and hydrate the authoritative polygon payload
         // in parallel, but keep both startup shields in place until each is
         // ready. This prevents the compact center snapshot from painting as a
@@ -26632,6 +26639,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           ]);
         } finally {
           appEl?.classList.remove("mobile-map-initializing");
+          window.clearTimeout(loadingScreenMapWait);
+          hideLoadingScreen();
         }
         if (mobileMapReady && state.mobileStartupSiteRevealPending) await startMobileStartupSiteReveal();
         else if (state.mobileStartupSiteRevealPending) finishMobileStartupSiteReveal();
