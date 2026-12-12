@@ -828,7 +828,10 @@
         {
           id: "far-plan-visit", layer: "archival", kind: "note", placement: "discover",
           title: "Plan your visit around the Shinnecock Powwow, every Labor Day weekend",
-          caption: "The Shinnecock Powwow, formally organized in 1946, is held on the Shinnecock Indian Reservation in Southampton every Labor Day weekend and is open to the public. Over its four days it draws more than 15,000 people each day.",
+          caption: [
+            "The Shinnecock Powwow, formally organized in 1946, is held on the Shinnecock Indian Reservation in Southampton every Labor Day weekend and is open to the public. Over its four days it draws more than 15,000 people each day.",
+            `The next Labor Day is Monday, ${arNextLaborDay()}.`
+          ].join(" "),
           more: [
             "Before you travel, check the days and hours of the places you want to see, and look for other public gatherings, such as the Setalcott Corn Festival Pow-Wow in Setauket, whose dates vary by year.",
             "The Shinnecock and Unkechaug reservations are home communities with their own governments: visit during public events and open hours, and leave sacred places and burial grounds undisturbed.",
@@ -840,12 +843,24 @@
           id: "far-native-places", layer: "archival", kind: "note", placement: "discover",
           title: "Native-led places to visit on Long Island",
           caption: "The Shinnecock Nation Cultural Center and Museum in Southampton is Shinnecock-owned and operated, dedicated to Shinnecock and Eastern Woodland history, culture and art. Ma's House & BIPOC Art Studio, a Native-led arts organization on the Shinnecock Indian Reservation, is open Thursdays and Sundays, 10 AM to 5 PM.",
-          more: [
-            "Ma's House holds artist residencies, exhibitions, a shared studio and library, and art and history programs, at 159 Old Point Road, Southampton.",
-            "Museums with Native history include the Montaukett Indian Museum at Second House in Montauk and the Southold Indian Museum."
-          ].join("\n\n"),
+          more: "Ma's House holds artist residencies, exhibitions, a shared studio and library, and art and history programs, at 159 Old Point Road, Southampton.",
           credit: "On This Site", image: imageOf("shinnecock-nation-cultural-center-and-museum")
         },
+        // Jeremy, 2026-12-12: "Montauk lighthouse Montauk exhibit ... Other long term native art exhibits".
+        // The lighthouse museum's exhibits include the Montaukett (travel guides; the Montauk Historical
+        // Society's own site was behind a check); the rest from the places' entries on the map.
+        {
+          id: "far-long-term", layer: "archival", kind: "note", placement: "discover",
+          title: "Long-standing Native exhibits on Long Island",
+          caption: "At Wamponamon, Long Island's eastern end, the Montauk Point Lighthouse Museum includes the Montaukett people among its exhibits. In Montauk too, the Montaukett Indian Museum at Second House keeps Native collections; David Bunn Martine's appointment as its director was reported in October 2026.",
+          more: [
+            "The Shinnecock Nation Cultural Center and Museum in Southampton is Shinnecock-owned and operated, and the Southold Indian Museum opened its museum building in 1962.",
+            "Several of these museums keep seasonal hours: check before you travel."
+          ].join("\n\n"),
+          credit: "On This Site"
+        },
+        ...arCollectionCards(here),
+        ...arOnViewCards(),
         {
           id: "far-shop-native", layer: "archival", kind: "note", placement: "discover",
           title: "Shop Native before you arrive",
@@ -872,6 +887,119 @@
       if (canPlace) scene.place_invite = true;
       scene.portal = arPortalPlaces();
       return scene;
+    }
+
+    // Monday, the first in September: this year's Labor Day, or next year's once it has passed.
+    function arNextLaborDay(now = new Date()) {
+      const laborDay = year => {
+        const first = new Date(year, 8, 1);
+        return new Date(year, 8, 1 + ((8 - first.getDay()) % 7));
+      };
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let day = laborDay(now.getFullYear());
+      if (day < today) day = laborDay(now.getFullYear() + 1);
+      return day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    }
+
+    function arDayKey(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    }
+
+    function arDateLabel(key) {
+      const [year, month, day] = String(key).split("-").map(Number);
+      return new Date(year, month - 1, day).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    }
+
+    function arAssetUrl(value) {
+      const id = value && typeof value === "object" ? value.id : value;
+      return id ? `${DIRECTUS}/assets/${id}?width=1200&quality=82&format=jpg&withoutEnlargement=true` : "";
+    }
+
+    // On This Site in public collections, far from Long Island (Jeremy, 2026-12-12: "places where the on
+    // this site artworks are part of permanent collection of public spaces, no individual buyers ... feature
+    // the artwork"). They are the calendar's permanent_collection entries, nearest first; each card shows the
+    // collection's own print (its photograph on our site; the Heckscher's from the museum's guide), or the
+    // entry's cover picture once it has one. MSK Bergen is left out: a cancer treatment center, not a gallery.
+    const AR_COLLECTION_ART = {
+      "on-this-site-collection-south-street-seaport-museum": ["https://nativelongisland.com/wp-content/uploads/2017/01/circassian-site5I5A4697-Edit-WEB.jpg", "Circassian Site (2017)"],
+      "on-this-site-collection-stephen-talkhouse": ["https://nativelongisland.com/wp-content/uploads/2017/03/5I5A8259.jpg", "Stephen Talkhouse Path (2016)"],
+      "on-this-site-collection-heckscher-museum-of-art": ["https://assets.bloombergconnects.org/s3/docent/23cf8b9b-1f35-4640-b3c8-e914ab87ce74.jpeg", "Weeckatuck"],
+      "on-this-site-collection-mead-art-museum": ["https://nativelongisland.com/wp-content/uploads/2016/12/5I5A6568-Edit.jpg", "Ayeuonganit Wampum Ayimꝏup – Here, Wampum Was Made (2016)"],
+      "on-this-site-collection-wright-museum-of-art": ["https://nativelongisland.com/wp-content/uploads/2016/12/5I5A6568-Edit.jpg", "Ayeuonganit Wampum Ayimꝏup – Here, Wampum Was Made (2016)"],
+      "on-this-site-collection-canoe-place-inn": ["https://nativelongisland.com/wp-content/uploads/2017/01/circassian-site5I5A4697-Edit-WEB.jpg", "Circassian Site (2017)"]
+    };
+    const AR_COLLECTION_SKIP = new Set(["on-this-site-collection-memorial-sloan-kettering-bergen"]);
+
+    function arExhibitPoint(entry) {
+      const center = Array.isArray(entry?.center) ? entry.center
+        : entry?.geojson?.type === "Point" ? entry.geojson.coordinates : null;
+      const lng = Number(center?.[0]);
+      const lat = Number(center?.[1]);
+      return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+    }
+
+    function arCollectionCards(here) {
+      return (state.exhibits || [])
+        .filter(entry => entry.event_type === "permanent_collection" && entry.summary && !AR_COLLECTION_SKIP.has(entry.slug))
+        .map(entry => {
+          const point = arExhibitPoint(entry);
+          const km = point && here ? arDistanceKm(here, point) : NaN;
+          const [art, work] = AR_COLLECTION_ART[entry.slug] || [];
+          const venue = arText(entry.venue);
+          const venueParts = venue.split(", ");
+          const address = arText(entry.address_label).split(", ").filter(part => !venueParts.includes(part)).join(", ");
+          const away = !Number.isFinite(km) ? ""
+            : km < 1 ? "Less than a kilometre from you."
+            : km < 10 ? `About ${km.toFixed(1)} km (${(km / 1.609).toFixed(1)} miles) from you.`
+            : `About ${Math.round(km)} km (${Math.round(km / 1.609)} miles) from you.`;
+          return {
+            km,
+            item: {
+              id: `far-collection-${entry.slug || entry.id}`, layer: "archival", kind: "note", placement: "discover",
+              title: arText(entry.title),
+              caption: arText(entry.summary),
+              more: [
+                [venue, address].filter(Boolean).join(", "),
+                away
+              ].filter(Boolean).join("\n\n"),
+              credit: work ? `Jeremy Dennis, ${work}, On This Site` : "On This Site",
+              image: arAssetUrl(entry.cover_image) || art || undefined
+            }
+          };
+        })
+        .sort((a, b) => (Number.isFinite(a.km) ? a.km : Infinity) - (Number.isFinite(b.km) ? b.km : Infinity))
+        .map(entry => entry.item);
+    }
+
+    // The calendar's dated exhibitions still on view or coming up, longest-running first, in one card.
+    function arOnViewCards(now = new Date()) {
+      const today = arDayKey(now);
+      const shows = (state.exhibits || [])
+        .filter(entry => entry.event_type === "exhibit" && !(entry.is_permanent || entry.on_view_status === "permanent"))
+        .map(entry => ({
+          entry,
+          start: String(entry.start_datetime || entry.start_date || "").slice(0, 10),
+          end: String(entry.end_datetime || entry.end_date || "").slice(0, 10)
+        }))
+        .filter(show => /^\d{4}-\d{2}-\d{2}$/.test(show.end) && show.end >= today)
+        .sort((a, b) => b.end.localeCompare(a.end))
+        .slice(0, 6);
+      if (!shows.length) return [];
+      const line = show => {
+        const when = show.start && show.start > today
+          ? `${arDateLabel(show.start)} to ${arDateLabel(show.end)}`
+          : `until ${arDateLabel(show.end)}`;
+        return `${arText(show.entry.title)}, at ${arText(show.entry.venue || show.entry.address_label)}, ${when}.`;
+      };
+      const pictured = shows.find(show => show.entry.cover_image);
+      return [{
+        id: "far-on-view", layer: "archival", kind: "note", placement: "discover",
+        title: "Native art exhibitions to see",
+        caption: shows.slice(0, 3).map(line).join("\n\n"),
+        more: [...shows.slice(3).map(line), "Check the venue's days and hours before you go."].join("\n\n"),
+        credit: pictured ? arText(pictured.entry.title) : "On This Site",
+        image: pictured ? arAssetUrl(pictured.entry.cover_image) : undefined
+      }];
     }
 
     // The portal far from Long Island (the app's doorway): places whose photographs it wraps

@@ -10023,7 +10023,8 @@ sup.article-footnote a { padding: .25em; font-weight: 750; text-decoration: unde
 .mobile-promo-dock .land-history-toggle { font-size:0; flex-shrink:0; }
 .mobile-promo-dock .land-history-toggle::before { content:""; width:23px; height:23px; background:currentColor; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h11v15H6a2 2 0 0 1-2-2V5a2 2 0 0 1 4 0H4M6 18v3h14v-3h-3M9 8h5M9 11h5'/%3E%3Ccircle cx='12' cy='15' r='1'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat; }
 .mobile-promo-dock .land-history-toggle[aria-pressed="true"] { background:#203e30; color:white; border-color:white; }
-.mobile-land-history-notice { position:absolute; left:12px; bottom:58px; z-index:12; width:300px; max-width:calc(100% - 24px); padding:14px; border:1px solid #c7d1c9; border-radius:12px; background:#fffdf5; color:#203e30; box-shadow:0 3px 14px #0003; font:14px/1.45 system-ui,sans-serif; }
+/* At the map's top right: clear of the side buttons and of the chapter guide it points to (tablet sweep 2026-12-12). */
+.mobile-land-history-notice { position:absolute; top:12px; right:12px; z-index:12; width:300px; max-width:calc(100% - 80px); max-height:calc(100% - 24px); overflow:auto; box-sizing:border-box; padding:14px; border:1px solid #c7d1c9; border-radius:12px; background:#fffdf5; color:#203e30; box-shadow:0 3px 14px #0003; font:14px/1.45 system-ui,sans-serif; }
 .mobile-land-history-notice p { margin:8px 0; }
 .mobile-land-history-notice button { min-height:36px; padding:5px 12px; border:1px solid #789081; border-radius:6px; background:white; color:#203e30; font:inherit; }
 .mobile-land-history-notice[hidden], body.mobile-content-open .mobile-land-history-notice { display:none; }
