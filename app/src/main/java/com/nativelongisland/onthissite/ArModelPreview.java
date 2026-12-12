@@ -138,6 +138,139 @@ final class ArModelPreview {
         return saved;
     }
 
+    /**
+     * QA: the glowing projectile points (ArPoints) off screen with AR's own shaders: all six lying
+     * on a floor with their glow, all six stood up side by side, one woken with its card beside it,
+     * and each close up; and every card's face as points-face-*.png.
+     */
+    static int renderPoints(File out) {
+        EGLDisplay display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+        int[] version = new int[2];
+        if (!EGL14.eglInitialize(display, version, 0, version, 1)) throw new IllegalStateException("EGL unavailable");
+        int[] attributes = {
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_NONE};
+        EGLConfig[] configs = new EGLConfig[1];
+        int[] count = new int[1];
+        EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0);
+        if (count[0] == 0) throw new IllegalStateException("No EGL config");
+        EGLContext context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
+            new int[] {EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+        EGLSurface surface = EGL14.eglCreatePbufferSurface(display, configs[0],
+            new int[] {EGL14.EGL_WIDTH, WIDTH, EGL14.EGL_HEIGHT, HEIGHT, EGL14.EGL_NONE}, 0);
+        EGL14.eglMakeCurrent(display, surface, surface, context);
+        int saved = 0;
+        try {
+            ArGl gl = new ArGl();
+            gl.init();
+            GLES20.glViewport(0, 0, WIDTH, HEIGHT);
+            gl.setRealLight(null, null, null);
+            long start = android.os.SystemClock.uptimeMillis();
+            ArPoints.load();
+            android.util.Log.i("OnThisSiteAR", "QA points built in " + (android.os.SystemClock.uptimeMillis() - start) + " ms");
+            for (String key : ArPoints.textures()) {
+                Bitmap picture = ArPoints.texture(key);
+                if (key.startsWith("points:face:")) {
+                    saved += savePicture(picture, new File(out, "points-face-" + key.substring("points:face:".length()) + ".png"));
+                }
+                gl.queueTexture(key, picture);
+            }
+            gl.processUploads();
+            int n = ArPoints.TYPES.length;
+            // All six lying on the floor, oldest on the left, from where a visitor stands.
+            float[] eye = {0f, 1.45f, 1.7f};
+            float[] row = new float[n * 3];
+            for (int i = 0; i < n; i++) {
+                row[i * 3] = (i - (n - 1) / 2f) * 0.24f;
+                row[i * 3 + 2] = 0f;
+            }
+            saved += savePicture(pointsView(gl, eye, new float[] {0f, 0f, -0.1f}, row, 0f, 0.3f), new File(out, "points-floor.png"));
+            saved += savePicture(pointsView(gl, new float[] {0f, 0.8f, 1.15f}, new float[] {0f, 0f, 0f}, row, 0f, 0.3f), new File(out, "points-floor-near.png"));
+            // All six stood up side by side (risen), to compare their shapes.
+            saved += savePicture(pointsView(gl, new float[] {0f, 0.58f, 1.35f}, new float[] {0f, 0.55f, 0f}, row, 1f, 0.55f),
+                new File(out, "points-upright.png"));
+            // One woken, with its card beside it, as a visitor walking up sees it; then each close up.
+            for (int i = 0; i < n; i++) {
+                saved += savePicture(wokenView(gl, i, new float[] {0f, 1.45f, 1.05f}), new File(out, "points-woken-" + ArPoints.TYPES[i].key + ".png"));
+            }
+        } finally {
+            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+            EGL14.eglDestroySurface(display, surface);
+            EGL14.eglDestroyContext(display, context);
+            EGL14.eglTerminate(display);
+        }
+        return saved;
+    }
+
+    private static final float[] POINT_GOLD = {1f, 0.84f, 0.5f};
+
+    /** The six points at row (x, y, z each), risen this far (0 lying, 1 stood up at hover over the floor), with their floor glow. */
+    private static Bitmap pointsView(ArGl gl, float[] eye, float[] target, float[] row, float rise, float hover) {
+        float[] viewProjection = viewProjection(eye, target, 50f);
+        clearRoom();
+        List<ArGl.MeshDraw> meshes = new ArrayList<>();
+        float[][] middles = new float[ArPoints.TYPES.length][];
+        for (int i = 0; i < ArPoints.TYPES.length; i++) {
+            float[] foot = {row[i * 3], row[i * 3 + 1], row[i * 3 + 2]};
+            float[] model = ArPoints.model(ArPoints.TYPES[i], foot, 0.5f + 0.9f * i, rise, hover, eye, 0f);
+            ArPoints.addMesh(i, model, rise > 0f ? 0.8f : 0.4f, 1f, gl::hasTexture, meshes);
+            middles[i] = new float[] {model[12], model[13], model[14]};
+        }
+        gl.beginMeshes();
+        for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), 0f, eye);
+        gl.endMeshes();
+        gl.beginQuads();
+        for (int i = 0; i < ArPoints.TYPES.length; i++) {
+            ArPoints.Type type = ArPoints.TYPES[i];
+            float[] pool = new float[16];
+            Matrix.setIdentityM(pool, 0);
+            Matrix.translateM(pool, 0, row[i * 3], 0.003f, row[i * 3 + 2]);
+            Matrix.rotateM(pool, 0, -90f, 1f, 0f, 0f);
+            Matrix.scaleM(pool, 0, type.length * 3.4f, type.length * 3.4f, 1f);
+            gl.drawQuad(viewProjection, pool, gl.texture(ArPoints.GLOW), 0.42f, true, 1f, false, POINT_GOLD);
+            float halo = type.length * (rise > 0f ? 2.3f : 1.5f);
+            gl.drawQuad(viewProjection, ArMonument.facing(middles[i], eye, halo, halo), gl.texture(ArPoints.GLOW), rise > 0f ? 0.45f : 0.2f, true, 1f,
+                false, POINT_GOLD);
+        }
+        gl.endQuads();
+        return readBack();
+    }
+
+    /** Point i woken (risen and facing the eye) over the floor in front of it, with its card to its right, as AR draws it. */
+    private static Bitmap wokenView(ArGl gl, int i, float[] eye) {
+        ArPoints.Type type = ArPoints.TYPES[i];
+        float hover = Math.max(0.5f, Math.min(1.05f, eye[1] - 0.45f));
+        float[] foot = {0f, 0f, 0f};
+        float[] model = ArPoints.model(type, foot, 0.4f, 1f, hover, eye, 0.6f);
+        float[] middle = {model[12], model[13], model[14]};
+        float[] viewProjection = viewProjection(eye, new float[] {0.18f, middle[1] - 0.08f, 0f}, 50f);
+        clearRoom();
+        List<ArGl.MeshDraw> meshes = new ArrayList<>();
+        ArPoints.addMesh(i, model, 0.7f, 1f, gl::hasTexture, meshes);
+        gl.beginMeshes();
+        for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), 0f, eye);
+        gl.endMeshes();
+        gl.beginQuads();
+        float[] pool = new float[16];
+        Matrix.setIdentityM(pool, 0);
+        Matrix.translateM(pool, 0, 0f, 0.003f, 0f);
+        Matrix.rotateM(pool, 0, -90f, 1f, 0f, 0f);
+        Matrix.scaleM(pool, 0, type.length * 3.4f, type.length * 3.4f, 1f);
+        gl.drawQuad(viewProjection, pool, gl.texture(ArPoints.GLOW), 0.45f, true, 1f, false, POINT_GOLD);
+        float halo = type.length * 2.3f;
+        gl.drawQuad(viewProjection, ArMonument.facing(middle, eye, halo, halo), gl.texture(ArPoints.GLOW), 0.4f, true, 1f, false, POINT_GOLD);
+        float dx = eye[0] - middle[0];
+        float dz = eye[2] - middle[2];
+        float level = Math.max(0.05f, (float) Math.hypot(dx, dz));
+        float aside = type.length * 0.55f + 0.26f;
+        float[] card = {middle[0] + dz / level * aside, middle[1] + 0.02f, middle[2] - dx / level * aside};
+        gl.drawQuad(viewProjection, ArMonument.facing(card, eye, ArPoints.CARD_WIDTH, ArPoints.CARD_WIDTH * ArPoints.CARD_ASPECT),
+            gl.texture(ArPoints.faceTexture(type)), 0.97f, true, 0f, false, null);
+        gl.endQuads();
+        return readBack();
+    }
+
     private static int savePicture(Bitmap picture, File file) {
         try (FileOutputStream stream = new FileOutputStream(file)) {
             picture.compress(Bitmap.CompressFormat.PNG, 100, stream);

@@ -994,7 +994,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 java.io.File out = new java.io.File(getFilesDir(), "qa-cards");
                 if (!out.isDirectory() && !out.mkdirs()) return;
                 long start = SystemClock.uptimeMillis();
-                int saved = ArModelPreview.render(assets, getResources(), out);
+                int saved = assets.isEmpty() ? 0 : ArModelPreview.render(assets, getResources(), out);
+                if (ids.isEmpty() || ("," + ids + ",").contains(",points,")) saved += ArModelPreview.renderPoints(out);
                 android.util.Log.i("OnThisSiteAR", "QA models saved: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms");
             } catch (Exception error) {
                 android.util.Log.w("OnThisSiteAR", "QA models failed: " + error, error);
@@ -1085,6 +1086,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (monumentCard != null) infoPanel.postDelayed(() -> showItem(monumentCard), 1500);
         ArScene.Item middenCard = ArMidden.item(openId);
         if (middenCard != null) infoPanel.postDelayed(() -> showItem(middenCard), 1500);
+        ArScene.Item pointCard = ArPoints.item(openId);
+        if (pointCard != null) infoPanel.postDelayed(() -> showItem(pointCard), 1500);
         for (ArScene.Item item : scene.items) {
             if (item.id.equals(openId)) {
                 infoPanel.postDelayed(() -> showItem(item), 1500);
@@ -1883,6 +1886,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             collectPortal(cameraPose, cameraPoint, draws, meshes);
             raiseMonument(viewProjection, cameraPose, cameraPoint);
             revealMidden(viewProjection, cameraPose, cameraPoint);
+            collectPoints(viewProjection, cameraPose, cameraPoint, draws, meshes);
             updateFireSound(cameraPose);
             collectPhotos(current, draws, cameraPose);
             collectSeal(frame, draws, cameraPoint);
@@ -2386,7 +2390,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** An opened card a pinch can size: a bubble's, the pin's, or one of Princess Nowedonah's. */
     private boolean pinchableCard(String id) {
         if (id == null || !discovered.contains(id)) return false;
-        return discoverAnchors.containsKey(id) || id.startsWith(ArMonument.ITEM_PREFIX) || id.startsWith(ArMidden.ITEM_PREFIX);
+        return discoverAnchors.containsKey(id) || id.startsWith(ArMonument.ITEM_PREFIX) || id.startsWith(ArMidden.ITEM_PREFIX)
+            || id.startsWith(ArPoints.ITEM_PREFIX);
     }
 
     private void addCard(List<Draw> draws, ArScene.Item item, float[] point, float[] cameraPoint, float width) {
@@ -3314,7 +3319,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static boolean blendsPremultiplied(Draw draw) {
         return draw.texture != null && (draw.texture.startsWith("place:") || draw.texture.startsWith("here:") || draw.texture.startsWith("wig:")
             || draw.texture.startsWith("seal:") || draw.texture.startsWith("sky:") || draw.texture.startsWith("emerge:")
-            || draw.texture.startsWith("portal:"));
+            || draw.texture.startsWith("portal:") || draw.texture.startsWith("points:"));
     }
 
     /** Puts a bubble, card, pin or sign away for the rest of this visit. */
@@ -4060,6 +4065,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             thing.emergeAt = now;
             placed.add(thing);
             middenFoundId = thing.id;
+            middenRoseAt = now;
             middenDone = true;
             getPreferences(MODE_PRIVATE).edit().putString(MIDDEN_DAY, today()).apply();
             noticeText = "Something is coming up out of the ground ahead. Walk up to it";
@@ -4197,6 +4203,380 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 android.util.Log.w("OnThisSiteAR", "No clinks: " + error);
             }
         }, "ar-clinks").start();
+    }
+
+    // ---- Glowing projectile points ----
+
+    // Jeremy, 2026-12-12: "Add subtle glowing arrow heads too as something people can approach and
+    // activate on the floor and it talks about the different eras of projectile points with
+    // identifiers and images". One at a time lies on the floor ahead, oldest era first and carried
+    // on from visit to visit, up to three a visit, on Long Island, indoors or out (ArPoints).
+    private static final long POINT_FIRST_MS = 35_000;
+    private static final int POINT_FIRST_SPREAD_MS = 40_000;
+    private static final long POINT_NEXT_MS = 45_000;
+    private static final int POINT_NEXT_SPREAD_MS = 45_000;
+    private static final int POINTS_A_VISIT = 3;
+    private static final String POINTS_NEXT = "ar_points_next";
+    private static final String POINTS_FOUND = "ar_points_found";
+    private static final String POINTS_ALL = "ar_points_all";
+    private static final float[] POINT_GOLD = {1f, 0.84f, 0.5f};
+
+    /** The point out now (GL thread): which type, where it lies, and when it came, woke and began to go. */
+    private static final class GlowPoint {
+        int type;
+        Anchor anchor;
+        float[] foot;
+        float yaw;
+        float hover;
+        long shownAt;
+        long wokenAt;
+        long leavingAt;
+    }
+
+    private GlowPoint glowPoint;
+    private long pointDueAt;
+    private int pointsShown;
+    private long middenRoseAt;
+
+    private boolean qaPoints() {
+        return BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-points").exists();
+    }
+
+    /** The points' stone, glows and card faces, built once off the GL thread (again after the GL context is lost). */
+    private void ensurePointArt() {
+        if (gl.hasTexture(ArPoints.STONE) || !loading.add(ArPoints.STONE)) return;
+        loader.execute(() -> {
+            try {
+                ArPoints.load();
+                for (String key : ArPoints.textures()) gl.queueTexture(key, ArPoints.texture(key));
+            } catch (Exception | OutOfMemoryError error) {
+                android.util.Log.w("OnThisSiteAR", "Projectile points failed: " + error);
+            }
+        });
+    }
+
+    /** Which era comes next on this phone: the oldest not yet shown, then round again. */
+    private int nextPointType() {
+        int next = getPreferences(MODE_PRIVATE).getInt(POINTS_NEXT, 0);
+        return next < 0 || next >= ArPoints.TYPES.length ? 0 : next;
+    }
+
+    /**
+     * GL thread: brings up the next point when one is due, and draws the one out. Lying on the floor
+     * it glows softly, with a few motes rising from it; walking up to it (or tapping it) wakes it, and
+     * it rises, stands to face the visitor and turns slowly, with its card beside it. Left behind (or
+     * long woken) it fades away, and the next comes a while later.
+     */
+    private void collectPoints(float[] viewProjection, Pose cameraPose, float[] cameraPoint, List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        if (cameraOnly || session == null) return;
+        long now = SystemClock.uptimeMillis();
+        GlowPoint point = glowPoint;
+        if (point == null) {
+            revealPoint(viewProjection, cameraPose, cameraPoint, now);
+            return;
+        }
+        ensurePointArt();
+        if (point.anchor.getTrackingState() == TrackingState.TRACKING) {
+            Pose pose = point.anchor.getPose();
+            point.foot = new float[] {pose.tx(), pose.ty(), pose.tz()};
+        }
+        float across = (float) Math.hypot(point.foot[0] - cameraPoint[0], point.foot[2] - cameraPoint[2]);
+        if (point.leavingAt == 0) {
+            boolean woken = point.wokenAt != 0;
+            if (woken ? across > 6f || now - point.wokenAt > 150_000 : across > 14f || now - point.shownAt > 240_000) {
+                point.leavingAt = now;
+                android.util.Log.i("OnThisSiteAR", "Projectile point " + ArPoints.TYPES[point.type].key + (woken ? ": left after waking" : ": left unwoken"));
+            }
+        }
+        float fade = Math.min(1f, (now - point.shownAt) / 1500f);
+        if (point.leavingAt != 0) {
+            fade *= Math.max(0f, 1f - (now - point.leavingAt) / 1500f);
+            if (now - point.leavingAt > 1500) {
+                point.anchor.detach();
+                glowPoint = null;
+                pointDueAt = now + (qaPoints() ? 8_000 : POINT_NEXT_MS + random.nextInt(POINT_NEXT_SPREAD_MS));
+                return;
+            }
+        }
+        // Put away with the bubbles (Hide all), while the bow is out, and inside the portal.
+        if (bubblesOff() || shootingAsset != null || portalInside) return;
+        if (point.wokenAt == 0 && point.leavingAt == 0 && fade >= 1f && across < ArPoints.WAKE_WITHIN) wakePoint(point, cameraPoint);
+        ArPoints.Type type = ArPoints.TYPES[point.type];
+        float time = placeSeconds();
+        float rise = point.wokenAt == 0 ? 0f : Math.min(1f, (now - point.wokenAt) / 1400f);
+        float[] model = ArPoints.model(type, point.foot, point.yaw, rise, point.hover, cameraPoint, time);
+        float flare = point.wokenAt == 0 ? 0f : Math.max(0f, 1f - (now - point.wokenAt) / 2500f);
+        float glow = point.wokenAt == 0 ? 0.3f + 0.2f * (float) Math.sin(time * 2.4f) : 0.55f + 0.45f * flare;
+        ArPoints.addMesh(point.type, model, glow, fade, gl::hasTexture, meshes);
+        float[] middle = {model[12], model[13], model[14]};
+        float away = distance(middle, cameraPoint);
+        String id = ArPoints.ITEM_PREFIX + type.key;
+        // The glow pooled on the floor under it, brighter as it wakes, and a ring spreading out.
+        float[] pool = new float[16];
+        Matrix.setIdentityM(pool, 0);
+        Matrix.translateM(pool, 0, point.foot[0], point.foot[1] + 0.003f, point.foot[2]);
+        Matrix.rotateM(pool, 0, -90f, 1f, 0f, 0f);
+        float poolSize = type.length * 3.4f;
+        Matrix.scaleM(pool, 0, poolSize, poolSize, 1f);
+        float poolAlpha = point.wokenAt == 0 ? 0.34f + 0.12f * (float) Math.sin(time * 2.4f) : 0.3f + 0.4f * flare;
+        Draw light = Draw.of(null, pool, ArPoints.GLOW, poolAlpha * fade, away + 0.05f);
+        light.tint = POINT_GOLD;
+        light.additive = 1f;
+        light.occlude = ArGl.STICKER_SLACK;
+        draws.add(light);
+        if (point.wokenAt != 0 && now - point.wokenAt < 1100) {
+            float spread = (now - point.wokenAt) / 1100f;
+            float[] ring = new float[16];
+            Matrix.setIdentityM(ring, 0);
+            Matrix.translateM(ring, 0, point.foot[0], point.foot[1] + 0.004f, point.foot[2]);
+            Matrix.rotateM(ring, 0, -90f, 1f, 0f, 0f);
+            float ringSize = 0.25f + 1.7f * spread;
+            Matrix.scaleM(ring, 0, ringSize, ringSize, 1f);
+            Draw wave = Draw.of(null, ring, ArPoints.RING, 0.9f * (1f - spread), away + 0.04f);
+            wave.tint = POINT_GOLD;
+            wave.additive = 1f;
+            wave.occlude = ArGl.STICKER_SLACK;
+            draws.add(wave);
+        }
+        // A soft halo round the stone, and motes drifting up from it.
+        float haloSize = type.length * (point.wokenAt == 0 ? 1.5f : 2.3f);
+        Draw halo = Draw.billboard(null, middle, cameraPose, ArPoints.GLOW, haloSize, haloSize,
+            (point.wokenAt == 0 ? 0.2f : 0.3f + 0.3f * flare) * fade, away - 0.01f);
+        halo.tint = POINT_GOLD;
+        halo.additive = 1f;
+        halo.occlude = 1f;
+        draws.add(halo);
+        for (int k = 0; k < 3; k++) {
+            float phase = (time * 0.34f + k / 3f) % 1f;
+            float swirl = time * 0.4f + k * 2.1f;
+            float[] at = {middle[0] + 0.035f * (1f + phase) * (float) Math.cos(swirl), middle[1] + 0.02f + 0.3f * phase,
+                middle[2] + 0.035f * (1f + phase) * (float) Math.sin(swirl)};
+            Draw mote = Draw.billboard(null, at, cameraPose, ArPoints.MOTE, 0.022f, 0.022f,
+                0.85f * (float) Math.sin(Math.PI * phase) * fade, distance(at, cameraPoint));
+            mote.tint = POINT_GOLD;
+            mote.additive = 1f;
+            mote.occlude = 1f;
+            draws.add(mote);
+        }
+        // Its tap box, turned to the visitor: a tap wakes it, or opens its card once it is up.
+        float yaw = ArPlacement.yawTowards(middle[0], middle[2], cameraPoint[0], cameraPoint[2]);
+        draws.add(Draw.posed(id, new Pose(middle, ArPlacement.yawQuaternion(yaw)), null, Math.max(0.3f, type.length * 1.6f),
+            point.wokenAt == 0 ? 0.2f : type.length * 1.3f, 0f, away));
+        // Woken, its card floats beside it (to the visitor's right) until put away with its ✕.
+        if (rise > 0.6f && !dismissed.contains(id) && gl.hasTexture(ArPoints.faceTexture(type))) {
+            float dx = cameraPoint[0] - middle[0];
+            float dz = cameraPoint[2] - middle[2];
+            float level = Math.max(0.05f, (float) Math.hypot(dx, dz));
+            float aside = type.length * 0.55f + 0.26f;
+            float[] cardPoint = {middle[0] + dz / level * aside, middle[1] + 0.02f, middle[2] - dx / level * aside};
+            float far = distance(cardPoint, cameraPoint);
+            float wide = cardWidth(id, ArPoints.CARD_WIDTH);
+            int drawn = draws.size();
+            draws.add(Draw.of(id, ArMonument.facing(cardPoint, cameraPoint, wide, wide * ArPoints.CARD_ASPECT), ArPoints.faceTexture(type),
+                0.97f * fade * Math.min(1f, (rise - 0.6f) / 0.4f), far));
+            addCardDismiss(draws, drawn, wide, far);
+        }
+    }
+
+    /**
+     * GL thread: once one is due (and the visitor isn't busy, and the Monument or a midden hasn't
+     * just come up), the next point lies down on the floor two or three metres ahead, where the
+     * way is clear. Looked at again every 1.5 s until there is room. QA builds with
+     * files/qa-ar-points bring one 5 s in, and the next 8 s after one goes.
+     */
+    private void revealPoint(float[] viewProjection, Pose cameraPose, float[] cameraPoint, long now) {
+        if (pointsShown >= POINTS_A_VISIT && !qaPoints()) return;
+        if (pointDueAt == 0) {
+            if (scene == null) return;
+            // Their cards tell Long Island's points: none far away.
+            if (scene.far) {
+                pointsShown = POINTS_A_VISIT;
+                return;
+            }
+            pointDueAt = now + (qaPoints() ? 5_000 : POINT_FIRST_MS + random.nextInt(POINT_FIRST_SPREAD_MS));
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "A projectile point may lie ahead in %.0f s", (pointDueAt - now) / 1000f));
+            return;
+        }
+        if (now >= pointDueAt - 10_000) ensurePointArt();
+        if (now < pointDueAt) return;
+        pointDueAt = now + 1_500;
+        if (!ArPoints.loaded() || !gl.hasTexture(ArPoints.STONE) || portalInside || bubblesOff() || shootingAsset != null
+            || placingAsset != null || sealPlaying() || selfieMode || celebration != null
+            || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
+            || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)) return;
+        float floor = reach.floorLevel(cameraPoint);
+        if (Float.isNaN(floor) || cameraPoint[1] - floor < 0.6f || cameraPoint[1] - floor > 2.4f) return;
+        float[] back = cameraPose.getZAxis();
+        double facing = Math.atan2(-back[0], back[2]);
+        for (float turn : new float[] {0f, 20f, -20f, 40f, -40f}) {
+            double heading = facing + Math.toRadians(turn);
+            float dx = (float) Math.sin(heading);
+            float dz = (float) -Math.cos(heading);
+            float away = freeDistance(viewProjection, cameraPoint, dx, dz, 2.8f, 1.7f);
+            if (away < 0) continue;
+            float[] foot = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
+            if (inWigwam(foot, WIGWAM_CLEAR_M) || nearPlaced(foot, 0.7f)) continue;
+            Anchor anchor;
+            try {
+                anchor = session.createAnchor(new Pose(foot, new float[] {0f, 0f, 0f, 1f}));
+            } catch (RuntimeException error) {
+                return;
+            }
+            GlowPoint point = new GlowPoint();
+            point.type = nextPointType();
+            point.anchor = anchor;
+            point.foot = foot;
+            point.yaw = (float) (random.nextFloat() * 2 * Math.PI);
+            point.shownAt = now;
+            glowPoint = point;
+            // The first of a visit is pointed out; after that they come quietly.
+            if (pointsShown == 0) {
+                noticeText = "Something glows on the floor ahead. Walk up to it";
+                noticeUntil = now + 7_000;
+            }
+            pointsShown++;
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Projectile point %s lies %.1f m ahead",
+                ArPoints.TYPES[point.type].key, away));
+            return;
+        }
+    }
+
+    /** GL thread: the visitor walked up to the point (or tapped it): it rises with its card, and counts as found. */
+    private void wakePoint(GlowPoint point, float[] cameraPoint) {
+        point.wokenAt = SystemClock.uptimeMillis();
+        point.hover = Math.max(0.5f, Math.min(1.05f, cameraPoint[1] - point.foot[1] - 0.45f));
+        ArPoints.Type type = ArPoints.TYPES[point.type];
+        discovered.add(ArPoints.ITEM_PREFIX + type.key);
+        android.content.SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        Set<String> found = new HashSet<>(preferences.getStringSet(POINTS_FOUND, Collections.emptySet()));
+        found.add(type.key);
+        boolean all = found.size() >= ArPoints.TYPES.length && !preferences.getBoolean(POINTS_ALL, false);
+        preferences.edit().putStringSet(POINTS_FOUND, found).putInt(POINTS_NEXT, (point.type + 1) % ArPoints.TYPES.length).apply();
+        int count = found.size();
+        android.util.Log.i("OnThisSiteAR", "Projectile point " + type.key + " woken: " + count + " of " + ArPoints.TYPES.length + " eras found");
+        runOnUiThread(() -> pointWoken(type, count, all));
+    }
+
+    /** UI thread: a point woke. It joins the found list, a pill says which era, a soft chime plays and the phone buzzes. */
+    private void pointWoken(ArPoints.Type type, int count, boolean all) {
+        if (uiRoot == null || isFinishing()) return;
+        rememberFound(ArPoints.item(ArPoints.ITEM_PREFIX + type.key));
+        lastFreeOpenAt = SystemClock.uptimeMillis();
+        showFound("✨ " + type.name + " · " + count + " of " + ArPoints.TYPES.length + " eras");
+        chime();
+        vibrateConfirm();
+        if (all) uiRoot.postDelayed(this::pointsComplete, 4_000);
+    }
+
+    /**
+     * UI thread: the visitor has now found a point from every era (once per phone). Confetti falls
+     * and a card says what they have walked through, with the found list a tap away.
+     */
+    private void pointsComplete() {
+        if (uiRoot == null || isFinishing()) return;
+        boolean busy = (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
+            || (photoViewer != null && photoViewer.getVisibility() == View.VISIBLE)
+            || (photoSaved != null && photoSaved.getVisibility() == View.VISIBLE)
+            || (shareSheet != null && shareSheet.getVisibility() == View.VISIBLE)
+            || (foundDrawer != null && foundDrawer.getVisibility() == View.VISIBLE)
+            || (placeDrawer != null && placeDrawer.getVisibility() == View.VISIBLE)
+            || celebration != null || video != null;
+        if (busy) {
+            uiRoot.postDelayed(this::pointsComplete, 600);
+            return;
+        }
+        getPreferences(MODE_PRIVATE).edit().putBoolean(POINTS_ALL, true).apply();
+        FrameLayout layer = new FrameLayout(this);
+        layer.setClickable(true);
+        layer.setBackgroundColor(Color.argb(70, 0, 0, 0));
+        ArConfetti confetti = new ArConfetti(this, false);
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        GradientDrawable back = rounded(Color.argb(242, 22, 22, 26), 26);
+        back.setStroke(dp(2), Color.rgb(236, 192, 98));
+        card.setBackground(back);
+        card.setPadding(dp(22), dp(20), dp(22), dp(18));
+        TextView mark = text(40, false, "\u2728");
+        mark.setGravity(Gravity.CENTER);
+        card.addView(mark);
+        TextView title = text(24, true, "You found points from all six eras!");
+        title.setGravity(Gravity.CENTER);
+        title.setTextColor(Color.rgb(242, 214, 150));
+        card.addView(title);
+        TextView words = text(15, false, "From Ice Age fluted points to the small triangles of the bow and arrow: more than 10,000 years "
+            + "of Native toolmaking on Long Island.");
+        words.setGravity(Gravity.CENTER);
+        words.setTextColor(Color.rgb(222, 226, 228));
+        words.setPadding(0, dp(8), 0, dp(6));
+        card.addView(words);
+        TextView keep = text(13, false, "If you see a real point on the ground, leave it where it lies and tell the landowner or an archaeologist.");
+        keep.setGravity(Gravity.CENTER);
+        keep.setTextColor(Color.rgb(242, 196, 70));
+        keep.setPadding(0, 0, 0, dp(12));
+        card.addView(keep);
+        Runnable close = () -> {
+            confetti.stop();
+            layer.animate().alpha(0f).setDuration(250).withEndAction(() -> uiRoot.removeView(layer)).start();
+            celebration = null;
+        };
+        card.addView(choice("See all you found", true, v -> {
+            close.run();
+            openFoundDrawer();
+        }));
+        card.addView(choice("Keep exploring", false, v -> close.run()));
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        cardParams.setMargins(dp(28), 0, dp(28), 0);
+        layer.addView(card, cardParams);
+        layer.addView(confetti, new FrameLayout.LayoutParams(-1, -1));
+        layer.setOnClickListener(v -> close.run());
+        uiRoot.addView(layer, new FrameLayout.LayoutParams(-1, -1));
+        celebration = layer;
+        card.setScaleX(0.8f);
+        card.setScaleY(0.8f);
+        card.setAlpha(0f);
+        card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(380)
+            .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+        confetti.start();
+        chime();
+        android.util.Log.i("OnThisSiteAR", "Projectile points: all eras found");
+    }
+
+    /** A soft rising chime as a point wakes: three bell tones a fifth and an octave apart, fading slowly. */
+    private void chime() {
+        new Thread(() -> {
+            try {
+                int rate = 22050;
+                float seconds = 1.6f;
+                short[] samples = new short[(int) (rate * seconds)];
+                float[] pitches = {660f, 990f, 1320f};
+                for (int k = 0; k < pitches.length; k++) {
+                    int start = (int) (rate * 0.11f * k);
+                    for (int i = start; i < samples.length; i++) {
+                        float t = (i - start) / (float) rate;
+                        float fade = (float) Math.exp(-t * 3.2f) * Math.min(1f, t * 200f);
+                        float value = 0.16f * fade * ((float) Math.sin(2 * Math.PI * pitches[k] * t)
+                            + 0.25f * (float) Math.sin(2 * Math.PI * pitches[k] * 2.01f * t));
+                        samples[i] = (short) Math.max(-32767, Math.min(32767, samples[i] + value * 32767f));
+                    }
+                }
+                android.media.AudioTrack track = new android.media.AudioTrack.Builder()
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(rate)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(samples.length * 2).build();
+                track.write(samples, 0, samples.length);
+                track.setVolume(0.5f);
+                track.play();
+                Thread.sleep((long) (seconds * 1000) + 300);
+                track.release();
+            } catch (Exception | LinkageError error) {
+                android.util.Log.w("OnThisSiteAR", "No chime: " + error);
+            }
+        }, "ar-chime").start();
     }
 
     // ---- The portal (far from Long Island) ----
@@ -5378,6 +5758,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (activity != null && !activity.isDestroyed()) return;
         ArMonument.releaseMemory();
         ArMidden.releaseMemory();
+        ArPoints.releaseMemory();
         ArSkyArcher.releaseMemory();
         ArWigwam.releaseMemory();
         ArLandback.releaseMemory();
@@ -5776,6 +6157,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             ArScene.Item word = ArWigwam.item(picked.itemId.substring(ArWigwam.LABEL_ID.length()));
             if (word != null) {
                 runOnUiThread(() -> showItem(word));
+                return;
+            }
+        }
+        if (picked != null && picked.itemId.startsWith(ArPoints.ITEM_PREFIX)) {
+            // A glowing point: a tap wakes one still lying on the floor; once it is up, a tap on it or its card opens the card in full.
+            GlowPoint point = glowPoint;
+            if (point != null && point.wokenAt == 0 && point.leavingAt == 0) {
+                wakePoint(point, cameraPose.getTranslation());
+                return;
+            }
+            ArScene.Item card = ArPoints.item(picked.itemId);
+            if (card != null) {
+                runOnUiThread(() -> showItem(card));
                 return;
             }
         }
@@ -7792,6 +8186,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (celebrateFile.exists()) root.postDelayed(() -> celebrate(12), 4000);
             // files/qa-ar-midden-found shows finding a shell midden (files/qa-ar-midden brings one up in full AR).
             if (new java.io.File(getFilesDir(), "qa-ar-midden-found").exists()) root.postDelayed(this::middenFound, 4000);
+            // files/qa-ar-points-all shows finding a point from every era (files/qa-ar-points brings them quickly in full AR).
+            if (new java.io.File(getFilesDir(), "qa-ar-points-all").exists()) root.postDelayed(this::pointsComplete, 4000);
             if (searchFile.exists()) root.postDelayed(() -> {
                 String words = "";
                 try (java.io.FileInputStream in = new java.io.FileInputStream(searchFile)) {
