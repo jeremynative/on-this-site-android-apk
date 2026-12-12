@@ -313,6 +313,10 @@ final class NativeMapController {
         dispatchPendingMovingFeature(featureKind, featureKey, featureLongitude, featureLatitude);
     };
     private boolean usingOnlineArchive;
+    // The page is the app's saved offline copy (MainActivity.loadBundledFallback), which never sends the places: draw
+    // the bundled ones even when the map itself started online, as it does on slow wifi that times out (Jeremy on
+    // plane wifi, 2026-12-12: the saved map came up with no places).
+    private boolean bundledPageShown;
     private boolean offlineFallbackAttempted;
     private float viewportLeft;
     private float viewportTop;
@@ -924,6 +928,37 @@ final class NativeMapController {
         loadNativeStyle(hasValidatedNetwork());
     }
 
+    /** The saved offline copy is showing: put the bundled places on the map now if it is waiting for a live page. */
+    void useBundledPlaces() {
+        bundledPageShown = true;
+        Style style = map == null ? null : map.getStyle();
+        // Before the style is ready addBundledLayers reads the flag; the offline style already has them.
+        if (!styleReady || style == null || !usingOnlineArchive) return;
+        try {
+            setBundledSource(style, TERRITORY_SOURCE_ID, bundledTerritoryGeoJson(false));
+            setBundledSource(style, SITE_POLYGON_SOURCE_ID, bundledSitePolygonGeoJson());
+            setBundledSource(style, SITE_POINT_SOURCE_ID, buildBundledSiteGeoJson());
+            setBundledSource(style, LABEL_SOURCE_ID, bundledOfflineLabelGeoJson());
+            // A live page that comes back later redraws in full, even with the state it sent before.
+            lastStateSignature = "";
+            lastBaseStateSignature = "";
+            markStartupVisualChange();
+            Log.i(LOG_TAG, "Saved offline copy showing; drew the bundled places on the online map.");
+        } catch (Exception error) {
+            Log.w(LOG_TAG, "Could not draw the bundled places for the saved offline copy.", error);
+        }
+    }
+
+    /** A live page is loading again; it sends its own places. */
+    void useLivePlaces() {
+        bundledPageShown = false;
+    }
+
+    private static void setBundledSource(Style style, String id, String json) {
+        GeoJsonSource source = style.getSourceAs(id);
+        if (source != null) source.setGeoJson(json);
+    }
+
     private void loadNativeStyle(boolean preferOnlineArchive) {
         if (map == null) return;
         styleReady = false;
@@ -980,17 +1015,18 @@ final class NativeMapController {
             // territories here first made online cold starts parse and render
             // those sources twice. Keep the bundled snapshot only for the
             // genuine offline renderer, where it is the only immediate map.
-            String initialTerritories = usingOnlineArchive
+            boolean placesFromPage = usingOnlineArchive && !bundledPageShown;
+            String initialTerritories = placesFromPage
                 ? EMPTY_FEATURE_COLLECTION
                 : bundledTerritoryGeoJson(false);
-            String initialSitePoints = usingOnlineArchive
+            String initialSitePoints = placesFromPage
                 ? EMPTY_FEATURE_COLLECTION
                 : buildBundledSiteGeoJson();
-            String initialLabels = usingOnlineArchive
+            String initialLabels = placesFromPage
                 ? EMPTY_FEATURE_COLLECTION
                 : bundledOfflineLabelGeoJson();
             addSource(style, TERRITORY_SOURCE_ID, initialTerritories);
-            addSource(style, SITE_POLYGON_SOURCE_ID, usingOnlineArchive
+            addSource(style, SITE_POLYGON_SOURCE_ID, placesFromPage
                 ? EMPTY_FEATURE_COLLECTION
                 : bundledSitePolygonGeoJson());
             addSource(style, SITE_POINT_SOURCE_ID, initialSitePoints);

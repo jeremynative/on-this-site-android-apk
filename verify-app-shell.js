@@ -1467,9 +1467,10 @@ if (!nativeMapController.includes("if (!boundsChanged && !occlusionChanged && !r
 if (!nativeMapController.includes(".setPrefetchesTiles(false)")) {
   throw new Error("Native Android map rendering must skip off-screen tile prefetch.");
 }
-if (!nativeMapController.includes("String initialTerritories = usingOnlineArchive")
-    || !nativeMapController.includes("String initialSitePoints = usingOnlineArchive")
-    || !nativeMapController.includes("String initialLabels = usingOnlineArchive")
+if (!nativeMapController.includes("boolean placesFromPage = usingOnlineArchive && !bundledPageShown;")
+    || !nativeMapController.includes("String initialTerritories = placesFromPage")
+    || !nativeMapController.includes("String initialSitePoints = placesFromPage")
+    || !nativeMapController.includes("String initialLabels = placesFromPage")
     || !nativeMapController.includes("? EMPTY_FEATURE_COLLECTION")
     || !nativeMapController.includes("addBundledMapIconBatch(style, assets, 0, 0)")
     || !nativeMapController.includes("BUNDLED_ICON_BATCH_SIZE = 4")
@@ -1477,6 +1478,14 @@ if (!nativeMapController.includes("String initialTerritories = usingOnlineArchiv
     || nativeMapController.includes('readAsset("assets/data/mobile-site-geometry.json")')
     || !nativeMapController.includes('readAsset("map/ancestral-territory-fallback.json")')) {
   throw new Error("Online native startup must avoid duplicate bundled map sources and pace icon decoding across frames.");
+}
+// The saved offline copy never sends the places; with a network the map starts online and waits for the live page,
+// so falling back (slow wifi timing out) must put the bundled places on it (Jeremy on plane wifi, 2026-12-12).
+if (!nativeMapController.includes("void useBundledPlaces()")
+    || !nativeMapController.includes("setBundledSource(style, SITE_POINT_SOURCE_ID, buildBundledSiteGeoJson());")
+    || !source.includes("nativeMapController.useBundledPlaces();")
+    || !source.includes("nativeMapController.useLivePlaces();")) {
+  throw new Error("The saved offline copy must show the bundled places on a native map that started online.");
 }
 if (!bundledMobileJs.includes("const baseSignature =")
     || !bundledMobileJs.includes("const transientSignature =")
