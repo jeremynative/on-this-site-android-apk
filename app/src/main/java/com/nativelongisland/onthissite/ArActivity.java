@@ -120,8 +120,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // up with the AR world; bubbles stay in front of walls and furniture.
     private static final double FREE_VIEW_DEG = 25;
     private static final float FREE_WALL_GAP_M = 0.4f;
-    private static final float FREE_MIN_M = 0.9f;
-    private static final float FREE_PLACE_MIN_M = 0.7f;
+    // Never nearer than DISCOVER_DISTANCE (1.6 m) and a step: walking up to a bubble opens it, so one
+    // placed nearer opened at once and its card seemed to appear from nowhere (Jeremy, 2026-12-12).
+    private static final float FREE_MIN_M = 2.1f;
+    private static final float FREE_PLACE_MIN_M = 2.1f;
     private static final float FREE_UNKNOWN_M = 3.2f;
     private static final long FREE_COMPASS_WAIT_MS = 15000;
     // "You are here" opens just ahead, below eye level, before anything else. Nearby
@@ -169,7 +171,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // Finds with a GPS point (plant IDs, photo stories) float over the spot
     // where they were photographed once the visitor is this close.
     private static final double SPOT_NEAR_M = 40;
-    private static final float SPOT_MIN_M = 1.2f;
+    private static final float SPOT_MIN_M = 2.1f;
     private static final float SPOT_BELOW_EYE_M = 0.4f;
     private android.location.LocationManager locations;
     // Latest live fix: lat, lng, accuracy (m), when (elapsed ms).
@@ -501,6 +503,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private TextView status;
     private TextView hint;
+    private ArLookCue lookCue;
     // A dimmed full-screen layer holding the centred card; tapping the dim closes it.
     private FrameLayout infoPanel;
     private FrameLayout infoImageFrame;
@@ -2492,6 +2495,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
         if (!Double.isNaN(lastLookFacing)) lookedAround += Math.abs(angleBetween(facing, lastLookFacing));
         lastLookFacing = facing;
+        noteLooked(facing, cameraPoint, now);
+        updateLookCue(cameraPoint, facing, now);
         // First of all, the "You are here" arrow, just ahead and below eye level, once the
         // visitor has looked round a little (the other bubbles come after it).
         ArScene.Item here = hereItem();
@@ -2773,6 +2778,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         draws.add(Draw.billboard(item.id, point, cameraPose, key, width, width * aspect, alpha, distance(point, cameraPoint)));
     }
 
+    /** Walking up opens a bubble only once it has faded fully in, so it is always seen first (a tap opens it any time). */
+    private boolean seenLongEnough(String id, long now) {
+        Long shownAt = discoverShownAt.get(id);
+        return shownAt == null || now - shownAt >= FREE_FADE_MS;
+    }
+
     /** How far a bubble has faded in: 0 when it first appears, 1 once it is fully there. */
     private float fadeIn(String id, long now) {
         Long shownAt = discoverShownAt.get(id);
@@ -2843,8 +2854,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // it, or after UNVEIL_ANYWHERE_MS wherever there is room ahead.
     private static final float UNVEIL_NEAR_M = 4f;
     private static final float UNVEIL_FAR_M = 12f;
-    private static final float UNVEIL_MIN_M = 1.0f;
-    private static final float UNVEIL_MAX_M = 2.5f;
+    private static final float UNVEIL_MIN_M = 2.1f;
+    private static final float UNVEIL_MAX_M = 3.0f;
     private static final long UNVEIL_ANYWHERE_MS = 12000;
     private final Map<String, Long> unveilNearSince = new HashMap<>();
     // Placed, unopened orbs seen behind a wall: looks in a row (two a second) before one is let go.
@@ -3134,35 +3145,157 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return Math.atan2(Math.sin(a - b), Math.cos(a - b));
     }
 
-    /** "The Point is to your left · 397 m": the next real place to turn toward. */
-    private String directionHint() {
-        float[] forward = lastForward;
-        if (forward == null || !compass.ready()) return null;
-        double facing = compass.facingDeg(forward);
-        if (Double.isNaN(facing)) return null;
+    // ---- Where to look next ----
+    // Which ways the visitor has looked from about here: twelve 30° slices of the AR world's headings,
+    // with the seconds spent facing each (its neighbours count half: the view is about two slices wide).
+    // Walking a few metres halves them (new ground, new views), and the way walked counts as looked at.
+    private static final int LOOK_SLICES = 12;
+    private static final float LOOKED_S = 1.5f;
+    private static final float LOOK_MOVED_M = 2.5f;
+    // The cue waits this long with nothing unopened in view.
+    private static final long LOOK_CUE_QUIET_MS = 4000;
+    // Room a bubble needs that way: FREE_MIN_M and the wall gap.
+    private static final float LOOK_ROOM_M = 2.5f;
+    private final float[] lookedFor = new float[LOOK_SLICES];
+    private float[] lookFrom;
+    private long lookNotedAt;
+    private long lookQuietSince;
+    // Set every half second on the GL thread: degrees to turn (+ to the right, NaN for no cue), whether a
+    // find is that way (else ground not yet looked at), and whether every way from here has been looked at.
+    private volatile float lookCueTurn = Float.NaN;
+    private volatile boolean lookCueFind;
+    private volatile boolean lookCueWalk;
+    private volatile long lookCueAt;
+
+    private static int lookSlice(double heading) {
+        double turn = ((heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        return Math.min(LOOK_SLICES - 1, (int) (turn / (2 * Math.PI / LOOK_SLICES)));
+    }
+
+    /** GL thread, every half second: the slice faced (and the way walked) counts as looked at. */
+    private void noteLooked(double facing, float[] cameraPoint, long now) {
+        float seconds = lookNotedAt == 0 ? 0f : Math.min(1f, (now - lookNotedAt) / 1000f);
+        lookNotedAt = now;
+        if (lookFrom == null) lookFrom = cameraPoint.clone();
+        float dx = cameraPoint[0] - lookFrom[0];
+        float dz = cameraPoint[2] - lookFrom[2];
+        if (Math.hypot(dx, dz) >= LOOK_MOVED_M) {
+            for (int i = 0; i < LOOK_SLICES; i++) lookedFor[i] *= 0.5f;
+            lookedFor[lookSlice(Math.atan2(dx, -dz))] = LOOKED_S;
+            lookFrom = cameraPoint.clone();
+        }
+        int slice = lookSlice(facing);
+        lookedFor[slice] += seconds;
+        lookedFor[(slice + 1) % LOOK_SLICES] += seconds / 2;
+        lookedFor[(slice + LOOK_SLICES - 1) % LOOK_SLICES] += seconds / 2;
+    }
+
+    /** Degrees from the way the camera faces to a point (+ to the right), or NaN when standing on it. */
+    private static double turnTo(float[] at, float[] cameraPoint, double facing) {
+        double dx = at[0] - cameraPoint[0];
+        double dz = at[2] - cameraPoint[2];
+        if (Math.hypot(dx, dz) < 0.3) return Double.NaN;
+        return Math.toDegrees(angleBetween(Math.atan2(dx, -dz), facing));
+    }
+
+    /**
+     * GL thread: which way to look for more (replacing the "Turn around: <place>" pill). An unopened
+     * find out of view first (a bubble, a glowing point, a plant); else the way the next real place's
+     * bubble comes from; else, while more are to come, the nearest way not yet looked at from here with
+     * room for a bubble (one comes where the visitor looks). Only after a few seconds with nothing
+     * unopened in view; with every way looked at, the hint asks for a walk.
+     */
+    private void updateLookCue(float[] cameraPoint, double facing, long now) {
+        double target = Double.NaN;
+        double nearest = Double.MAX_VALUE;
+        boolean inView = false;
+        boolean more = false;
         boolean earlierWaiting = false;
+        ArScene.Item next = null;
         for (ArScene.Item item : scene.items) {
-            if (!visible(item) || item.isHere()) continue;
-            if (Double.isNaN(item.bearing)) {
-                if (!discoverAnchors.containsKey(item.id) && !discovered.contains(item.id)) earlierWaiting = true;
+            if (!visible(item) || item.isSky() || discovered.contains(item.id)) continue;
+            Anchor anchor = discoverAnchors.get(item.id);
+            if (anchor == null) {
+                if (item.isHere() || item.hasSpot()) continue;
+                more = true;
+                if (Double.isNaN(item.bearing)) earlierWaiting = true;
+                else if (next == null && !earlierWaiting) next = item;
                 continue;
             }
-            // As the bubbles come: places in list order, the nearby sites' signs last.
-            if (item.isSky() ? !skyReady() : earlierWaiting && !item.hasSpot() && !discoverAnchors.containsKey(item.id)) continue;
-            double turn = Math.toDegrees(angleBetween(Math.toRadians(item.bearing), Math.toRadians(facing)));
-            // A sky sign is already up there: point to it only while it is out of view.
-            if (discoverAnchors.containsKey(item.id) && !(item.isSky() && Math.abs(turn) > FREE_VIEW_DEG)) continue;
-            String arrow = Math.abs(turn) <= FREE_VIEW_DEG ? "↑" : Math.abs(turn) > 135 ? "↓" : turn > 0 ? "→" : "←";
-            String name = !item.name.isEmpty() ? item.name : item.title.replaceFirst("^(Nearby|Meet): ", "").replaceFirst("^Meet ", "");
-            String far = Double.isNaN(item.distanceM) ? "" : item.distanceM < 1000
-                ? String.format(Locale.US, " · %d m", Math.round(item.distanceM))
-                : String.format(Locale.US, " · %.1f km", item.distanceM / 1000);
-            return Math.abs(turn) > 135 ? arrow + "  Turn around: " + name + far
-                : turn > FREE_VIEW_DEG ? name + far + "  " + arrow
-                : turn < -FREE_VIEW_DEG ? arrow + "  " + name + far
-                : arrow + "  " + name + far + " ahead";
+            if (anchor.getTrackingState() != TrackingState.TRACKING) continue;
+            double turn = turnTo(anchor.getPose().getTranslation(), cameraPoint, facing);
+            if (Double.isNaN(turn) || Math.abs(turn) <= FREE_VIEW_DEG + 5) {
+                inView = true;
+            } else if (Math.abs(turn) < nearest) {
+                nearest = Math.abs(turn);
+                target = turn;
+            }
         }
-        return null;
+        GlowPoint point = glowPoint;
+        if (point != null && point.wokenAt == 0 && point.anchor != null && point.anchor.getTrackingState() == TrackingState.TRACKING) {
+            double turn = turnTo(point.anchor.getPose().getTranslation(), cameraPoint, facing);
+            if (Double.isNaN(turn) || Math.abs(turn) <= FREE_VIEW_DEG + 5) inView = true;
+            else if (Math.abs(turn) < nearest) {
+                nearest = Math.abs(turn);
+                target = turn;
+            }
+        }
+        Plant grown = plant;
+        if (grown != null && grown.wokenAt == 0 && grown.anchor != null && grown.anchor.getTrackingState() == TrackingState.TRACKING) {
+            double turn = turnTo(grown.anchor.getPose().getTranslation(), cameraPoint, facing);
+            if (Double.isNaN(turn) || Math.abs(turn) <= FREE_VIEW_DEG + 5) inView = true;
+            else if (Math.abs(turn) < nearest) target = turn;
+        }
+        boolean find = !Double.isNaN(target);
+        if (!find && next != null && compass.ready()) {
+            double turn = Math.toDegrees(angleBetween(compass.arHeadingFor(next.bearing), facing));
+            if (Math.abs(turn) > FREE_VIEW_DEG) {
+                target = turn;
+                find = true;
+            }
+        }
+        boolean walk = false;
+        if (Double.isNaN(target) && more && next == null) {
+            double best = Double.NaN;
+            for (int slice = 0; slice < LOOK_SLICES; slice++) {
+                if (lookedFor[slice] >= LOOKED_S) continue;
+                double heading = (slice + 0.5) * 2 * Math.PI / LOOK_SLICES;
+                double turn = Math.toDegrees(angleBetween(heading, facing));
+                if (Math.abs(turn) <= FREE_VIEW_DEG) continue;
+                float wall = reach.wallAhead(cameraPoint[0], cameraPoint[2], (float) Math.sin(heading), (float) -Math.cos(heading));
+                if (wall < LOOK_ROOM_M) continue;
+                if (Double.isNaN(best) || Math.abs(turn) < Math.abs(best)) best = turn;
+            }
+            if (Double.isNaN(best)) walk = true;
+            else target = best;
+        }
+        ArScene.Item here = hereItem();
+        boolean pinWaiting = here != null && visible(here) && !discoverAnchors.containsKey(here.id);
+        if (inView || pinWaiting || bubblesOff() || placingAsset != null || selfieMode) lookQuietSince = 0;
+        else if (lookQuietSince == 0) lookQuietSince = now;
+        boolean quiet = lookQuietSince != 0 && now - lookQuietSince >= LOOK_CUE_QUIET_MS;
+        lookCueFind = find;
+        lookCueWalk = quiet && walk;
+        lookCueTurn = quiet && !Double.isNaN(target) ? (float) target : Float.NaN;
+        lookCueAt = now;
+    }
+
+    private Boolean qaLookFlag;
+
+    /** QA builds with files/qa-ar-look: the cue shows in camera-only AR too, changing side every 4 s and line every 8 s. */
+    private boolean qaLook() {
+        if (qaLookFlag == null) qaLookFlag = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-look").exists();
+        return qaLookFlag;
+    }
+
+    /** The cue's side (-1 left, 1 right, 0 none) as it stands, hidden while anything else has the view. */
+    private int lookCueSide() {
+        if (qaLook()) return (SystemClock.uptimeMillis() / 4000) % 2 == 0 ? 1 : -1;
+        float turn = lookCueTurn;
+        if (Float.isNaN(turn) || cameraOnly || selfieMode || placingAsset != null || shootingAsset != null || bubblesOff()
+            || storyOn() || video != null || celebration != null || SystemClock.uptimeMillis() - lookCueAt > 1500
+            || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)) return 0;
+        return turn > 0 ? 1 : -1;
     }
 
     /** Free roam: bubbles bob gently, open when walked up to, and grow with nearness. */
@@ -3225,7 +3358,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 // A sign is a window and has its ✕; the pin's orb gets one once it opens into its card.
                 if (item.isSky()) addCardDismiss(draws, drawn, SKY_WIDTH_M, distance);
                 // Moved by hand, it opens with a tap, like a bubble.
-                if (item.isHere() && nudge == null && distance < DISCOVER_DISTANCE && discovered.add(item.id)) {
+                if (item.isHere() && nudge == null && distance < DISCOVER_DISTANCE && seenLongEnough(item.id, now) && discovered.add(item.id)) {
                     runOnUiThread(() -> onDiscovered(item));
                 }
                 continue;
@@ -3236,7 +3369,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 stopped.add(item.id);
                 continue;
             }
-            if (!discovered.contains(item.id) && nudge == null && distance < DISCOVER_DISTANCE) {
+            if (!discovered.contains(item.id) && nudge == null && distance < DISCOVER_DISTANCE && seenLongEnough(item.id, now)) {
                 discovered.add(item.id);
                 runOnUiThread(() -> onDiscovered(item));
             }
@@ -4844,7 +4977,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
         }
         int look = ArPlants.stage(ArPlants.SPECIES[plantNext], month);
-        ensurePlantArt(plantNext, look);
+        // Indoors no plant comes, so its art (a 1024 px atlas, a 130-160 ms upload on the S25) waits for the sky.
+        if (outdoors() || qaPlants()) ensurePlantArt(plantNext, look);
         if (now < plantDueAt) return;
         plantDueAt = now + 1_500;
         if (!plantArtReady(plantNext, look) || (!outdoors() && !qaPlants()) || portalInside || bubblesOff() || shootingAsset != null
@@ -6829,7 +6963,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return found >= total && total > 0
             ? "You found all " + total + ". Thank you for learning with us!"
             : found + " of " + total + " found · "
-                + (cameraOnly && !cameraField.hasCompass() ? "more appear as you open them" : "turn around to find more");
+                + (cameraOnly && !cameraField.hasCompass() ? "more appear as you open them" : "look around to find more");
     }
 
     private String hintText() {
@@ -6865,8 +6999,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (bubblesHidden) return "";
         String id = reachHintId;
         if (id != null && SystemClock.uptimeMillis() < reachHintUntil && discoverAnchors.containsKey(id) && !discovered.contains(id)) return REACH_HINT;
-        String turn = directionHint();
-        if (turn != null) return turn;
+        if (lookCueWalk && lookCueSide() == 0 && SystemClock.uptimeMillis() - lookCueAt < 1500) return "Walk somewhere new to find more";
         if (discovered.isEmpty()) return "Walk up to a bubble or tap it";
         if (!draggedOnce) return "Drag a bubble down or up to move it · pinch a card to size it";
         if (!seenThings.isEmpty()) return seenGestured ? "" : "Drag a word to move it · pinch to size and turn it";
@@ -6875,13 +7008,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private void postStatus(String text, String hintValue) {
         long now = SystemClock.uptimeMillis();
-        String combined = text + "\n" + hintValue;
+        int cueSide = lookCueSide();
+        boolean cueFind = qaLook() ? (now / 8000) % 2 == 0 : lookCueFind;
+        String cueLine = cueFind ? "Something to find this way" : "Not explored yet";
+        String combined = text + "\n" + hintValue + "\n" + cueSide + cueLine;
         if (combined.equals(lastStatusText) || now - lastStatusPost < 250) return;
         lastStatusPost = now;
         lastStatusText = combined;
         runOnUiThread(() -> {
             status.setText(text);
             hint.setText(hintValue);
+            if (lookCue != null) lookCue.show(cueSide, cueLine);
             if (storyOn()) storyHidHint = !hintValue.isEmpty();
             else hint.setVisibility(hintValue.isEmpty() ? View.GONE : View.VISIBLE);
             if (progressFill != null) {
@@ -8400,6 +8537,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-2, -2);
         hintParams.gravity = Gravity.CENTER_HORIZONTAL;
         hintParams.topMargin = dp(10);
+        // The look-this-way cue at the side of the screen, under the bars.
+        lookCue = new ArLookCue(this);
+        root.addView(lookCue, new FrameLayout.LayoutParams(-1, -1));
         root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         foundPill = text(14, true);
