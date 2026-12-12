@@ -548,6 +548,12 @@ public class MainActivity extends Activity {
             && getIntent().getBooleanExtra("native_map_bundle_qa", false);
         qaForceOffline = BuildConfig.DEBUG
             && getIntent().getBooleanExtra("qa_force_offline", false);
+        // Debug only: switch to the saved copy this long after launch, as a slow network's timeout does
+        // (--el qa_fallback_after_ms 9000), with the native map already showing the live style.
+        long qaFallbackAfterMs = BuildConfig.DEBUG ? getIntent().getLongExtra("qa_fallback_after_ms", 0L) : 0L;
+        if (qaFallbackAfterMs > 0L) {
+            startupHandler.postDelayed(() -> loadBundledFallback("qa-fallback-after-ms"), qaFallbackAfterMs);
+        }
 
         FrameLayout root = new FrameLayout(this);
         webView = new SearchAwareWebView(this);
@@ -2205,6 +2211,7 @@ public class MainActivity extends Activity {
         lastRefreshAt = System.currentTimeMillis();
         appShellLoaded = false;
         loadingBundledFallback = false;
+        if (nativeMapController != null) nativeMapController.useLivePlaces();
         appReadinessProbeActive = false;
         appReadinessProbeUrl = null;
         appReadinessProbeAttempts = 0;
@@ -2247,7 +2254,10 @@ public class MainActivity extends Activity {
         appReadinessProbeUrl = null;
         appReadinessProbeAttempts = 0;
         offlineRenderProbeAttempts = 0;
-        if (nativeMapController != null) nativeMapController.beginStartupVisualTracking();
+        if (nativeMapController != null) {
+            nativeMapController.beginStartupVisualTracking();
+            nativeMapController.useBundledPlaces();
+        }
         showLoadingCover("Opening saved map...");
         Log.w(LOG_TAG, "Loading bundled mobile archive fallback: " + reason);
         webView.stopLoading();
