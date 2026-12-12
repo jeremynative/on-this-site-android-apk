@@ -5,7 +5,7 @@ Jeremy's request: "model and implement a shell midden that can appear on the gro
 ## What it does
 
 - **Where and how often:** full AR only (not the camera-only tablets), on Long Island (not `scene.far`), outdoors (ARCore saw sky in the last while, `outdoors()`). About one visit in three (`MIDDEN_CHANCE` 0.35), at most once a day (`ar_midden_day`), 60–210 s into the visit. It waits while the visitor is placing, shooting, reading a card, in selfie mode, watching the seal story, or for 30 s after the Monument rose.
-- **Coming up:** it breaks up out of open ground 3–5 m ahead (`freeDistance`, `reach.floorLevel`) with the usual emerge (ArEmerge): crack, chunks, dust, rumble. Notice: "Something is coming up out of the ground ahead. Walk up to it".
+- **Appearing:** it fades in on open ground 3–5 m ahead over 1.4 s (`freeDistance`, `reach.floorLevel`, `fadeInPlaced`). Notice: "Something lies on the ground ahead. Walk up to it". (Until 2026-12-12 it broke up out of the ground with ArEmerge's crack, chunks, dust and rumble; Jeremy: "Only the Shinnecock Monument should emerge from ground remove effect from others".)
 - **Reward:** walking to within about 1.1 m of its foot, once it is up: a shower of little shells (`ArConfetti` shells form), clinks, haptics, and the card "You found a shell midden!" with Read its story / Keep exploring. The first time, it also joins the Place drawer as "Shell midden (3D)" (`ar_midden_unlocked`), to set down anywhere and show others.
 - **Cards:** five stand round it like Princess Nowedonah's, opening when walked up to or tapped: what it is, why middens matter, why they're hard to find, what happened to them, and shells and Native people. They don't count toward "You found all N".
 
