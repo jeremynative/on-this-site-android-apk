@@ -996,6 +996,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 long start = SystemClock.uptimeMillis();
                 int saved = assets.isEmpty() ? 0 : ArModelPreview.render(assets, getResources(), out);
                 if (ids.isEmpty() || ("," + ids + ",").contains(",points,")) saved += ArModelPreview.renderPoints(out);
+                if (("," + ids + ",").contains(",plants,")) saved += ArModelPreview.renderPlants(out);
                 android.util.Log.i("OnThisSiteAR", "QA models saved: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms");
             } catch (Exception error) {
                 android.util.Log.w("OnThisSiteAR", "QA models failed: " + error, error);
@@ -1088,6 +1089,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (middenCard != null) infoPanel.postDelayed(() -> showItem(middenCard), 1500);
         ArScene.Item pointCard = ArPoints.item(openId);
         if (pointCard != null) infoPanel.postDelayed(() -> showItem(pointCard), 1500);
+        ArScene.Item plantCard = ArPlants.item(openId, plantMonth());
+        if (plantCard != null) infoPanel.postDelayed(() -> showItem(plantCard), 1500);
         for (ArScene.Item item : scene.items) {
             if (item.id.equals(openId)) {
                 infoPanel.postDelayed(() -> showItem(item), 1500);
@@ -1887,6 +1890,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             raiseMonument(viewProjection, cameraPose, cameraPoint);
             revealMidden(viewProjection, cameraPose, cameraPoint);
             collectPoints(viewProjection, cameraPose, cameraPoint, draws, meshes);
+            collectPlants(viewProjection, cameraPose, cameraPoint, draws, meshes);
             updateFireSound(cameraPose);
             collectPhotos(current, draws, cameraPose);
             collectSeal(frame, draws, cameraPoint);
@@ -2391,7 +2395,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private boolean pinchableCard(String id) {
         if (id == null || !discovered.contains(id)) return false;
         return discoverAnchors.containsKey(id) || id.startsWith(ArMonument.ITEM_PREFIX) || id.startsWith(ArMidden.ITEM_PREFIX)
-            || id.startsWith(ArPoints.ITEM_PREFIX);
+            || id.startsWith(ArPoints.ITEM_PREFIX) || id.startsWith(ArPlants.ITEM_PREFIX);
     }
 
     private void addCard(List<Draw> draws, ArScene.Item item, float[] point, float[] cameraPoint, float width) {
@@ -3319,7 +3323,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static boolean blendsPremultiplied(Draw draw) {
         return draw.texture != null && (draw.texture.startsWith("place:") || draw.texture.startsWith("here:") || draw.texture.startsWith("wig:")
             || draw.texture.startsWith("seal:") || draw.texture.startsWith("sky:") || draw.texture.startsWith("emerge:")
-            || draw.texture.startsWith("portal:") || draw.texture.startsWith("points:"));
+            || draw.texture.startsWith("portal:") || draw.texture.startsWith("points:") || draw.texture.startsWith("plants:"));
     }
 
     /** Puts a bubble, card, pin or sign away for the rest of this visit. */
@@ -4033,7 +4037,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         middenDueAt = now + 1_500;
         if (!outdoors() || shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
-            || (monumentRoseAt != 0 && now - monumentRoseAt < 30_000)) return;
+            || (monumentRoseAt != 0 && now - monumentRoseAt < 30_000) || (plantRoseAt != 0 && now - plantRoseAt < 20_000)) return;
         ArPlace.Asset asset = ArPlace.asset(ArPlace.MIDDEN);
         float floor = reach.floorLevel(cameraPoint);
         if (asset == null || Float.isNaN(floor) || cameraPoint[1] - floor < 0.7f || cameraPoint[1] - floor > 2.4f) return;
@@ -4047,6 +4051,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (away < 0) continue;
             float[] point = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
             if (inWigwam(point, WIGWAM_CLEAR_M) || nearPlaced(point, 2.2f)) continue;
+            Plant out = plant;
+            if (out != null && Math.hypot(out.foot[0] - point[0], out.foot[2] - point[2]) < 2.5) continue;
             Anchor anchor;
             try {
                 anchor = session.createAnchor(new Pose(point,
@@ -4403,7 +4409,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (!ArPoints.loaded() || !gl.hasTexture(ArPoints.STONE) || portalInside || bubblesOff() || shootingAsset != null
             || placingAsset != null || sealPlaying() || selfieMode || celebration != null
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
-            || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)) return;
+            || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)
+            || (plantRoseAt != 0 && now - plantRoseAt < 20_000)) return;
         float floor = reach.floorLevel(cameraPoint);
         if (Float.isNaN(floor) || cameraPoint[1] - floor < 0.6f || cameraPoint[1] - floor > 2.4f) return;
         float[] back = cameraPose.getZAxis();
@@ -4416,6 +4423,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (away < 0) continue;
             float[] foot = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
             if (inWigwam(foot, WIGWAM_CLEAR_M) || nearPlaced(foot, 0.7f)) continue;
+            Plant out = plant;
+            if (out != null && Math.hypot(out.foot[0] - foot[0], out.foot[2] - foot[2]) < 1.5) continue;
             Anchor anchor;
             try {
                 anchor = session.createAnchor(new Pose(foot, new float[] {0f, 0f, 0f, 1f}));
@@ -4577,6 +4586,376 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 android.util.Log.w("OnThisSiteAR", "No chime: " + error);
             }
         }, "ar-chime").start();
+    }
+
+    // ---- Native plants in season ----
+
+    // Jeremy, 2026-12-12: "seasonal plants in that season outdoors start. Native plants". Outdoors on
+    // Long Island, a native plant comes up out of the ground ahead in this month's look (in flower, in
+    // fruit, in fall colour or in winter); walking up to it brings its card from the Shinnecock elders'
+    // 2014 catalogue. One at a time, up to three a visit, ones not yet found first (ArPlants).
+    private static final long PLANT_FIRST_MS = 40_000;
+    private static final int PLANT_FIRST_SPREAD_MS = 40_000;
+    private static final long PLANT_NEXT_MS = 60_000;
+    private static final int PLANT_NEXT_SPREAD_MS = 50_000;
+    private static final int PLANTS_A_VISIT = 3;
+    private static final String PLANTS_FOUND = "ar_plants_found";
+    private static final String PLANTS_LOOKS = "ar_plants_looks";
+    private static final float[] PLANT_LIGHT = {1f, 0.97f, 0.86f};
+
+    /** The plant out now (GL thread): which, in which look, where it stands, and when it came up, was reached and began to go. */
+    private static final class Plant {
+        int species;
+        int look;
+        Anchor anchor;
+        float[] foot;
+        float yaw;
+        long shownAt;
+        long wokenAt;
+        long leavingAt;
+    }
+
+    private Plant plant;
+    private long plantDueAt;
+    private int plantsShown;
+    private int plantNext = -1;
+    private int plantMonthNow;
+    private long plantRoseAt;
+    private final Set<Integer> plantsThisVisit = new HashSet<>();
+
+    private Boolean qaPlantsFlag;
+
+    /** QA builds with files/qa-ar-plants: plants come quickly, indoors too (looked up once a visit). */
+    private boolean qaPlants() {
+        if (qaPlantsFlag == null) qaPlantsFlag = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-plants").exists();
+        return qaPlantsFlag;
+    }
+
+    /** This month (1-12), or in QA builds the month in files/qa-ar-plants-month; read once a visit. */
+    private int plantMonth() {
+        if (plantMonthNow != 0) return plantMonthNow;
+        int month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1;
+        java.io.File forced = new java.io.File(getFilesDir(), "qa-ar-plants-month");
+        if (BuildConfig.DEBUG && forced.exists()) {
+            try {
+                int wanted = Integer.parseInt(new String(java.nio.file.Files.readAllBytes(forced.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim());
+                if (wanted >= 1 && wanted <= 12) month = wanted;
+            } catch (Exception ignored) {
+                // This month, then.
+            }
+        }
+        plantMonthNow = month;
+        return month;
+    }
+
+    /** The atlas and glows (once), and this plant's mesh and card face, built off the GL thread. */
+    private void ensurePlantArt(int index, int look) {
+        if (!gl.hasTexture(ArPlants.ATLAS) && loading.add(ArPlants.ATLAS)) {
+            loader.execute(() -> {
+                try {
+                    for (String key : new String[] {ArPlants.ATLAS, ArPlants.SHADE, ArPlants.MOTE}) gl.queueTexture(key, ArPlants.texture(key));
+                } catch (Exception | OutOfMemoryError error) {
+                    android.util.Log.w("OnThisSiteAR", "Plant art failed: " + error);
+                }
+            });
+        }
+        ArPlants.Species species = ArPlants.SPECIES[index];
+        String face = ArPlants.faceTexture(species, look);
+        if (!gl.hasTexture(face) && loading.add(face)) {
+            loader.execute(() -> {
+                try {
+                    ArPlants.mesh(species, look);
+                    gl.queueTexture(face, ArPlants.texture(face));
+                } catch (Exception | OutOfMemoryError error) {
+                    android.util.Log.w("OnThisSiteAR", "Plant " + species.key + " failed: " + error);
+                }
+            });
+        }
+    }
+
+    private boolean plantArtReady(int index, int look) {
+        ArPlants.Species species = ArPlants.SPECIES[index];
+        return gl.hasTexture(ArPlants.ATLAS) && gl.hasTexture(ArPlants.faceTexture(species, look)) && ArPlants.built(species, look) != null;
+    }
+
+    /** Which plant comes next: one in season not yet out this visit, a kind not yet found first; -1 when none is in season. */
+    private int pickPlant(int month) {
+        List<Integer> inSeason = ArPlants.inSeason(month);
+        inSeason.removeAll(plantsThisVisit);
+        if (inSeason.isEmpty()) return -1;
+        Set<String> found = getPreferences(MODE_PRIVATE).getStringSet(PLANTS_FOUND, Collections.emptySet());
+        List<Integer> fresh = new ArrayList<>();
+        for (int index : inSeason) if (!found.contains(ArPlants.SPECIES[index].key)) fresh.add(index);
+        List<Integer> from = fresh.isEmpty() ? inSeason : fresh;
+        return from.get(random.nextInt(from.size()));
+    }
+
+    /**
+     * GL thread: brings up the next plant when one is due, and draws the one out. It grows up out of
+     * the ground and sways a little in the air; walking up to it (or tapping it) brings its card
+     * beside it. Left behind (or long reached) it sinks back into the ground, and the next comes a
+     * while later.
+     */
+    private void collectPlants(float[] viewProjection, Pose cameraPose, float[] cameraPoint, List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        if (cameraOnly || session == null) return;
+        long now = SystemClock.uptimeMillis();
+        Plant shown = plant;
+        if (shown == null) {
+            revealPlant(viewProjection, cameraPose, cameraPoint, now);
+            return;
+        }
+        if (shown.anchor.getTrackingState() == TrackingState.TRACKING) {
+            Pose pose = shown.anchor.getPose();
+            shown.foot = new float[] {pose.tx(), pose.ty(), pose.tz()};
+        }
+        ArPlants.Species species = ArPlants.SPECIES[shown.species];
+        // Its mesh again if memory was let go while AR was out of sight (releaseSharedMemory).
+        String meshKey = "plants:mesh:" + species.key + ":" + shown.look;
+        if (ArPlants.built(species, shown.look) == null) {
+            if (loading.add(meshKey)) {
+                int look = shown.look;
+                loader.execute(() -> {
+                    try {
+                        ArPlants.mesh(species, look);
+                    } catch (Exception | OutOfMemoryError error) {
+                        android.util.Log.w("OnThisSiteAR", "Plant " + species.key + " failed: " + error);
+                    }
+                });
+            }
+        } else {
+            loading.remove(meshKey);
+        }
+        float across = (float) Math.hypot(shown.foot[0] - cameraPoint[0], shown.foot[2] - cameraPoint[2]);
+        if (shown.leavingAt == 0) {
+            boolean reached = shown.wokenAt != 0;
+            if (reached ? across > 8f || now - shown.wokenAt > 180_000 : across > 16f || now - shown.shownAt > 300_000) {
+                shown.leavingAt = now;
+                android.util.Log.i("OnThisSiteAR", "Plant " + species.key + (reached ? ": left after reaching it" : ": left unreached"));
+            }
+        }
+        float grow = Math.min(1f, (now - shown.shownAt) / 2600f);
+        if (shown.leavingAt != 0) {
+            grow = Math.min(grow, Math.max(0f, 1f - (now - shown.leavingAt) / 1600f));
+            if (now - shown.leavingAt > 1600) {
+                shown.anchor.detach();
+                plant = null;
+                plantDueAt = now + (qaPlants() ? 8_000 : PLANT_NEXT_MS + random.nextInt(PLANT_NEXT_SPREAD_MS));
+                return;
+            }
+        }
+        // Put away with the bubbles (Hide all), while the bow is out, and inside the portal.
+        if (bubblesOff() || shootingAsset != null || portalInside) return;
+        if (shown.wokenAt == 0 && shown.leavingAt == 0 && grow >= 0.9f && across < ArPlants.WAKE_WITHIN) wakePlant(shown);
+        float time = placeSeconds();
+        float[] model = ArPlants.model(shown.foot, shown.yaw, grow, time, 1f);
+        ArPlants.addMesh(species, shown.look, model, 1f, gl::hasTexture, meshes);
+        float tall = ArPlants.height(species);
+        float[] middle = {shown.foot[0], shown.foot[1] + tall * 0.5f * grow, shown.foot[2]};
+        float away = distance(middle, cameraPoint);
+        String id = ArPlants.ITEM_PREFIX + species.key;
+        // A soft shade on the ground under it.
+        float[] pool = new float[16];
+        Matrix.setIdentityM(pool, 0);
+        Matrix.translateM(pool, 0, shown.foot[0], shown.foot[1] + 0.003f, shown.foot[2]);
+        Matrix.rotateM(pool, 0, -90f, 1f, 0f, 0f);
+        float poolSize = Math.max(0.35f, species.spread * 1.2f) * grow;
+        Matrix.scaleM(pool, 0, poolSize, poolSize, 1f);
+        Draw shade = Draw.of(null, pool, ArPlants.SHADE, 0.6f, distance(shown.foot, cameraPoint) + 0.05f);
+        shade.occlude = ArGl.STICKER_SLACK;
+        draws.add(shade);
+        // Until it is reached, a few specks drift up from it (seeds and fluff blow sideways in winter).
+        if (shown.wokenAt == 0 && grow >= 1f) {
+            ArPlants.Stage stage = species.stages[shown.look];
+            for (int k = 0; k < 4; k++) {
+                float phase = (time * (stage.open ? 0.12f : 0.2f) + k / 4f) % 1f;
+                float swirl = time * 0.3f + k * 1.7f;
+                float spread = Math.max(0.15f, species.spread * 0.35f);
+                float[] at = {shown.foot[0] + spread * (float) Math.cos(swirl) + (stage.open ? 0.5f * phase : 0f),
+                    shown.foot[1] + tall * (0.55f + 0.25f * (k % 2)) + (stage.open ? 0.25f : 0.45f) * phase,
+                    shown.foot[2] + spread * (float) Math.sin(swirl)};
+                float size = stage.open ? 0.03f : 0.016f;
+                Draw speck = Draw.billboard(null, at, cameraPose, ArPlants.MOTE, size, size,
+                    0.55f * (float) Math.sin(Math.PI * phase), distance(at, cameraPoint));
+                speck.tint = PLANT_LIGHT;
+                speck.additive = 1f;
+                speck.occlude = 1f;
+                draws.add(speck);
+            }
+        }
+        // Its tap box, turned to the visitor: a tap brings its card, or opens it once it is up.
+        float yaw = ArPlacement.yawTowards(middle[0], middle[2], cameraPoint[0], cameraPoint[2]);
+        draws.add(Draw.posed(id, new Pose(middle, ArPlacement.yawQuaternion(yaw)), null, Math.max(0.45f, species.spread * 0.9f),
+            Math.max(0.3f, tall * grow), 0f, away));
+        // Reached, its card stands beside it (to the visitor's right) until put away with its ✕.
+        float rise = shown.wokenAt == 0 ? 0f : Math.min(1f, (now - shown.wokenAt) / 700f);
+        String faceKey = ArPlants.faceTexture(species, shown.look);
+        if (rise > 0f && !dismissed.contains(id) && gl.hasTexture(faceKey)) {
+            float dx = cameraPoint[0] - shown.foot[0];
+            float dz = cameraPoint[2] - shown.foot[2];
+            float level = Math.max(0.05f, (float) Math.hypot(dx, dz));
+            float aside = Math.max(0.3f, species.spread * 0.5f) + 0.28f;
+            float lift = Math.max(0.65f, Math.min(tall * 0.75f, cameraPoint[1] - shown.foot[1] - 0.25f));
+            float[] cardPoint = {shown.foot[0] + dz / level * aside, shown.foot[1] + lift, shown.foot[2] - dx / level * aside};
+            float far = distance(cardPoint, cameraPoint);
+            float wide = cardWidth(id, ArPlants.CARD_WIDTH);
+            int drawn = draws.size();
+            draws.add(Draw.of(id, ArMonument.facing(cardPoint, cameraPoint, wide, wide * ArPlants.CARD_ASPECT), faceKey, 0.97f * rise * grow, far));
+            addCardDismiss(draws, drawn, wide, far);
+        }
+    }
+
+    /**
+     * GL thread: once one is due (outdoors, on Long Island, and the visitor isn't busy), the next
+     * plant comes up out of open ground two or three metres ahead. Looked at again every 1.5 s until
+     * there is room. QA builds with files/qa-ar-plants bring one 5 s in (indoors too), and the next
+     * 8 s after one goes.
+     */
+    private void revealPlant(float[] viewProjection, Pose cameraPose, float[] cameraPoint, long now) {
+        if (plantsShown >= PLANTS_A_VISIT && !qaPlants()) return;
+        if (plantDueAt == 0) {
+            if (scene == null) return;
+            // Long Island's plants and the elders' knowledge of them: none far away.
+            if (scene.far) {
+                plantsShown = PLANTS_A_VISIT;
+                return;
+            }
+            plantDueAt = now + (qaPlants() ? 5_000 : PLANT_FIRST_MS + random.nextInt(PLANT_FIRST_SPREAD_MS));
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "A native plant may come up in %.0f s, outdoors (month %d)",
+                (plantDueAt - now) / 1000f, plantMonth()));
+            return;
+        }
+        if (now < plantDueAt - 12_000) return;
+        int month = plantMonth();
+        if (plantNext < 0) {
+            plantNext = pickPlant(month);
+            if (plantNext < 0) {
+                plantsShown = PLANTS_A_VISIT;
+                return;
+            }
+        }
+        int look = ArPlants.stage(ArPlants.SPECIES[plantNext], month);
+        ensurePlantArt(plantNext, look);
+        if (now < plantDueAt) return;
+        plantDueAt = now + 1_500;
+        if (!plantArtReady(plantNext, look) || (!outdoors() && !qaPlants()) || portalInside || bubblesOff() || shootingAsset != null
+            || placingAsset != null || sealPlaying() || selfieMode || celebration != null
+            || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
+            || (glowPoint != null && glowPoint.wokenAt == 0)
+            || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)) return;
+        float floor = reach.floorLevel(cameraPoint);
+        if (Float.isNaN(floor) || cameraPoint[1] - floor < 0.6f || cameraPoint[1] - floor > 2.4f) return;
+        ArPlants.Species species = ArPlants.SPECIES[plantNext];
+        float[] back = cameraPose.getZAxis();
+        double facing = Math.atan2(-back[0], back[2]);
+        for (float turn : new float[] {0f, 22f, -22f, 45f, -45f}) {
+            double heading = facing + Math.toRadians(turn);
+            float dx = (float) Math.sin(heading);
+            float dz = (float) -Math.cos(heading);
+            float away = freeDistance(viewProjection, cameraPoint, dx, dz, 3.0f, 2.0f);
+            if (away < 0) continue;
+            float[] foot = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
+            if (inWigwam(foot, WIGWAM_CLEAR_M) || nearPlaced(foot, 1.0f + species.spread * 0.5f)) continue;
+            if (glowPoint != null && Math.hypot(glowPoint.foot[0] - foot[0], glowPoint.foot[2] - foot[2]) < 1.5) continue;
+            Anchor anchor;
+            try {
+                anchor = session.createAnchor(new Pose(foot, new float[] {0f, 0f, 0f, 1f}));
+            } catch (RuntimeException error) {
+                return;
+            }
+            Plant grown = new Plant();
+            grown.species = plantNext;
+            grown.look = look;
+            grown.anchor = anchor;
+            grown.foot = foot;
+            grown.yaw = (float) (random.nextFloat() * 2 * Math.PI);
+            grown.shownAt = now;
+            plant = grown;
+            plantsThisVisit.add(plantNext);
+            plantNext = -1;
+            plantRoseAt = now;
+            // The first of a visit is pointed out; after that they come up quietly.
+            if (plantsShown == 0) {
+                noticeText = "Something is growing ahead. Walk up to it";
+                noticeUntil = now + 7_000;
+            }
+            plantsShown++;
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Plant %s (%s) comes up %.1f m ahead",
+                species.key, species.stages[look].label, away));
+            return;
+        }
+    }
+
+    /** GL thread: the visitor walked up to the plant (or tapped it): its card stands up, and it counts as found. */
+    private void wakePlant(Plant shown) {
+        shown.wokenAt = SystemClock.uptimeMillis();
+        ArPlants.Species species = ArPlants.SPECIES[shown.species];
+        discovered.add(ArPlants.ITEM_PREFIX + species.key);
+        android.content.SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        Set<String> found = new HashSet<>(preferences.getStringSet(PLANTS_FOUND, Collections.emptySet()));
+        Set<String> looks = new HashSet<>(preferences.getStringSet(PLANTS_LOOKS, Collections.emptySet()));
+        found.add(species.key);
+        looks.add(species.key + ":" + shown.look);
+        preferences.edit().putStringSet(PLANTS_FOUND, found).putStringSet(PLANTS_LOOKS, looks).apply();
+        int count = found.size();
+        android.util.Log.i("OnThisSiteAR", "Plant " + species.key + " reached: " + count + " of " + ArPlants.SPECIES.length + " found");
+        int month = plantMonth();
+        runOnUiThread(() -> plantReached(species, count, month));
+    }
+
+    /** UI thread: a plant was reached. It joins the found list, a pill names it, leaves rustle and the phone buzzes. */
+    private void plantReached(ArPlants.Species species, int count, int month) {
+        if (uiRoot == null || isFinishing()) return;
+        rememberFound(ArPlants.item(ArPlants.ITEM_PREFIX + species.key, month));
+        lastFreeOpenAt = SystemClock.uptimeMillis();
+        showFound("\uD83C\uDF3F " + species.name + " · " + count + " of " + ArPlants.SPECIES.length + " native plants");
+        rustle();
+        vibrateConfirm();
+    }
+
+    /** A soft rustle of leaves: a few short bursts of filtered noise, fading. */
+    private void rustle() {
+        new Thread(() -> {
+            try {
+                int rate = 22050;
+                float seconds = 1.1f;
+                short[] samples = new short[(int) (rate * seconds)];
+                Random noise = new Random();
+                float low = 0f;
+                float high = 0f;
+                float last = 0f;
+                float[] bursts = {0f, 0.16f, 0.3f, 0.5f, 0.66f};
+                for (int i = 0; i < samples.length; i++) {
+                    float t = i / (float) rate;
+                    float envelope = 0f;
+                    for (float start : bursts) {
+                        float d = t - start;
+                        if (d >= 0f) envelope += (float) Math.exp(-d * 9f) * Math.min(1f, d * 120f);
+                    }
+                    float white = noise.nextFloat() * 2f - 1f;
+                    low += 0.45f * (white - low);
+                    high = 0.92f * (high + low - last);
+                    last = low;
+                    float value = 0.22f * envelope * high * (1f - t / seconds);
+                    samples[i] = (short) Math.max(-32767, Math.min(32767, value * 32767f));
+                }
+                android.media.AudioTrack track = new android.media.AudioTrack.Builder()
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(rate)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(samples.length * 2).build();
+                track.write(samples, 0, samples.length);
+                track.setVolume(0.6f);
+                track.play();
+                Thread.sleep((long) (seconds * 1000) + 300);
+                track.release();
+            } catch (Exception | LinkageError error) {
+                android.util.Log.w("OnThisSiteAR", "No rustle: " + error);
+            }
+        }, "ar-rustle").start();
     }
 
     // ---- The portal (far from Long Island) ----
@@ -5759,6 +6138,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArMonument.releaseMemory();
         ArMidden.releaseMemory();
         ArPoints.releaseMemory();
+        ArPlants.releaseMemory();
         ArSkyArcher.releaseMemory();
         ArWigwam.releaseMemory();
         ArLandback.releaseMemory();
@@ -6157,6 +6537,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             ArScene.Item word = ArWigwam.item(picked.itemId.substring(ArWigwam.LABEL_ID.length()));
             if (word != null) {
                 runOnUiThread(() -> showItem(word));
+                return;
+            }
+        }
+        if (picked != null && picked.itemId.startsWith(ArPlants.ITEM_PREFIX)) {
+            // A native plant: a tap brings up its card; once it is up, a tap on the plant or its card opens it in full.
+            Plant shown = plant;
+            if (shown != null && shown.wokenAt == 0 && shown.leavingAt == 0) {
+                wakePlant(shown);
+                return;
+            }
+            ArScene.Item card = ArPlants.item(picked.itemId, plantMonth());
+            if (card != null) {
+                runOnUiThread(() -> showItem(card));
                 return;
             }
         }
@@ -8188,6 +8581,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (new java.io.File(getFilesDir(), "qa-ar-midden-found").exists()) root.postDelayed(this::middenFound, 4000);
             // files/qa-ar-points-all shows finding a point from every era (files/qa-ar-points brings them quickly in full AR).
             if (new java.io.File(getFilesDir(), "qa-ar-points-all").exists()) root.postDelayed(this::pointsComplete, 4000);
+            // files/qa-ar-plant-found shows reaching the native plant named in it (files/qa-ar-plants brings them quickly in full AR).
+            java.io.File plantFound = new java.io.File(getFilesDir(), "qa-ar-plant-found");
+            if (plantFound.exists()) root.postDelayed(() -> {
+                try {
+                    String key = new String(java.nio.file.Files.readAllBytes(plantFound.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+                    ArPlants.Species species = ArPlants.species(key);
+                    if (species != null) plantReached(species, 1, plantMonth());
+                } catch (java.io.IOException ignored) {
+                    // No plant named.
+                }
+            }, 4000);
             if (searchFile.exists()) root.postDelayed(() -> {
                 String words = "";
                 try (java.io.FileInputStream in = new java.io.FileInputStream(searchFile)) {
