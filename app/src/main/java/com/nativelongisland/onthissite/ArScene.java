@@ -168,6 +168,16 @@ final class ArScene {
     }
 
     final List<PlacedPhoto> placedPhotos = new ArrayList<>();
+
+    /** A place on Long Island seen through the portal (ArPortal): its photo, made into a panorama. */
+    static final class Highlight {
+        String title = "";
+        String text = "";
+        String image = "";
+    }
+
+    // Far from Long Island: places whose photos the portal shows, one at a time (empty: no portal).
+    final List<Highlight> portal = new ArrayList<>();
     // Set only for an admin: the photos they can place, and the place they belong to.
     List<AdminPhoto> adminPhotos = null;
     String adminSite = "";
@@ -198,6 +208,16 @@ final class ArScene {
         }
         scene.storyVideoMap = root.optBoolean("story_video_map", false);
         scene.monumentEvents = ArBillboardEvents.parse(root.optJSONArray("monument_events"));
+        JSONArray portal = root.optJSONArray("portal");
+        for (int i = 0; portal != null && i < portal.length(); i++) {
+            JSONObject o = portal.optJSONObject(i);
+            if (o == null || o.optString("image", "").isEmpty()) continue;
+            Highlight highlight = new Highlight();
+            highlight.title = o.optString("title", "");
+            highlight.text = o.optString("text", "");
+            highlight.image = o.optString("image", "");
+            scene.portal.add(highlight);
+        }
         JSONObject here = root.optJSONObject("here");
         if (here != null) {
             scene.hereLat = here.optDouble("lat", Double.NaN);

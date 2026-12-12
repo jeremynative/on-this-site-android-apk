@@ -405,6 +405,13 @@ final class ArPlace {
         float slideAt = -1f;
         // Taken away; its anchor is let go on the GL thread.
         boolean removed;
+        // Breaking up out of the ground (ArEmerge): since when (uptime ms; 0 once it is over or
+        // for what never did), how far below the ground a 3D piece starts (metres; NaN until it is
+        // measured on its first frame), how long it rises (seconds), and what it throws up.
+        long emergeAt;
+        float emergeDepth = Float.NaN;
+        float emergeSeconds;
+        ArEmerge.Burst burst;
 
         Placed(Asset asset, Anchor anchor) {
             this.asset = asset;
