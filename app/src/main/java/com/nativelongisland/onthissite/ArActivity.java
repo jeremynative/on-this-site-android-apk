@@ -9298,6 +9298,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** Records a video until the shutter is tapped again, up to a minute. */
     private void startArVideo() {
+        // Only while AR is on screen: a delayed press (the QA story's timer) after AR closed started a video that
+        // nothing stopped, and saving it at its minute crashed on the closed AR's stopped worker (tablet sweep
+        // 2026-12-12).
+        if (!resumed || isFinishing() || isDestroyed()) return;
         if (selfieMode || video != null || captureWanted || (!cameraOnly && session == null)) return;
         boolean microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         int width = cameraOnly ? cameraField.getWidth() : viewportWidth;
@@ -9389,13 +9393,23 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         long durationMs = SystemClock.elapsedRealtime() - recording.startedAt;
         if (cameraOnly) {
             cameraField.setVideo(null);
-            loader.execute(() -> saveArVideo(recording, storyAt, durationMs));
+            saveArVideoLater(recording, storyAt, durationMs);
         } else {
             // The GL thread lets go of the video's surface before it is closed.
             surface.queueEvent(() -> {
                 recording.releaseGl();
-                loader.execute(() -> saveArVideo(recording, storyAt, durationMs));
+                saveArVideoLater(recording, storyAt, durationMs);
             });
+        }
+    }
+
+    /** Saves on the worker; once AR has closed (its worker stopped), the file is still finished on a thread of its own. */
+    private void saveArVideoLater(ArVideo recording, double[] storyAt, long durationMs) {
+        Runnable save = () -> saveArVideo(recording, storyAt, durationMs);
+        try {
+            loader.execute(save);
+        } catch (java.util.concurrent.RejectedExecutionException closed) {
+            new Thread(save, "ar-video-save").start();
         }
     }
 
@@ -9419,6 +9433,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Uri shareable = saved != null ? saved : CaptureFileProvider.uriFor(recording.file);
         if (saved != null && !recording.file.delete()) recording.file.deleteOnExit();
         runOnUiThread(() -> {
+            // Saved after AR closed: the video is in Photos; there is no screen left to show it on.
+            if (isDestroyed()) return;
             showVideoSaved(still, shareable, saved != null, recording.withSound);
             if (recording.compact && poster != null) {
                 photoSavedStoryVideo = true;

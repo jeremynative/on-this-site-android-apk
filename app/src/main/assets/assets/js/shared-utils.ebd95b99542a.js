@@ -45,8 +45,9 @@
     return Number.isFinite(number) ? number : fallback;
   }
 
+  // Every run of other characters becomes one space, so no run of spaces is left to collapse afterwards.
   function normalizeText(value) {
-    return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+    return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   }
 
   function defaultStorage() {

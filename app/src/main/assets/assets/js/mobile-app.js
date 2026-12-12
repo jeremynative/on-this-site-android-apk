@@ -2395,9 +2395,13 @@
     function stripHtmlUncached(value) {
       // A template parses without loading anything; a plain detached element
       // fetches every image the markup names (each listing's article photos).
+      const text = String(value || "")
+        .replace(/This map feature is imported from WP Go Maps but is not paired to (?:a complete )?[^.]*listing yet\.?/gi, "");
+      // Text with no tag or entity reads the same parsed or not (titles, addresses, most summaries: about 3,000
+      // strings as the app starts), so it skips the parser.
+      if (!/[<&\0\ud800-\udfff]/.test(text)) return text.replace(/\s+/g, " ").trim();
       const template = document.createElement("template");
-      template.innerHTML = String(value || "")
-        .replace(/This map feature is imported from WP Go Maps but is not paired to (?:a complete )?[^.]*listing yet\.?/gi, "")
+      template.innerHTML = text
         .replace(/<script[\s\S]*?<\/script>/gi, "")
         .replace(/<style[\s\S]*?<\/style>/gi, "")
         .replace(/&nbsp;/gi, " ");
@@ -2484,18 +2488,22 @@
       return autoLinkHtml(rendered, options);
     }
 
-    function buildInternalLinkTerms() {
-      return HTML_UTILS.buildInternalLinkTerms?.({
-        sites: state.sites,
-        wikiArticles: state.wikiArticles,
-        biographySlugs: BIOGRAPHY_WIKI_SLUGS
-      }) || [];
+    // The table of names that page text links to. It is built when a page first needs it (or in an idle moment),
+    // from the places and articles as they were when it was last called for, so starting the app doesn't wait for it.
+    function mobileLinkTerms() {
+      if (!state.linkTerms) {
+        state.linkTerms = HTML_UTILS.buildInternalLinkTerms?.({
+          ...state.linkTermsFrom,
+          biographySlugs: BIOGRAPHY_WIKI_SLUGS
+        }) || [];
+      }
+      return state.linkTerms;
     }
 
     function autoLinkHtml(html, options = {}) {
       return HTML_UTILS.autoLinkHtml?.(html, {
         ...options,
-        terms: state.linkTerms
+        terms: mobileLinkTerms()
       }) || String(html || "");
     }
 
@@ -2505,15 +2513,17 @@
       if (!detailEl?.classList.contains("open") || !type || !slug) return 0;
       const excludeHref = type === "site" ? `#listing/${slug}` : `#wiki/${slug}`;
       return HTML_UTILS.linkInternalReferences?.(detailBodyEl, {
-        terms: state.linkTerms,
+        terms: mobileLinkTerms(),
         excludeHref,
         skipSelector: ".discussion-section, .sources-section, .related-sites-section, .actions"
       }) || 0;
     }
 
     function refreshMobileInternalLinkCatalog() {
-      state.linkTerms = buildInternalLinkTerms();
+      state.linkTermsFrom = { sites: state.sites.slice(), wikiArticles: state.wikiArticles.slice() };
+      state.linkTerms = null;
       refreshOpenDetailInternalLinks();
+      idleTask(mobileLinkTerms);
     }
 
     function applyMobileWikiIndexRows(rows = []) {
@@ -3966,8 +3976,12 @@
       if (state.siteGeometryPromise) return state.siteGeometryPromise;
       performance.mark?.("nli-mobile-geometry-hydration-start");
       appEl?.setAttribute("data-site-geometry", "hydrating");
+      // The shapes file may already have been asked for (start(), in the Android app). That answer is used once;
+      // a later hydration asks again.
+      const rowsRequest = state.siteGeometryRowsEarly || fetchMobileSiteGeometryRows();
+      state.siteGeometryRowsEarly = null;
       state.siteGeometryPromise = Promise.all([
-        fetchMobileSiteGeometryRows(),
+        rowsRequest,
         ensureLandMask()
       ])
         .then(([rows]) => {
@@ -5557,12 +5571,18 @@
         window.clearInterval(state.searchValueWatchTimer);
         state.searchValueWatchTimer = null;
       }
+      showNearbyAfterSearch();
+      return true;
+    }
+
+    // The list back to the places nearby, the map's buttons back: once the search box is empty, by a result
+    // opening, its ×, or the words deleted (tablet sweep 2026-12-12: an emptied box still showed "114 results").
+    function showNearbyAfterSearch() {
       clearAddressSearch();
       state.filtered = browsableSites();
       sortSites();
       resetNearbyRenderLimit();
       renderList();
-      return true;
     }
 
     function scheduleFilterSites() {
@@ -5658,6 +5678,7 @@
       refreshMobileSearchSuggestions();
       schedulePlaceSuggestions(state.lastSearchValue);
       window.clearTimeout(state.searchTimer);
+      if (!state.lastSearchValue.trim() && appEl?.classList.contains("mobile-search-results")) showNearbyAfterSearch();
       if (isNativeAndroidApp() && document.activeElement === searchEl) startSearchValueWatch();
     }
 
@@ -5926,6 +5947,11 @@
       if (!mobileLayerCategoryInputs.length) return true;
       if (SITE_UTILS.isExhibitSite(site) && state.settings.exhibits !== false) return true;
       const active = activeMobileLayerCategories();
+      // With every category on (the default) or none, the answer is the same for every place: passesLayerCategoryFilters
+      // settles those two before it looks at the place's own categories, so they are not worked out
+      // (verify-startup-text-shortcuts.js holds this).
+      if (active.size >= mobileLayerCategoryInputs.length) return true;
+      if (!active.size) return false;
       const keys = SITE_UTILS.siteLayerCategoryKeys(site);
       return SITE_UTILS.passesLayerCategoryFilters(keys, active, mobileLayerCategoryInputs.length);
     }
@@ -5983,10 +6009,13 @@
     }
 
     function landHistoryEnabled() { return landHistoryController?.enabled === true; }
-    function installLandHistoryMode() {
+    // addLayers adds the map's own layers (addPolygonLayers). They are added once the controller exists: it leaves the
+    // mode's own places off the ordinary map, so before, the places' map data was built for the layers and then built
+    // again here for the controller. Now it is built once.
+    function installLandHistoryMode(addLayers = () => {}) {
       const api = window.NLI_LAND_HISTORY;
       const data = window.NLI_LAND_HISTORY_DATA;
-      if (landHistoryController || !api || !data) return;
+      if (landHistoryController || !api || !data) { addLayers(); return; }
       const landButton = document.getElementById("land-history-toggle");
       const notice = document.createElement("div");
       notice.className = "mobile-land-history-notice";
@@ -6009,6 +6038,8 @@
           const active = status === api.TITLE;
           document.body.classList.toggle("land-history-active", active);
           if (active && !noticeActive) {
+            // The opening notice card (an event, a question…) would cover the chapter guide.
+            hideMobileStartupSpotlight();
             notice.hidden = false;
             noticeTimer = window.setTimeout(hideNotice, 10000);
           } else if (!active) hideNotice();
@@ -6034,14 +6065,13 @@
           syncNativeMapState("land-history-toggle");
         }
       });
+      invalidateMapSourceCache();
+      addLayers();
       landButton.setAttribute("aria-label", "How the land was lost — toggle map mode");
       mobilePromoDockEl?.append(landButton);
       syncMobilePromoDock();
       landHistoryController.restoreRoute();
-      if (!landHistoryEnabled()) {
-        invalidateMapSourceCache();
-        refreshMobileMapSources({ force: true });
-      }
+      if (!landHistoryEnabled()) refreshMobileMapSources({ force: true });
       window.addEventListener("popstate", () => landHistoryController.restoreRoute());
     }
 
@@ -7056,13 +7086,15 @@
       }
       if (!events.length) {
         const loading = state.deferredDataLoading || !state.deferredDataLoaded;
+        // Labels with every period unticked (e.g. "Disable all") empties the timeline: say so, not "none available".
+        const hiddenByLabels = !loading && sortedTimelineEvents().length > 0;
         feedEl.innerHTML = `
           <div class="learning-feed-empty" role="status">
-            <strong>${loading ? "Loading historic moments..." : "No historic moments available"}</strong>
-            <span>${loading ? "Timeline records are being prepared." : "Historic records will appear here when available."}</span>
+            <strong>${loading ? "Loading historic moments..." : hiddenByLabels ? "Every period is turned off in Labels" : "No historic moments available"}</strong>
+            <span>${loading ? "Timeline records are being prepared." : hiddenByLabels ? "Open Labels and tick Precontact, Contact, Historic or Contemporary to see the historic moments." : "Historic records will appear here when available."}</span>
           </div>
         `;
-        if (mobileTimelineStatusEl) mobileTimelineStatusEl.textContent = loading ? "Loading..." : "No moments";
+        if (mobileTimelineStatusEl) mobileTimelineStatusEl.textContent = loading ? "Loading..." : hiddenByLabels ? "Periods off" : "No moments";
         if (mobileTimelineScrubberEl) mobileTimelineScrubberEl.hidden = true;
         return;
       }
@@ -7496,14 +7528,18 @@
 
     function frameNearbyDistance(line) {
       const mapRect = document.getElementById("map")?.getBoundingClientRect?.();
-      if (!state.map || !mapRect?.height) return;
+      if (!mapRect?.height) return;
       const padding = mobilePanelMapPadding();
       // Room round the two ends for the location dot, the place's icon and its name.
       const width = mapRect.width - padding.left - padding.right - 112;
       const height = mapRect.height - padding.top - padding.bottom - 130;
       const [a, b] = [line.from, line.to].map(mercatorPoint);
       const fit = Math.min(Math.max(1, width) / (Math.abs(a[0] - b[0]) * 512), Math.max(1, height) / (Math.abs(a[1] - b[1]) * 512));
-      focusMobileCoordinateInVisibleMap(lngLatFromMercator([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), { zoom: Math.max(7, Math.min(15, Math.log2(fit))), duration: 700 });
+      const center = lngLatFromMercator([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      const view = { center, zoom: Math.max(7, Math.min(15, Math.log2(fit))), duration: 700 };
+      // Offline the app's own map is the only map: it is framed the same way (tablet sweep, 2026-12-12).
+      if (state.map) focusMobileCoordinateInVisibleMap(center, view);
+      else focusOfflineNativeMap(view, view);
     }
 
     function installMobileBottomPanelDrag() {
@@ -8854,7 +8890,9 @@
     function mobileGeometryHitFeatures(event) {
       if ((!landHistoryEnabled() && state.settings.showShapes === false) || !event?.lngLat) return [];
       const point = [event.lngLat.lng, event.lngLat.lat];
-      const siteFeatures = activeMapSites()
+      // The places on the map are worked out once for a tap, for the shapes and for the place-name areas.
+      const sites = activeMapSites();
+      const siteFeatures = sites
         .filter(site => {
           const geometry = siteDisplayGeometry(site);
           return (geometry?.type === "Polygon" || geometry?.type === "MultiPolygon") && pointInGeometry(point, geometry);
@@ -8874,7 +8912,7 @@
             }
           };
         });
-      const placeNameAreas = mobilePlaceNameAreaFeatures(activeMapSites())
+      const placeNameAreas = mobilePlaceNameAreaFeatures(sites)
         .filter(feature => pointInGeometry(point, feature.geometry));
       return [...placeNameAreas, ...siteFeatures];
     }
@@ -8940,7 +8978,9 @@
       // Android emulator). The tap's place there is read from the 3D ground itself, so the shapes are tested by place
       // (mobileGeometryHitFeatures) only.
       if (state.map.getTerrain?.()) return [];
-      const siteFeatures = activeMapSites()
+      // The places on the map are worked out once for a tap, for the shapes and for the place-name areas.
+      const sites = activeMapSites();
+      const siteFeatures = sites
         .filter(site => {
           const geometry = siteDisplayGeometry(site);
           return (geometry?.type === "Polygon" || geometry?.type === "MultiPolygon") &&
@@ -8961,7 +9001,7 @@
             }
           };
         });
-      const placeNameAreas = mobilePlaceNameAreaFeatures(activeMapSites())
+      const placeNameAreas = mobilePlaceNameAreaFeatures(sites)
         .filter(feature => pointInProjectedGeometry(event.point, feature.geometry));
       return [...placeNameAreas, ...siteFeatures];
     }
@@ -10902,8 +10942,39 @@
       });
     }
 
+    // Offline the app has no web map: the native map is the only one, so a place opened from the list moves it there,
+    // framed in the part the panel leaves in view (tablet sweep 2026-12-12: The Point opened with the map left on the
+    // whole island).
+    function focusOfflineNativeMap(site, options = {}) {
+      if (!site?.center || !isOfflineTextMode() || !nativeMapBridgeAvailable() || !window.AndroidApp?.easeNativeMapCamera) return;
+      const bounds = geometryBounds(siteDisplayGeometry(site));
+      // A shape is framed round its middle, as fitBounds does online; a point on itself.
+      const [longitude, latitude] = (bounds && !options.center
+        ? [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2]
+        : (options.center || site.center)).map(Number);
+      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return;
+      let zoom = Number(options.zoom) || (options.timeline ? 11.3 : 13);
+      const mapRect = document.getElementById("map")?.getBoundingClientRect?.();
+      if (!options.zoom && bounds && mapRect?.width && mapRect?.height) {
+        const padding = mobilePanelMapPadding();
+        const width = Math.max(120, mapRect.width - padding.left - padding.right - 80);
+        const height = Math.max(120, mapRect.height - padding.top - padding.bottom - 80);
+        const mercatorY = lat => (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2;
+        const spanX = Math.max(1e-6, (bounds[1][0] - bounds[0][0]) / 360);
+        const spanY = Math.max(1e-6, mercatorY(bounds[0][1]) - mercatorY(bounds[1][1]));
+        // MapLibre's world is 512 px across at zoom 0.
+        zoom = Math.max(7.5, Math.min(12, Math.log2(width / (spanX * 512)), Math.log2(height / (spanY * 512))));
+      }
+      window.__nliSyncNativeMapViewport?.();
+      window.AndroidApp.easeNativeMapCamera(androidBridgeToken(), longitude, latitude, zoom, Number(options.duration) || 600);
+    }
+
     function focusSite(site, options = {}) {
-      if (!state.map || !site?.center) return;
+      if (!state.map) {
+        focusOfflineNativeMap(site, options);
+        return;
+      }
+      if (!site?.center) return;
       const geometry = siteDisplayGeometry(site);
       const duration = options.duration || 600;
       const motion = options.timeline ? smoothTimelineMapOptions() : { duration, essential: true };
@@ -21721,14 +21792,18 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
 
     function ensureMobileUnreadBadgeImages() {
       if (!state.map) return;
+      // One canvas for all hundred badges: it is cleared before each, and gives the same pixels as a canvas each.
+      let context = null;
       for (let count = 1; count <= 100; count += 1) {
         const label = count === 100 ? "99+" : String(count);
         const imageId = `mobile-unread-count-${count === 100 ? "99-plus" : count}`;
         if (state.map.hasImage(imageId)) continue;
-        const canvas = document.createElement("canvas");
-        canvas.width = 28;
-        canvas.height = 28;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) {
+          const canvas = document.createElement("canvas");
+          canvas.width = 28;
+          canvas.height = 28;
+          context = canvas.getContext("2d", { willReadFrequently: true });
+        }
         context.clearRect(0, 0, 28, 28);
         context.fillStyle = "#c62828";
         context.beginPath();
@@ -23055,8 +23130,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const maximumTop = mapRect.bottom - controlHeight - edgeGap;
       const safeTop = Math.max(mapRect.top + edgeGap, Math.min(desiredTop, maximumTop));
       appEl?.classList.toggle("mobile-map-actions-hidden", mapRect.height < requiredHeight);
-      // The 3D button is the column's fourth (under AR); it waits until the map is tall enough for it.
-      appEl?.classList.toggle("mobile-map-3d-no-room", mapRect.bottom - safeTop < (compactRow ? 104 : 210));
+      // The 3D button is the fourth: under AR in the upright column, at the end of the sideways row. It waits until the
+      // map has room for it.
+      appEl?.classList.toggle("mobile-map-3d-no-room", mapRect.bottom - safeTop < (compactRow ? 50 : 210));
       document.documentElement.style.setProperty("--mobile-map-actions-top", `${Math.round(safeTop)}px`);
       document.documentElement.style.setProperty("--mobile-map-prompt-bottom", `${Math.round(Math.max(10, window.innerHeight - mapRect.bottom + 10))}px`);
     }
@@ -23120,8 +23196,22 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (duration) storyOverlayEl.style.setProperty("--story-scroll-duration", `${Math.round(duration / 1000)}s`);
     }
 
+    // The story's place: the open place, else the mapped place nearest the visitor, else the list's first place.
+    // Never the top search result, which can be an article (tablet sweep 2026-12-12: after a search, the AR story
+    // from the menu said "I am at Shinnecock Veterans and Wartime Service").
     function storySite() {
-      return state.selectedSite || state.filtered[0] || state.sites[0];
+      if (state.selectedSite) return state.selectedSite;
+      const places = visitableSites().filter(site => site?.center && site.slug && site.slug !== "address-result" && !isBroadTerritory(site));
+      if (state.userLocation) {
+        let nearest = null, nearestMiles = Infinity;
+        for (const site of places) {
+          const miles = siteDistance(site, { source: "user" });
+          if (miles !== null && miles < nearestMiles) { nearest = site; nearestMiles = miles; }
+        }
+        if (nearest) return nearest;
+      }
+      const placeSet = new Set(places);
+      return state.filtered.find(site => placeSet.has(site)) || places[0] || state.selectedSite || state.sites[0];
     }
 
     function updateStoryText() {
@@ -23648,8 +23738,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         }
         state.map.on("load", () => {
           collapseMobileMapAttribution();
-          addPolygonLayers();
-          installLandHistoryMode();
+          installLandHistoryMode(addPolygonLayers);
           installNativeMapBridge();
           syncNativeMapState("map-load");
           syncMarkers();
@@ -26554,6 +26643,13 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           hideLoadingScreen();
         }
         setLoadingMessage("Loading sites and nearby tools.", "scripts");
+        // In the Android app the loading screen stays until the detailed shapes are in (startupGeometryReady, below),
+        // so their file is asked for now, beside the first data, not once that data is in and the lists are drawn:
+        // the same request and the same answer, about a second sooner.
+        if (nativeAndroid && !isOfflineTextMode() && !window.NLI_MOBILE_DATA) {
+          // A request that failed is dropped, so the hydration asks again as it always has.
+          (state.siteGeometryRowsEarly = fetchMobileSiteGeometryRows()).catch(() => { state.siteGeometryRowsEarly = null; });
+        }
         const startupLandMask = window.NLI_MOBILE_DATA && !isOfflineTextMode()
           ? ensureLandMask()
           : Promise.resolve(null);

@@ -100,8 +100,14 @@
       .trim();
   }
 
+  // Every replacement below can only match text that holds one of these words, so text without any of them
+  // comes back as it is after one pass instead of 46 (the apps clean every place's summary as they start).
+  // A new replacement needs its own word here: verify-startup-text-shortcuts.js tries a sample for each one.
+  const WORKFLOW_TEXT_HINT = /public-safe|public safety note|source-supported|timi\?oara|the entry preserves|inline footnotes|on this site knowledgebase|the entry avoids|without mapping|should be taught|interpreted through|without exposing|source used for this|women\?s|source trail|see this page notes|exact heading|citation review|digital source has a gap|called in bob|generalized/i;
+
   function publicFacingWorkflowTextCleanup(value) {
     if (value == null || typeof value !== "string") return value;
+    if (!WORKFLOW_TEXT_HINT.test(value)) return value;
     const vulnerableSites = ["vulnerable", "sites"].join(" ");
     const historyShouldBeTaught = ["The history", "should be taught"].join(" ");
     return String(value || "")
@@ -209,6 +215,8 @@
       }
     }
     for (const [titleField, contentField] of PUBLIC_SITE_CONTENT_FIELDS) {
+      // A section with neither a title nor text has nothing to clean (the map's index rows carry no sections).
+      if (!site[titleField] && !site[contentField]) continue;
       const cleanedTitle = publicFacingWorkflowTextCleanup(site[titleField]);
       const cleanedContent = stripInternalPublicSiteSections(site[contentField]);
       if (plainPublicSiteText(cleanedTitle) && !plainPublicSiteText(cleanedContent)) {
@@ -443,10 +451,13 @@
     return entry;
   }
 
-  function siteLayerTextMatches(site, pattern) {
-    const entry = siteLayerTextEntry(site);
+  function siteLayerEntryMatches(entry, pattern) {
     if (!entry.tests.has(pattern)) entry.tests.set(pattern, pattern.test(entry.text));
     return entry.tests.get(pattern);
+  }
+
+  function siteLayerTextMatches(site, pattern) {
+    return siteLayerEntryMatches(siteLayerTextEntry(site), pattern);
   }
 
   const APPROXIMATE_LOCATION_TEXT_PATTERN = /\b(approximate|general|broad|near|area|landscape|not precise|public safe|public-safe)\b/;
@@ -483,18 +494,22 @@
     const title = normalizeText(site.title || "");
     const keys = new Set();
     const add = key => keys.add(key);
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_SHELL)) add("shell-middens");
+    // The site's kept text is looked up once for the ten tests below, not once for each: the apps ask this about
+    // every place several times as they start (verify-startup-text-shortcuts.js holds the answers equal).
+    const entry = siteLayerTextEntry(site);
+    const matches = pattern => siteLayerEntryMatches(entry, pattern);
+    if (matches(CATEGORY_TEXT_SHELL)) add("shell-middens");
     if (siteHasMaterialCulture(site)) add("material-culture");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_FISHING)) add("fishing-sites");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_WHALING)) add("whaling-sites");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_BURIAL) || /burial|sacred/.test(rawType)) add("burial-sacred");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_VILLAGE) || /village|settlement|reservation/.test(rawType)) add("villages-settlements");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_TRAIL)) add("trails-routes");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_WATER)) add("waterways-coastal");
+    if (matches(CATEGORY_TEXT_FISHING)) add("fishing-sites");
+    if (matches(CATEGORY_TEXT_WHALING)) add("whaling-sites");
+    if (matches(CATEGORY_TEXT_BURIAL) || /burial|sacred/.test(rawType)) add("burial-sacred");
+    if (matches(CATEGORY_TEXT_VILLAGE) || /village|settlement|reservation/.test(rawType)) add("villages-settlements");
+    if (matches(CATEGORY_TEXT_TRAIL)) add("trails-routes");
+    if (matches(CATEGORY_TEXT_WATER)) add("waterways-coastal");
     if (siteIsAlgonquianPlaceName(site)) add("place-names");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_ISLAND)) add("islands");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_MARSH)) add("marshes-wetlands");
-    if (siteLayerTextMatches(site, CATEGORY_TEXT_TOWN)) add("town-area-place-names");
+    if (matches(CATEGORY_TEXT_ISLAND)) add("islands");
+    if (matches(CATEGORY_TEXT_MARSH)) add("marshes-wetlands");
+    if (matches(CATEGORY_TEXT_TOWN)) add("town-area-place-names");
     if (/Polygon/.test(site.geojson?.type || site.display_geojson?.type || "")) add("polygons");
     if (siteLocationAccuracy(site) === "approximate") add("approximate-locations");
     else add("precise-locations");

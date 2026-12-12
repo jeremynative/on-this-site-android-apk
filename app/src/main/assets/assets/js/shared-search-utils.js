@@ -48,6 +48,8 @@
     const titleKey = normalizeText(title);
     const slugKey = normalizeText(slug);
     const normalizedSearchText = normalizeText(searchText);
+    // An entry without a body of its own is searched by its whole text, which is already normalized above.
+    const body = options.body ?? entry.body ?? searchText;
     const searchSections = Array.isArray(options.searchSections ?? entry.searchSections)
       ? (options.searchSections ?? entry.searchSections)
       : [];
@@ -61,7 +63,7 @@
       searchAddressKey: normalizeText(address),
       searchTypeKey: normalizeText(type),
       searchSummaryKey: normalizeText(summary),
-      searchBodyKey: normalizeText(options.body ?? entry.body ?? searchText),
+      searchBodyKey: body === searchText ? normalizedSearchText : normalizeText(body),
       searchCompactTitleKey: titleKey.replace(/\s+/g, ""),
       searchCompactSlugKey: slugKey.replace(/\s+/g, ""),
       searchCompactFullKey: normalizedSearchText.replace(/\s+/g, ""),
