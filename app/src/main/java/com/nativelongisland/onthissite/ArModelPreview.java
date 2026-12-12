@@ -73,6 +73,7 @@ final class ArModelPreview {
                     picture.recycle();
                 }
                 if (asset.kind == ArPlace.Kind.MONUMENT) saved += saveMonumentCards(resources, out);
+                if (asset.kind == ArPlace.Kind.MIDDEN) saved += saveMiddenCards(out);
                 if (asset.kind == ArPlace.Kind.BILLBOARD) saved += saveEventSlides(resources, out);
                 if (asset.kind == ArPlace.Kind.ARROW) saved += saveShooting(gl, asset, resources, out);
             }
@@ -260,6 +261,22 @@ final class ArModelPreview {
                 }
                 face.recycle();
             }
+        }
+        return saved;
+    }
+
+    /** Each of the shell midden's cards as it floats once opened: model-midden-card-<key>.png. */
+    private static int saveMiddenCards(File out) {
+        int saved = 0;
+        for (ArMidden.Card card : ArMidden.CARDS) {
+            Bitmap face = ArCards.promptCard(ArMidden.item(ArMidden.ITEM_PREFIX + card.key), null);
+            try (FileOutputStream stream = new FileOutputStream(new File(out, "model-midden-card-" + card.key + ".png"))) {
+                face.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                saved++;
+            } catch (Exception error) {
+                android.util.Log.w("OnThisSiteAR", "QA midden card " + card.key + " failed: " + error);
+            }
+            face.recycle();
         }
         return saved;
     }
@@ -651,6 +668,22 @@ final class ArModelPreview {
             }
             return views;
         }
+        if (asset.kind == ArPlace.Kind.MIDDEN) {
+            // As a visitor comes on it: from the front (its cut bank and layers), three-quarter, the
+            // side, behind (the hearth), from above, close to the bank, close to the shells, and with
+            // its cards round it.
+            float[] middle = {0f, 0.15f, 0f};
+            views.add(new View("front", new float[] {0.3f, 1.5f, 3.4f}, middle, up, false, 0f));
+            views.add(new View("three-quarter", new float[] {2.4f, 1.45f, 2.4f}, middle, up, false, 0f));
+            views.add(new View("side", new float[] {3.3f, 1.3f, -0.2f}, middle, up, false, 0f));
+            views.add(new View("back", new float[] {-1.2f, 1.5f, -3.0f}, middle, up, false, 0f));
+            views.add(new View("from-above", new float[] {0.5f, 2.6f, 1.2f}, new float[] {0f, 0f, -0.1f}, up, false, 0f));
+            views.add(new View("bank", new float[] {0.15f, 0.55f, 1.25f}, new float[] {0f, 0.18f, 0.4f}, up, false, 0f));
+            views.add(new View("shells", new float[] {0.35f, 0.95f, 0.55f}, new float[] {0.1f, 0.3f, -0.1f}, up, false, 0f));
+            views.add(new View("hearth", new float[] {-0.1f, 0.95f, 0.35f}, new float[] {-0.3f, 0.35f, -0.28f}, up, false, 0f));
+            views.add(new View("cards", new float[] {0.4f, 1.7f, 4.6f}, new float[] {0f, 0.8f, 0f}, up, false, 0f));
+            return views;
+        }
         if (asset.kind == ArPlace.Kind.MONUMENT) {
             // Life size (scale 1): all round, then close to her face and the basket.
             float[] body = {0f, 1.0f, 0f};
@@ -818,7 +851,7 @@ final class ArModelPreview {
         for (ArGl.MeshDraw mesh : meshes) gl.drawShadow(viewProjection, mesh, gl.texture(mesh.texture), view.time);
         for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), view.time, view.eye);
         gl.endMeshes();
-        if (wigwam || asset.kind == ArPlace.Kind.MONUMENT || asset.kind == ArPlace.Kind.ARCHER) {
+        if (wigwam || asset.kind == ArPlace.Kind.MONUMENT || asset.kind == ArPlace.Kind.ARCHER || asset.kind == ArPlace.Kind.MIDDEN) {
             // A wigwam's fire, smoke and words, or the cards round the monument, back to front, as AR draws them.
             float[] forward = normalize(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]);
             float[] right = normalize(forward[1] * 0f - forward[2] * 1f, forward[2] * 0f - forward[0] * 0f, forward[0] * 1f - forward[1] * 0f);
@@ -831,6 +864,8 @@ final class ArModelPreview {
                 // The shade round his rock's foot, as AR draws it.
                 quads.add(new ArWigwam.Quad(ArSkyArcher.footPatch(base, ArSkyArcher.DEFAULT_SCALE), new float[] {base[12], base[13], base[14]},
                     ArSkyArcher.FOOT, 1f, 0f));
+            } else if (asset.kind == ArPlace.Kind.MIDDEN) {
+                if (view.name.equals("cards")) ArMidden.addLabels(base, 1f, view.time, view.eye, gl::hasTexture, quads);
             } else {
                 ArMonument.addLabels(base, 1f, view.time, view.eye, gl::hasTexture, quads);
             }
