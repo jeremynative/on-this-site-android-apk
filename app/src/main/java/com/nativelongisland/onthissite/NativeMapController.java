@@ -344,7 +344,16 @@ final class NativeMapController {
     private String lastBlockedTouchRegionsJson = "";
     private float lastBlockedTouchScaleX = Float.NaN;
     private float lastBlockedTouchScaleY = Float.NaN;
-    private final Runnable applyLatestMovingFeaturesTask = this::applyMovingFeaturesToStyle;
+    private final Runnable applyLatestMovingFeaturesTask = () -> applyMovingFeaturesToStyle(true);
+    // Where the markers the map holds are, as [lng, lat, ...]; null when that isn't known (a style just loaded).
+    private double[] appliedMovingPositions;
+    // The page's newest markers are not on the map yet: none of them, and none of those on the map, is near the view.
+    private boolean movingFeaturesHeld;
+    // Between a camera move's start and its idle.
+    private boolean cameraMoving;
+    // A marker counts as near the view this far outside the screen, as a share of its width and height: the page's
+    // own rule for which markers' movement counts at once (a whole view on every side).
+    private static final float MOVING_FEATURE_VIEW_PAD = 1f;
     private static final String CANOE_IMAGE = "nli-icon-biography-canoe";
     private static final String CANOE_PADDLING_IMAGE = "nli-icon-biography-canoe-paddling";
     private static final int CANOE_PADDLE_FRAMES = 16;
@@ -916,7 +925,19 @@ final class NativeMapController {
         map.setMinZoomPreference(6.0);
         map.setMaxZoomPreference(18.0);
         stableCamera = map.getCameraPosition();
-        map.addOnCameraIdleListener(this::notifyCameraChanged);        mapView.addOnDidFailLoadingMapListener(error -> {
+        map.addOnCameraIdleListener(this::notifyCameraChanged);
+        // Markers kept back while none was near the view go onto the map the moment the view starts to change.
+        map.addOnCameraMoveStartedListener(reason -> {
+            cameraMoving = true;
+            applyHeldMovingFeatures();
+        });
+        map.addOnCameraMoveListener(() -> {
+            cameraMoving = true;
+            applyHeldMovingFeatures();
+        });
+        mapView.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) applyHeldMovingFeatures();
+        });        mapView.addOnDidFailLoadingMapListener(error -> {
             if (!usingOnlineArchive || offlineFallbackAttempted || map == null) return;
             offlineFallbackAttempted = true;
             Log.w(LOG_TAG, "Online native map archive failed; switching to bundled offline detail: " + error);
@@ -1046,6 +1067,8 @@ final class NativeMapController {
             addSource(style, PROFILE_PATH_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, PROFILE_POINT_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, MOVING_FEATURE_SOURCE_ID, movingFeaturesJson);
+            appliedMovingPositions = null;
+            movingFeaturesHeld = false;
             addBundledMapIcons(style);
 
             addLandLayerBelowBaseWater(style, new FillLayer(TERRITORY_FILL_LAYER_ID, TERRITORY_SOURCE_ID).withProperties(
@@ -1884,23 +1907,62 @@ final class NativeMapController {
 
     /** Whether a canoe being paddled is on the screen or within CANOE_PADDLE_VIEW_PAD of it; yes when unknown. */
     private boolean paddlingCanoeNearView() {
-        double[] canoes = paddlingCanoes;
-        if (canoes == null) return true;
-        if (canoes.length == 0) return false;
+        return anyNearView(paddlingCanoes, CANOE_PADDLE_VIEW_PAD);
+    }
+
+    /**
+     * Whether any of the places [lng, lat, ...] is on the screen or within pad of it (a share of the screen's width
+     * and height). Yes when that can't be told: no places known, no map, no size, a failed projection.
+     */
+    private boolean anyNearView(double[] places, float pad) {
+        if (places == null) return true;
+        if (places.length == 0) return false;
         int width = mapView.getWidth();
         int height = mapView.getHeight();
         if (map == null || width <= 0 || height <= 0) return true;
-        float padX = width * CANOE_PADDLE_VIEW_PAD;
-        float padY = height * CANOE_PADDLE_VIEW_PAD;
+        float padX = width * pad;
+        float padY = height * pad;
         try {
-            for (int i = 0; i + 1 < canoes.length; i += 2) {
-                PointF point = map.getProjection().toScreenLocation(new LatLng(canoes[i + 1], canoes[i]));
+            for (int i = 0; i + 1 < places.length; i += 2) {
+                PointF point = map.getProjection().toScreenLocation(new LatLng(places[i + 1], places[i]));
                 if (point.x >= -padX && point.x <= width + padX && point.y >= -padY && point.y <= height + padY) return true;
             }
         } catch (RuntimeException error) {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Where every marker in the page's text is: [lng, lat, ...], in the text's order. Null when the text is not in
+     * the shape the page writes (callers take that as "a marker may be anywhere").
+     */
+    static double[] movingPositionsIn(String json) {
+        final String start = "{\"type\":\"Feature\"";
+        final String coordinates = "\"coordinates\":[";
+        int feature = json.indexOf(start);
+        if (feature < 0) return json.endsWith("\"features\":[]}") ? new double[0] : null;
+        double[] found = new double[192];
+        int count = 0;
+        while (feature >= 0) {
+            int next = json.indexOf(start, feature + start.length());
+            int end = next < 0 ? json.length() : next;
+            int at = json.indexOf(coordinates, feature);
+            int comma = at < 0 ? -1 : json.indexOf(',', at);
+            int close = comma < 0 ? -1 : json.indexOf(']', comma);
+            if (at < 0 || comma < 0 || close < 0 || close >= end) return null;
+            try {
+                double lng = Double.parseDouble(json.substring(at + coordinates.length(), comma));
+                double lat = Double.parseDouble(json.substring(comma + 1, close));
+                if (count + 2 > found.length) found = java.util.Arrays.copyOf(found, found.length * 2);
+                found[count++] = lng;
+                found[count++] = lat;
+            } catch (NumberFormatException error) {
+                return null;
+            }
+            feature = next;
+        }
+        return java.util.Arrays.copyOf(found, count);
     }
 
     private void addBundledMapIcons(Style style) {
@@ -2220,16 +2282,38 @@ final class NativeMapController {
         long elapsed = SystemClock.uptimeMillis() - lastMovingFeatureApplyAt;
         mapView.removeCallbacks(applyLatestMovingFeaturesTask);
         if (elapsed >= minimumUpdateMs) {
-            applyMovingFeaturesToStyle();
+            applyMovingFeaturesToStyle(true);
         } else {
             mapView.postDelayed(applyLatestMovingFeaturesTask, minimumUpdateMs - elapsed);
         }
     }
 
     private void applyMovingFeaturesToStyle() {
+        applyMovingFeaturesToStyle(false);
+    }
+
+    private void applyHeldMovingFeatures() {
+        if (movingFeaturesHeld) applyMovingFeaturesToStyle(false);
+    }
+
+    /**
+     * Gives the map the page's latest markers. Each time it is given them the map lays its symbols out and draws
+     * for about a third of a second (the symbols' fade), and the page sends them once a second while nothing near
+     * the view moves: with no marker near, the map never rested. So markers that come from the page (mayHold) while
+     * the view is still are kept back when none of them, and none of those on the map, is within a whole screen of
+     * the view; they go onto the map the moment the view starts to change, or a later set has a marker near.
+     */
+    private void applyMovingFeaturesToStyle(boolean mayHold) {
         if (!styleReady || map == null || map.getStyle() == null || movingFeaturesJson == null) return;
         GeoJsonSource source = map.getStyle().getSourceAs(MOVING_FEATURE_SOURCE_ID);
         if (source == null) return;
+        double[] positions = movingPositionsIn(movingFeaturesJson);
+        if (mayHold && !cameraMoving && !nativeGestureInProgress() && positions != null && appliedMovingPositions != null
+            && !anyNearView(positions, MOVING_FEATURE_VIEW_PAD) && !anyNearView(appliedMovingPositions, MOVING_FEATURE_VIEW_PAD)) {
+            movingFeaturesHeld = true;
+            return;
+        }
+        movingFeaturesHeld = false;
         try {
             // MapLibre parses the string natively, off the UI thread. Building GeoJSON Java
             // objects first (FeatureCollection.fromJson) cost the UI thread on every update.
@@ -2238,6 +2322,7 @@ final class NativeMapController {
             Log.w(LOG_TAG, "Could not resume native moving features after map interaction.", error);
             return;
         }
+        appliedMovingPositions = positions;
         mapView.postInvalidateOnAnimation();
         boolean anyCanoe = movingFeaturesJson.contains("\"on_water\":true");
         paddlingCanoes = anyCanoe ? paddlingCanoesIn(movingFeaturesJson) : new double[0];
@@ -2728,6 +2813,7 @@ final class NativeMapController {
     }
 
     private void notifyCameraChanged() {
+        cameraMoving = false;
         if (map == null) return;
         requestVisibleSiteThumbs();
         if (suppressNextCameraCallback) {

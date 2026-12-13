@@ -43,6 +43,7 @@ jobs:
           node verify-bundle-ignored-assets.js
           node verify-navigation-available-once.js
           node verify-canoe-paddles-in-view.js
+          node verify-moving-markers-held.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js
