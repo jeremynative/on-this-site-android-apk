@@ -5,8 +5,13 @@
   const token = window.__NLI_ANDROID_BRIDGE_TOKEN;
   if (!token || !bridge?.isInAppGoogleNavigationAvailable || !bridge?.startInAppGoogleNavigation) return false;
 
+  // Whether this app has in-app navigation is settled as the app starts (its key is read then) and the token is
+  // the page's own, so the answer cannot change while this page lives. Each ask holds the page until the app
+  // answers, and the page is asked about at every change to it: the app is asked once.
+  let navigationAvailable;
   const available = () => {
-    try { return bridge.isInAppGoogleNavigationAvailable(token) === true; } catch { return false; }
+    if (navigationAvailable !== undefined) return navigationAvailable;
+    try { return navigationAvailable = bridge.isInAppGoogleNavigationAvailable(token) === true; } catch { return false; }
   };
   const destinationFromHref = href => {
     try {

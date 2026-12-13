@@ -41,6 +41,7 @@ jobs:
           node verify-story-camera-return.js
           node verify-native-animals.js
           node verify-bundle-ignored-assets.js
+          node verify-navigation-available-once.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js
