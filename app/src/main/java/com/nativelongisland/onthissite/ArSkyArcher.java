@@ -127,13 +127,19 @@ final class ArSkyArcher {
     private static final float[] FOLLOW = add(add(NOCK, AIM, -0.05f), CHEST_Y, 0.05f);
     private static final float[] POLE_DRAW = add(R_EL, sub(R_EL, R_SH), 0.5f);
 
-    // How he aims: his waist twists his chest round towards where he aims (up to TWIST) and leans
-    // part of the rest of the way; his bow arm swings from his left shoulder for the rest (ARM of
-    // it), his draw hand keeping to the string; and his head turns to watch, as a neck can: round
-    // (up to TURN either way) and nodding down (up to NOD) or a little further back (up to TIP).
-    // His legs, hips and the rock never move.
+    // How he aims: his waist turns his whole upper body (chest, both arms, the bow and his head
+    // together, so his arms keep their sculpted shape): round about the upright towards where he
+    // aims (up to TWIST either way), then leaning the rest of the way (up to LEAN). His head turns
+    // to watch, as a neck can: round (up to TURN either way) and nodding down (up to NOD) or a
+    // little further back (up to TIP). His legs, hips and the rock never move. (2026-12-12,
+    // Jeremy: his arms contorted; his bow arm had swung from the shoulder, carrying his draw hand
+    // off the string's line, the string down to his waist and his shoulder into a hump.)
     private static final float TWIST = (float) Math.toRadians(40);
-    private static final float ARM = 0.6f;
+    private static final float LEAN = (float) Math.toRadians(26);
+    private static final float[] UPRIGHT = {0f, 1f, 0f};
+    // His modelled aim's way round (from +Z) and height (radians above the ground).
+    private static final float AIM_ROUND = (float) Math.atan2(AIM[0], AIM[2]);
+    private static final float AIM_RISE = (float) Math.asin(AIM[1]);
     private static final float TURN = (float) Math.toRadians(55);
     private static final float NOD = (float) Math.toRadians(35);
     private static final float TIP = (float) Math.toRadians(12);
@@ -152,27 +158,33 @@ final class ArSkyArcher {
 
     // ---- The show (seconds since he was placed; metres in his frame, true size) ----
 
-    // Five ships, one every APART seconds; the fleet comes round every PERIOD (600 s, the AR
-    // clock's turn, holds a whole number of them).
+    // Five ships, one every APART seconds (one at a time: each is struck before the next comes);
+    // the fleet comes round every PERIOD (600 s, the AR clock's turn, holds a whole number of them).
     static final float PERIOD = 50f;
     private static final int SHIPS = 5;
     private static final float FIRST = 1.5f;
-    private static final float APART = 7f;
-    // Dropping out of warp: from WARP_FROM to ARRIVE metres short of where it passes him in WARP
-    // seconds, bursting out of a cloud that thins over BURST_LIFE, then sailing in at SPEED.
+    private static final float APART = 10f;
+    // Dropping out of warp: from WARP_FROM metres back along its way in WARP seconds, bursting out
+    // of a cloud that thins over BURST_LIFE, then sailing on at SPEED.
     private static final float WARP = 0.7f;
     private static final float WARP_FROM = 600f;
-    private static final float ARRIVE = 90f;
-    private static final float SPEED = 5.5f;
+    private static final float SPEED = 3.5f;
     private static final float BURST_LIFE = 4.5f;
-    // The ships sail 26 to 38 m up, from ways up to 65 degrees either side, passing up to 9 m to
-    // either side of him, struck 4 to 26 m before they pass over him; drawn half again their 12 m (18 m long), so they look as big up there.
+    // The ships sail 30 to 42 m up. Each drops out of warp where he can already aim at it (low in
+    // his reach, 37 to 51 m off) and is struck high in it, SAIL_LEAST to SAIL_MOST seconds later,
+    // so he turns to it as soon as it shows and follows it all the way (2026-12-12, Jeremy: he
+    // aimed at nothing for a long time, then snapped onto a ship; "as soon as ship in view after
+    // placing ... he should prep and aim at it"). Drawn half again their 12 m (18 m long), so they
+    // look as big up there.
+    private static final float SAIL_LEAST = 6.5f;
+    private static final float SAIL_MOST = 8.6f;
     private static final float SHIP_SCALE = 1.5f;
-    // The arrow's flight; how far off his modelled aim he leans to shoot, and to watch a ship
-    // still coming.
+    // The arrow's flight; how long he takes to turn to a ship as it shows (his head is quicker),
+    // and how far he has drawn while he follows it, before his full draw.
     private static final float FLIGHT = 1.0f;
-    private static final float SHOT_CONE = (float) Math.toRadians(42);
-    private static final float TRACK_CONE = (float) Math.toRadians(28);
+    private static final float SPOT = 1.0f;
+    private static final float SPOT_LOOK = 0.6f;
+    private static final float SET_DRAW = 0.3f;
     // His shot: he draws over DRAWING and holds on his mark HOLD; loosed, he follows through
     // (FOLLOW_THROUGH) and by RECOVER his hand is back at the string, the next arrow on it.
     private static final float DRAWING = 1.1f;
@@ -373,7 +385,7 @@ final class ArSkyArcher {
                 float age = run.age;
                 if (age < WARP + 0.3f) {
                     // Out of warp: a long streak behind it shrinking to nothing.
-                    float[] at = local(base, run.position(along(age)));
+                    float[] at = local(base, run.position(run.along(age)));
                     float[] way = direction(base, run.way);
                     float u = Math.min(1f, age / WARP);
                     float length = 6f + 220f * (1f - u) * (1f - u);
@@ -441,7 +453,7 @@ final class ArSkyArcher {
     private static void addBurst(float[] base, Run run, float age, float[] right, float[] up, List<ArWigwam.Quad> quads) {
         float t = age - (WARP - 0.12f);
         if (t < 0f || t > BURST_LIFE) return;
-        float[] centre = run.position(-ARRIVE);
+        float[] centre = run.position(run.arrive);
         centre[1] += 3f;
         float[] w = run.way;
         float[] across = {w[2], 0f, -w[0]};
@@ -737,6 +749,7 @@ final class ArSkyArcher {
         final float[] way;
         final float height;
         final float side;
+        final float arrive;
         final float hitAt;
         final float hitAge;
         final float cloudHigh;
@@ -745,21 +758,91 @@ final class ArSkyArcher {
         Run(int slot, int round, float age) {
             this.seed = slot * 7919 + round % ROUNDS_A_CLOCK * 104729 + 13;
             this.age = age;
-            Random random = new Random(seed);
-            heading = (float) Math.toRadians((random.nextFloat() - 0.5f) * 130f);
-            way = new float[] {(float) Math.sin(heading), 0f, (float) Math.cos(heading)};
-            height = 26f + 12f * random.nextFloat();
-            side = (random.nextFloat() - 0.5f) * 18f;
-            hitAt = -26f + 22f * random.nextFloat();
-            hitAge = WARP + (ARRIVE + hitAt) / SPEED;
-            cloudHigh = CLOUD_HIGH + 60f * random.nextFloat();
-            cloudWide = CLOUD_WIDE + 40f * random.nextFloat();
+            float[] path = path(seed);
+            height = path[0];
+            way = new float[] {path[1], 0f, path[2]};
+            heading = (float) Math.atan2(way[0], way[2]);
+            side = path[3];
+            arrive = path[4];
+            hitAt = path[5];
+            cloudHigh = path[6];
+            cloudWide = path[7];
+            hitAge = WARP + (hitAt - arrive) / SPEED;
         }
 
         /** Where it is (his frame), d metres along its way from where it passes nearest him. */
         float[] position(float d) {
             return new float[] {way[0] * d + way[2] * side, height, way[2] * d - way[0] * side};
         }
+
+        /** How far along its way it is (metres) at age seconds into its run: out of warp at arrive, then sailing on. */
+        float along(float age) {
+            if (age < WARP) {
+                float rest = 1f - age / WARP;
+                return arrive - WARP_FROM * rest * rest * rest * rest;
+            }
+            return arrive + SPEED * (age - WARP);
+        }
+    }
+
+    private static final Map<Integer, float[]> paths = new HashMap<>();
+
+    /**
+     * A ship's way across the sky (seed's own, the same every time): {height, its way x and z,
+     * how far to one side of him it passes, where along its way it drops out of warp and where
+     * his arrow meets it, its cloud's height and width}. It drops out of warp low in his reach
+     * and is struck high in it, the whole way between within it, SAIL_LEAST to SAIL_MOST seconds
+     * apart.
+     */
+    private static float[] path(int seed) {
+        synchronized (paths) {
+            float[] known = paths.get(seed);
+            if (known != null) return known;
+        }
+        Random random = new Random(seed);
+        float height = 36f;
+        float[] from = null;
+        float[] to = null;
+        for (int attempt = 0; attempt < 64 && from == null; attempt++) {
+            height = 30f + 12f * random.nextFloat();
+            float[] a = skyWay((random.nextFloat() * 2f - 1f) * TWIST * 0.95f, AIM_RISE - LEAN * (0.6f + 0.3f * random.nextFloat()));
+            float[] b = skyWay((random.nextFloat() * 2f - 1f) * TWIST * 0.95f, AIM_RISE + (random.nextFloat() * 2f - 1f) * LEAN * 0.35f);
+            float[] pa = add(EYE, a, (height - EYE[1]) / a[1]);
+            float[] pb = add(EYE, b, (height - EYE[1]) / b[1]);
+            float sail = distance(pa, pb) / SPEED;
+            if (sail < SAIL_LEAST || sail > SAIL_MOST) continue;
+            boolean reach = true;
+            for (int k = 0; k <= 6 && reach; k++) reach = leanFor(towards(lerp(pa, pb, k / 6f))) <= LEAN * 0.95f;
+            if (!reach) continue;
+            from = pa;
+            to = pb;
+        }
+        if (from == null) {
+            // (Never seen in 400 seeds; a sure way all the same: straight in at his modelled aim.)
+            from = add(EYE, skyWay(0f, AIM_RISE - LEAN * 0.75f), (height - EYE[1]) / (float) Math.sin(AIM_RISE - LEAN * 0.75f));
+            to = add(EYE, AIM, (height - EYE[1]) / AIM[1]);
+        }
+        float[] way = normalize(to[0] - from[0], 0f, to[2] - from[2]);
+        float[] path = {
+            height, way[0], way[2],
+            to[0] * way[2] - to[2] * way[0],
+            from[0] * way[0] + from[2] * way[2],
+            to[0] * way[0] + to[2] * way[2],
+            CLOUD_HIGH + 60f * random.nextFloat(),
+            CLOUD_WIDE + 40f * random.nextFloat(),
+        };
+        synchronized (paths) {
+            if (paths.size() > 80) paths.clear();
+            paths.put(seed, path);
+        }
+        return path;
+    }
+
+    /** The way round (radians from his modelled aim's) and up (radians above the ground). */
+    private static float[] skyWay(float round, float rise) {
+        float a = AIM_ROUND + round;
+        float flat = (float) Math.cos(rise);
+        return new float[] {flat * (float) Math.sin(a), (float) Math.sin(rise), flat * (float) Math.cos(a)};
     }
 
     /** The ship in slot's run `back` rounds ago (0 the current one), or null if it isn't under way. */
@@ -773,20 +856,11 @@ final class ArSkyArcher {
         return age > run.hitAge + CLOUD_LIFE ? null : run;
     }
 
-    /** How far along its way it is (metres from where it passes nearest him, negative while coming) at age seconds into its run. */
-    private static float along(float age) {
-        if (age < WARP) {
-            float rest = 1f - age / WARP;
-            return -(ARRIVE + (WARP_FROM - ARRIVE) * rest * rest * rest * rest);
-        }
-        return -ARRIVE + SPEED * (age - WARP);
-    }
-
     /** The ship's model (world), stretched as it drops out of warp, swelling a little as it bursts; null when gone. */
     private static float[] shipModel(float[] base, Run run, float time) {
         float sinceHit = run.age - run.hitAge;
         if (sinceHit > FADE) return null;
-        float[] at = run.position(along(run.age));
+        float[] at = run.position(run.along(run.age));
         float[] m = base.clone();
         Matrix.translateM(m, 0, at[0], at[1], at[2]);
         Matrix.rotateM(m, 0, (float) Math.toDegrees(run.heading), 0f, 1f, 0f);
@@ -816,7 +890,7 @@ final class ArSkyArcher {
 
     /** Where (world) the arrow leaves his string for run's ship: his nock, as he is turned to aim at it. */
     private static float[] releaseNock(float[] model, Run run) {
-        float[] way = within(towards(run.position(run.hitAt)), SHOT_CONE);
+        float[] way = towards(run.position(run.hitAt));
         Pose pose = new Pose();
         keepClear(pose, way, way);
         float[] m = new float[16];
@@ -835,7 +909,7 @@ final class ArSkyArcher {
             this.run = run;
             this.start = start;
             release = start + run.hitAge - FLIGHT;
-            way = within(towards(run.position(run.hitAt)), SHOT_CONE);
+            way = towards(run.position(run.hitAt));
         }
     }
 
@@ -863,10 +937,10 @@ final class ArSkyArcher {
 
     /**
      * How he is at a moment (his frame): his waist's turn (twist and lean, about WAIST), his bow
-     * arm's swing (about his left shoulder) and his head's turn to watch (about the base of his
-     * neck), each {axis x, y, z, radians}; his draw hand and where its elbow points (swung with
-     * his bow arm), the string's middle, and the arrow on the string (its nock and the way it
-     * points, before his bow arm swings; null: none) and how much of it shows.
+     * arm's swing (about his left shoulder; none since 2026-12-12: his waist turns his arms with
+     * him) and his head's turn to watch (about the base of his neck), each {axis x, y, z,
+     * radians}; his draw hand and where its elbow points, the string's middle, and the arrow on
+     * the string (its nock and the way it points; null: none) and how much of it shows.
      */
     private static final class Pose {
         float[] waist = {0f, 0f, 1f, 0f};
@@ -893,77 +967,82 @@ final class ArSkyArcher {
         Shot after = shots[1];
         Pose pose = new Pose();
         float[] want = aim(time, before, after);
-        float[] look = look(time, before, after);
+        float[] waist = waistFor(want);
+        float[] look = look(time, before, after, turned(GAZE, waist, waist[3], null));
+        // How far he has drawn while he follows a ship (SET_DRAW once he has turned to it, and his
+        // hand is back at the string after his last shot).
+        float set = 0f;
+        if (after != null) {
+            set = SET_DRAW * smoothRange(WARP, WARP + SPOT, time - after.start);
+            if (before != null) set *= smoothRange(before.release + RECOVER, before.release + RECOVER + 0.5f, time);
+        }
         if (before != null && time < before.release + RECOVER) {
             recover(pose, time - before.release);
         } else if (after != null && time > drawWindow(before, after)[0]) {
             // Drawing, then on his mark, settling the last few millimetres.
             float[] window = drawWindow(before, after);
             float drawing = easeInOut(clamp01((time - window[0]) / Math.max(0.05f, window[1] - window[0])));
-            drawn(pose, drawing + 0.012f * clamp01((time - window[1]) / Math.max(0.05f, after.release - window[1])));
+            drawn(pose, set + (1f - set) * drawing + 0.012f * clamp01((time - window[1]) / Math.max(0.05f, after.release - window[1])));
         } else if (before == null) {
-            drawn(pose, 1f - easeInOut(clamp01((time - LET_DOWN) / LET_DOWN_TIME)));
+            // Placed fully drawn, as modelled: he lets down to the string's rest (or his set, a ship in sight).
+            drawn(pose, set + (1f - set) * (1f - easeInOut(clamp01((time - LET_DOWN) / LET_DOWN_TIME))));
         } else {
-            drawn(pose, 0f);
+            drawn(pose, set);
         }
         keepClear(pose, want, look);
-        // His draw hand keeps to the string as his bow arm swings: it, and where its elbow points, swing with it.
-        pose.hand = turned(pose.hand, pose.bowArm, pose.bowArm[3], L_SH);
-        pose.pole = turned(pose.pole, pose.bowArm, pose.bowArm[3], L_SH);
         return pose;
     }
 
     /**
-     * Shares his aim along want out between his waist and his bow arm, and turns his head towards
-     * look: his waist twists his chest round towards where he aims (most when that is off to his
-     * side, none when it is straight up), then leans 1 - ARM of the rest of the way; his bow arm
-     * swings the last of it from his shoulder. His head turns from his modelled gaze towards look:
-     * round about his neck, then nodding, each eased towards its limit (never past it).
+     * His waist's turn to aim along want: round about the upright to where it lies (up to TWIST,
+     * less near straight up), then leaning the rest of the way (up to LEAN: no further).
      */
-    private static void aimAt(Pose pose, float[] want, float[] look, float share, float heed) {
-        float[] tilt = rotation(AIM, want);
-        float twist = 0f;
-        float[] off = sub(want, AIM);
-        if (Math.hypot(off[0], off[2]) > 1e-5) {
-            float round = (float) Math.atan2(off[0], off[2]) - FACING;
-            twist = TWIST * (float) Math.sin(round) * smooth(tilt[3] / 0.35f);
-        }
+    private static float[] waistFor(float[] want) {
+        float twist = twistFor(want);
         float[] turn = {0f, 1f, 0f, twist};
-        float[] rest = rotation(AIM, turned(want, turn, -twist, null));
-        pose.waist = compose(turn, new float[] {rest[0], rest[1], rest[2], rest[3] * (1f - share)});
-        pose.bowArm = new float[] {rest[0], rest[1], rest[2], rest[3] * share};
+        float[] lean = rotation(AIM, turned(want, UPRIGHT, -twist, null));
+        lean[3] = Math.min(lean[3], LEAN);
+        return compose(turn, lean);
+    }
+
+    /** His waist's turn round the upright towards want (radians): less the nearer it is straight up, where a lean is the smaller move. */
+    private static float twistFor(float[] want) {
+        float flat = (float) Math.hypot(want[0], want[2]);
+        if (flat < 1e-4f) return 0f;
+        float round = (float) Math.atan2(want[0], want[2]) - AIM_ROUND;
+        round = (float) Math.atan2(Math.sin(round), Math.cos(round));
+        return Math.max(-TWIST, Math.min(TWIST, round)) * flat * flat / (0.12f + flat * flat);
+    }
+
+    /** How far he leans to aim along want, once turned round to it (radians; past LEAN it is out of his reach). */
+    private static float leanFor(float[] want) {
+        return rotation(AIM, turned(want, UPRIGHT, -twistFor(want), null))[3];
+    }
+
+    /** Aims him along want (his whole upper body, from his waist) and turns his head towards look, heed of the way. */
+    private static void aimAt(Pose pose, float[] want, float[] look, float heed) {
+        pose.waist = waistFor(want);
         pose.head = headTowards(turned(look, pose.waist, -pose.waist[3], null));
         pose.head[3] *= heed;
     }
 
     /**
-     * Aims him along want, his head towards look, keeping the arrow and string off his chest, neck
-     * and face (2026-12-02, Jeremy: the string went into his body and neck). His bow arm's swing
-     * from his shoulder carries them past him: when it would bring them nearer than clearAt, his
-     * waist takes more of the aim (as much of ARM as keeps them clear); if his head's turn still
-     * brings his face too near, it turns less.
+     * Aims him along want, his head towards look, keeping the arrow and string off his face
+     * (2026-12-02, Jeremy: the string went into his body and neck): if his head's turn would
+     * bring his face nearer than clearAt, it turns less.
      */
     private static void keepClear(Pose pose, float[] want, float[] look) {
-        aimAt(pose, want, look, ARM, 1f);
+        aimAt(pose, want, look, 1f);
         float clear = clearAt;
-        if (clearOf(pose, clear)) return;
-        float lo = 0f;
-        float hi = ARM;
-        for (int i = 0; i < 5; i++) {
-            float mid = 0.5f * (lo + hi);
-            aimAt(pose, want, look, mid, 1f);
-            if (clearOf(pose, clear)) lo = mid; else hi = mid;
-        }
-        aimAt(pose, want, look, lo, 1f);
         if (clearOf(pose, clear)) return;
         float heed = 0f;
         float most = 1f;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             float mid = 0.5f * (heed + most);
-            aimAt(pose, want, look, lo, mid);
+            aimAt(pose, want, look, mid);
             if (clearOf(pose, clear)) heed = mid; else most = mid;
         }
-        aimAt(pose, want, look, lo, heed);
+        aimAt(pose, want, look, heed);
     }
 
     /**
@@ -1075,46 +1154,37 @@ final class ArSkyArcher {
     }
 
     /**
-     * Where he looks at time: at the next ship as it comes (once it is out of warp); after a shot,
-     * at the ship he shot until it has burst and a moment after (WATCH), then round to the next.
-     * With none coming, as modelled.
+     * Where he looks at time: at the next ship as soon as it drops out of warp; after a shot, at
+     * the ship he shot until it has burst and a moment after (WATCH), then as his body faces
+     * (gaze: his modelled gaze, turned with his waist).
      */
-    private static float[] look(float time, Shot before, Shot after) {
-        float[] next = GAZE;
-        if (after != null) {
-            float age = time - after.start;
-            if (age > WARP) next = slerp(GAZE, towards(after.run.position(along(age))), smoothRange(WARP, WARP + 1.2f, age));
+    private static float[] look(float time, Shot before, Shot after, float[] gaze) {
+        float[] rest = gaze;
+        if (before != null) {
+            float struck = before.start + before.run.hitAge;
+            float[] shot = towards(before.run.position(before.run.along(Math.min(time - before.start, before.run.hitAge))));
+            rest = slerp(shot, gaze, smoothRange(struck + WATCH, struck + WATCH + 1.5f, time));
         }
-        if (before == null) return next;
-        float struck = before.start + before.run.hitAge;
-        if (time > struck + WATCH + 0.7f) return next;
-        float[] shot = towards(before.run.position(along(Math.min(time - before.start, before.run.hitAge))));
-        return slerp(shot, next, smoothRange(struck + WATCH, struck + WATCH + 0.7f, time));
+        if (after == null) return rest;
+        float age = time - after.start;
+        float seen = smoothRange(WARP, WARP + SPOT_LOOK, age);
+        return seen > 0f ? slerp(rest, towards(after.run.position(after.run.along(age))), seen) : rest;
     }
 
     /**
-     * Which way he aims at time: at rest, his modelled aim; watching the next ship as it comes (as
-     * far as he can lean); drawing, onto the point ahead of it where his arrow will meet it, held
-     * there till he looses; after a shot, held where he shot through his follow-through, then
-     * turning to the next.
+     * Which way he aims at time: as a ship drops out of warp he turns to it (over SPOT) and
+     * follows it, leading it by his arrow's flight (where it will be when an arrow loosed now
+     * would reach it), so when he looses he is on the point where his arrow meets it. Between
+     * ships he stays where he last shot (at first, his modelled aim).
      */
     private static float[] aim(float time, Shot before, Shot after) {
-        float[] want = AIM;
-        if (after != null) {
-            float age = time - after.start;
-            if (age > WARP) {
-                float[] ship = within(towards(after.run.position(along(age))), TRACK_CONE);
-                want = slerp(AIM, ship, smoothRange(WARP, WARP + 1.5f, age));
-            }
-            float[] window = drawWindow(before, after);
-            float drawing = smoothRange(window[0], Math.max(window[0] + 0.05f, window[1]), time);
-            if (drawing > 0f) want = slerp(want, after.way, drawing);
-        }
-        float turned = RECOVER + 0.6f;
-        if (before != null && time < before.release + turned) {
-            want = slerp(before.way, want, smoothRange(before.release + FOLLOW_THROUGH, before.release + turned, time));
-        }
-        return want;
+        float[] want = before != null ? before.way : AIM;
+        if (after == null) return want;
+        float age = time - after.start;
+        float seen = smoothRange(WARP, WARP + SPOT, age);
+        if (seen <= 0f) return want;
+        float[] ahead = towards(after.run.position(after.run.along(Math.min(age + FLIGHT, after.run.hitAge))));
+        return slerp(want, ahead, seen);
     }
 
     /**
@@ -1550,12 +1620,6 @@ final class ArSkyArcher {
         return normalize(p[0] - EYE[0], p[1] - EYE[1], p[2] - EYE[2]);
     }
 
-    /** way, but no further off his modelled aim than cone (radians). */
-    private static float[] within(float[] way, float cone) {
-        float angle = (float) Math.acos(Math.max(-1f, Math.min(1f, dot(AIM, way))));
-        return angle <= cone ? way : slerp(AIM, way, cone / angle);
-    }
-
     /** From way a towards way b (unit), t of the way round. */
     private static float[] slerp(float[] a, float[] b, float t) {
         if (t <= 0f) return a;
@@ -1598,9 +1662,35 @@ final class ArSkyArcher {
         return (System.nanoTime() - start) / 1e6f / frames;
     }
 
+    /**
+     * QA log of the fleet's first round, every half second: how far off the ship in sight his aim
+     * is, and off where it will be an arrow's flight on (degrees; "-" with none in sight), how far
+     * he leans and twists, and how far he has drawn.
+     */
+    static void qaLogAim() {
+        for (float t = 0f; t <= PERIOD + 0.01f; t += 0.5f) {
+            Pose pose = pose(t);
+            float[] aimed = turned(AIM, pose.waist, pose.waist[3], null);
+            Shot[] shots = shotsAround(t);
+            String off = "-";
+            if (shots[1] != null && t - shots[1].start > WARP) {
+                Run run = shots[1].run;
+                float age = t - shots[1].start;
+                float[] ship = towards(run.position(run.along(age)));
+                float[] ahead = towards(run.position(run.along(Math.min(age + FLIGHT, run.hitAge))));
+                off = String.format(java.util.Locale.US, "%.1f/%.1f", Math.toDegrees(Math.acos(Math.max(-1f, Math.min(1f, dot(aimed, ship))))),
+                    Math.toDegrees(Math.acos(Math.max(-1f, Math.min(1f, dot(aimed, ahead))))));
+            }
+            float drawn = clamp01((dot(sub(GRIP, pose.string), AIM) - BRACE) / (DRAWN - BRACE));
+            android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US, "QA archer aim t=%.1f off %s lean %.1f twist %.1f head %.1f drawn %.2f",
+                t, off, Math.toDegrees(leanFor(aimed)), Math.toDegrees(twistFor(aimed)), Math.toDegrees(pose.head[3]), drawn));
+        }
+    }
+
     /** Where the first round's ship in slot drops out of warp (his frame). */
     static float[] qaArrival(int slot) {
-        float[] at = new Run(slot, 0, 0f).position(-ARRIVE);
+        Run run = new Run(slot, 0, 0f);
+        float[] at = run.position(run.arrive);
         at[1] += 3f;
         return at;
     }
