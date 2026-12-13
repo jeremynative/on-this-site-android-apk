@@ -353,6 +353,11 @@ final class NativeMapController {
     private Bitmap[] canoePaddleFramesLeft;
     private int canoePaddleFrame = -1;
     private boolean canoesOnWater;
+    // Where a canoe is being paddled, as [lng, lat, ...] from the page's latest markers; null when that can't be read.
+    private double[] paddlingCanoes;
+    // A paddling canoe counts as in view this far outside the screen, as a share of the screen's width and height:
+    // markers far from the view come only once a second, and a canoe covers a few pixels in that time.
+    private static final float CANOE_PADDLE_VIEW_PAD = 0.5f;
     private boolean mapResumed;
     private final Runnable canoePaddleTask = this::tickCanoePaddles;
     private final JSONObject bundledSiteIconKeysBySlug = new JSONObject();
@@ -1822,13 +1827,80 @@ final class NativeMapController {
         style.addImage(CANOE_PADDLING_IMAGE + "-left", canoePaddleFramesLeft[frame]);
     }
 
-    /** Swaps in the next stroke frame while a canoe is on the water and the map is showing. */
+    /**
+     * Swaps in the next stroke frame while a canoe is on the water and the map is showing. Each swap makes the map
+     * lay out and draw again, and only a canoe that is travelling shows the swapped picture, so the swap is left
+     * out while no travelling canoe is on or near the screen: with canoes somewhere on the island at all times,
+     * the swaps had kept the map drawing at rest wherever the visitor was looking.
+     */
     private void tickCanoePaddles() {
         mapView.removeCallbacks(canoePaddleTask);
         if (!canoesOnWater || !mapResumed) return;
         // Keep ticking through a style reload; frames resume once the new style has its images.
-        if (styleReady && map != null && map.getStyle() != null) showCanoePaddleFrame(map.getStyle());
+        if (styleReady && map != null && map.getStyle() != null && paddlingCanoeNearView()) showCanoePaddleFrame(map.getStyle());
         mapView.postDelayed(canoePaddleTask, CANOE_PADDLE_FRAME_MS);
+    }
+
+    /**
+     * The canoes being paddled in the page's markers: features that are on the water and travelling (the canoe
+     * layer's own test for the paddling picture). Returns [lng, lat, ...], or null when the text is not in the
+     * shape the page writes, which callers take as "a canoe may be anywhere".
+     */
+    static double[] paddlingCanoesIn(String json) {
+        final String start = "{\"type\":\"Feature\"";
+        final String coordinates = "\"coordinates\":[";
+        int feature = json.indexOf(start);
+        if (feature < 0) return null;
+        double[] found = new double[16];
+        int count = 0;
+        // The next travelling marker and the next one on the water, looked for again only once passed: one read
+        // of the text in all, not one per marker.
+        int moving = -2;
+        int water = -2;
+        while (feature >= 0) {
+            int next = json.indexOf(start, feature + start.length());
+            int end = next < 0 ? json.length() : next;
+            if (moving != -1 && moving < feature) moving = json.indexOf("\"motion_phase\":\"moving\"", feature);
+            if (water != -1 && water < feature) water = json.indexOf("\"on_water\":true", feature);
+            if (moving >= 0 && moving < end && water >= 0 && water < end) {
+                int at = json.indexOf(coordinates, feature);
+                int comma = at < 0 ? -1 : json.indexOf(',', at);
+                int close = comma < 0 ? -1 : json.indexOf(']', comma);
+                if (at < 0 || comma < 0 || close < 0 || close >= end) return null;
+                try {
+                    double lng = Double.parseDouble(json.substring(at + coordinates.length(), comma));
+                    double lat = Double.parseDouble(json.substring(comma + 1, close));
+                    if (count + 2 > found.length) found = java.util.Arrays.copyOf(found, found.length * 2);
+                    found[count++] = lng;
+                    found[count++] = lat;
+                } catch (NumberFormatException error) {
+                    return null;
+                }
+            }
+            feature = next;
+        }
+        return java.util.Arrays.copyOf(found, count);
+    }
+
+    /** Whether a canoe being paddled is on the screen or within CANOE_PADDLE_VIEW_PAD of it; yes when unknown. */
+    private boolean paddlingCanoeNearView() {
+        double[] canoes = paddlingCanoes;
+        if (canoes == null) return true;
+        if (canoes.length == 0) return false;
+        int width = mapView.getWidth();
+        int height = mapView.getHeight();
+        if (map == null || width <= 0 || height <= 0) return true;
+        float padX = width * CANOE_PADDLE_VIEW_PAD;
+        float padY = height * CANOE_PADDLE_VIEW_PAD;
+        try {
+            for (int i = 0; i + 1 < canoes.length; i += 2) {
+                PointF point = map.getProjection().toScreenLocation(new LatLng(canoes[i + 1], canoes[i]));
+                if (point.x >= -padX && point.x <= width + padX && point.y >= -padY && point.y <= height + padY) return true;
+            }
+        } catch (RuntimeException error) {
+            return true;
+        }
+        return false;
     }
 
     private void addBundledMapIcons(Style style) {
@@ -2168,6 +2240,7 @@ final class NativeMapController {
         }
         mapView.postInvalidateOnAnimation();
         boolean anyCanoe = movingFeaturesJson.contains("\"on_water\":true");
+        paddlingCanoes = anyCanoe ? paddlingCanoesIn(movingFeaturesJson) : new double[0];
         if (anyCanoe != canoesOnWater) {
             canoesOnWater = anyCanoe;
             tickCanoePaddles();
