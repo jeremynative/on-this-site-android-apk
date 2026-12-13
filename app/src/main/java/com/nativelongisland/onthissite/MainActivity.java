@@ -1409,10 +1409,14 @@ public class MainActivity extends Activity {
                         + "else if(panelStyle.display!=='none'&&panelStyle.visibility!=='hidden'&&panelHeight>2){bottomOcclusion=Math.max(0,Math.min(r.bottom,panelRect.bottom)-Math.max(r.top,panelRect.top));}}"
                     + "window.AndroidApp.syncNativeMapViewport(token,r.left,r.top,r.width,r.height,bottomOcclusion,rightOcclusion,window.innerWidth,window.innerHeight,visible);"
                     + "var blocked=[];var protectedElements=[];var protect=function(el){"
-                        + "if(el.hidden||el.closest('.mapboxgl-control-container,.maplibregl-control-container,.mapboxgl-marker,.maplibregl-marker'))return;"
+                        // The box first: most of the page's controls are in closed panels or off the map, and
+                        // their box says so without a walk up the tree or a computed style. Every test only
+                        // leaves an element out, so their order doesn't change the regions.
+                        + "if(el.hidden)return;"
+                        + "var b=el.getBoundingClientRect();if(b.width<2||b.height<2||b.right<=r.left||b.left>=r.right||b.bottom<=r.top||b.top>=r.bottom)return;"
+                        + "if(el.closest('.mapboxgl-control-container,.maplibregl-control-container,.mapboxgl-marker,.maplibregl-marker'))return;"
                         + "if(protectedElements.some(function(parent){return parent.contains(el);}))return;"
                         + "var s=getComputedStyle(el);if(s.display==='none'||s.visibility==='hidden'||s.pointerEvents==='none')return;"
-                        + "var b=el.getBoundingClientRect();if(b.width<2||b.height<2||b.right<=r.left||b.left>=r.right||b.bottom<=r.top||b.top>=r.bottom)return;"
                         + "protectedElements.push(el);blocked.push({left:b.left-5,top:b.top-5,right:b.right+5,bottom:b.bottom+5});};"
                     // Scroll surfaces own the whole gesture, including label text
                     // and gaps. Collect them before controls so the native region
