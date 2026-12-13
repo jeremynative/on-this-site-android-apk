@@ -11,6 +11,7 @@ const legacyRoundIconPath = path.join(root, "app/src/main/res/mipmap-anydpi/ic_l
 const previewDir = path.join(root, "build/launcher-icon-preview");
 const launcherBackground = "#071A33";
 const territoryBoundary = "#E8F0EA";
+const uncoveredShore = "#ECE7DA";
 
 const territorySlugs = [
   "canarsie-traditional-land",
@@ -28,24 +29,44 @@ const territorySlugs = [
   "manhansett-ancestral-land"
 ];
 
+// Rings counted as Long Island (and Fishers Island, at the top right of the map).
 const bounds = {
   west: -74.05,
   east: -71.82,
   south: 40.54,
-  north: 41.20
+  north: 41.32
 };
 
-const frame = {
-  left: 14,
-  right: 94,
-  top: 29,
-  bottom: 79
-};
+// The island at its true shape (longitude scaled by cos 40.85°), as it lies on the map (about 16° from level), fitted
+// so every point stays inside Android's 66 dp safe circle (radius 33 of 108), centred in the icon. ICON_ANGLE turns it
+// further, counter-clockwise. Jeremy, 2026-12-13, picking option A of five (drawn at 40°): "a icon make less
+// diagonal". The icon before it stretched latitude 1.6 times, which tilted the island to about 25°.
+const ICON_ANGLE = 0;
+const SAFE_RADIUS = 32.4;
+const LAT0 = 40.85;
+const COS_LAT0 = Math.cos(LAT0 * Math.PI / 180);
+let transform = null;
+
+function turned(point) {
+  const a = ICON_ANGLE * Math.PI / 180;
+  const x = point[0] * COS_LAT0;
+  const y = point[1];
+  return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+}
+
+function fitTransform(rings) {
+  const points = rings.flat().map(turned);
+  const xs = points.map(p => p[0]);
+  const ys = points.map(p => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const reach = Math.max(...points.map(([x, y]) => Math.hypot(x - cx, y - cy)));
+  return { cx, cy, scale: SAFE_RADIUS / reach };
+}
 
 function project(point) {
-  const x = frame.left + ((point[0] - bounds.west) / (bounds.east - bounds.west)) * (frame.right - frame.left);
-  const y = frame.bottom - ((point[1] - bounds.south) / (bounds.north - bounds.south)) * (frame.bottom - frame.top);
-  return [x, y];
+  const [x, y] = turned(point);
+  return [54 + (x - transform.cx) * transform.scale, 54 - (y - transform.cy) * transform.scale];
 }
 
 function perpendicularDistance(point, start, end) {
@@ -124,7 +145,7 @@ function formatNumber(value) {
   return Number(value.toFixed(2)).toString();
 }
 
-function geometryPathData(geometry, tolerance = 0.7, minimumArea = 0.2) {
+function geometryPathData(geometry, tolerance = 0.35, minimumArea = 0.12) {
   return coordinateRings(geometry.coordinates)
     .filter(ringWithinIconScope)
     .map(ring => simplifyRing(ring, tolerance))
@@ -138,8 +159,8 @@ function vectorMosaic(territories, outlinePath, indent = "    ") {
     `${indent}    <path`,
     `${indent}        android:fillColor="${territory.color}"`,
     `${indent}        android:fillType="evenOdd"`,
-    `${indent}        android:strokeColor="${territoryBoundary}"`,
-    `${indent}        android:strokeWidth="0.36"`,
+    `${indent}        android:strokeColor="${launcherBackground}"`,
+    `${indent}        android:strokeWidth="0.3"`,
     `${indent}        android:strokeLineJoin="round"`,
     `${indent}        android:pathData="${territory.pathData}" />`
   ].join("\n")).join("\n");
@@ -148,13 +169,17 @@ function vectorMosaic(territories, outlinePath, indent = "    ") {
     `${indent}    <clip-path`,
     `${indent}        android:fillType="evenOdd"`,
     `${indent}        android:pathData="${outlinePath}" />`,
+    `${indent}    <path`,
+    `${indent}        android:fillColor="${uncoveredShore}"`,
+    `${indent}        android:fillType="evenOdd"`,
+    `${indent}        android:pathData="${outlinePath}" />`,
     territoryPaths,
     `${indent}</group>`,
     `${indent}<path`,
     `${indent}    android:fillColor="#00000000"`,
     `${indent}    android:fillType="evenOdd"`,
     `${indent}    android:strokeColor="${territoryBoundary}"`,
-    `${indent}    android:strokeWidth="0.72"`,
+    `${indent}    android:strokeWidth="0.4"`,
     `${indent}    android:strokeLineJoin="round"`,
     `${indent}    android:pathData="${outlinePath}" />`
   ].join("\n");
@@ -166,6 +191,8 @@ const landMaskData = JSON.parse(fs.readFileSync(landMaskPath, "utf8"));
 const siteBySlug = new Map(siteIndexData.rows.map(row => [row.slug, row]));
 const geometryBySlug = new Map(siteGeometryData.rows.map(row => [row.slug, row.display_geojson]));
 
+transform = fitTransform(coordinateRings(landMaskData.geometry.coordinates).filter(ringWithinIconScope));
+
 const territories = territorySlugs.map(slug => {
   const siteRow = siteBySlug.get(slug);
   const geometry = geometryBySlug.get(slug);
@@ -176,7 +203,7 @@ const territories = territorySlugs.map(slug => {
   return { slug, color: siteRow.map_fill_color.toUpperCase(), pathData };
 });
 
-const outlinePath = geometryPathData(landMaskData.geometry, 0.7, 0.2);
+const outlinePath = geometryPathData(landMaskData.geometry, 0.3, 0.12);
 if (!outlinePath) throw new Error("Generated empty Long Island launcher silhouette");
 
 const foreground = `<vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -211,16 +238,17 @@ ${vectorMosaic(territories, outlinePath)}
 `;
 
 const svgTerritories = territories.map(territory =>
-  `<path fill="${territory.color}" fill-rule="evenodd" stroke="${territoryBoundary}" stroke-width="0.36" stroke-linejoin="round" d="${territory.pathData}"/>`
+  `<path fill="${territory.color}" fill-rule="evenodd" stroke="${launcherBackground}" stroke-width="0.3" stroke-linejoin="round" d="${territory.pathData}"/>`
 ).join("\n      ");
 
 const preview = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="864" height="864">
   <rect width="108" height="108" rx="24" fill="${launcherBackground}"/>
   <defs><clipPath id="long-island"><path fill-rule="evenodd" d="${outlinePath}"/></clipPath></defs>
   <g clip-path="url(#long-island)">
+      <path fill="${uncoveredShore}" fill-rule="evenodd" d="${outlinePath}"/>
       ${svgTerritories}
   </g>
-  <path fill="none" stroke="${territoryBoundary}" stroke-width="0.72" stroke-linejoin="round" fill-rule="evenodd" d="${outlinePath}"/>
+  <path fill="none" stroke="${territoryBoundary}" stroke-width="0.4" stroke-linejoin="round" fill-rule="evenodd" d="${outlinePath}"/>
 </svg>
 `;
 
