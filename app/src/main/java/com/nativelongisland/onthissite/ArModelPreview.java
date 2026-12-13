@@ -28,6 +28,10 @@ final class ArModelPreview {
 
     private static final int WIDTH = 900;
     private static final int HEIGHT = 700;
+    // QA: "archer-cycle" in files/qa-ar-models draws only the archer close by, front and back,
+    // and wide with the sky beyond him, every second of the fleet's first round (cycle-front-NN,
+    // cycle-back-NN, sky-cycle-NN).
+    static volatile boolean archerCycle;
 
     /** Saves model-<id>-<view>.png into out for each asset; returns how many were saved. */
     static int render(List<ArPlace.Asset> assets, Resources resources, File out) {
@@ -753,6 +757,18 @@ final class ArModelPreview {
             }
             return views;
         }
+        if (asset.kind == ArPlace.Kind.ARCHER && archerCycle) {
+            ArSkyArcher.qaLogAim();
+            float[] chest = {0.08f, 1.12f, -0.06f};
+            for (int t = 0; t <= 50; t++) {
+                String n = String.format(java.util.Locale.US, "%02d", t);
+                views.add(new View("cycle-front-" + n, new float[] {-1.25f, 1.05f, 1.55f}, chest, up, false, t + 0.5f));
+                views.add(new View("cycle-back-" + n, new float[] {1.7f, 1.3f, -1.3f}, chest, up, false, t + 0.5f));
+                // Wide, from in front of him up into the sky the ships come from: he and the ship he aims at.
+                views.add(new View("sky-cycle-" + n, new float[] {-2.05f, 0.8f, 1.43f}, new float[] {2.4f, 4.6f, -1.6f}, up, false, t + 0.5f));
+            }
+            return views;
+        }
         if (asset.kind == ArPlace.Kind.ARCHER) {
             // The figure from the visitor's side and round him; then the show, seen from where the
             // visitor stands: a ship out of warp, sailing in, the shot, the strike, the cloud
@@ -974,7 +990,8 @@ final class ArModelPreview {
         float[] viewProjection = new float[16];
         boolean wigwam = asset.kind == ArPlace.Kind.WIGWAM;
         // A phone's camera sees about this much; a little wider inside a wigwam, as a visitor looks round.
-        Matrix.perspectiveM(projection, 0, wigwam && view.name.startsWith("inside") ? 64f : 50f, WIDTH / (float) HEIGHT, 0.05f, 800f);
+        Matrix.perspectiveM(projection, 0, wigwam && view.name.startsWith("inside") ? 64f : view.name.startsWith("sky-cycle") ? 84f : 50f,
+            WIDTH / (float) HEIGHT, 0.05f, 800f);
         Matrix.setLookAtM(camera, 0, view.eye[0], view.eye[1], view.eye[2], view.target[0], view.target[1], view.target[2], 0f, 1f, 0f);
         Matrix.multiplyMM(viewProjection, 0, projection, 0, camera, 0);
         // The anchor, posed as AR poses it: at the origin, turned to whoever placed it.

@@ -996,6 +996,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
                 java.io.File out = new java.io.File(getFilesDir(), "qa-cards");
                 if (!out.isDirectory() && !out.mkdirs()) return;
+                ArModelPreview.archerCycle = ("," + ids + ",").contains(",archer-cycle,");
                 long start = SystemClock.uptimeMillis();
                 int saved = assets.isEmpty() ? 0 : ArModelPreview.render(assets, getResources(), out);
                 if (ids.isEmpty() || ("," + ids + ",").contains(",points,")) saved += ArModelPreview.renderPoints(out);
