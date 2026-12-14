@@ -45,6 +45,7 @@ jobs:
           node verify-canoe-paddles-in-view.js
           node verify-moving-markers-held.js
           node verify-base-map-renewals.js
+          node verify-symbol-fade-at-rest.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js
