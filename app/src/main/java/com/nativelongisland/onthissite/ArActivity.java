@@ -997,15 +997,28 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 java.io.File out = new java.io.File(getFilesDir(), "qa-cards");
                 if (!out.isDirectory() && !out.mkdirs()) return;
                 ArModelPreview.archerCycle = ("," + ids + ",").contains(",archer-cycle,");
+                startQaExport();
                 long start = SystemClock.uptimeMillis();
                 int saved = assets.isEmpty() ? 0 : ArModelPreview.render(assets, getResources(), out);
                 if (ids.isEmpty() || ("," + ids + ",").contains(",points,")) saved += ArModelPreview.renderPoints(out);
                 if (("," + ids + ",").contains(",plants,")) saved += ArModelPreview.renderPlants(out);
+                ArExport.stop();
                 android.util.Log.i("OnThisSiteAR", "QA models saved: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms");
             } catch (Exception error) {
                 android.util.Log.w("OnThisSiteAR", "QA models failed: " + error, error);
             }
         }, "qa-models").start();
+    }
+
+    /** QA builds with files/qa-ar-export (picture names, one a line): those pictures' 3D things saved as .glb too (ArExport). */
+    private void startQaExport() {
+        java.io.File list = new java.io.File(getFilesDir(), "qa-ar-export");
+        if (!BuildConfig.DEBUG || !list.exists()) return;
+        try {
+            ArExport.start(java.nio.file.Files.readAllLines(list.toPath(), java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.io.IOException error) {
+            android.util.Log.w("OnThisSiteAR", "QA export list unreadable: " + error);
+        }
     }
 
     /**
@@ -1031,8 +1044,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (photo == null) throw new IllegalStateException("no photo from " + url);
                 java.io.File out = new java.io.File(getFilesDir(), "qa-cards");
                 if (!out.isDirectory() && !out.mkdirs()) return;
+                startQaExport();
                 long start = SystemClock.uptimeMillis();
                 int saved = ArModelPreview.renderPortal(photo, out);
+                ArExport.stop();
                 android.util.Log.i("OnThisSiteAR", "QA portal saved: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms ("
                     + photo.getWidth() + "x" + photo.getHeight() + ")");
             } catch (Exception error) {
