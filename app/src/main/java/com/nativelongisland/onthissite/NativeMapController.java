@@ -388,6 +388,7 @@ final class NativeMapController {
         this.listener = listener;
         routedGestureTouchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
         MapLibre.getInstance(activity.getApplicationContext());
+        BaseMapRenewals.install();
         MapLibreMapOptions options = new MapLibreMapOptions()
             .logoEnabled(false)
             .attributionEnabled(false)
