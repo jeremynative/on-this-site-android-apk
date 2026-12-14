@@ -48,7 +48,7 @@ assert(near.includes("point.x >= -padX && point.x <= width + padX && point.y >= 
 // 2. When kept-back markers go on.
 assert(method("    private void applyHeldMovingFeatures() {").includes("if (movingFeaturesHeld) applyMovingFeaturesToStyle(false);"));
 const prepare = method("    private void prepareMap(MapLibreMap readyMap) {");
-assert(/map\.addOnCameraMoveStartedListener\(reason -> \{\s+cameraMoving = true;\s+applyHeldMovingFeatures\(\);\s+\}\);/.test(prepare), "At a camera move's start");
+assert(/map\.addOnCameraMoveStartedListener\(reason -> \{\s+cameraMoving = true;\s+wakeSymbolFade\(\);\s+applyHeldMovingFeatures\(\);\s+\}\);/.test(prepare), "At a camera move's start");
 assert(/map\.addOnCameraMoveListener\(\(\) -> \{\s+cameraMoving = true;\s+applyHeldMovingFeatures\(\);\s+\}\);/.test(prepare), "At every camera move");
 assert(/mapView\.addOnLayoutChangeListener\([^)]*\) -> \{\s+if \(right - left != oldRight - oldLeft \|\| bottom - top != oldBottom - oldTop\) applyHeldMovingFeatures\(\);/.test(prepare), "At a change of the map's size");
 assert(method("    private void notifyCameraChanged() {").startsWith("    private void notifyCameraChanged() {\n        cameraMoving = false;\n"), "The camera's idle ends the move");

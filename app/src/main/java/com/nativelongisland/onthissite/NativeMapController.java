@@ -41,6 +41,7 @@ import org.maplibre.android.style.layers.FillLayer;
 import org.maplibre.android.style.layers.Layer;
 import org.maplibre.android.style.layers.LineLayer;
 import org.maplibre.android.style.layers.Property;
+import org.maplibre.android.style.layers.TransitionOptions;
 import org.maplibre.android.style.layers.RasterLayer;
 import org.maplibre.android.style.layers.SymbolLayer;
 import org.maplibre.android.style.sources.GeoJsonSource;
@@ -351,6 +352,13 @@ final class NativeMapController {
     private boolean movingFeaturesHeld;
     // Between a camera move's start and its idle.
     private boolean cameraMoving;
+    // The symbols' 0.3 s fade (names, icons, walkers): on while the view or the places change, off at rest.
+    private static final long SYMBOL_FADE_REST_MS = 1500L;
+    private boolean symbolFadeOn = true;
+    private int symbolFadeWakes;
+    private boolean symbolFadeNeverRests;
+    private String symbolFadeLastWake = "";
+    private final Runnable restSymbolFadeTask = this::restSymbolFade;
     // A marker counts as near the view this far outside the screen, as a share of its width and height: the page's
     // own rule for which markers' movement counts at once (a whole view on every side).
     private static final float MOVING_FEATURE_VIEW_PAD = 1f;
@@ -749,6 +757,12 @@ final class NativeMapController {
     boolean runGestureDiagnostic(String gestureName) {
         if (!BuildConfig.DEBUG || map == null || container.getVisibility() != View.VISIBLE || !styleReady) return false;
         String gesture = String.valueOf(gestureName).toLowerCase(Locale.ROOT);
+        // qa-fade-rest:0 keeps the symbols' fade on at rest (as before APK PR 382), to measure the two in one build.
+        if (gesture.startsWith("qa-fade-rest:")) {
+            symbolFadeNeverRests = gesture.endsWith(":0");
+            wakeSymbolFade();
+            return true;
+        }
         if (!"tilt".equals(gesture) && !"rotate".equals(gesture)) return false;
         float usableWidth = Math.max(dp(240), viewportInteractiveRight - viewportLeft);
         float usableHeight = Math.max(dp(280), viewportInteractiveBottom - viewportTop);
@@ -930,6 +944,7 @@ final class NativeMapController {
         // Markers kept back while none was near the view go onto the map the moment the view starts to change.
         map.addOnCameraMoveStartedListener(reason -> {
             cameraMoving = true;
+            wakeSymbolFade();
             applyHeldMovingFeatures();
         });
         map.addOnCameraMoveListener(() -> {
@@ -1711,6 +1726,9 @@ final class NativeMapController {
                 }
             }
             styleReady = true;
+            // A new style fades its symbols as MapLibre's default does.
+            symbolFadeOn = true;
+            wakeSymbolFade();
             if (!usingOnlineArchive) startupStateReady = true;
             markStartupVisualChange();
             applyModeVisibility(style);
@@ -2139,6 +2157,8 @@ final class NativeMapController {
                 return;
             }
             boolean baseStateChanged = baseSignature.isEmpty() || !baseSignature.equals(lastBaseStateSignature);
+            // New places, names or labels from the page fade in and out as before.
+            wakeSymbolFade();
             if (baseStateChanged) {
                 JSONObject sitePoints = applyBundledSiteIconKeys(payload.optJSONObject("sitePoints"));
                 boolean authoritativeGeometryReady = payload.optBoolean("geometryReady", false);
@@ -2293,6 +2313,46 @@ final class NativeMapController {
         applyMovingFeaturesToStyle(false);
     }
 
+    /**
+     * MapLibre fades every symbol in and out over 0.3 s, and draws frames for that long after each change to a
+     * symbol source even when nothing fades. The page gives the map its walkers, animals and canoes about once a
+     * second while any is near the view, so at rest the map drew a third of the time for fades nobody sees
+     * (about a quarter of the app's processor time on the tablet). The fade is kept for what a visitor does and
+     * for a change of places: it is on from the moment the view starts to move or the page sends new places, and
+     * goes off once the view has been still for SYMBOL_FADE_REST_MS. At rest a name or icon that comes or goes
+     * (a walker's name meeting another, a photo that finishes downloading) does so at once.
+     */
+    private void wakeSymbolFade() {
+        if (BuildConfig.DEBUG) {
+            symbolFadeWakes += 1;
+            symbolFadeLastWake = new Throwable().getStackTrace()[1].getMethodName();
+        }
+        setSymbolFade(true);
+        if (mapView == null) return;
+        mapView.removeCallbacks(restSymbolFadeTask);
+        mapView.postDelayed(restSymbolFadeTask, SYMBOL_FADE_REST_MS);
+    }
+
+    private void restSymbolFade() {
+        if (symbolFadeNeverRests) return;
+        if (cameraMoving || nativeGestureInProgress()) {
+            if (mapView != null) mapView.postDelayed(restSymbolFadeTask, SYMBOL_FADE_REST_MS);
+            return;
+        }
+        setSymbolFade(false);
+    }
+
+    private void setSymbolFade(boolean on) {
+        Style style = map == null ? null : map.getStyle();
+        if (symbolFadeOn == on || !styleReady || style == null) return;
+        try {
+            style.setTransition(new TransitionOptions(300L, 0L, on));
+            symbolFadeOn = on;
+        } catch (Exception error) {
+            Log.w(LOG_TAG, "Could not change the map's symbol fade.", error);
+        }
+    }
+
     private void applyHeldMovingFeatures() {
         if (movingFeaturesHeld) applyMovingFeaturesToStyle(false);
     }
@@ -2346,6 +2406,9 @@ final class NativeMapController {
             result.put("lastApplyAgeMs", lastMovingFeatureApplyAt <= 0L ? -1L : Math.max(0L, now - lastMovingFeatureApplyAt));
             result.put("nativeGestureInProgress", nativeGestureInProgress());
             result.put("styleReady", styleReady);
+            result.put("symbolFadeOn", symbolFadeOn);
+            result.put("symbolFadeWakes", symbolFadeWakes);
+            result.put("symbolFadeLastWake", symbolFadeLastWake);
             result.put("sourceReady", map != null && map.getStyle() != null
                 && map.getStyle().getSourceAs(MOVING_FEATURE_SOURCE_ID) != null);
             result.put("payloadBytes", movingFeaturesJson == null ? 0 : movingFeaturesJson.length());
@@ -2816,6 +2879,8 @@ final class NativeMapController {
     private void notifyCameraChanged() {
         cameraMoving = false;
         if (map == null) return;
+        // The view has come to rest: the fade stays for what is still arriving, then goes off.
+        wakeSymbolFade();
         requestVisibleSiteThumbs();
         if (suppressNextCameraCallback) {
             suppressNextCameraCallback = false;
