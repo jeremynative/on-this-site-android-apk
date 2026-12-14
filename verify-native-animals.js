@@ -12,8 +12,10 @@ assert(snapshot.timelineEvents.some(x=>x.wiki_article===138&&x.start_year===2021
 assert(!ctx.window.NLI_SHARED_MAP_UTILS.nativeAnimalHtml(ctx.window.NLI_SHARED_MAP_UTILS.nativeAnimals[0]).includes(' title='),'Duplicate animal tooltip');
 
 assert(source.includes('if (base.startsWith("animal-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT)'), 'Native animal sprites must retain logical size on high-density screens');
+// (Each of these layers is one definition used for the markers' source and for the animals' own: verify-roaming-markers-set.js.)
 for (const layer of ['dog', 'whale']) {
-  const block=source.split('new SymbolLayer("nli-moving-'+layer+'-icons"')[1].split('style.addLayer(')[0];
+  assert(source.includes('style.addLayer(moving'+(layer==='dog'?'Animal':'Whale')+'Layer("nli-moving-'+layer+'-icons", MOVING_FEATURE_SOURCE_ID));'), layer+' layer missing');
+  const block=source.split('private static SymbolLayer moving'+(layer==='dog'?'Animal':'Whale')+'Layer(String id, String source) {')[1].split('\n    }')[0];
   assert(block.includes('iconSize(Expression.interpolate('), layer+' needs zoom scaling');
   assert(block.includes('Expression.linear(), Expression.zoom()'), layer+' must interpolate on camera zoom');
   assert(block.includes('Expression.stop(7,') && block.includes('Expression.stop(13,'), layer+' zoom endpoints missing');

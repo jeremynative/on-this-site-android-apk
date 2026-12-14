@@ -1523,6 +1523,11 @@ public class MainActivity extends Activity {
         nativeMapController.updateMovingFeatures(featuresJson);
     }
 
+    void syncNativeMapRoamingFeatures(String featuresJson) {
+        if (!nativeMapEnabled || nativeMapController == null) return;
+        nativeMapController.updateRoamingFeatures(featuresJson);
+    }
+
     boolean runNativeMapGestureDiagnostic(String gestureName) {
         return BuildConfig.DEBUG
             && nativeMapEnabled

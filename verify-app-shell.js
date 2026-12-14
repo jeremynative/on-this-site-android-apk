@@ -245,7 +245,7 @@ if (!nativeMapController.includes("logoEnabled(false)")
     || !nativeMapController.includes('"nli-moving-biography-icons"')
     || !nativeMapController.includes('"nli-moving-dog-icons"')
     || !nativeMapController.includes('"nli-moving-whale-icons"')
-    || !nativeMapController.includes('new SymbolLayer("nli-moving-ship-icons", MOVING_FEATURE_SOURCE_ID)')
+    || !nativeMapController.includes('style.addLayer(movingShipLayer("nli-moving-ship-icons", MOVING_FEATURE_SOURCE_ID));')
     || !nativeMapController.includes('Expression.literal("ship")')
     || !nativeMapController.includes('iconSize(0.34f)')
     || !nativeMapController.includes('new SymbolLayer("nli-story-markers", COMMUNITY_SOURCE_ID)')
@@ -302,7 +302,7 @@ if (!nativeMapController.includes("logoEnabled(false)")
     || !nativeMapController.includes("© OpenStreetMap contributors")) {
   throw new Error("Native MapLibre must use self-hosted/bundled PMTiles, hide engine branding, retain legal credit, and render the required project overlays.");
 }
-if (!nativeMapController.includes('new SymbolLayer("nli-moving-feature-labels", MOVING_FEATURE_SOURCE_ID)')
+if (!nativeMapController.includes('style.addLayer(movingLabelLayer("nli-moving-feature-labels", MOVING_FEATURE_SOURCE_ID));')
     || !nativeMapController.includes('textFont(new String[] { "Noto Sans Regular" }), textSize(10f)')
     || !nativeMapController.includes('iconTranslate(Expression.array(Expression.get("display_offset")))')
     || !nativeMapController.includes('iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT)')

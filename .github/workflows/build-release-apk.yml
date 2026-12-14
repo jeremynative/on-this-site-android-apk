@@ -46,6 +46,8 @@ jobs:
           node verify-moving-markers-held.js
           node verify-base-map-renewals.js
           node verify-symbol-fade-at-rest.js
+          node verify-bird-wings-native.js
+          node verify-roaming-markers-set.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js
