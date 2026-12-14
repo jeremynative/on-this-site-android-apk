@@ -74,6 +74,7 @@ final class ArModelPreview {
                     } catch (Exception error) {
                         android.util.Log.w("OnThisSiteAR", "QA model " + name + " failed: " + error);
                     }
+                    saved += ArExport.saved(new File(out, name));
                     picture.recycle();
                 }
                 if (asset.kind == ArPlace.Kind.MONUMENT) saved += saveMonumentCards(resources, out);
@@ -361,7 +362,7 @@ final class ArModelPreview {
     private static int savePicture(Bitmap picture, File file) {
         try (FileOutputStream stream = new FileOutputStream(file)) {
             picture.compress(Bitmap.CompressFormat.PNG, 100, stream);
-            return 1;
+            return 1 + ArExport.saved(file);
         } catch (Exception error) {
             android.util.Log.w("OnThisSiteAR", "QA portal " + file.getName() + " failed: " + error);
             return 0;
@@ -599,7 +600,7 @@ final class ArModelPreview {
     private static int save(Bitmap picture, File file) {
         try (FileOutputStream stream = new FileOutputStream(file)) {
             picture.compress(Bitmap.CompressFormat.PNG, 100, stream);
-            return 1;
+            return 1 + ArExport.saved(file);
         } catch (Exception error) {
             android.util.Log.w("OnThisSiteAR", "QA picture " + file.getName() + " failed: " + error);
             return 0;

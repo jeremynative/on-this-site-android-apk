@@ -904,6 +904,7 @@ final class ArGl {
 
     /** eye is the camera's position (world), for highlights. */
     void drawMesh(float[] viewProjection, MeshDraw draw, int texture, float time, float[] eye) {
+        if (ArExport.on) ArExport.draw(draw, time);
         bindSky(meshProgram, draw.skyOnly);
         if (meshProgram == 0 || draw.shadowOnly) return;
         bindDepth(meshProgram, !draw.skyOnly);
@@ -1054,6 +1055,7 @@ final class ArGl {
 
     /** repeat: the texture tiles (its sides must be powers of two). */
     void queueTexture(String key, Bitmap bitmap, boolean repeat) {
+        ArExport.texture(key, bitmap);
         uploads.add(new Object[] {key, bitmap, repeat});
     }
 
