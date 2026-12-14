@@ -194,6 +194,13 @@ final class NativeMapController {
     private static final String PROFILE_PATH_SOURCE_ID = "nli-profile-path";
     private static final String PROFILE_POINT_SOURCE_ID = "nli-profile-points";
     private static final String MOVING_FEATURE_SOURCE_ID = "nli-moving-features";
+    // The animals, dog, whale and ship, in a source of their own (see updateRoamingFeatures), drawn by twins of
+    // the layers that draw them from the markers' source.
+    private static final String ROAMING_FEATURE_SOURCE_ID = "nli-roaming-features";
+    private static final String ROAMING_ANIMAL_LAYER_ID = "nli-roaming-animal-icons";
+    private static final String ROAMING_WHALE_LAYER_ID = "nli-roaming-whale-icons";
+    private static final String ROAMING_SHIP_LAYER_ID = "nli-roaming-ship-icons";
+    private static final String ROAMING_LABEL_LAYER_ID = "nli-roaming-feature-labels";
     private static final String SATELLITE_SOURCE_ID = "nli-satellite";
     private static final String SATELLITE_LAYER_ID = "nli-satellite-layer";
     private static final String BASE_WATER_LAYER_ID = "nli-base-water";
@@ -335,6 +342,11 @@ final class NativeMapController {
     private String bundledWaterLabelsJson;
     private String currentStateJson;
     private String movingFeaturesJson = EMPTY_FEATURE_COLLECTION;
+    private String roamingFeaturesJson = EMPTY_FEATURE_COLLECTION;
+    private String appliedRoamingFeaturesJson;
+    private double[] appliedRoamingPositions;
+    private boolean roamingFeaturesHeld;
+    private int roamingFeatureAppliedCount;
     private long lastMovingFeatureApplyAt;
     private long movingFeatureDebugWindowStartedAt;
     private long movingFeatureDebugLastApplyAt;
@@ -377,6 +389,18 @@ final class NativeMapController {
     private static final float CANOE_PADDLE_VIEW_PAD = 0.5f;
     private boolean mapResumed;
     private final Runnable canoePaddleTask = this::tickCanoePaddles;
+    // A flying bird's wing: the page names "<shape>-flying-flap" once and the map steps that picture through the
+    // shape's up, mid and down frames itself (the web's order and pace), as it strokes the canoes' paddles.
+    private static final String BIRD_FLAP_SUFFIX = "-flying-flap";
+    private static final String[] BIRD_FLAP_ORDER = { "up", "mid", "down", "mid" };
+    private static final long BIRD_FLAP_FRAME_MS = 125L;
+    private static final float BIRD_FLAP_VIEW_PAD = 0.5f;
+    // "nli-icon-animal-<shape>-flying-" -> its frames by name, each as [facing right, facing left].
+    private final java.util.Map<String, java.util.Map<String, Bitmap[]>> birdFlapFrames = new java.util.HashMap<>();
+    private String[] flappingBirdImages = new String[0];
+    private double[] flappingBirds = new double[0];
+    private int birdFlapFrame = -1;
+    private final Runnable birdFlapTask = this::tickBirdWings;
     private final JSONObject bundledSiteIconKeysBySlug = new JSONObject();
     private JSONObject bundledTerritoryFallback;
     private String lastStateSignature = "";
@@ -881,9 +905,9 @@ final class NativeMapController {
         List<Feature> features = map.queryRenderedFeatures(
             hitBox,
             "nli-moving-biography-icons",
-            "nli-moving-dog-icons",
-            "nli-moving-whale-icons",
-            "nli-moving-ship-icons"
+            "nli-moving-dog-icons", ROAMING_ANIMAL_LAYER_ID,
+            "nli-moving-whale-icons", ROAMING_WHALE_LAYER_ID,
+            "nli-moving-ship-icons", ROAMING_SHIP_LAYER_ID
         );
         if (features == null || features.isEmpty()) return;
         Feature nearest = nearestActionablePointFeature(features, screenPoint, false);
@@ -1085,6 +1109,10 @@ final class NativeMapController {
             addSource(style, MOVING_FEATURE_SOURCE_ID, movingFeaturesJson);
             appliedMovingPositions = null;
             movingFeaturesHeld = false;
+            addSource(style, ROAMING_FEATURE_SOURCE_ID, roamingFeaturesJson);
+            appliedRoamingFeaturesJson = roamingFeaturesJson;
+            appliedRoamingPositions = null;
+            roamingFeaturesHeld = false;
             addBundledMapIcons(style);
 
             addLandLayerBelowBaseWater(style, new FillLayer(TERRITORY_FILL_LAYER_ID, TERRITORY_SOURCE_ID).withProperties(
@@ -1635,55 +1663,14 @@ final class NativeMapController {
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT),
                     iconAllowOverlap(true), iconIgnorePlacement(true)
                 ), "nli-site-point-circles");
-            style.addLayer(new SymbolLayer("nli-moving-dog-icons", MOVING_FEATURE_SOURCE_ID)
-                // Keep wildlife on the same visibility and hit-testing layer.
-                .withFilter(Expression.any(
-                    Expression.eq(Expression.get("moving_kind"), Expression.literal("dog")),
-                    Expression.eq(Expression.get("moving_kind"), Expression.literal("animal"))))
-                .withProperties(
-                    iconImage(Expression.get("icon_key")),
-                    // Zoom must be the outer expression for MapLibre camera styling.
-                    iconSize(Expression.interpolate(
-                        Expression.linear(), Expression.zoom(),
-                        Expression.stop(7, Expression.switchCase(
-                            Expression.eq(Expression.get("moving_kind"), Expression.literal("animal")),
-                            Expression.literal(0.20f), Expression.literal(0.21f))),
-                        Expression.stop(13, Expression.switchCase(
-                            Expression.eq(Expression.get("moving_kind"), Expression.literal("animal")),
-                            Expression.literal(0.40f), Expression.literal(0.42f)))
-                    )),
-                    iconAllowOverlap(true), iconIgnorePlacement(true)
-                ));
-            style.addLayer(new SymbolLayer("nli-moving-whale-icons", MOVING_FEATURE_SOURCE_ID)
-                .withFilter(Expression.eq(Expression.get("moving_kind"), Expression.literal("whale")))
-                .withProperties(
-                    iconImage(Expression.get("icon_key")),
-                    iconSize(Expression.interpolate(
-                        Expression.linear(), Expression.zoom(),
-                        Expression.stop(7, 0.32f), Expression.stop(13, 0.64f)
-                    )),
-                    iconAllowOverlap(true), iconIgnorePlacement(true)
-                ));
-            style.addLayer(new SymbolLayer("nli-moving-ship-icons", MOVING_FEATURE_SOURCE_ID)
-                .withFilter(Expression.eq(Expression.get("moving_kind"), Expression.literal("ship")))
-                .withProperties(
-                    iconImage(Expression.get("icon_key")), iconSize(0.34f),
-                    iconOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f))),
-                    iconAllowOverlap(true), iconIgnorePlacement(true)
-                ));
-            style.addLayer(new SymbolLayer("nli-moving-feature-labels", MOVING_FEATURE_SOURCE_ID)
-                .withFilter(Expression.eq(Expression.get("show_label"), Expression.literal(true)))
-                .withProperties(
-                    textField(Expression.get("label")), textFont(new String[] { "Noto Sans Regular" }), textSize(10f),
-                    textColor("#1f2d25"), textHaloColor("rgba(255,255,255,0.96)"), textHaloWidth(1.25f),
-                    textOffset(new Float[] { 0f, -2.3f }), textAllowOverlap(true), textIgnorePlacement(true),
-                    textTranslate(Expression.coalesce(
-                        Expression.array(Expression.get("display_offset")),
-                        Expression.literal(new Float[] { 0f, 0f })
-                    )),
-                    textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_VIEWPORT),
-                    textOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f)))
-                ));
+            style.addLayer(movingAnimalLayer("nli-moving-dog-icons", MOVING_FEATURE_SOURCE_ID));
+            style.addLayer(movingAnimalLayer(ROAMING_ANIMAL_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
+            style.addLayer(movingWhaleLayer("nli-moving-whale-icons", MOVING_FEATURE_SOURCE_ID));
+            style.addLayer(movingWhaleLayer(ROAMING_WHALE_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
+            style.addLayer(movingShipLayer("nli-moving-ship-icons", MOVING_FEATURE_SOURCE_ID));
+            style.addLayer(movingShipLayer(ROAMING_SHIP_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
+            style.addLayer(movingLabelLayer("nli-moving-feature-labels", MOVING_FEATURE_SOURCE_ID));
+            style.addLayer(movingLabelLayer(ROAMING_LABEL_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
             // Calendar dates remain readable above all moving and site icons.
             style.addLayer(new SymbolLayer("nli-calendar-event-labels", EVENT_SOURCE_ID)
                 .withFilter(Expression.eq(Expression.get("kind"), Expression.literal("calendar")))
@@ -1748,6 +1735,67 @@ final class NativeMapController {
             styleReady = false;
             Log.e(LOG_TAG, "Could not prepare bundled native map layers.", error);
         }
+    }
+
+    private static SymbolLayer movingAnimalLayer(String id, String source) {
+        return new SymbolLayer(id, source)
+            // Keep wildlife on the same visibility and hit-testing layer.
+            .withFilter(Expression.any(
+                Expression.eq(Expression.get("moving_kind"), Expression.literal("dog")),
+                Expression.eq(Expression.get("moving_kind"), Expression.literal("animal"))))
+            .withProperties(
+                iconImage(Expression.get("icon_key")),
+                // Zoom must be the outer expression for MapLibre camera styling.
+                iconSize(Expression.interpolate(
+                    Expression.linear(), Expression.zoom(),
+                    Expression.stop(7, Expression.switchCase(
+                        Expression.eq(Expression.get("moving_kind"), Expression.literal("animal")),
+                        Expression.literal(0.20f), Expression.literal(0.21f))),
+                    Expression.stop(13, Expression.switchCase(
+                        Expression.eq(Expression.get("moving_kind"), Expression.literal("animal")),
+                        Expression.literal(0.40f), Expression.literal(0.42f)))
+                )),
+                iconAllowOverlap(true), iconIgnorePlacement(true)
+            );
+    }
+
+    private static SymbolLayer movingWhaleLayer(String id, String source) {
+        return new SymbolLayer(id, source)
+            .withFilter(Expression.eq(Expression.get("moving_kind"), Expression.literal("whale")))
+            .withProperties(
+                iconImage(Expression.get("icon_key")),
+                iconSize(Expression.interpolate(
+                    Expression.linear(), Expression.zoom(),
+                    Expression.stop(7, 0.32f), Expression.stop(13, 0.64f)
+                )),
+                iconAllowOverlap(true), iconIgnorePlacement(true)
+            );
+    }
+
+    private static SymbolLayer movingShipLayer(String id, String source) {
+        return new SymbolLayer(id, source)
+            .withFilter(Expression.eq(Expression.get("moving_kind"), Expression.literal("ship")))
+            .withProperties(
+                iconImage(Expression.get("icon_key")), iconSize(0.34f),
+                iconOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f))),
+                iconAllowOverlap(true), iconIgnorePlacement(true)
+            );
+    }
+
+    private static SymbolLayer movingLabelLayer(String id, String source) {
+        return new SymbolLayer(id, source)
+            .withFilter(Expression.eq(Expression.get("show_label"), Expression.literal(true)))
+            .withProperties(
+                textField(Expression.get("label")), textFont(new String[] { "Noto Sans Regular" }), textSize(10f),
+                textColor("#1f2d25"), textHaloColor("rgba(255,255,255,0.96)"), textHaloWidth(1.25f),
+                textOffset(new Float[] { 0f, -2.3f }), textAllowOverlap(true), textIgnorePlacement(true),
+                textTranslate(Expression.coalesce(
+                    Expression.array(Expression.get("display_offset")),
+                    Expression.literal(new Float[] { 0f, 0f })
+                )),
+                textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_VIEWPORT),
+                textOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f)))
+            );
     }
 
     private void addSource(Style style, String id, String json) {
@@ -1883,6 +1931,93 @@ final class NativeMapController {
         mapView.postDelayed(canoePaddleTask, CANOE_PADDLE_FRAME_MS);
     }
 
+    /** Keeps a flying frame for the map's own wing flap; a shape with all three gets its "-flying-flap" picture. */
+    private void keepBirdFlapFrame(Style style, String base, Bitmap right, Bitmap left) {
+        int at = base.lastIndexOf("-flying-");
+        if (at < 0 || !base.startsWith("animal-")) return;
+        String frame = base.substring(at + "-flying-".length());
+        if (!"up".equals(frame) && !"mid".equals(frame) && !"down".equals(frame)) return;
+        String shape = "nli-icon-" + base.substring(0, at);
+        java.util.Map<String, Bitmap[]> frames = birdFlapFrames.get(shape);
+        if (frames == null) {
+            frames = new java.util.HashMap<>();
+            birdFlapFrames.put(shape, frames);
+        }
+        frames.put(frame, new Bitmap[] { right, left });
+        if (frames.size() < 3) return;
+        Bitmap[] now = frames.get(BIRD_FLAP_ORDER[Math.max(0, birdFlapFrame)]);
+        style.addImage(shape + BIRD_FLAP_SUFFIX, now[0]);
+        style.addImage(shape + BIRD_FLAP_SUFFIX + "-left", now[1]);
+    }
+
+    /**
+     * Steps the wing pictures of the birds flying on or near the screen. The page used to name a new frame every
+     * 125 ms, and each new name sent the map every marker again (9 sets a second with a bird in view, each laid
+     * out and drawn). A swapped picture is drawn without a new set of markers.
+     */
+    private void tickBirdWings() {
+        mapView.removeCallbacks(birdFlapTask);
+        if (flappingBirdImages.length == 0 || !mapResumed) return;
+        Style style = styleReady && map != null ? map.getStyle() : null;
+        int frame = (int) ((SystemClock.uptimeMillis() / BIRD_FLAP_FRAME_MS) % BIRD_FLAP_ORDER.length);
+        if (style != null && frame != birdFlapFrame && anyNearView(flappingBirds, BIRD_FLAP_VIEW_PAD)) {
+            birdFlapFrame = frame;
+            for (String image : flappingBirdImages) {
+                boolean left = image.endsWith("-left");
+                String shape = image.substring(0, image.length() - BIRD_FLAP_SUFFIX.length() - (left ? "-left".length() : 0));
+                java.util.Map<String, Bitmap[]> frames = birdFlapFrames.get(shape);
+                Bitmap[] now = frames == null ? null : frames.get(BIRD_FLAP_ORDER[frame]);
+                if (now != null) style.addImage(image, now[left ? 1 : 0]);
+            }
+        }
+        mapView.postDelayed(birdFlapTask, BIRD_FLAP_FRAME_MS);
+    }
+
+    /**
+     * The flapping pictures named in the page's markers and where those birds are: [image ids] and [lng, lat, ...].
+     * Places are null when the text is not in the shape the page writes ("a bird may be anywhere").
+     */
+    static Object[] flappingBirdsIn(String json) {
+        final String start = "{\"type\":\"Feature\"";
+        final String coordinates = "\"coordinates\":[";
+        final String key = "\"icon_key\":\"";
+        java.util.LinkedHashSet<String> images = new java.util.LinkedHashSet<>();
+        double[] found = new double[8];
+        int count = 0;
+        boolean known = true;
+        int flap = json.indexOf(BIRD_FLAP_SUFFIX);
+        while (flap >= 0) {
+            int feature = json.lastIndexOf(start, flap);
+            int keyAt = json.lastIndexOf(key, flap);
+            int close = json.indexOf('"', flap);
+            int next = json.indexOf(start, flap);
+            int end = next < 0 ? json.length() : next;
+            if (feature < 0 || keyAt < feature || close < 0 || close > end) {
+                known = false;
+            } else {
+                images.add(json.substring(keyAt + key.length(), close));
+                int at = json.indexOf(coordinates, feature);
+                int comma = at < 0 ? -1 : json.indexOf(',', at);
+                int bracket = comma < 0 ? -1 : json.indexOf(']', comma);
+                if (at < 0 || comma < 0 || bracket < 0 || bracket >= end) {
+                    known = false;
+                } else {
+                    try {
+                        double lng = Double.parseDouble(json.substring(at + coordinates.length(), comma));
+                        double lat = Double.parseDouble(json.substring(comma + 1, bracket));
+                        if (count + 2 > found.length) found = java.util.Arrays.copyOf(found, found.length * 2);
+                        found[count++] = lng;
+                        found[count++] = lat;
+                    } catch (NumberFormatException error) {
+                        known = false;
+                    }
+                }
+            }
+            flap = json.indexOf(BIRD_FLAP_SUFFIX, Math.max(flap + 1, close));
+        }
+        return new Object[] { images.toArray(new String[0]), known ? java.util.Arrays.copyOf(found, count) : null };
+    }
+
     /**
      * The canoes being paddled in the page's markers: features that are on the water and travelling (the canoe
      * layer's own test for the paddling picture). Returns [lng, lat, ...], or null when the text is not in the
@@ -1997,6 +2132,7 @@ final class NativeMapController {
             // Decode a few icons per frame. Dots remain visible underneath,
             // so artwork can arrive progressively without a long main-thread
             // pause before the first usable native map frame.
+            birdFlapFrames.clear();
             mapView.post(() -> addBundledMapIconBatch(style, assets, 0, 0));
         } catch (Exception error) {
             Log.w(LOG_TAG, "Could not enumerate bundled project map icons.", error);
@@ -2113,6 +2249,7 @@ final class NativeMapController {
                     mirror.preScale(-1f, 1f);
                     Bitmap mirrored = Bitmap.createBitmap(normalized, 0, 0, normalized.getWidth(), normalized.getHeight(), mirror, true);
                     style.addImage("nli-icon-" + base + "-left", mirrored);
+                    keepBirdFlapFrame(style, base, normalized, mirrored);
                 }
                 source.recycle();
                 loaded += 1;
@@ -2355,6 +2492,67 @@ final class NativeMapController {
 
     private void applyHeldMovingFeatures() {
         if (movingFeaturesHeld) applyMovingFeaturesToStyle(false);
+        if (roamingFeaturesHeld) applyRoamingFeaturesToStyle(false);
+    }
+
+    /**
+     * The animals, dog, whale and ship, apart from the people. An animal crossing the view moves at every tick of
+     * the page (a bird in flight, a deer or a turkey on its way, the whale), and each move used to give the map
+     * all 80 markers again: nine sets a second, each parsed, laid out and drawn, for as long as any of them was in
+     * view, which at the whole-island view is always. The page now sends these here, in a set of their own (about
+     * twenty-five icons, one name), and the 51 people with their names and canoes only when one of those changes,
+     * as it does while no animal is near. A page that does not know this method sends none, and its animals stay
+     * among the other markers, drawn by the same layers' originals.
+     */
+    void updateRoamingFeatures(String featuresJson) {
+        if (featuresJson == null || featuresJson.isEmpty() || featuresJson.length() > 128 * 1024) return;
+        roamingFeaturesJson = featuresJson;
+        applyRoamingFeaturesToStyle(true);
+    }
+
+    private void applyRoamingFeaturesToStyle(boolean mayHold) {
+        if (!styleReady || map == null || map.getStyle() == null) return;
+        if (roamingFeaturesJson.equals(appliedRoamingFeaturesJson)) {
+            roamingFeaturesHeld = false;
+            return;
+        }
+        GeoJsonSource source = map.getStyle().getSourceAs(ROAMING_FEATURE_SOURCE_ID);
+        if (source == null) return;
+        // Kept back like the other markers while the view is still and none of them, new or shown, is near it.
+        double[] positions = movingPositionsIn(roamingFeaturesJson);
+        if (mayHold && !cameraMoving && !nativeGestureInProgress() && positions != null && appliedRoamingPositions != null
+            && !anyNearView(positions, MOVING_FEATURE_VIEW_PAD) && !anyNearView(appliedRoamingPositions, MOVING_FEATURE_VIEW_PAD)) {
+            roamingFeaturesHeld = true;
+            return;
+        }
+        roamingFeaturesHeld = false;
+        try {
+            source.setGeoJson(roamingFeaturesJson);
+        } catch (Exception error) {
+            Log.w(LOG_TAG, "Could not give the map its animals.", error);
+            return;
+        }
+        appliedRoamingFeaturesJson = roamingFeaturesJson;
+        appliedRoamingPositions = positions;
+        roamingFeatureAppliedCount += 1;
+        mapView.postInvalidateOnAnimation();
+        readFlappingBirds();
+    }
+
+    /** The flapping pictures to step: from the animals' own set where the page sends one, else from the markers. */
+    private void readFlappingBirds() {
+        boolean wereFlapping = flappingBirdImages.length > 0;
+        String text = roamingFeaturesJson.contains(BIRD_FLAP_SUFFIX) ? roamingFeaturesJson
+            : movingFeaturesJson != null && movingFeaturesJson.contains(BIRD_FLAP_SUFFIX) ? movingFeaturesJson : null;
+        if (text != null) {
+            Object[] birds = flappingBirdsIn(text);
+            flappingBirdImages = (String[]) birds[0];
+            flappingBirds = (double[]) birds[1];
+        } else {
+            flappingBirdImages = new String[0];
+            flappingBirds = new double[0];
+        }
+        if (flappingBirdImages.length > 0 && !wereFlapping) tickBirdWings();
     }
 
     /**
@@ -2391,6 +2589,7 @@ final class NativeMapController {
             canoesOnWater = anyCanoe;
             tickCanoePaddles();
         }
+        readFlappingBirds();
         lastMovingFeatureApplyAt = SystemClock.uptimeMillis();
         movingFeatureAppliedCount += 1;
         recordMovingFeatureDebugSample(lastMovingFeatureApplyAt);
@@ -2407,6 +2606,9 @@ final class NativeMapController {
             result.put("nativeGestureInProgress", nativeGestureInProgress());
             result.put("styleReady", styleReady);
             result.put("symbolFadeOn", symbolFadeOn);
+            result.put("roamingAppliedCount", roamingFeatureAppliedCount);
+            result.put("roamingBytes", roamingFeaturesJson.length());
+            result.put("flappingBirdImages", flappingBirdImages.length);
             result.put("symbolFadeWakes", symbolFadeWakes);
             result.put("symbolFadeLastWake", symbolFadeLastWake);
             result.put("sourceReady", map != null && map.getStyle() != null
@@ -2742,6 +2944,10 @@ final class NativeMapController {
         setLayerVisibility(style, "nli-moving-whale-icons", !profileMode);
         setLayerVisibility(style, "nli-moving-ship-icons", !profileMode);
         setLayerVisibility(style, "nli-moving-feature-labels", !profileMode);
+        setLayerVisibility(style, ROAMING_ANIMAL_LAYER_ID, !profileMode);
+        setLayerVisibility(style, ROAMING_WHALE_LAYER_ID, !profileMode);
+        setLayerVisibility(style, ROAMING_SHIP_LAYER_ID, !profileMode);
+        setLayerVisibility(style, ROAMING_LABEL_LAYER_ID, !profileMode);
         applyBasemapVisibility(style);
         refreshMapCreditForVisibleBasemap();
         FillLayer islandFill = style.getLayerAs("nli-island-fill");
@@ -2945,6 +3151,7 @@ final class NativeMapController {
                 STORY_PHOTO_COUNT_LAYER_ID, STORY_PHOTO_BADGE_LAYER_ID, STORY_PHOTO_LAYER_ID,
                 STORY_PHOTO_SIDE_COUNT_LAYER_ID, STORY_PHOTO_SIDE_BADGE_LAYER_ID, STORY_PHOTO_SIDE_LAYER_ID, "nli-selected-site-label",
                 "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
+                ROAMING_LABEL_LAYER_ID, ROAMING_ANIMAL_LAYER_ID, ROAMING_WHALE_LAYER_ID, ROAMING_SHIP_LAYER_ID,
                 "nli-calendar-event-labels", "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
                 "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
                 SITE_THUMB_LAYER_ID, "nli-site-point-labels", "nli-site-point-icons", "nli-site-point-circles");
@@ -2991,6 +3198,7 @@ final class NativeMapController {
                 STORY_PHOTO_COUNT_LAYER_ID, STORY_PHOTO_BADGE_LAYER_ID, STORY_PHOTO_LAYER_ID,
                 STORY_PHOTO_SIDE_COUNT_LAYER_ID, STORY_PHOTO_SIDE_BADGE_LAYER_ID, STORY_PHOTO_SIDE_LAYER_ID, "nli-selected-site-label",
             "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
+                ROAMING_LABEL_LAYER_ID, ROAMING_ANIMAL_LAYER_ID, ROAMING_WHALE_LAYER_ID, ROAMING_SHIP_LAYER_ID,
             "nli-calendar-event-labels", "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
             "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
             SITE_THUMB_LAYER_ID, "nli-site-point-labels", "nli-site-point-icons", "nli-site-point-circles",
@@ -3835,8 +4043,8 @@ final class NativeMapController {
     }
 
     void onStart() { mapView.onStart(); }
-    void onResume() { mapView.onResume(); mapResumed = true; tickCanoePaddles(); }
-    void onPause() { mapResumed = false; mapView.removeCallbacks(canoePaddleTask); mapView.onPause(); }
+    void onResume() { mapView.onResume(); mapResumed = true; tickCanoePaddles(); tickBirdWings(); }
+    void onPause() { mapResumed = false; mapView.removeCallbacks(canoePaddleTask); mapView.removeCallbacks(birdFlapTask); mapView.onPause(); }
     void onStop() { mapView.onStop(); }
     void onLowMemory() { mapView.onLowMemory(); }
 

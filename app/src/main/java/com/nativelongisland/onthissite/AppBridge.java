@@ -47,7 +47,10 @@ class AppBridge {
     @JavascriptInterface
     public boolean hasMapIcon(String name) {
         if (name == null || !name.matches("[a-z0-9-]{1,80}")) return false;
-        try (java.io.InputStream ignored = activity.getAssets().open("assets/map-icons/" + name + ".png")) {
+        // "<shape>-flying-flap" is the picture the map flaps itself from the shape's frames (NativeMapController):
+        // a build has it when it bundles those frames. The page then names it once instead of a frame every 125 ms.
+        String asset = name.endsWith("-flying-flap") ? name.substring(0, name.length() - "flap".length()) + "up" : name;
+        try (java.io.InputStream ignored = activity.getAssets().open("assets/map-icons/" + asset + ".png")) {
             return true;
         } catch (java.io.IOException missing) {
             return false;
@@ -158,6 +161,13 @@ class AppBridge {
     public void syncNativeMapMovingFeatures(String token, String featuresJson) {
         if (!activity.validBridgeToken(token)) return;
         activity.runOnUiThread(() -> activity.syncNativeMapMovingFeatures(featuresJson));
+    }
+
+    /** The animals, dog, whale and ship, in a set of their own (NativeMapController.updateRoamingFeatures). */
+    @JavascriptInterface
+    public void syncNativeMapRoamingFeatures(String token, String featuresJson) {
+        if (!activity.validBridgeToken(token)) return;
+        activity.runOnUiThread(() -> activity.syncNativeMapRoamingFeatures(featuresJson));
     }
 
     /** A slow eased move of the native map: the idle screensaver while offline. */
