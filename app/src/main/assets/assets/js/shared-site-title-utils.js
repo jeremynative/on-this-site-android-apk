@@ -54,7 +54,7 @@
     "sugar-loaf-hill": "Sugar Loaf Hill",
     "sylvester-manor": "Sylvester Manor",
     "the-point": "The Point",
-    "unkechaug-indian-reservation": "Unkechaug Indian Reservation",
+    "unkechaug-indian-reservation": "Poospatuck Reservation (Unkechaug Nation)",
     "wading-river-site": "Wading River Site",
     "weckatuck": "Weeckatuck",
     "weeckatuck": "Weeckatuck",

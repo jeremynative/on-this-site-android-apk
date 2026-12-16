@@ -3,7 +3,7 @@
     "id": "FAQ001",
     "theme": "Communities and continuity",
     "question": "What Indigenous Nations and communities are connected to Long Island?",
-    "short_answer": "Long Island is the home of several Algonquian nations, including the sovereign Shinnecock Indian Nation and the Unkechaug Nation, which maintain reservations. The Montaukett, Matinecock, and Setaukett nations also continue as distinct, active communities preserving their ancestral heritage today.",
+    "short_answer": "The Shinnecock and the Unkechaug each have a reservation here, land that has stayed Native. The Montaukett, the Matinecock and the Setaukett are Native communities here too. Each has its own history and its own home places.",
     "target_type": "wiki",
     "target_slug": "native-long-island-overview",
     "url": "/?wiki=native-long-island-overview",
@@ -12,28 +12,23 @@
       26,
       5
     ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ005",
-    "theme": "Communities and continuity",
-    "question": "What does ancestral land mean on the map?",
-    "short_answer": "Ancestral land represents dynamic, overlapping spheres of cultural stewardship, resource harvesting, and kinship networks rather than rigid, surveyed modern borders. It reflects an ongoing spiritual and ecological relationship with the landscape that predates and outlasts colonial land deeds.",
-    "target_type": "wiki",
-    "target_slug": "native-long-island-overview",
-    "url": "/?wiki=native-long-island-overview",
-    "source_ids": [
-      26,
-      142,
-      727
-    ],
-    "safety": "public_with_broad_location_only"
+    "safety": "public_with_broad_location_only",
+    "title": "Long Island is home to several Native nations",
+    "image": "assets/images/on-this-date/monument-women-2019.webp",
+    "small": "assets/images/on-this-date/monument-women-2019-small.webp",
+    "width": 1200,
+    "height": 877,
+    "alt": "Four Shinnecock women standing together below a tall electronic sign.",
+    "caption": "Bianca Collins, Margo Thunderbird, Jennifer Cuffee-Wilson and Lynda Hunter at the Shinnecock monument, 2019. Photo: Bryan Downey",
+    "files": [
+      "img_5d2cb4542d7cd"
+    ]
   },
   {
     "id": "FAQ002",
     "theme": "Communities and continuity",
     "question": "Are Native people still living on Long Island today?",
-    "short_answer": "Yes, Native people continue to live on Long Island today. The Shinnecock and Unkechaug Nations maintain active, sovereign reservation communities, while the Montaukett and Matinecock peoples thrive in local enclaves, preserving their ancestral culture and organizing tribal affairs.",
+    "short_answer": "The Shinnecock in Southampton and the Unkechaug in Mastic govern their own reservations. Montaukett and Matinecock families live across the island. Every Labor Day weekend the Shinnecock hold a powwow, a gathering of dance and song.",
     "target_type": "wiki",
     "target_slug": "continued-indigenous-presence-today",
     "url": "/?wiki=continued-indigenous-presence-today",
@@ -42,28 +37,23 @@
       26,
       119
     ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ003",
-    "theme": "Communities and continuity",
-    "question": "What is the difference between a Nation, tribe, community, and historic group name in this project?",
-    "short_answer": "A 'Nation' is a politically autonomous, sovereign government. A 'tribe' is often a colonial category historically imposed to simplify land deeds. 'Community' describes the kinship-linked, local village networks that have sustained Native families and identity throughout centuries of dispossession.",
-    "target_type": "wiki",
-    "target_slug": "the-tribes-of-long-island",
-    "url": "/?wiki=the-tribes-of-long-island",
-    "source_ids": [
-      140,
-      5,
-      151
-    ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Native people live on Long Island today",
+    "image": "assets/images/on-this-date/powwow-grounds-night.webp",
+    "small": "assets/images/on-this-date/powwow-grounds-night-small.webp",
+    "width": 1200,
+    "height": 798,
+    "alt": "People around a bonfire at night under a tall tree lit gold by the flames.",
+    "caption": "A fire at the Shinnecock powwow grounds. Photo: Jeremy Dennis",
+    "files": [
+      "S7A9242"
+    ]
   },
   {
     "id": "FAQ008",
     "theme": "Communities and continuity",
     "question": "Why do community relationships and kinship not fit neatly inside modern town boundaries?",
-    "short_answer": "Algonquian kinship networks and ecological harvesting pathways never conformed to artificial colonial town borders. For centuries, intermarriage and seasonal migrations linked families across Long Island and southern New England, establishing a fluid landscape of shared cultural stewardship.",
+    "short_answer": "Native families had relatives all over Long Island and across the water in Connecticut. They visited and married one another long before English settlers drew the lines between towns. Family ties still cross those lines.",
     "target_type": "wiki",
     "target_slug": "the-tribes-of-long-island",
     "url": "/?wiki=the-tribes-of-long-island",
@@ -72,13 +62,23 @@
       140,
       26
     ],
-    "safety": "public_with_broad_location_only"
+    "safety": "public_with_broad_location_only",
+    "title": "Native families are older than the town lines",
+    "image": "assets/images/on-this-date/pharaoh-family-1878.webp",
+    "small": "assets/images/on-this-date/pharaoh-family-1878-small.webp",
+    "width": 1200,
+    "height": 945,
+    "alt": "Engraving of two women and two men in nineteenth-century clothes, three of them seated.",
+    "caption": "David Pharaoh, center, and Maria Pharaoh, right, with family at Montauk. Engraving from Lippincott’s Magazine, 1878",
+    "files": [
+      "66350ff8-d294-42ed-b433-40efec7d6abb"
+    ]
   },
   {
     "id": "FAQ004",
     "theme": "Communities and continuity",
     "question": "Why is the idea that Long Island had exactly thirteen tribes misleading?",
-    "short_answer": "The familiar list of thirteen tribes is a later historical model, not a complete map of fixed pre-contact governments or borders. Many names in colonial records identify places, local communities, or negotiating groups connected through kinship and shared land use.",
+    "short_answer": "Many books and school maps say that 13 tribes lived here. The list comes from a history book of 1824. Older papers name many villages and leaders, tied together by marriage and shared land. They had no fixed borders like the ones on the maps.",
     "target_type": "wiki",
     "target_slug": "myth-of-the-thirteen-tribes",
     "url": "/?wiki=myth-of-the-thirteen-tribes",
@@ -87,13 +87,23 @@
       26,
       151
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Long Island was never just “13 tribes”",
+    "image": "assets/images/on-this-date/long-island-nations.webp",
+    "small": "assets/images/on-this-date/long-island-nations-small.webp",
+    "width": 1200,
+    "height": 670,
+    "alt": "Hand-drawn map of Long Island divided among its Native communities, each named.",
+    "caption": "Long Island’s Native communities, as maps often draw them. Map by David Bunn Martine, 1992",
+    "files": [
+      "david-martine-map-of-long-island-tribes"
+    ]
   },
   {
     "id": "FAQ006",
     "theme": "Communities and continuity",
     "question": "What do sovereignty, recognition, and detribalization mean in the Long Island context?",
-    "short_answer": "Sovereignty is a Native Nation's inherent authority to govern itself. Recognition is an outside government's formal acknowledgment of a political relationship, while detribalization describes legal and political efforts to deny a community's continuing identity, government, or land rights.",
+    "short_answer": "It means that a people governs itself. Native nations did so long before the United States began, and they still do. When another government says so officially, it is called recognition. The United States recognized the Shinnecock in 2010.",
     "target_type": "wiki",
     "target_slug": "sovereignty-recognition-and-detribalization",
     "url": "/?wiki=sovereignty-recognition-and-detribalization",
@@ -102,13 +112,23 @@
       142,
       119
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "What does it mean to be a Native nation?",
+    "image": "assets/images/on-this-date/shinnecock-seal.webp",
+    "small": "assets/images/on-this-date/shinnecock-seal-small.webp",
+    "width": 883,
+    "height": 530,
+    "alt": "A round seal on a gold flag, with the words The Great Seal of the Shinnecock Indian Nation.",
+    "caption": "The Great Seal on the flag of the Shinnecock Nation",
+    "files": [
+      "Shinnecock-Seal-and-Flag"
+    ]
   },
   {
     "id": "FAQ007",
     "theme": "Communities and continuity",
     "question": "How have Native forms of leadership and tribal government changed over time?",
-    "short_answer": "Long Island records preserve councils, sachems, sunksquaws, elders, and kin-based leadership. Colonial and state systems later pressed communities into trustee structures, while Native people continued to adapt those institutions and contest exclusions from political participation.",
+    "short_answer": "Shinnecock leaders once led with the advice of families and elders, and some were women. In 1792 a New York law said that the men must elect three trustees. Shinnecock women won back their vote two hundred years later.",
     "target_type": "wiki",
     "target_slug": "tribal-trustees",
     "url": "/?wiki=tribal-trustees",
@@ -117,13 +137,23 @@
       140,
       119
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Who chooses a Native nation’s leaders?",
+    "image": "assets/images/on-this-date/council-2014.webp",
+    "small": "assets/images/on-this-date/council-2014-small.webp",
+    "width": 1200,
+    "height": 830,
+    "alt": "Seven Shinnecock leaders, two of them women, in regalia and ribbon shirts.",
+    "caption": "The Shinnecock Council of Trustees in 2014. Nichol Dennis-Banks is third from left and Lucille Bosley fifth",
+    "files": [
+      "december-10-council-of-trustees-2014"
+    ]
   },
   {
     "id": "FAQ009",
     "theme": "Language, place names, and maps",
     "question": "Why do Indigenous place names matter?",
-    "short_answer": "Indigenous place names are vital monuments of Algonquian history, preserving ecological, geographical, and cultural knowledge of the landscape. They remind the public of an unbroken Native presence, though colonial spellings often obscure their original pronunciations and meanings.",
+    "short_answer": "Montauk, Patchogue, Hauppauge and Massapequa are Native names. Many names like these tell what a place was like: a creek, a hill, a good harbor. They are a sign of who was here first and is still here.",
     "target_type": "wiki",
     "target_slug": "algonquian-language-and-place-names",
     "url": "/?wiki=algonquian-language-and-place-names",
@@ -133,13 +163,23 @@
       140,
       119
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "People here say Native words every day",
+    "image": "assets/images/on-this-date/block-chart-1614.webp",
+    "small": "assets/images/on-this-date/block-chart-1614-small.webp",
+    "width": 1200,
+    "height": 890,
+    "alt": "Part of a hand-drawn chart of eastern Long Island and the coast across the Sound.",
+    "caption": "Eastern Long Island on a Dutch chart from 1614. Reproduced in H. L. Ferguson, Fishers Island (1925)",
+    "files": [
+      "d72e6897-eeaa-4c08-bba3-193a5b86b642"
+    ]
   },
   {
     "id": "FAQ010",
     "theme": "Language, place names, and maps",
     "question": "Why can one Long Island place name have several spellings?",
-    "short_answer": "Varied spellings arose because seventeenth-century European scribes (Dutch and English) recorded oral Algonquian place names phonetically. Lacking standardized spelling systems, different clerks transcribed the same spoken sounds differently in local deeds, town minutes, and land patents over time.",
+    "short_answer": "Native people said the names aloud. English and Dutch clerks wrote down what they thought they heard, and each one spelled it his own way. An old map of Southampton says “Shinecock” for Shinnecock.",
     "target_type": "wiki",
     "target_slug": "algonquian-language-and-place-names",
     "url": "/?wiki=algonquian-language-and-place-names",
@@ -147,13 +187,23 @@
       145,
       140
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Why does one place have so many spellings?",
+    "image": "assets/images/on-this-date/southampton-map-1797.webp",
+    "small": "assets/images/on-this-date/southampton-map-1797-small.webp",
+    "width": 1200,
+    "height": 600,
+    "alt": "Part of an old colored map with a compass, a road and the words Shinecock tribe and Indian Reserve.",
+    "caption": "The “Shinecock tribe & Indian Reserve” on a map of Southampton from 1797. New York State Archives",
+    "files": [
+      "415e8e0a-ebb1-43e9-adca-2fbaf15ea530"
+    ]
   },
   {
     "id": "FAQ011",
     "theme": "Language, place names, and maps",
     "question": "Why are some translations of Indigenous place names uncertain or disputed?",
-    "short_answer": "Translations are uncertain due to phonetic corruption by colonial scribes and the loss of fluent local speakers. Nineteenth-century writers also invented romanticized, false translations that modern linguists must carefully deconstruct using comparative Algonquian dictionaries.",
+    "short_answer": "Clerks wrote the names down by ear and often got them wrong. In the 1800s some writers simply made up pretty meanings. Today language experts compare old word lists to work out what the names really said.",
     "target_type": "wiki",
     "target_slug": "algonquian-language-and-place-names",
     "url": "/?wiki=algonquian-language-and-place-names",
@@ -162,43 +212,23 @@
       140,
       7
     ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ012",
-    "theme": "Language, place names, and maps",
-    "question": "How should a visitor pronounce an Indigenous place name when the historic pronunciation is uncertain?",
-    "short_answer": "Visitors should approach these names with humility, adopting the pronunciations used by living local Indigenous communities today. When historical pronunciations are uncertain, acknowledging this gap is more respectful than inventing a definitive pronunciation.",
-    "target_type": "wiki",
-    "target_slug": "learning-indigenous-words-respectfully",
-    "url": "/?wiki=learning-indigenous-words-respectfully",
-    "source_ids": [
-      177,
-      119,
-      140
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ014",
-    "theme": "Language, place names, and maps",
-    "question": "How can non-Native learners study local Indigenous words respectfully?",
-    "short_answer": "Non-Native learners should approach historic vocabularies with humility, recognizing that early word lists are phonetically transcribed colonial fragments rather than complete languages. Respectful study requires honoring the cultural contexts of these words and centering contemporary, tribal-led language revitalization programs.",
-    "target_type": "wiki",
-    "target_slug": "learning-indigenous-words-respectfully",
-    "url": "/?wiki=learning-indigenous-words-respectfully",
-    "source_ids": [
-      5,
-      1,
-      26
-    ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Nobody is sure what some Native names mean",
+    "image": "assets/images/on-this-date/manatus-1639.webp",
+    "small": "assets/images/on-this-date/manatus-1639-small.webp",
+    "width": 1200,
+    "height": 793,
+    "alt": "Old painted map of Brooklyn’s coast with four long houses, each with a name beside it.",
+    "caption": "Four Native longhouses in what is now Brooklyn, on a Dutch map dated 1639. Library of Congress",
+    "files": [
+      "27eacf40-de24-4ac8-a0ca-c933453207f9"
+    ]
   },
   {
     "id": "FAQ013",
     "theme": "Language, place names, and maps",
     "question": "What happened to the Indigenous languages spoken on Long Island?",
-    "short_answer": "Colonialism, schooling, land loss, and pressure to use English interrupted everyday fluency in Long Island's Algonquian languages. Surviving word lists and family memories remain important records, and language reclamation work treats dormancy as a condition that can change—not as disappearance.",
+    "short_answer": "For generations Native people here were pushed to speak only English, and everyday talk in their own languages stopped. Old word lists and family memories remain. Shinnecock, Unkechaug and Montaukett people are using them to learn.",
     "target_type": "wiki",
     "target_slug": "language",
     "url": "/?wiki=language",
@@ -207,57 +237,23 @@
       140,
       26
     ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ015",
-    "theme": "Language, place names, and maps",
-    "question": "Why are the ancestral land layers broad and sometimes overlapping?",
-    "short_answer": "Ancestral land layers are broad and overlapping because pre-contact Long Island communities lived in fluid, kinship-linked village bands rather than rigid states with surveyed borders. These map layers represent dynamic, shared spheres of seasonal harvesting, trade, and cultural stewardship.",
-    "target_type": "wiki",
-    "target_slug": "mapping-indigenous-history-responsibly",
-    "url": "/?wiki=mapping-indigenous-history-responsibly",
-    "source_ids": [
-      140,
-      26,
-      727
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ016",
-    "theme": "Language, place names, and maps",
-    "question": "What evidence does the map use to connect a history with a place?",
-    "short_answer": "Maps connect history to place by integrating multiple layers of evidence: physical archaeological remains, documentary land deeds, census records, and oral testimonies. This approach distinguishes between confirmed, professionally excavated sites and broad, culturally fluid landscapes.",
-    "target_type": "wiki",
-    "target_slug": "mapping-indigenous-history-responsibly",
-    "url": "/?wiki=mapping-indigenous-history-responsibly",
-    "source_ids": [
-      142,
-      26
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ017",
-    "theme": "Language, place names, and maps",
-    "question": "How can maps make Indigenous history visible without pretending to be complete?",
-    "short_answer": "Maps visualize Indigenous history by representing fluid, approximate zones rather than definitive borders. By explicitly acknowledging archival gaps, colonial cartographic distortions, and ongoing tribal authority, maps show that unmapped areas reflect a lack of surviving documentation, not an absence of history.",
-    "target_type": "wiki",
-    "target_slug": "mapping-indigenous-history-responsibly",
-    "url": "/?wiki=mapping-indigenous-history-responsibly",
-    "source_ids": [
-      26,
-      140,
-      142
-    ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Long Island’s Native languages are being learned again",
+    "image": "assets/images/on-this-date/unkechaug-words-1791.webp",
+    "small": "assets/images/on-this-date/unkechaug-words-1791-small.webp",
+    "width": 616,
+    "height": 728,
+    "alt": "A handwritten list of English words, each with the Unkechaug word beside it, such as water, sky, rain, snow and moon.",
+    "caption": "English words with the Unkechaug words beside them, written down by Thomas Jefferson in 1791. American Philosophical Society",
+    "files": [
+      "5b2c8b75-a463-4f14-a0f1-1ccb5dcd890a"
+    ]
   },
   {
     "id": "FAQ018",
     "theme": "History, sources, and public memory",
     "question": "Why should colonial land deeds not be read as simple, equal real-estate sales?",
-    "short_answer": "Colonial deeds are evidence of negotiation and dispossession, but they were written within European legal systems and should not automatically be treated as proof of equal, fully understood sales. Translation, authority, debt, shared-use rights, and continued Native presence all require context.",
+    "short_answer": "English settlers wrote the land papers, in English and by English law. They were not simple sales. In 1648 the people who signed for East Hampton kept the right to hunt, fish and gather shells there, and a share of the whales on the beach.",
     "target_type": "wiki",
     "target_slug": "land-deeds-and-dispossession",
     "url": "/?wiki=land-deeds-and-dispossession",
@@ -266,13 +262,23 @@
       140,
       5
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Did Native people really sell Long Island?",
+    "image": "assets/images/on-this-date/wyandanch-paper-1658.webp",
+    "small": "assets/images/on-this-date/wyandanch-paper-1658-small.webp",
+    "width": 1067,
+    "height": 879,
+    "alt": "A stained handwritten page from the 1600s.",
+    "caption": "A land paper from 1658 that begins “I, Wyandanch,” the name of a Montaukett leader. Courtesy of Sylvester Manor Educational Farm",
+    "files": [
+      "Wyandanch-Deed-Nathaniel-Sylvester-1658-Manor"
+    ]
   },
   {
     "id": "FAQ022",
     "theme": "History, sources, and public memory",
     "question": "How did land dispossession continue after the first colonial deeds?",
-    "short_answer": "Land dispossession continued through legislative actions, forced allotments, lease violations, and judicial rulings. Key examples include the fraudulent 1859 abrogation of the Shinnecock 1703 thousand-year lease and the 1910 court ruling that declared the Montauketts legally 'extinct' to validate private land grabs.",
+    "short_answer": "In 1859 New York took the Shinnecock Hills out of Shinnecock hands, using a petition that Shinnecock people said was forged. In 1910 a judge told a room full of Montaukett people that they no longer existed, and turned down their claim to their land.",
     "target_type": "wiki",
     "target_slug": "land-deeds-and-dispossession",
     "url": "/?wiki=land-deeds-and-dispossession",
@@ -280,73 +286,23 @@
       727,
       142
     ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ019",
-    "theme": "History, sources, and public memory",
-    "question": "How should readers use colonial records that describe Native people through European assumptions?",
-    "short_answer": "Readers must analyze colonial records critically as evidence of European administrative strategies and biases, not objective truths. These documents reflect a clash of legal, property, and cultural frameworks designed to justify land dispossession rather than accurately depict Native life.",
-    "target_type": "wiki",
-    "target_slug": "colonial-descriptions-of-indians",
-    "url": "/?wiki=colonial-descriptions-of-indians",
-    "source_ids": [
-      140,
-      142
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ020",
-    "theme": "History, sources, and public memory",
-    "question": "What can archaeology contribute to Indigenous Long Island history, and what are its limits?",
-    "short_answer": "Archaeology provides physical evidence of Indigenous daily life, trade, and continuous land use, disrupting colonial narratives of early Native disappearance. However, its limits include site destruction from urban development and the inability of physical objects to replace living oral traditions.",
-    "target_type": "wiki",
-    "target_slug": "historic-preservation",
-    "url": "/?wiki=historic-preservation",
-    "source_ids": [
-      726,
-      142,
-      26
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ045",
-    "theme": "Sacred sites, burials, and protection",
-    "question": "What can preservation laws and public agencies do, and where do they fall short?",
-    "short_answer": "Preservation laws and agencies can review projects, protect some public sites, document discoveries, and support repatriation, but coverage varies by land ownership, jurisdiction, and the type of resource. Legal compliance is a minimum; early consultation and Native-led decision-making provide stronger protection.",
-    "target_type": "wiki",
-    "target_slug": "historic-preservation",
-    "url": "/?wiki=historic-preservation",
-    "source_ids": [
-      187,
-      4,
-      26,
-      248
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ021",
-    "theme": "History, sources, and public memory",
-    "question": "Why are shell middens and other archaeological deposits not trash piles or souvenir sites?",
-    "short_answer": "Shell middens are archaeological records of foodways, seasonal life, technology, and long relationships with coastal places—not casual trash piles or sources of souvenirs. Do not dig, collect, or publicize a vulnerable deposit; disturbing it destroys context and may also harm nearby burials.",
-    "target_type": "wiki",
-    "target_slug": "shell-midden",
-    "url": "/?wiki=shell-midden",
-    "source_ids": [
-      11,
-      26,
-      142
-    ],
-    "safety": "public_with_broad_location_only"
+    "safety": "public_with_broad_location_only",
+    "title": "Native land was still being taken in the 1900s",
+    "image": "assets/images/on-this-date/shinnecock-hills-1918.webp",
+    "small": "assets/images/on-this-date/shinnecock-hills-1918-small.webp",
+    "width": 1103,
+    "height": 875,
+    "alt": "A rutted road through open hills patched with snow.",
+    "caption": "The Shinnecock Hills before most of the houses. Photograph from J. T. Adams, History of the Town of Southampton (1918)",
+    "files": [
+      "716dba17-df2b-4a48-81de-3b96cf1aa3cc"
+    ]
   },
   {
     "id": "FAQ023",
     "theme": "History, sources, and public memory",
     "question": "How did missions and colonial schooling affect Native communities on Long Island?",
-    "short_answer": "Missions and colonial schooling pressured Native communities to assimilate, suppressing Algonquian languages. However, communities adapted Christianity and English literacy as powerful tools of resilience, using written English to petition for land rights and establishing independent Native-led churches that still serve as cultural anchors today.",
+    "short_answer": "Missionaries wanted Native people to give up their own ways and languages. Native people made the churches into places of their own, and used reading and writing to fight for their land. The Shinnecock church is still at the heart of its community.",
     "target_type": "wiki",
     "target_slug": "indian-missions-on-long-island",
     "url": "/?wiki=indian-missions-on-long-island",
@@ -354,13 +310,23 @@
       205,
       732
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Native people made the churches their own",
+    "image": "assets/images/on-this-date/old-church-and-school.webp",
+    "small": "assets/images/on-this-date/old-church-and-school-small.webp",
+    "width": 1200,
+    "height": 922,
+    "alt": "A dark shingled church with a small open bell tower, and a schoolhouse behind it.",
+    "caption": "The old Shinnecock church, with the school behind it. Photographer unknown",
+    "files": [
+      "Old-Church-and-School-Shinnecock"
+    ]
   },
   {
     "id": "FAQ024",
     "theme": "History, sources, and public memory",
     "question": "How are slavery, indenture, and unfree labor connected to Native Long Island history?",
-    "short_answer": "Native Long Island history is deeply intertwined with unfree labor. Colonists subjected Indigenous people to chattel slavery and coercive indenture systems, often binding out children to pay off contrived debts. Despite these oppressive systems, Native laborers preserved their cultural identities and kinship networks.",
+    "short_answer": "In the 1600s and 1700s some Native people here were held as slaves. Others, many of them children, were made to work for years to pay off debts. At Sylvester Manor, on Shelter Island, Native people worked beside enslaved Africans.",
     "target_type": "wiki",
     "target_slug": "slavery",
     "url": "/?wiki=slavery",
@@ -368,13 +334,24 @@
       14,
       25
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Native people were enslaved on Long Island too",
+    "image": "assets/images/on-this-date/sylvester-manor.webp",
+    "small": "assets/images/on-this-date/sylvester-manor-small.webp",
+    "width": 1200,
+    "height": 800,
+    "alt": "A large yellow house among trees at the end of a gravel drive.",
+    "caption": "Sylvester Manor, on Shelter Island. Photo: Jeremy Dennis",
+    "files": [
+      "5I5A4707"
+    ]
   },
   {
     "id": "FAQ025",
     "theme": "History, sources, and public memory",
     "question": "What do the records show about Indigenous women's leadership on Long Island?",
-    "short_answer": "Wuchikittawbut demanded whale payments, Quashawam negotiated agreements and gave family land testimony, and Weany marked the 1662 Topping deed. Mandush’s daughter and widow later challenged that sale. Sumono’s 1703 release adds another example of women’s recognized land interests.",
+    "answer_question": "Were women involved in land agreements?",
+    "short_answer": "In 1662 Weany, a Shinnecock woman, put her mark on an agreement about land. In Montauk, Quashawam led her people, and Wuchikittawbut told English settlers that they owed her for whales. Women are leaders here today.",
     "target_type": "wiki",
     "target_slug": "sunksquaws-and-indigenous-womens-leadership",
     "url": "/?wiki=sunksquaws-and-indigenous-womens-leadership",
@@ -384,29 +361,50 @@
       787,
       780
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Women led Native communities here",
+    "image": "assets/images/on-this-date/shinnecock-women.webp",
+    "small": "assets/images/on-this-date/shinnecock-women-small.webp",
+    "width": 759,
+    "height": 1000,
+    "alt": "Three Shinnecock women in shawls and headbands in front of a thatched house.",
+    "caption": "Mary Gus Cuffee, Lillian Thompson Harvey and Rose Kellis Williams of Shinnecock, 1915–1930. Eugene Cuffee Collection, from Gaynell Stone, The Shinnecock Indians (1983)",
+    "files": [
+      "Aunt-Mary-Gus-Cuffee-Lillian-Thompson-Harvey-Aunt-Rose-Kellis-Williams-at-Eugene-Cuffees-1915-1930-The-Shinnecock-Indians-a-culture-history-vol-vi-Gaynell-Stone-1983"
+    ]
   },
   {
     "id": "FAQ026",
     "theme": "History, sources, and public memory",
     "question": "What roles did Native Long Islanders have in whaling and maritime work?",
-    "short_answer": "Native men were the core of Long Island’s historic whaling industry, transitioning from aboriginal drift whaling to colonial shore stations and global deep-sea voyages. Renowned as elite harpooners and officers, families like the Lees of Shinnecock achieved high maritime ranks despite exploitative debt peonage.",
-    "target_type": "wiki",
-    "target_slug": "indigenous-whaling-and-maritime-labor",
-    "url": "/?wiki=indigenous-whaling-and-maritime-labor",
+    "short_answer": "Native men hunted whales here, first in small boats from the beach and later on ships that sailed around the world. Shipowners relied on their skill. Some, like men of the Lee family of Shinnecock, became officers.",
+    "target_type": "site",
+    "target_slug": "whaling",
+    "url": "/?site=whaling",
+    "answer_heading": "Long Island Families and Whaling Records",
     "source_ids": [
       25,
       29,
       687,
       26
     ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "Long Island whaling depended on Native men",
+    "image": "assets/images/on-this-date/whaleboats-1690.webp",
+    "small": "assets/images/on-this-date/whaleboats-1690-small.webp",
+    "width": 929,
+    "height": 267,
+    "alt": "Old woodcut-style drawing of men in three small boats around a spouting whale.",
+    "caption": "Whaleboats off Southampton about 1690, from a map by John Thornton. Reproduced in J. T. Adams, History of the Town of Southampton (1918)",
+    "files": [
+      "664c4a95-e0f0-4ce0-bb6c-bb6216311174"
+    ]
   },
   {
     "id": "FAQ027",
     "theme": "History, sources, and public memory",
     "question": "How did seasonal movement, farming, fishing, and gathering shape life across Long Island?",
-    "short_answer": "Seasonal cycles of fishing, gathering, hunting, and small-scale gardening shaped Algonquian life on Long Island. Far from aimless wandering, this 'flexible sedentism' was a highly organized ecological strategy of moving between coastal summer estuarine camps and protected, wooded winter inland settlements.",
+    "short_answer": "In the warm months families lived by the water. They fished, gathered shellfish and grew corn, beans and squash. In winter they moved to the shelter of the woods and hunted deer. They knew when each place had food to give.",
     "target_type": "wiki",
     "target_slug": "ecology-and-flexible-sedentism",
     "url": "/?wiki=ecology-and-flexible-sedentism",
@@ -416,262 +414,23 @@
       125,
       11
     ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ028",
-    "theme": "Visiting, relationships, and support",
-    "question": "How should visitors approach living Native communities and Indigenous-led spaces on Long Island?",
-    "short_answer": "Shinnecock and Unkechaug reservation communities are sovereign homelands and residential places, not public parks. Visit only for clearly public events, businesses, museums, or programs, and follow the host's current directions, photography rules, and boundaries.",
-    "target_type": "wiki",
-    "target_slug": "visiting-indigenous-led-spaces-respectfully",
-    "url": "/?wiki=visiting-indigenous-led-spaces-respectfully",
-    "source_ids": [
-      119,
-      26,
-      5
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ030",
-    "theme": "Visiting, relationships, and support",
-    "question": "What should visitors know before going to a Native-led museum or cultural center?",
-    "short_answer": "A Native-led museum or cultural center presents history through the community's own priorities and authority. Check current visitor information, follow photography and handling rules, listen to staff, and treat cultural materials as more than objects on display.",
-    "target_type": "wiki",
-    "target_slug": "visiting-indigenous-led-spaces-respectfully",
-    "url": "/?wiki=visiting-indigenous-led-spaces-respectfully",
-    "source_ids": [
-      26,
-      153,
-      142
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ038",
-    "theme": "Visiting, relationships, and support",
-    "question": "When is photography or social-media sharing appropriate at Native cultural spaces and events?",
-    "short_answer": "Photography is only appropriate when explicitly permitted by event hosts or posted policies. Visitors must listen to master of ceremonies announcements at powwows, respect sacred moments, and always secure direct, verbal consent before photographing individuals or their sacred regalia.",
-    "target_type": "wiki",
-    "target_slug": "visiting-indigenous-led-spaces-respectfully",
-    "url": "/?wiki=visiting-indigenous-led-spaces-respectfully",
-    "source_ids": [
-      26,
-      153,
-      119
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ029",
-    "theme": "Visiting, relationships, and support",
-    "question": "How can someone visit or support Ma's House respectfully?",
-    "short_answer": "Ma's House is a Shinnecock-led artist residency, gallery, and community space founded by Jeremy Dennis. Check its official schedule before visiting, attend public programs, support participating artists, and follow all parking and access directions for the surrounding residential community.",
-    "target_type": "site",
-    "target_slug": "mas-house",
-    "url": "/?site=mas-house",
-    "source_ids": [
-      153,
-      119
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ031",
-    "theme": "Visiting, relationships, and support",
-    "question": "What is a respectful way to visit the Shinnecock Monument and learn from the history it marks?",
-    "short_answer": "The Shinnecock Monument consists of two electronic signs along Sunrise Highway in Hampton Bays. Viewed from the public highway, they represent a Shinnecock-led economic development project and a visible assertion of sovereignty.",
-    "target_type": "site",
-    "target_slug": "shinnecock-monument",
-    "url": "/?site=shinnecock-monument",
-    "source_ids": [
-      143
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ032",
-    "theme": "Visiting, relationships, and support",
-    "question": "What should a first-time visitor know before attending a powwow?",
-    "short_answer": "A powwow is a living Native gathering with its own hosts and protocols, not a costume show. Listen to the master of ceremonies, stand or pause when asked, never touch regalia, ask before photographing individuals, and stop recording whenever an announcement says photography is not permitted.",
-    "target_type": "wiki",
-    "target_slug": "powwow",
-    "url": "/?wiki=powwow",
-    "source_ids": [
-      26,
-      119
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ033",
-    "theme": "Visiting, relationships, and support",
-    "question": "How should someone behave at a public gravesite, memorial, or sensitive historic landscape?",
-    "short_answer": "Visitors to historic cemeteries, wayside resting spots, and memorials must behave with quiet reverence and strict non-interference. Avoid touching, leaving unauthorized offerings, or straying off designated paths, ensuring these sacred landscapes remain entirely undisturbed and respected.",
-    "target_type": "wiki",
-    "target_slug": "burial-protection-and-sacred-landscapes",
-    "url": "/?wiki=burial-protection-and-sacred-landscapes",
-    "source_ids": [
-      193,
-      35,
-      14,
-      187
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ039",
-    "theme": "Sacred sites, burials, and protection",
-    "question": "Why do sacred sites and burial places require special care and protection?",
-    "short_answer": "Sacred sites and burial grounds are resting places of Native ancestors that hold profound spiritual and genealogical significance. Protecting them from development, looting, and public exposure respects the dignity of deceased ancestors and preserves the sovereign cultural heritage of descendant communities.",
-    "target_type": "wiki",
-    "target_slug": "burial-protection-and-sacred-landscapes",
-    "url": "/?wiki=burial-protection-and-sacred-landscapes",
-    "source_ids": [
-      248,
-      26
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ040",
-    "theme": "Sacred sites, burials, and protection",
-    "question": "What should someone do if construction or erosion appears to disturb human remains or a possible burial site?",
-    "short_answer": "Stop work, keep people away from the area, and do not touch or photograph possible human remains. Contact local law enforcement immediately and give the location privately; officials can determine the next steps and coordinate with appropriate descendant communities and specialists.",
-    "target_type": "wiki",
-    "target_slug": "burial-protection-and-sacred-landscapes",
-    "url": "/?wiki=burial-protection-and-sacred-landscapes",
-    "source_ids": [
-      248,
-      187
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ041",
-    "theme": "Sacred sites, burials, and protection",
-    "question": "What should someone do if they find an artifact or possible human remains?",
-    "short_answer": "Leave an artifact or possible human remains exactly where found. For possible remains, contact local law enforcement immediately; for an artifact, notify the landowner or responsible public agency and a qualified archaeologist without posting the precise location online.",
-    "target_type": "wiki",
-    "target_slug": "burial-protection-and-sacred-landscapes",
-    "url": "/?wiki=burial-protection-and-sacred-landscapes",
-    "source_ids": [
-      102,
-      26
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ042",
-    "theme": "Sacred sites, burials, and protection",
-    "question": "How can a suspected disturbance be reported without publicizing a vulnerable location?",
-    "short_answer": "Report suspected grave or site disturbances privately to local town historians, tribal historic preservation officers, or police, rather than posting photos or coordinates online. Private reporting prevents destructive looting and respects the spiritual privacy of ancestral resting places.",
-    "target_type": "wiki",
-    "target_slug": "burial-protection-and-sacred-landscapes",
-    "url": "/?wiki=burial-protection-and-sacred-landscapes",
-    "source_ids": [
-      9,
-      187
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ043",
-    "theme": "Sacred sites, burials, and protection",
-    "question": "Why does this project sometimes omit exact locations?",
-    "short_answer": "The project omits exact locations when detail could expose burials, archaeological deposits, sacred places, or private property to trespass, looting, or damage. A broad map can teach the history without turning a vulnerable place into a destination.",
-    "target_type": "wiki",
-    "target_slug": "burial-protection-and-sacred-landscapes",
-    "url": "/?wiki=burial-protection-and-sacred-landscapes",
-    "source_ids": [
-      102,
-      26,
-      43,
-      168
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ044",
-    "theme": "Sacred sites, burials, and protection",
-    "question": "Can a person visit a sensitive site just because its general area is publicly known?",
-    "short_answer": "No. Knowing a site's general area is not permission to enter it. Respect private property, sovereign Native land, posted closures, and protected landscapes; learn from the public article or an authorized program unless the owner or host clearly invites visitation.",
-    "target_type": "wiki",
-    "target_slug": "burial-protection-and-sacred-landscapes",
-    "url": "/?wiki=burial-protection-and-sacred-landscapes",
-    "source_ids": [
-      5,
-      248,
-      26
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ034",
-    "theme": "Visiting, relationships, and support",
-    "question": "What are practical ways to support Indigenous-led work on Long Island today?",
-    "short_answer": "Support Indigenous-led work through the public channels each organization chooses: attend programs, buy directly from Native artists and businesses, donate to official campaigns, and share accurate information. Avoid inventing a project on a community's behalf or assuming that every organization can accept volunteers.",
-    "target_type": "wiki",
-    "target_slug": "supporting-indigenous-led-work",
-    "url": "/?wiki=supporting-indigenous-led-work",
-    "source_ids": [
-      119,
-      26
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ037",
-    "theme": "Visiting, relationships, and support",
-    "question": "How can someone donate, volunteer, or offer professional help without creating extra work for Native organizations?",
-    "short_answer": "Support organizations by prioritizing their publicly stated requests rather than offering unsolicited, self-directed help. Donate directly to established funds, respect organizational boundaries, pay Native professionals for their labor, and understand that some groups may lack the capacity to coordinate volunteers.",
-    "target_type": "wiki",
-    "target_slug": "supporting-indigenous-led-work",
-    "url": "/?wiki=supporting-indigenous-led-work",
-    "source_ids": [
-      119,
-      153
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ050",
-    "theme": "Education, acknowledgement, and further learning",
-    "question": "How can non-Native people ask questions without expecting Native people to do unpaid educational labor?",
-    "short_answer": "Non-Native people can avoid exploiting Native communities by consulting existing public records, books, and museum materials first. When direct inquiry is necessary, seek formal consent, treat consultations as professional services, pay Native experts fairly, and respect communal boundaries.",
-    "target_type": "wiki",
-    "target_slug": "supporting-indigenous-led-work",
-    "url": "/?wiki=supporting-indigenous-led-work",
-    "source_ids": [
-      205,
-      152,
-      119,
-      25
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ035",
-    "theme": "Visiting, relationships, and support",
-    "question": "How can schools, museums, towns, and preservation groups build better relationships with local Native Nations?",
-    "short_answer": "Institutions must move past generic consultation toward active, reciprocal partnerships that respect tribal sovereignty. This means co-developing programs with tribal historic preservation officers, repatriating sacred objects under NAGPRA, using Native-authored curricula, and paying Native experts proper compensation.",
-    "target_type": "wiki",
-    "target_slug": "building-respectful-institutional-relationships",
-    "url": "/?wiki=building-respectful-institutional-relationships",
-    "source_ids": [
-      152,
-      119,
-      142,
-      153
-    ],
-    "safety": "public_ok"
+    "safety": "public_with_broad_location_only",
+    "title": "Native families moved with the seasons",
+    "image": "assets/images/on-this-date/grass-wigwam-1890.webp",
+    "small": "assets/images/on-this-date/grass-wigwam-1890-small.webp",
+    "width": 973,
+    "height": 958,
+    "alt": "A rounded house covered in rows of thatched grass, among trees.",
+    "caption": "A grass-covered wigwam built in Southampton in 1890. Published by W. S. Pelletreau. East Hampton Library, Long Island Collection",
+    "files": [
+      "a17fbd9e-9f85-4f2b-94e7-96a00b6c3f1a"
+    ]
   },
   {
     "id": "FAQ036",
     "theme": "Visiting, relationships, and support",
     "question": "What does Indigenous-led economic development look like beyond tourism?",
-    "short_answer": "Indigenous-led economic development can include aquaculture, renewable infrastructure, retail, arts, media, land stewardship, and other enterprises chosen by Native Nations. The Shinnecock oyster project and Monument signs are Long Island examples of development tied to community revenue and self-determination.",
+    "short_answer": "A Native nation decides for itself how to earn a living. The Shinnecock have raised oysters on their reservation. Their two tall electronic signs beside the highway in Hampton Bays bring in money for the community.",
     "target_type": "wiki",
     "target_slug": "indigenous-led-economic-development",
     "url": "/?wiki=indigenous-led-economic-development",
@@ -679,67 +438,16 @@
       26,
       5
     ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ046",
-    "theme": "Education, acknowledgement, and further learning",
-    "question": "How can educators teach Indigenous Long Island history without presenting Native people only in the past?",
-    "short_answer": "Educators must integrate contemporary Native presence alongside history by utilizing community-authored resources, inviting Native guest speakers with fair compensation, and highlighting continuous sovereignty and cultural survivance rather than treating Indigenous peoples as extinct historical relics.",
-    "target_type": "wiki",
-    "target_slug": "teaching-indigenous-long-island-history",
-    "url": "/?wiki=teaching-indigenous-long-island-history",
-    "source_ids": [
-      119,
-      140,
-      29
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ047",
-    "theme": "Education, acknowledgement, and further learning",
-    "question": "What makes a land acknowledgement useful rather than performative?",
-    "short_answer": "A land acknowledgement becomes useful when it leads to an ongoing relationship and action chosen with the Native Nation being acknowledged. That can include correcting public history, paying Native educators, supporting current community priorities, and protecting land or cultural resources.",
-    "target_type": "wiki",
-    "target_slug": "teaching-indigenous-long-island-history",
-    "url": "/?wiki=teaching-indigenous-long-island-history",
-    "source_ids": [
-      119,
-      5
-    ],
-    "safety": "public_ok"
-  },
-  {
-    "id": "FAQ048",
-    "theme": "Education, acknowledgement, and further learning",
-    "question": "How can someone research the Indigenous history connected to their town, school, or property responsibly?",
-    "short_answer": "Responsible local research requires studying colonial deeds, town records, and academic ethnohistories critically without trespassing on private property, hunting for artifacts, or looting graves. Researchers should consult with professional archaeological associations and respect the intellectual authority of living tribal nations.",
-    "target_type": "wiki",
-    "target_slug": "researching-indigenous-long-island-history-responsibly",
-    "url": "/?wiki=researching-indigenous-long-island-history-responsibly",
-    "source_ids": [
-      140,
-      26,
-      142
-    ],
-    "safety": "public_with_broad_location_only"
-  },
-  {
-    "id": "FAQ049",
-    "theme": "Education, acknowledgement, and further learning",
-    "question": "What should someone read, visit, or listen to next to learn more about Indigenous Long Island?",
-    "short_answer": "To learn more, read John A. Strong’s We Are Still Here! and Gaynell Stone’s Readings in Long Island Archaeology and Ethnohistory series. Visit the Shinnecock Nation Cultural Center and Museum and support contemporary Native-led arts at Ma’s House.",
-    "target_type": "wiki",
-    "target_slug": "further-learning-indigenous-long-island",
-    "url": "/?wiki=further-learning-indigenous-long-island",
-    "source_ids": [
-      119,
-      140,
-      152,
-      26,
-      35
-    ],
-    "safety": "public_ok"
+    "safety": "public_ok",
+    "title": "The Shinnecock Nation runs its own businesses",
+    "image": "assets/images/on-this-date/monument-gathering-2019.webp",
+    "small": "assets/images/on-this-date/monument-gathering-2019-small.webp",
+    "width": 1200,
+    "height": 800,
+    "alt": "A tall sign in gold and black with the Shinnecock seal, and people gathered under the trees beside it.",
+    "caption": "A gathering at the Shinnecock monument in Hampton Bays, July 2019. Photo: Jeremy Dennis",
+    "files": [
+      "billboard-gathering-july-2019_5I5A0486-WEB-1"
+    ]
   }
 ]

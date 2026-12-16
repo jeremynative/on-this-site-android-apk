@@ -119,6 +119,13 @@
     };
   }
 
+  // A named count, e.g. the phone app invitation's app_card_shown_ios / _tap_ / _close_ (shared-research-question-utils.js).
+  // The server keeps only names it knows (userviews-action.php, action "event").
+  window.NLI_USERVIEWS_EVENT = name => {
+    const clean = String(name || "").toLowerCase();
+    if (/^[a-z0-9_]{3,60}$/.test(clean)) send("event", { name: clean });
+  };
+
   window.addEventListener("popstate", scheduleRouteCheck);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushActiveTime();

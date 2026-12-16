@@ -1531,6 +1531,43 @@
       pointer-events: none !important;
     }
 
+    /* 3D: what stands on the ground is stacked by distance (mobile-app.js, "Nearer things in front"), in a stack of the
+       map's own; names, dates and the visitor's dot above it. */
+    .nli-3d-stack .maplibregl-canvas-container {
+      isolation: isolate;
+    }
+
+    .nli-3d-stack .maplibregl-marker:not(.nli-stands) {
+      z-index: 2000000 !important;
+    }
+
+    .nli-front-pins {
+      position: absolute;
+      z-index: 6;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #map .nli-front-pin {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: block;
+      width: 32px !important;
+      height: 32px !important;
+      max-width: none !important;
+      max-height: none !important;
+      margin: 0;
+      border-radius: 0;
+      filter: none;
+      pointer-events: auto;
+    }
+
+    #map span.nli-front-pin {
+      border-radius: 50%;
+    }
+
     @keyframes mobile-startup-marker-settle {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -1888,14 +1925,86 @@
       -webkit-line-clamp: 2;
     }
 
-    /* A historic moment's notice has room for its story. */
+    /* The day's story, or a place to begin with: its picture beside the title, then all its words (they are written to
+       be read whole) and the picture's caption with its credit. */
+    .mobile-startup-spotlight:not(.is-story) :is(.mobile-startup-spotlight-open, small),
+    .mobile-startup-spotlight small:empty {
+      display: none;
+    }
+
+    .mobile-startup-spotlight.is-story {
+      grid-template-columns: 96px minmax(0, 1fr);
+      column-gap: 10px;
+    }
+
+    .mobile-startup-spotlight.is-story > :is(p, small, .mobile-startup-spotlight-actions) {
+      grid-column: 1 / -1;
+    }
+
+    .mobile-startup-spotlight-open {
+      grid-row: 1 / span 2;
+      width: 96px;
+      height: 76px;
+      min-height: 0;
+      margin-bottom: 3px;
+      padding: 0;
+      border: 0;
+      border-radius: 7px;
+      background: none;
+      touch-action: manipulation;
+    }
+
+    .mobile-startup-spotlight.is-story img {
+      display: block;
+      width: 96px;
+      height: 76px;
+      object-fit: cover;
+      object-position: 50% 18%;
+      border-radius: 7px;
+    }
+
+    .mobile-startup-spotlight.is-story span {
+      align-self: end;
+      font-size: 11px;
+      font-weight: 760;
+      text-transform: none;
+    }
+
     .mobile-startup-spotlight.is-story p {
-      max-height: 66px;
-      -webkit-line-clamp: 4;
+      display: block;
+      max-height: none;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .mobile-startup-spotlight small {
+      color: #5d6a60;
+      font-size: 11px;
+      line-height: 1.3;
     }
 
     .mobile-startup-spotlight p[hidden] {
       display: none;
+    }
+
+    /* A card's picture where its page opens: low enough that the words under it are on the screen too. */
+    :is(.timeline-body, .public-faq-item) figure.content-caption {
+      margin-inline: 0;
+    }
+
+    .timeline-body figure.content-caption figcaption {
+      margin-top: 5px;
+      color: #4d5b50;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .card-picture img.card-picture-image {
+      width: auto;
+      max-width: 100%;
+      height: auto;
+      max-height: 260px;
+      object-fit: contain;
     }
 
     .mobile-startup-spotlight-actions {
@@ -7830,8 +7939,9 @@
     }
 
     .hero.source-media-hero {
-      height: min(62vh, 520px);
-      max-height: 520px;
+      height: auto;
+      aspect-ratio: auto 4 / 5;
+      max-height: min(62vh, 520px);
       object-fit: contain;
       background: #f4f0e7;
     }
@@ -10097,6 +10207,7 @@ sup.article-footnote a { padding: .25em; font-weight: 750; text-decoration: unde
 .social-latest-post { display: grid; gap: 6px; margin: 0 0 12px; }
 .social-latest-post-card { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: inherit; text-decoration: none; }
 .social-latest-post-card:hover, .social-latest-post-card:focus-visible { border-color: var(--accent); }
+.social-latest-post-card .social-latest-place { white-space: normal; }
 .social-latest-post-image { display: block; overflow: hidden; width: 96px; height: 96px; border-radius: 8px; background: #dfe9dc; }
 .social-latest-post-image img { width: 100%; height: 100%; object-fit: cover; }
 .social-latest-post-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
