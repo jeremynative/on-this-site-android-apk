@@ -1439,7 +1439,7 @@ if (!bundledMobileJs.includes("function setAllMobileLayerVisibility(visible)")
     || !bundledMobileJs.includes("state.settings.biographyPathsPreferenceSet = true;")
     || !bundledMobileJs.includes("state.settings.showBiographyIcons = nextVisible;")
     || !bundledMobileJs.includes("state.settings.biographyIconsPreferenceSet = true;")
-    || !bundledMobileJs.includes("const items = mobileBiographyIconsEnabled() ? mobileMovingBiographyItems() : [];")
+    || !bundledMobileJs.includes("const items = mobileBiographyIconsEnabled() ? (built || mobileMovingBiographyItems()) : [];")
     || !bundledMobileJs.includes("ensureMobileMovingBiographyMarkers();")
     || !bundledMobileJs.includes("state.settings.layerCategories = {};")
     || !bundledMobileJs.includes("state.settings.eraCategories = {};")
@@ -1817,7 +1817,7 @@ for (const [needle, message] of [
   ["function resizeMobileProfileProgressMap()", "APK contributor mode must resize its overlay without refitting the geographic camera."],
   ["limit: options.limit || 3", "APK related sites must be capped at three."],
   // (MOBILE_CANOE_LAND_SAMPLE_RADIUS_DEG left the runtime in web PR 1051: only an uncalled function used it.)
-  ["const result = insidePolygons.size > 0", "APK canoe state must classify the exact position against polygon edges, preserving creeks and islands."],
+  ["result = insidePolygons.size > 0", "APK canoe state must classify the exact position against polygon edges, preserving creeks and islands."],
   ["Number(coordinates[0]).toFixed(5)", "APK canoe cache must retain metre-scale shoreline positions."],
   ["MEDIA_UTILS.optimizedMapIconUrl", "APK map markers must preserve optimized transparent artwork."],
   ["id=\"mobile-map-locate\"", "APK map must include a dedicated current-location control."],
@@ -2797,7 +2797,8 @@ if (proximityReservation < 0 || proximityDelivery < 0 || proximityReservation > 
   ["settings.proximityAlerts = false;", "be off until the account turns them on"],
   ["!sent.has(site.slug)", "never repeat a site"],
   ["nearbyUsualPlace(location, places, todayKey)) return;", "skip the phone's usual places"],
-  ["window.AndroidApp.showSiteNotification(", "use the picture-and-open bridge"]
+  ['nativeNotify("showSiteNotification")', "use the picture-and-open bridge"],
+  ["notify.showSiteNotification(androidBridgeToken(), ", "send the picture and page through that bridge"]
 ].forEach(([text, rule]) => {
   if (!bundledMobileJs.includes(text)) throw new Error(`Bundled Android nearby notifications must ${rule}.`);
 });

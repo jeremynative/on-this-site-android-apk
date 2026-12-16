@@ -2,13 +2,21 @@
   const FEEDBACK_UTILS = window.NLI_FEEDBACK_UTILS || {};
   const SUPPORT_UTILS = window.NLI_SUPPORT_UTILS || {};
   const SESSION_KEY = "nli-research-question-prompt-dismissed";
-  // Phone browsers are invited to the app once: the App Store on iPhone and iPad, a beta-invite email
-  // on Android. "Continue in the browser" keeps it away for two weeks; following the link, for 60 days.
+  // The app invitation for phone browsers (Jeremy, 2026-12-13: many phone visitors, almost no one tapped the old
+  // full-screen invitation that opened 1.2 s after landing). Now a small card at the foot of the screen that covers
+  // nothing behind a backdrop, shown only once the visitor is exploring: a second place or article opened, or 45 s of
+  // the page in view. It names what the app does that the website can't. iPhone and iPad only: the Android app is a
+  // closed beta until Google Play lists it publicly; put its Play address in ANDROID_PLAY_URL then and Android gets
+  // the same card. × keeps it away for two weeks; "Get the app", for 60 days. Safari also shows Apple's own app
+  // banner (the apple-itunes-app meta in the page head). Shown, tapped and closed are counted in User Views.
   const APP_PROMPT_DISMISSED_UNTIL_KEY = "nli-app-prompt-dismissed-until";
   const APP_PROMPT_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
   const APP_PROMPT_ACTED_COOLDOWN_MS = 60 * 24 * 60 * 60 * 1000;
+  const APP_PROMPT_VISIBLE_SECONDS = 45;
   const IOS_APP_STORE_URL = "https://apps.apple.com/us/app/on-this-site/id6809090479";
-  const APP_ICON_SVG = `<svg class="app-download-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="14" fill="#496f5d"/><path d="M18 39c10-19 23-18 29-14-11 2-18 10-22 23-3-2-5-5-7-9Z" fill="#f8fbf6"/><circle cx="42" cy="19" r="4" fill="#f4c95d"/></svg>`;
+  const ANDROID_PLAY_URL = "";
+  // The App Store icon (the Nations' lands in colour on navy), so the card looks like what the store shows.
+  const APP_ICON_IMG = `<img class="app-download-icon" src="assets/images/app-store-icon-144.jpg" width="64" height="64" alt="" decoding="async">`;
   const QUESTION_PAGE_URL = "/question";
   // Answered visitor questions are published as Knowledgebase articles whose
   // slugs start with this prefix ("Questions and Answers" category).
@@ -88,12 +96,18 @@
     return /iPhone|iPad|iPod/i.test(agent) || (/Macintosh/i.test(agent) && Number(navigator.maxTouchPoints || 0) > 1);
   }
 
-  // "?app-prompt=ios" or "?app-prompt=android" shows that version anywhere, for checking it.
+  // "?app-prompt=ios" or "?app-prompt=android" shows that version at once, anywhere, for checking it
+  // (Android only once ANDROID_PLAY_URL is set); "?app-prompt=off" never shows it.
+  function appPromptQuery() {
+    try { return new URLSearchParams(window.location.search).get("app-prompt") || ""; } catch { return ""; }
+  }
+
   function appPromptPlatform() {
-    let forced = "";
-    try { forced = new URLSearchParams(window.location.search).get("app-prompt") || ""; } catch {}
-    if (forced === "ios" || forced === "android") return forced;
-    if (isAndroidWebBrowserContext()) return "android";
+    const forced = appPromptQuery();
+    if (forced === "off") return "";
+    if (forced === "ios") return "ios";
+    if (forced === "android") return ANDROID_PLAY_URL ? "android" : "";
+    if (isAndroidWebBrowserContext()) return ANDROID_PLAY_URL ? "android" : "";
     if (isIosWebBrowserContext()) return "ios";
     return "";
   }
@@ -101,20 +115,34 @@
   function appPromptHtml(appPlatform) {
     if (!appPlatform) return "";
     const ios = appPlatform === "ios";
+    const text = ios
+      ? "The free app for iPhone and iPad shows a place's stories around you in AR, gives directions there, and works on a weak signal."
+      : "The free Android app shows a place's stories around you in AR and keeps the map with you offline.";
     return `
-      <div class="app-download-prompt app-download-prompt-${appPlatform}" data-app-prompt hidden>
-        <button class="app-download-backdrop" type="button" data-app-prompt-dismiss tabindex="-1" aria-label="Continue in the browser"></button>
-        <section class="app-download-card" role="dialog" aria-modal="true" aria-labelledby="app-download-title" aria-describedby="app-download-text">
-          ${APP_ICON_SVG}
-          <p class="app-download-kicker">On This Site app</p>
-          <h2 id="app-download-title">${ios ? "Get the free app for iPhone and iPad" : "Try the Android app"}</h2>
-          <p id="app-download-text">${ios
-            ? "The app is the best way to explore the map and its histories on your phone."
-            : "The Android app is in a closed beta. Email us the Google account email on your phone, and we'll send you an invite."}</p>
-          <a class="app-download-action" href="${ios ? IOS_APP_STORE_URL : ANDROID_BETA_EMAIL_URL}" data-app-prompt-action>${ios ? "Download on the App Store" : "Email for a beta invite"}</a>
-          <button class="app-download-continue" type="button" data-app-prompt-dismiss>Continue in the browser</button>
-        </section>
-      </div>`;
+      <aside class="app-invite-card app-invite-card-${appPlatform}" data-app-prompt aria-labelledby="app-invite-title" hidden>
+        <img class="app-invite-icon" src="assets/images/app-store-icon-144.jpg" width="52" height="52" alt="" decoding="async">
+        <div class="app-invite-text">
+          <strong id="app-invite-title" data-app-invite-title>Take On This Site with you</strong>
+          <span>${text}</span>
+        </div>
+        <a class="app-invite-action" href="${ios ? IOS_APP_STORE_URL : ANDROID_PLAY_URL}" target="_blank" rel="noopener" data-app-prompt-action>Get the app</a>
+        <button class="app-invite-close" type="button" data-app-prompt-dismiss aria-label="Not now">&times;</button>
+      </aside>`;
+  }
+
+  // The place or article open now, from its route (a site's or article's heading), for "Visiting <place>?".
+  function appInviteTitle() {
+    let params;
+    try { params = new URLSearchParams(window.location.search); } catch { return ""; }
+    if (!params.get("site")) return "";
+    const heading = document.querySelector("#article-head h2, .detail-sheet.open h2, .sheet.open h2");
+    const title = String(heading?.textContent || "").replace(/\s+/g, " ").trim();
+    return title && title.length <= 60 ? title : "";
+  }
+
+  // A count for User Views (userviews-tracker.js), e.g. app_card_tap_ios.
+  function countAppInvite(what, appPlatform) {
+    try { window.NLI_USERVIEWS_EVENT?.(`app_card_${what}_${appPlatform}`); } catch {}
   }
 
   function promptHtml(platform, appPlatform, questionUrl) {
@@ -269,7 +297,7 @@
     const autoPrompt = options.autoPrompt !== false;
     let promptRequested = false;
     let appPromptRequested = false;
-    let appPromptReturnFocus = null;
+    let appPromptShownCounted = false;
     let questionSent = false;
     let checkoutAttempt = 0;
 
@@ -295,7 +323,8 @@
     }
 
     function appPromptForced() {
-      try { return Boolean(new URLSearchParams(window.location.search).get("app-prompt")); } catch { return false; }
+      const forced = appPromptQuery();
+      return forced === "ios" || forced === "android";
     }
 
     function appPromptDismissed() {
@@ -316,14 +345,27 @@
       return typeof options.isUiBusy === "function" && options.isUiBusy();
     }
 
+    // Something the card shouldn't sit over: the question form, a picture opened full screen, the language quiz,
+    // the menu's own "Get the App" choice or the first-visit welcome.
+    function appInviteBlocked() {
+      return !dialog.hidden || Boolean(
+        document.body.classList.contains("desktop-first-visit-welcome-open")
+        || document.querySelector("#media-lightbox.open, #language-quiz-modal:not([hidden]), .app-chooser:not([hidden])")
+      );
+    }
+
     function syncPrompt() {
       if (appPrompt) {
         const wasHidden = appPrompt.hidden;
-        appPrompt.hidden = !appPromptRequested || appPromptDismissed() || !dialog.hidden;
-        document.body.classList.toggle("app-download-prompt-open", !appPrompt.hidden);
+        appPrompt.hidden = !appPromptRequested || appPromptDismissed() || appInviteBlocked();
         if (wasHidden && !appPrompt.hidden) {
-          appPromptReturnFocus = document.activeElement;
-          window.requestAnimationFrame(() => appPromptAction?.focus({ preventScroll: true }));
+          const place = appInviteTitle();
+          const title = appPrompt.querySelector("[data-app-invite-title]");
+          if (title) title.textContent = place ? `Visiting ${place}?` : "Take On This Site with you";
+          if (!appPromptShownCounted) {
+            appPromptShownCounted = true;
+            countAppInvite("shown", appPlatform);
+          }
         }
       }
       // One invitation at a time: the question prompt waits until the app
@@ -460,8 +502,8 @@
       event?.stopPropagation();
       setAppPromptDismissed();
       appPromptRequested = false;
+      countAppInvite("close", appPlatform);
       syncPrompt();
-      try { appPromptReturnFocus?.focus?.({ preventScroll: true }); } catch {}
     }
 
     async function submitQuestion(event) {
@@ -550,25 +592,12 @@
     appPromptAction?.addEventListener("click", () => {
       setAppPromptDismissed(APP_PROMPT_ACTED_COOLDOWN_MS);
       appPromptRequested = false;
+      countAppInvite("tap", appPlatform);
       window.setTimeout(syncPrompt, 0);
     });
-    // Two controls: keep keyboard focus inside the invitation while it is open.
+    // The card doesn't take the focus (nothing behind it is blocked); Esc inside it closes it.
     appPrompt?.addEventListener("keydown", event => {
-      if (event.key === "Escape") {
-        dismissAppPrompt(event);
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const controls = [...appPrompt.querySelectorAll(".app-download-card a, .app-download-card button")];
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (event.key === "Escape") dismissAppPrompt(event);
     });
     shell.querySelectorAll("[data-research-question-close]").forEach(control => {
       control.addEventListener("click", event => {
@@ -607,12 +636,46 @@
       }, Math.max(0, delay));
     }
     if (appPrompt && !appPromptDismissed()) {
-      // Let the map draw first, so the invitation opens over a page that is already there.
-      const appPromptDelay = Number.isFinite(Number(options.appPromptDelay)) ? Number(options.appPromptDelay) : 1200;
-      window.setTimeout(() => {
+      // Shown once the visitor is exploring: a second place or article opened (counted from the address after
+      // each tap and Back), or 45 s of the page in view (a 5 s tick that stops once it is shown). Forced with
+      // ?app-prompt=ios, it shows at once for checking.
+      const routesSeen = new Set();
+      let visibleSeconds = 0;
+      let interestTimer = 0;
+      const routeKey = () => {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const key = ["site", "wiki"].map(name => params.get(name) ? `${name}=${params.get(name)}` : "").find(Boolean);
+          return key || "";
+        } catch { return ""; }
+      };
+      const requestAppInvite = () => {
+        if (appPromptRequested) return;
         appPromptRequested = true;
+        window.clearInterval(interestTimer);
+        document.removeEventListener("click", noteRoute, true);
+        window.removeEventListener("popstate", noteRoute);
         syncPrompt();
-      }, Math.max(0, appPromptDelay));
+      };
+      function noteRoute() {
+        window.setTimeout(() => {
+          const key = routeKey();
+          if (key) routesSeen.add(key);
+          if (routesSeen.size >= 2) requestAppInvite();
+        }, 900);
+      }
+      if (appPromptForced()) {
+        window.setTimeout(requestAppInvite, 600);
+      } else {
+        const first = routeKey();
+        if (first) routesSeen.add(first);
+        document.addEventListener("click", noteRoute, true);
+        window.addEventListener("popstate", noteRoute);
+        interestTimer = window.setInterval(() => {
+          if (document.visibilityState === "visible") visibleSeconds += 5;
+          if (visibleSeconds >= APP_PROMPT_VISIBLE_SECONDS) requestAppInvite();
+        }, 5000);
+      }
     }
     if (pageMode || (urlBackedModal && isQuestionRoute())) openDialog({ updateUrl: false });
 
@@ -652,7 +715,7 @@
       appChooser.innerHTML = `
         <button class="app-download-backdrop" type="button" data-app-chooser-close tabindex="-1" aria-label="Close"></button>
         <section class="app-download-card" role="dialog" aria-modal="true" aria-labelledby="app-chooser-title">
-          ${APP_ICON_SVG}
+          ${APP_ICON_IMG}
           <p class="app-download-kicker">On This Site app</p>
           <h2 id="app-chooser-title">Get the App</h2>
           <div class="app-chooser-options">

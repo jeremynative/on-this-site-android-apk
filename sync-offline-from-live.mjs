@@ -67,6 +67,12 @@ for (const manifest of manifests) {
 }
 for (const path of DATA_INDEXES) wanted.add(path);
 for (const path of details) wanted.add(path);
+// The land-loss mode's words for each place and its map tour, named in the script that asks for them (a new number each
+// time the words change). The On This Date cards stay out: offline the app shows no notices, as their pictures can't load.
+const landHistory = refs.find(ref => /^assets\/js\/shared-land-history\.[a-f0-9]{12}\.js$/.test(ref));
+const highlights = (await get(landHistory)).toString("utf8").match(/assets\/data\/land-history-highlights-v\d+\.json/)?.[0];
+if (!highlights) throw new Error("the land-loss mode's words file is no longer named in shared-land-history");
+wanted.add(highlights);
 
 await pool([...wanted], async path => put(path, await get(path)));
 put("mobile-app-live.html", Buffer.from(shell, "utf8"));
@@ -78,7 +84,7 @@ for (const folder of ["assets/js", "assets/css", "assets/data", "assets/data/sit
   if (!existsSync(dir)) continue;
   for (const name of readdirSync(dir)) {
     const path = `${folder}/${name}`;
-    if (!HASHED.test(name) || wanted.has(path) || javaSources.includes(name)) continue;
+    if (!(HASHED.test(name) || /^land-history-highlights-v\d+\.json$/.test(name)) || wanted.has(path) || javaSources.includes(name)) continue;
     report.removed.push(path);
     if (apply) unlinkSync(join(ASSETS, path));
   }

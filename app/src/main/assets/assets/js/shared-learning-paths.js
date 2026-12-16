@@ -206,7 +206,7 @@ window.NLI_GUIDED_LEARNING_PATH_SEEDS = [
         sort_order: 8,
         stops: [
           ["shinnecock-indian-reservation", "The Shinnecock Indian Reservation is a present-day sovereign homeland.", "How does the map show Native nationhood now?"],
-          ["unkechaug-indian-reservation", "The Unkechaug Indian Reservation centers present-day Unkechaug homeland and community continuity.", "What does continuity look like on a map?"],
+          ["unkechaug-indian-reservation", "Poospatuck is the Unkechaug Nation's reservation: the same families' home for centuries, and today.", "What does continuity look like on a map?"],
           ["mas-house", "Ma's House connects Native art, gathering, and community work.", "How can art create public memory and future possibility?"],
           ["shinnecock-nation-cultural-center-and-museum", "The cultural center is a public place for Shinnecock-led learning.", "Why does community authority matter in education?"],
           ["shinnecock-oyster-project", "The oyster project shows contemporary Native environmental stewardship.", "How does stewardship become public history?"],
