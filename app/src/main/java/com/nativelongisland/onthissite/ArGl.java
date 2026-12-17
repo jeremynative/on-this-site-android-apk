@@ -66,8 +66,33 @@ final class ArGl {
     // whose own surface is noisy in the depth and must never cut it away (Jeremy, 2026-12-11: stickers
     // went "below the wall" and glitched after .6 occlusion came in); only what clearly stands in
     // front of that surface (a person, a corner, the next room's wall) hides it.
+    // Each point looks at the four depth readings round it and blends their answers, so an edge
+    // is soft instead of stepping in blocks (the depth is 160 by 90 for the whole view).
+    // u_House (a wigwam, Jeremy 2026-12-16: "the real world object blocker is really glitching out
+    // and you shouldnt see the outside objects in the wigwam"): a real thing standing where the
+    // house stands never hides it. The room is often no bigger than the wigwam, and its walls,
+    // ceiling and furniture cut through the far side and the roof wherever the depth read them
+    // as nearer. Only what stands outside it, in front of it, still does. v_House is the point in
+    // the house's own measures (1 at its walls and its top), u_House.xyz the depth's eye in them.
+    // The floor close round it doesn't hide it either (wide): its foot is where the floor's noise bites.
     private static final String HIDDEN =
         "uniform float u_Slack;\n"
+            + "uniform vec4 u_House;\n"
+            + "uniform vec2 u_DepthSize;\n"
+            + "varying vec3 v_House;\n"
+            + "float hiddenBy(vec2 at) {\n"
+            + "  vec4 d = texture2D(u_Depth, at);\n"
+            + "  float real = (d.r * 255.0 + d.a * 65280.0) * 0.001;\n"
+            + "  if (real <= 0.05) return 0.0;\n"
+            + "  float margin = (0.08 + 0.03 * real) * max(u_Slack, 1.0);\n"
+            + "  float hide = smoothstep(real + 0.5 * margin, real + 1.5 * margin, v_Depth);\n"
+            + "  if (u_House.w > 0.5) {\n"
+            + "    vec3 q = mix(u_House.xyz, v_House, real / v_Depth);\n"
+            + "    float wide = 0.3 * (1.0 - smoothstep(0.03, 0.07, q.y));\n"
+            + "    hide *= max(smoothstep(0.98 + wide, 1.12 + wide, length(q.xz)), smoothstep(1.15, 1.35, q.y));\n"
+            + "  }\n"
+            + "  return hide;\n"
+            + "}\n"
             + "float hidden() {\n"
             + "  if (u_Occlude < 0.5 || v_Depth < 0.4) return 0.0;\n"
             + "  vec3 v = vec3(gl_FragCoord.x * u_DepthMapX.w, 1.0 - gl_FragCoord.y * u_DepthMapY.w, 1.0);\n"
@@ -78,12 +103,20 @@ final class ArGl {
             + "  }\n"
             + "  vec2 at = vec2(dot(u_DepthMapX.xyz, v), dot(u_DepthMapY.xyz, v));\n"
             + "  if (u_DepthFromMain > 0.5 && (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0)) return 0.0;\n"
-            + "  vec4 d = texture2D(u_Depth, at);\n"
-            + "  float real = (d.r * 255.0 + d.a * 65280.0) * 0.001;\n"
-            + "  if (real <= 0.05) return 0.0;\n"
-            + "  float margin = (0.08 + 0.03 * real) * max(u_Slack, 1.0);\n"
-            + "  return smoothstep(real + 0.5 * margin, real + 1.5 * margin, v_Depth);\n"
+            + "  vec2 cell = at * u_DepthSize - 0.5;\n"
+            + "  vec2 part = fract(cell);\n"
+            + "  vec2 low = (floor(cell) + 0.5) / u_DepthSize;\n"
+            + "  vec2 step1 = 1.0 / u_DepthSize;\n"
+            + "  return mix(mix(hiddenBy(low), hiddenBy(low + vec2(step1.x, 0.0)), part.x),\n"
+            + "    mix(hiddenBy(low + vec2(0.0, step1.y)), hiddenBy(low + step1), part.x), part.y);\n"
             + "}\n";
+    // The point in the house's measures (HIDDEN), for both vertex shaders.
+    private static final String HOUSE_VERTEX =
+        "uniform vec4 u_HouseX;\n"
+            + "uniform vec4 u_HouseY;\n"
+            + "uniform vec4 u_HouseZ;\n"
+            + "varying vec3 v_House;\n";
+    private static final String HOUSE_POINT = "  v_House = vec3(dot(u_HouseX, world), dot(u_HouseY, world), dot(u_HouseZ, world));\n";
     // A flat picture (a placed sticker) is hidden behind real walls like the 3D things.
     private static final String QUAD_VERTEX =
         "uniform mat4 u_Mvp;\n"
@@ -98,6 +131,7 @@ final class ArGl {
             + "varying float v_Depth;\n"
             + "varying vec3 v_MainClip;\n"
             + "varying float v_Above;\n"
+            + HOUSE_VERTEX
             + "void main() {\n"
             + "  gl_Position = u_Mvp * a_Position;\n"
             + "  v_TexCoord = a_TexCoord;\n"
@@ -105,6 +139,7 @@ final class ArGl {
             + "  v_Depth = dot(world.xyz - u_ViewEye, u_Forward);\n"
             + "  v_MainClip = (u_MainViewProjection * world).xyw;\n"
             + "  v_Above = dot(world.xyz, u_Clip.xyz) - u_Clip.w;\n"
+            + HOUSE_POINT
             + "}\n";
     private static final String QUAD_FRAGMENT =
         "#extension GL_OES_EGL_image_external : require\n"
@@ -190,6 +225,7 @@ final class ArGl {
             + "varying vec2 v_Fade;\n"
             + "varying float v_Depth;\n"
             + "varying vec3 v_MainClip;\n"
+            + HOUSE_VERTEX
             + "void main() {\n"
             + "  vec3 p = a_Position;\n"
             + "  vec3 n = a_Normal;\n"
@@ -234,6 +270,7 @@ final class ArGl {
             + "  }\n"
             + "  v_Depth = dot(world.xyz - u_ViewEye, u_Forward);\n"
             + "  v_MainClip = (u_MainViewProjection * world).xyw;\n"
+            + HOUSE_POINT
             + "}\n";
     // A flag or banner reads the same from both sides: on its back the band
     // u_Mirror describes (centre, and where the mirroring fades out and ends,
@@ -732,21 +769,23 @@ final class ArGl {
     /** tint: the texture's colour multiplied by it (null: as drawn). */
     void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly,
                   float[] tint) {
-        drawQuad(viewProjection, model, texture, alpha, premultiplied, additive, skyOnly, tint, 0f, null);
+        drawQuad(viewProjection, model, texture, alpha, premultiplied, additive, skyOnly, tint, 0f, null, null);
     }
 
     /**
      * occlude: above 0, hidden where the real world stands in front of it (setOcclusion), as the
      * 3D things are, with that much more slack than they have (STICKER_SLACK for a sticker on its
      * surface). clip: a world plane (normal, offset) below which nothing is drawn (null: none),
-     * as a piece rising out of the ground is cut off at it.
+     * as a piece rising out of the ground is cut off at it. house: the house it is in
+     * (ArWigwam.house), where nothing real hides it (null: none).
      */
     void drawQuad(float[] viewProjection, float[] model, int texture, float alpha, boolean premultiplied, float additive, boolean skyOnly,
-                  float[] tint, float occlude, float[] clip) {
+                  float[] tint, float occlude, float[] clip, float[] house) {
         if (texture == 0 || alpha <= 0.01f) return;
         GLES20.glUniformMatrix4fv(quadModel, 1, false, model, 0);
         GLES20.glUniform1f(quadOcclude, occlude > 0f && occludeOn ? 1f : 0f);
         GLES20.glUniform1f(quadSlack, occlude);
+        if (occlude > 0f && occludeOn) bindHouse(quadProgram, house);
         GLES20.glUniform4fv(quadClip, 1, clip != null ? clip : NO_CLIP, 0);
         bindSky(quadProgram, skyOnly);
         GLES20.glBlendFunc(premultiplied ? GLES20.GL_ONE : GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
@@ -849,6 +888,9 @@ final class ArGl {
         // Cut off below this world plane (normal x, y, z, offset; kept where dot(p, n) >= offset):
         // a piece rising out of the ground (ArEmerge) shows only above it. Null: never cut.
         float[] clip;
+        // The house it is part of (ArWigwam.house): nothing real standing where the house stands
+        // hides it. Null: none.
+        float[] house;
 
         static MeshDraw solid(Mesh mesh, float[] model, float[] color) {
             MeshDraw draw = new MeshDraw();
@@ -908,6 +950,7 @@ final class ArGl {
         bindSky(meshProgram, draw.skyOnly);
         if (meshProgram == 0 || draw.shadowOnly) return;
         bindDepth(meshProgram, !draw.skyOnly);
+        bindHouse(meshProgram, draw.house);
         bindLight(meshProgram);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_SoftShadow"), 0f);
         Matrix.multiplyMM(mvp, 0, viewProjection, 0, draw.model, 0);
@@ -964,6 +1007,9 @@ final class ArGl {
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Clip"), 1, draw.clip != null ? draw.clip : NO_CLIP, 0);
         bindSky(meshProgram, false);
         bindDepth(meshProgram, true);
+        // Lying on its surface like a sticker, and as easily cut up by that surface's own noise.
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Slack"), STICKER_SLACK);
+        bindHouse(meshProgram, draw.house);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_Foot"), 1, draw.shadowFoot, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_PlaneNormal"), 1, draw.shadowNormal, 0);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_ShadowDir"), 1, draw.shadowDirection, 0);
@@ -1249,9 +1295,37 @@ final class ArGl {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE3);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, depthTexture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "u_Depth"), 3);
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "u_DepthSize"), depthWidth, depthHeight);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_DepthMapX"), 1, depthMapX, 0);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_DepthMapY"), 1, depthMapY, 0);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+    }
+
+    private static final float[] NO_HOUSE = {0f, 0f, 0f, 0f};
+
+    /**
+     * The house (ArWigwam.house) the next thing is part of, for HIDDEN; null: none. Seen from
+     * inside it nothing real hides it at all, so the depth isn't even looked at (its walls fill
+     * the screen then). Call after bindDepth.
+     */
+    private void bindHouse(int program, float[] house) {
+        int at = GLES20.glGetUniformLocation(program, "u_House");
+        if (house == null || !occludeOn) {
+            GLES20.glUniform4fv(at, 1, NO_HOUSE, 0);
+            return;
+        }
+        float x = row(house, 0, occlusionEye);
+        float y = row(house, 4, occlusionEye);
+        float z = row(house, 8, occlusionEye);
+        if (x * x + z * z < 1f && y < 1.1f) GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_Occlude"), 0f);
+        GLES20.glUniform4f(at, x, y, z, 1f);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_HouseX"), 1, house, 0);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_HouseY"), 1, house, 4);
+        GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_HouseZ"), 1, house, 8);
+    }
+
+    private static float row(float[] rows, int from, float[] point) {
+        return rows[from] * point[0] + rows[from + 1] * point[1] + rows[from + 2] * point[2] + rows[from + 3];
     }
 
     private int skyMask;

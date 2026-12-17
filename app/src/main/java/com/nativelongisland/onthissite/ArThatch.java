@@ -40,13 +40,50 @@ final class ArThatch {
     private static final float ROW_TOP = 0.004f;
     private static final float ROW_ENDS = 0.6f;
     private static final float LOOSE_TOP = 0.63f;
-    private static final float LOOSE_ENDS = 0.955f;
-    private static final float UNDER = 0.988f;
+    private static final float LOOSE_ENDS = 0.925f;
+    private static final float BUTT_FRONT = 0.95f;
+    private static final float BUTT_BACK = 0.993f;
+    // How many loose bundles the picture has side by side, and how far the covering has climbed
+    // above the frame's dome by the smoke hole (metres).
+    private static final int BUNDLES = 5;
+    private static final float CROWN = 0.3f;
     // Down a row, from its top to its ends, and how far it has come off the wall by there (of the most).
     private static final float[] DOWN = {0f, 0.22f, 0.5f, 0.8f, 1f};
     private static final float[] STAND = {0f, 0.3f, 0.62f, 0.9f, 1f};
 
     // ---- The rows ----
+
+    /**
+     * A point on the covering at angle theta round from the door and phi up, out metres off the
+     * frame. Over the door it rises above the frame's dome, more the nearer the smoke hole: the
+     * dome is nearly level up there, and rows lying on it were seen edge on, as thin wavy lips
+     * (Jeremy, 2026-12-16: "roof looks kinda weird from outside"). In Orchard's model the thatch
+     * goes on climbing to the hole.
+     */
+    private static float[] cover(float theta, float phi, float out) {
+        float door = ArWigwam.phiAt(ArWigwam.DOOR_TOP);
+        float t = (phi - door) / (ArWigwam.phiRim() - door);
+        float[] p = ArWigwam.dome(theta, phi, -out, 1f - 0.75f * Math.max(0f, Math.min(1f, t)));
+        if (t > 0f) p[1] += CROWN * (float) Math.pow(t, 1.6);
+        return p;
+    }
+
+    /** The way the covering faces there, and up a little more the farther its row stands off (lift). */
+    private static float[] faces(float theta, float phi, float out, float lift) {
+        float e = 0.02f;
+        float[] left = cover(theta - e, phi, out);
+        float[] right = cover(theta + e, phi, out);
+        float[] below = cover(theta, Math.max(0f, phi - e), out);
+        float[] above = cover(theta, phi + e, out);
+        float ax = right[0] - left[0];
+        float ay = right[1] - left[1];
+        float az = right[2] - left[2];
+        float bx = above[0] - below[0];
+        float by = above[1] - below[1];
+        float bz = above[2] - below[2];
+        float[] n = normal(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+        return normal(n[0], n[1] + lift, n[2]);
+    }
 
     /** The rows of grass, from the ground to the smoke hole, the lower four open at the door. */
     static void rows(ArWigwam.Builder b) {
@@ -57,7 +94,15 @@ final class ArThatch {
         int count = BESIDE + OVER;
         float[] ends = new float[count + 1];
         for (int i = 0; i < BESIDE; i++) ends[i] = doorTop * i / BESIDE;
-        for (int i = 0; i <= OVER; i++) ends[BESIDE + i] = doorTop + (rim - doorTop) * i / OVER;
+        // Over the door, even courses measured along the roof's slope.
+        float[] along = new float[81];
+        for (int i = 1; i < along.length; i++) {
+            along[i] = along[i - 1] + distance(cover(1.6f, doorTop + (rim - doorTop) * (i - 1) / 80f, 0f), cover(1.6f, doorTop + (rim - doorTop) * i / 80f, 0f));
+        }
+        for (int i = 0, at = 0; i <= OVER; i++) {
+            while (at < 80 && along[at] < along[80] * i / OVER) at++;
+            ends[BESIDE + i] = doorTop + (rim - doorTop) * at / 80f;
+        }
         for (int r = 0; r < count; r++) {
             boolean beside = r < BESIDE;
             float low = ends[r];
@@ -66,22 +111,23 @@ final class ArThatch {
             float off = OUT_LOW + (OUT_HIGH - OUT_LOW) * r / (count - 1);
             float first = beside ? door : 0f;
             float last = beside ? (float) (2 * Math.PI) - door : (float) (2 * Math.PI);
-            int columns = beside ? 88 : 96 - 12 * (r - BESIDE);
+            int columns = beside ? 88 : 96 - 10 * (r - BESIDE);
             row(b, random, r, beside, low, high, hang, off, first, last, columns);
         }
     }
 
     private static void row(ArWigwam.Builder b, Random random, int r, boolean beside, float low, float high, float hang,
                             float off, float first, float last, int columns) {
-        // Every hand's breadth of a row hangs and stands off a little differently; a whole row meets itself again.
-        float[] thick = uneven(random, columns + 1, 0.011f, !beside);
-        float[] drop = uneven(random, columns + 1, 0.016f, !beside);
+        // Every hand's breadth of a row hangs and stands off a little differently; a whole row meets
+        // itself again. Only a little: the stalks' own ends make the edge ragged.
+        float[] thick = uneven(random, columns + 1, 0.007f, !beside);
+        float[] drop = uneven(random, columns + 1, beside ? 0.009f : 0.006f, !beside);
         float start = random.nextFloat();
         float middle = (low + high) / 2;
         float[] around = new float[columns + 1];
-        float[] before = ArWigwam.dome(first, middle, 0f);
+        float[] before = cover(first, middle, 0f);
         for (int c = 1; c <= columns; c++) {
-            float[] here = ArWigwam.dome(first + (last - first) * c / columns, middle, 0f);
+            float[] here = cover(first + (last - first) * c / columns, middle, 0f);
             around[c] = around[c - 1] + distance(before, here) / TILE;
             before = here;
         }
@@ -95,29 +141,34 @@ final class ArThatch {
         for (int s = 0; s < rows; s++) {
             for (int c = 0; c <= columns; c++) {
                 float theta = first + (last - first) * c / columns;
-                float[] p = ArWigwam.dome(theta, hangs(s, r, low, high, hang, drop[c]), -(stands(s, off) + thick[c] * DOWN[s]));
+                float phi = hangs(DOWN[s], r, low, high, hang, drop[c]);
+                float out = off(DOWN[s], off) + thick[c] * DOWN[s];
+                float[] p = cover(theta, phi, out);
                 if (r == 0 && s == rows - 1) p[1] = -0.03f;
-                float[] n = lie(p, 0.25f);
+                float[] n = faces(theta, phi, out, 0.2f);
                 b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], start + around[c], ROW_TOP + (ROW_ENDS - ROW_TOP) * DOWN[s]);
             }
         }
         sheet(b, from, rows, columns + 1);
-        // The dark under the row's ends, back to the wall.
-        float edge = Math.max(0f, low - hang * 0.55f + (r == 0 ? 0.03f : 0f));
+        // The thick of the row seen from below: the stalks' cut ends, lit at the front and dark back at the wall.
         from = b.count();
-        for (int s = 0; s < 2; s++) {
+        for (int s = 0; s < 3; s++) {
             for (int c = 0; c <= columns; c++) {
                 float theta = first + (last - first) * c / columns;
-                float[] p = s == 0 ? ArWigwam.dome(theta, edge, -off * 0.8f) : ArWigwam.dome(theta, edge + 0.02f, 0.02f);
-                b.vertex(p[0], p[1], p[2], 0f, -1f, 0f, start + around[c], UNDER + 0.004f * s);
+                float phi = hangs(0.87f, r, low, high, hang, drop[c]) + 0.006f * s;
+                float out = (off(0.87f, off) + thick[c] * 0.87f - 0.014f) * (1f - s * 0.5f) - 0.01f * s;
+                float[] p = cover(theta, phi, out);
+                if (r == 0) p[1] = Math.max(p[1], 0.004f);
+                float[] n = faces(theta, phi, out, -1.1f);
+                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], start + around[c], BUTT_FRONT + (BUTT_BACK - BUTT_FRONT) * s / 2f);
             }
         }
-        sheet(b, from, 2, columns + 1);
+        sheet(b, from, 3, columns + 1);
         if (beside) {
             cut(b, r, low, high, hang, off, first, thick[0], drop[0], start, -1f);
             cut(b, r, low, high, hang, off, last, thick[columns], drop[columns], start, 1f);
         }
-        int loose = (int) (columns * 0.62f);
+        int loose = (int) (columns * 0.7f);
         for (int k = 0; k < loose; k++) tuft(b, random, r, beside, low, high, hang, off, first, last);
     }
 
@@ -130,7 +181,7 @@ final class ArThatch {
         for (int s = 0; s < rows; s++) {
             for (int k = 0; k < 4; k++) {
                 float over = k / 3f;
-                float[] p = ArWigwam.dome(theta, hangs(s, r, low, high, hang, drop), -(stands(s, off) + thick * DOWN[s]) * (1f - over) + 0.03f * over);
+                float[] p = cover(theta, hangs(DOWN[s], r, low, high, hang, drop), (off(DOWN[s], off) + thick * DOWN[s]) * (1f - over) - 0.03f * over);
                 if (r == 0 && s == rows - 1) p[1] = -0.03f;
                 b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], start + over * 0.08f, ROW_TOP + (ROW_ENDS * 0.78f - ROW_TOP) * DOWN[s]);
             }
@@ -138,46 +189,43 @@ final class ArThatch {
         sheet(b, from, rows, 4);
     }
 
-    /** A handful of loose grass lying over a row. */
+    /** A loose bundle of grass lying over a row: one of the picture's bundles, whole, so it has no cut sides. */
     private static void tuft(ArWigwam.Builder b, Random random, int r, boolean beside, float low, float high, float hang,
                              float off, float first, float last) {
-        float wide = between(random, 0.16f, 0.34f);
+        float wide = between(random, 0.24f, 0.4f);
         float at = between(random, first, last);
         float middle = (low + high) / 2;
-        float girth = distance(ArWigwam.dome(at + 0.01f, middle, 0f), ArWigwam.dome(at - 0.01f, middle, 0f)) / 0.02f;
+        float girth = distance(cover(at + 0.01f, middle, 0f), cover(at - 0.01f, middle, 0f)) / 0.02f;
         float half = wide / girth / 2;
         if (beside) {
-            at = Math.max(first + half * 0.9f, Math.min(last - half * 0.9f, at));
+            at = Math.max(first + half * 0.8f, Math.min(last - half * 0.8f, at));
         } else if (r == BESIDE) {
             // Fewer over the doorway, where they hang in the way.
             float fromDoor = at > Math.PI ? (float) (2 * Math.PI) - at : at;
             if (fromDoor < ArWigwam.doorAngle() + half && random.nextFloat() < 0.4f) return;
         }
-        float lean = (float) random.nextGaussian() * 0.06f;
-        float away = between(random, 0.008f, 0.034f);
-        float top = between(random, 0.05f, 0.4f);
-        float tip = low - hang - (r == 0 ? 0f : between(random, -0.01f, 0.035f));
-        float u = random.nextFloat();
-        float[] lifts = {0.2f, 0.8f, 1.25f};
+        float lean = (float) random.nextGaussian() * 0.05f;
+        float away = between(random, 0.006f, 0.02f);
+        float top = between(random, 0.02f, 0.25f);
+        float tip = 1f + (r == 0 ? 0f : between(random, -0.05f, 0.07f));
+        int bundle = random.nextInt(BUNDLES);
+        float[] lifts = {0.1f, 0.8f, 1.2f};
         int from = b.count();
         for (int s = 0; s < 3; s++) {
             float down = s / 2f;
-            float along = top + (1f - top) * down;
-            float lift = off(along, off) + away * lifts[s];
-            float phi = Math.max(0f, high + (tip - high) * along);
+            float along = top + (tip - top) * down;
+            float out = off(Math.min(1f, along), off) + away * lifts[s];
+            float phi = hangs(along, r, low, high, hang, 0f);
             for (int c = 0; c < 3; c++) {
                 float across = (c - 1) * half;
-                float[] p = ArWigwam.dome(at + across + lean * down / girth, phi, -lift);
+                float theta = at + across + lean * down / girth;
+                float[] p = cover(theta, phi, out);
                 if (r == 0 && s == 2) p[1] = Math.max(p[1] - 0.02f, -0.03f);
-                float[] n = lie(p, 0.3f);
-                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], u + (across + half) * girth / TILE, LOOSE_TOP + (LOOSE_ENDS - LOOSE_TOP) * down);
+                float[] n = faces(theta, phi, out, 0.22f);
+                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], (bundle + 0.03f + 0.94f * c / 2f) / BUNDLES, LOOSE_TOP + (LOOSE_ENDS - LOOSE_TOP) * down);
             }
         }
         sheet(b, from, 3, 3);
-    }
-
-    private static float stands(int s, float off) {
-        return 0.012f + (off - 0.012f) * STAND[s];
     }
 
     /** How far a row stands off the wall part of the way down it. */
@@ -185,18 +233,13 @@ final class ArThatch {
         int s = 0;
         while (s < DOWN.length - 2 && along > DOWN[s + 1]) s++;
         float t = (along - DOWN[s]) / (DOWN[s + 1] - DOWN[s]);
-        return stands(s, off) + (stands(s + 1, off) - stands(s, off)) * t;
+        return 0.012f + (off - 0.012f) * (STAND[s] + (STAND[s + 1] - STAND[s]) * t);
     }
 
-    private static float hangs(int s, int r, float low, float high, float hang, float drop) {
-        float bottom = low - hang - (r == 0 ? 0f : Math.max(drop, -0.02f));
-        return Math.max(0f, high + (bottom - high) * DOWN[s]);
-    }
-
-    /** The way grass on the wall faces: out, and up a little more the farther its row stands off. */
-    private static float[] lie(float[] p, float lift) {
-        float[] n = ArWigwam.domeNormal(p);
-        return normal(n[0], n[1] + lift, n[2]);
+    /** How far up the dome a row is, part of the way down it (1 at its ends). */
+    private static float hangs(float along, int r, float low, float high, float hang, float drop) {
+        float bottom = low - hang - (r == 0 ? 0f : drop);
+        return Math.max(0f, high + (bottom - high) * along);
     }
 
     private static float[] uneven(Random random, int count, float size, boolean meets) {
@@ -220,45 +263,54 @@ final class ArThatch {
         }
     }
 
-    /** Clay over the thatch's edge round the smoke hole, pressed on by hand. */
+    /**
+     * Clay plastered over the thatch's edge round the smoke hole (Harrington: so that it would not
+     * catch fire): up the inside of the hole from the frame, over the lip, and down onto the grass,
+     * smeared to an uneven edge.
+     */
     static void clayRim(ArWigwam.Builder b) {
         Random random = new Random(249);
-        int columns = 61;
-        int rows = 11;
-        float[][] thick = new float[rows][columns];
-        for (float[] line : thick) for (int c = 0; c < columns; c++) line[c] = (float) random.nextGaussian();
-        for (int turn = 0; turn < 2; turn++) {
-            float[][] soft = new float[rows][columns];
-            for (int r = 0; r < rows; r++) {
-                for (int c = 0; c < columns; c++) {
-                    soft[r][c] = (thick[r][c] + thick[r][(c + 1) % columns] + thick[r][(c + columns - 1) % columns]
-                        + thick[(r + 1) % rows][c] + thick[(r + rows - 1) % rows][c]) / 3f;
-                }
-            }
-            thick = soft;
-        }
-        for (float[] line : thick) line[columns - 1] = line[0];
-        thick[rows - 1] = thick[0].clone();
+        int columns = 72;
         float rim = ArWigwam.phiRim();
-        int first = b.count();
-        for (int r = rows - 1; r >= 0; r--) {
-            double turn = 2 * Math.PI * r / (rows - 1);
-            float cos = (float) Math.cos(turn);
-            float sin = (float) Math.sin(turn);
-            for (int c = 0; c < columns; c++) {
-                float theta = (float) (2 * Math.PI * c / (columns - 1));
-                float[] out = ArWigwam.domeNormal(ArWigwam.dome(theta, rim, 0f));
-                float[] above = ArWigwam.dome(theta, rim + 0.02f, 0f);
-                float[] below = ArWigwam.dome(theta, rim - 0.02f, 0f);
-                float[] up = normal(above[0] - below[0], above[1] - below[1], above[2] - below[2]);
-                float[] middle = ArWigwam.dome(theta, rim - 0.01f, -0.012f);
-                float size = (float) Math.hypot(cos * 0.085f, sin * 0.05f) * (1f + 0.09f * thick[r][c]);
-                float[] way = {cos * up[0] + sin * out[0], cos * up[1] + sin * out[1], cos * up[2] + sin * out[2]};
-                b.vertex(middle[0] + way[0] * size, middle[1] + way[1] * size, middle[2] + way[2] * size, way[0], way[1], way[2],
-                    c * 6f / (columns - 1), r / (float) (rows - 1));
+        // Up from the frame and over: how far along the covering (phi, from the rim), and out from it.
+        float[][] line = {{-9f, 0f}, {0.03f, -0.03f}, {0.038f, 0.02f}, {0.03f, 0.06f}, {0.008f, 0.085f}, {-0.02f, 0.087f}, {-0.045f, 0.077f}, {-0.07f, 0.045f}};
+        float[][] thick = new float[line.length][];
+        for (int r = 0; r < line.length; r++) thick[r] = uneven(random, columns + 1, 0.006f, true);
+        float[] smear = uneven(random, columns + 1, 0.014f, true);
+        float[][][] at = new float[line.length][columns + 1][];
+        for (int r = 0; r < line.length; r++) {
+            for (int c = 0; c <= columns; c++) {
+                float theta = (float) (2 * Math.PI * c / columns);
+                float down = r < 5 ? 0f : smear[c] * (r - 4) / 3f;
+                at[r][c] = r == 0 ? ArWigwam.dome(theta, rim - 0.05f, 0.03f) : cover(theta, rim + line[r][0] - down, line[r][1] + thick[r][c]);
             }
         }
-        sheet(b, first, rows, columns);
+        int first = b.count();
+        for (int r = 0; r < line.length; r++) {
+            for (int c = 0; c <= columns; c++) {
+                float[] left = at[r][(c + columns - 1) % columns];
+                float[] right = at[r][(c + 1) % columns];
+                float[] back = at[Math.max(0, r - 1)][c];
+                float[] on = at[Math.min(line.length - 1, r + 1)][c];
+                float ax = right[0] - left[0];
+                float ay = right[1] - left[1];
+                float az = right[2] - left[2];
+                float bx = back[0] - on[0];
+                float by = back[1] - on[1];
+                float bz = back[2] - on[2];
+                float[] n = normal(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+                float[] p = at[r][c];
+                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], c * 6f / columns, r / (float) (line.length - 1));
+            }
+        }
+        for (int r = 0; r < line.length - 1; r++) {
+            for (int c = 0; c < columns; c++) {
+                int a = first + r * (columns + 1) + c;
+                int d = a + columns + 1;
+                b.triangle(a, d + 1, d);
+                b.triangle(a, a + 1, d + 1);
+            }
+        }
     }
 
     // ---- The pictures ----
@@ -295,9 +347,17 @@ final class ArThatch {
         canvas.drawRect(0, 0, size, (ROW_ENDS + 0.01f) * size, p);
         p.setXfermode(null);
         p.setShader(null);
-        stalks(canvas, random, size, 620 * size / 1024, LOOSE_TOP * size, (LOOSE_ENDS - LOOSE_TOP) * size, 0.9f, 0.08f, false, 0.7f);
-        p.setColor(Color.rgb(70, 52, 32));
-        canvas.drawRect(0, (LOOSE_ENDS + 0.012f) * size, size, size, p);
+        stalks(canvas, random, size, 700 * size / 1024, LOOSE_TOP * size, (LOOSE_ENDS - LOOSE_TOP) * size, 0.9f, 0.07f, false, 0.5f);
+        // The stalks' cut ends: round, close together, the farther back the darker.
+        float front = BUTT_FRONT * size - 0.008f * size;
+        p.setColor(Color.rgb(58, 43, 26));
+        canvas.drawRect(0, front, size, size, p);
+        for (int n = 0; n < 5200 * size / 1024; n++) {
+            float back = (float) Math.pow(random.nextFloat(), 1.4);
+            int tone = random.nextInt(TONES.length);
+            p.setColor(tint(TONES[tone], between(random, 0.75f, 1.05f) * (1f - 0.78f * back)));
+            canvas.drawCircle(random.nextFloat() * size, front + back * (size - front), between(random, 0.9f, 1.9f) * size / 1024f, p);
+        }
         return bitmap;
     }
 
@@ -309,8 +369,10 @@ final class ArThatch {
         for (int n = 0; n < count; n++) {
             // The first are laid deepest, in the shade of the rest.
             float depth = n / (float) count;
-            float x = random.nextFloat() * size;
-            float lean = (float) random.nextGaussian() * (laid ? 0.035f : 0.06f) * tall;
+            // A loose stalk lies in its bundle, thickest in the middle.
+            float x = laid ? random.nextFloat() * size
+                : (n % BUNDLES + 0.5f + Math.max(-0.33f, Math.min(0.33f, 0.16f * (float) random.nextGaussian()))) * size / BUNDLES;
+            float lean = (float) random.nextGaussian() * (laid ? 0.035f : 0.045f) * tall;
             float bend = (float) random.nextGaussian() * 0.024f * tall;
             float y0 = top + (n % 3 == 0 ? 0f : laid ? between(random, -0.02f, 0.45f) : between(random, 0f, 0.5f)) * tall;
             float y1 = top + Math.max(0.4f, Math.min(0.995f, ends + uneven * (float) random.nextGaussian())) * tall;
@@ -337,11 +399,11 @@ final class ArThatch {
         }
     }
 
-    /** Dried clay (256 by 256). */
+    /** Dried clay, browned by the smoke (256 by 256). */
     static Bitmap clay() {
         Bitmap bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(Color.rgb(160, 144, 122));
+        canvas.drawColor(Color.rgb(132, 113, 90));
         Random random = new Random(16);
         ArWigwam.mottle(canvas, random, 256, 256, 60, 26, 34f);
         ArWigwam.speckle(canvas, random, 256, 256, 1400, 22, 1.2f);
@@ -368,7 +430,7 @@ final class ArThatch {
             for (int s = 0; s < 2; s++) {
                 for (int c = 0; c <= across; c++) {
                     float theta = (float) Math.PI * (c / (float) across - 0.5f);
-                    float[] at = seen(ArWigwam.dome(theta, s == 0 ? high : low, s == 0 ? 0f : -0.08f));
+                    float[] at = seen(cover(theta, s == 0 ? high : low, s == 0 ? 0f : 0.08f));
                     points[(s * (across + 1) + c) * 2] = at[0];
                     points[(s * (across + 1) + c) * 2 + 1] = at[1];
                 }
@@ -400,10 +462,10 @@ final class ArThatch {
         // The clay round the smoke hole, seen nearly edge on.
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(5f);
-        p.setColor(Color.rgb(140, 126, 106));
+        p.setColor(Color.rgb(122, 104, 82));
         Path clay = new Path();
         for (int i = 0; i <= 32; i++) {
-            float[] at = seen(ArWigwam.dome((float) (2 * Math.PI * i / 32), rim, 0f));
+            float[] at = seen(cover((float) (2 * Math.PI * i / 32), rim, 0f));
             if (i == 0) clay.moveTo(at[0], at[1]);
             else clay.lineTo(at[0], at[1]);
         }
@@ -413,7 +475,7 @@ final class ArThatch {
     /** Where a point of the wigwam is in the drawer's picture (256 by 256), seen from the front and a little above. */
     private static float[] seen(float[] p) {
         float back = p[2] + ArWigwam.RZ;
-        return new float[] {128 + p[0] * 51f, 206 - p[1] * 57f + back * 5f};
+        return new float[] {128 + p[0] * 51f, 208 - p[1] * 54f + back * 5f};
     }
 
     private static int tint(int color, float light) {

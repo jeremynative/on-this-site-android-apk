@@ -1702,7 +1702,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
                 gl.drawQuad(videoViewProjection, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, false,
-                    draw.tint, draw.occlude, draw.clip);
+                    draw.tint, draw.occlude, draw.clip, draw.house);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
         }
@@ -1938,7 +1938,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 if (photo && isDismiss(draw)) continue;
                 if (draw.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
                 gl.drawQuad(shown, draw.model, gl.texture(draw.texture), draw.alpha, blendsPremultiplied(draw), draw.additive, draw.skyOnly,
-                    draw.tint, draw.occlude, draw.clip);
+                    draw.tint, draw.occlude, draw.clip, draw.house);
                 if (draw.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();
@@ -3287,7 +3287,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         ArScene.Item here = hereItem();
         boolean pinWaiting = here != null && visible(here) && !discoverAnchors.containsKey(here.id);
-        if (inView || pinWaiting || bubblesOff() || placingAsset != null || selfieMode) lookQuietSince = 0;
+        // Nor inside a wigwam, where everything else waits outside.
+        if (inView || pinWaiting || bubblesOff() || placingAsset != null || selfieMode || inWigwam(cameraPoint, 0f)) lookQuietSince = 0;
         else if (lookQuietSince == 0) lookQuietSince = now;
         boolean quiet = lookQuietSince != 0 && now - lookQuietSince >= LOOK_CUE_QUIET_MS;
         lookCueFind = find;
@@ -4193,7 +4194,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (now < middenDueAt) return;
         middenDueAt = now + 1_500;
-        if (!outdoors() || shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode
+        if (!outdoors() || shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
             || (monumentRoseAt != 0 && now - monumentRoseAt < 30_000) || (plantRoseAt != 0 && now - plantRoseAt < 20_000)) return;
         ArPlace.Asset asset = ArPlace.asset(ArPlace.MIDDEN);
@@ -4448,7 +4449,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float across = (float) Math.hypot(point.foot[0] - cameraPoint[0], point.foot[2] - cameraPoint[2]);
         if (point.leavingAt == 0) {
             boolean woken = point.wokenAt != 0;
-            if (woken ? across > 6f || now - point.wokenAt > 150_000 : across > 14f || now - point.shownAt > 240_000) {
+            // A wigwam set down over it: it goes, and the next lies down somewhere else.
+            if (inWigwam(point.foot, 0f)) point.leavingAt = now;
+            else if (woken ? across > 6f || now - point.wokenAt > 150_000 : across > 14f || now - point.shownAt > 240_000) {
                 point.leavingAt = now;
                 android.util.Log.i("OnThisSiteAR", "Projectile point " + ArPoints.TYPES[point.type].key + (woken ? ": left after waking" : ": left unwoken"));
             }
@@ -4566,7 +4569,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (now < pointDueAt) return;
         pointDueAt = now + 1_500;
         if (!ArPoints.loaded() || !gl.hasTexture(ArPoints.STONE) || portalInside || bubblesOff() || shootingAsset != null
-            || placingAsset != null || sealPlaying() || selfieMode || celebration != null
+            || placingAsset != null || sealPlaying() || selfieMode || celebration != null || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
             || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)
             || (plantRoseAt != 0 && now - plantRoseAt < 20_000)) return;
@@ -4887,7 +4890,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float across = (float) Math.hypot(shown.foot[0] - cameraPoint[0], shown.foot[2] - cameraPoint[2]);
         if (shown.leavingAt == 0) {
             boolean reached = shown.wokenAt != 0;
-            if (reached ? across > 8f || now - shown.wokenAt > 180_000 : across > 16f || now - shown.shownAt > 300_000) {
+            if (inWigwam(shown.foot, 0f)) shown.leavingAt = now;
+            else if (reached ? across > 8f || now - shown.wokenAt > 180_000 : across > 16f || now - shown.shownAt > 300_000) {
                 shown.leavingAt = now;
                 android.util.Log.i("OnThisSiteAR", "Plant " + species.key + (reached ? ": left after reaching it" : ": left unreached"));
             }
@@ -4998,7 +5002,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (now < plantDueAt) return;
         plantDueAt = now + 1_500;
         if (!plantArtReady(plantNext, look) || (!outdoors() && !qaPlants()) || portalInside || bubblesOff() || shootingAsset != null
-            || placingAsset != null || sealPlaying() || selfieMode || celebration != null
+            || placingAsset != null || sealPlaying() || selfieMode || celebration != null || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
             || (glowPoint != null && glowPoint.wokenAt == 0)
             || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)) return;
@@ -5386,7 +5390,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (now < monumentDueAt) return;
         monumentDueAt = now + 1_500;
-        if (shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode
+        if (shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)) return;
         for (ArPlace.Placed thing : placed) {
             if (!thing.removed && thing.asset.kind == ArPlace.Kind.BILLBOARD) {
@@ -5693,13 +5697,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             float[] fire = ArWigwam.firelight(base, scale);
             if (fireNear == null || distance(fire, cameraPoint) < distance(fireNear, cameraPoint)) fireNear = fire;
         }
+        float[] house = ArWigwam.house(base, scale);
         List<ArWigwam.Quad> quads = new ArrayList<>();
-        ArWigwam.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, !bubblesOff(), gl::hasTexture, quads);
+        ArWigwam.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, !bubblesOff(), !outdoors(), gl::hasTexture, quads);
         for (ArWigwam.Quad quad : quads) {
             // Its words open their cards like the other floating words (not while aiming it).
             Draw draw = Draw.of(id == null ? null : quad.id, quad.model, quad.texture, quad.alpha, distance(quad.point, cameraPoint));
             draw.additive = quad.additive;
             draw.over = quad.over;
+            draw.occlude = quad.occlude;
+            draw.house = quad.inHouse ? house : null;
             draws.add(draw);
         }
         float[] model = ArWigwam.model(base, scale);
@@ -12473,6 +12480,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // Above 0, hidden where the real world stands in front of it (a placed sticker), as the 3D
         // things are, with this much slack (ArGl.STICKER_SLACK for a sticker lying on its surface).
         float occlude;
+        // The house it is in (a wigwam's fire, smoke and words): nothing real standing there hides it.
+        float[] house;
         // Cut off below this world plane (ArGl.drawQuad): a sticker breaking out of its surface.
         float[] clip;
         float[] model;
