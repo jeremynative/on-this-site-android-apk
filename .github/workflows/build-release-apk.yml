@@ -48,6 +48,7 @@ jobs:
           node verify-symbol-fade-at-rest.js
           node verify-bird-wings-native.js
           node verify-roaming-markers-set.js
+          node verify-wigwam-house.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js

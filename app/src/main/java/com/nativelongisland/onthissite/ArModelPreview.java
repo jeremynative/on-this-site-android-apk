@@ -699,6 +699,10 @@ final class ArModelPreview {
             float plane = ArWigwam.doorPlane();
             views.add(new View("outside", new float[] {2.8f, 1.7f, 3.9f}, new float[] {0f, 1.0f, -1.9f}, up, false, 5f));
             views.add(new View("outside-far", new float[] {7f, 1.6f, 11f}, new float[] {0f, 3.2f, -1.9f}, up, false, 9f));
+            // The roof, as someone standing near sees it, from the back, and from above.
+            views.add(new View("outside-roof", new float[] {1.4f, 1.7f, 2.3f}, new float[] {0f, 2.1f, -1.4f}, up, false, 5f));
+            views.add(new View("outside-back", new float[] {-3.2f, 1.7f, -6.4f}, new float[] {0f, 1.4f, -1.9f}, up, false, 5f));
+            views.add(new View("outside-above", new float[] {1.6f, 4.6f, 1.6f}, new float[] {0f, 1.9f, -1.9f}, up, false, 5f));
             views.add(new View("outside-door", new float[] {0.35f, 1.3f, 1.6f}, new float[] {0f, 0.8f, -1.2f}, up, false, 5f));
             views.add(new View("door-pushed", new float[] {0.12f, 1.15f, plane + 0.75f}, new float[] {0f, 0.7f, plane - 1f}, up, false, 5f));
             views.add(new View("inside-bench", new float[] {0.6f, 1.45f, -1.0f}, new float[] {-1.4f, 0.4f, -1.9f}, up, false, 5f));
@@ -710,6 +714,17 @@ final class ArModelPreview {
             views.add(new View("inside-kettle", new float[] {0.7f, 1.2f, -1.15f}, new float[] {0f, 0.55f, -1.9f}, up, false, 6f));
             views.add(new View("inside-stew", new float[] {0.3f, 1.05f, -1.55f}, new float[] {0f, 0.56f, -1.9f}, up, false, 6.6f));
             views.add(new View("inside-wampum", new float[] {-0.5f, 1.2f, -0.95f}, new float[] {-1.4f, 0.45f, -1.42f}, up, false, 5f));
+            // In a pretend room no bigger than it, with a noisy depth like ARCore's: from the front, the
+            // side and below the roof, inside, and from the rooms either side; "-was" without the house rule.
+            float[][][] room = {
+                {{1.0f, 1.55f, 2.9f}, {0f, 1.1f, -1.9f}}, {{2.2f, 1.6f, 1.9f}, {-0.3f, 1.3f, -1.6f}}, {{-1.2f, 1.6f, 2.4f}, {0f, 2.2f, -1.2f}},
+                {{0.3f, 1.45f, -0.9f}, {1.5f, 1.0f, -2.6f}}, {{0.35f, 1.3f, -1.35f}, {0f, 2.45f, -1.9f}},
+                {{5.4f, 1.5f, -1.9f}, {0f, 1.2f, -1.9f}}, {{-5.0f, 1.5f, -1.9f}, {0f, 1.2f, -1.9f}}};
+            String[] where = {"front", "side", "roof", "in", "in-up", "next-right", "next-left"};
+            for (int i = 0; i < where.length; i++) {
+                views.add(new View((where[i].startsWith("in") ? "inside-room-" : "room-") + where[i], room[i][0], room[i][1], up, false, 5f));
+                views.add(new View((where[i].startsWith("in") ? "inside-room-" : "room-") + where[i] + "-was", room[i][0], room[i][1], up, false, 5f));
+            }
             views.add(new View("inside-wampum-close", new float[] {-1.05f, 0.8f, -1.2f}, new float[] {-1.41f, 0.44f, -1.38f}, up, false, 5f));
             return views;
         }
@@ -939,6 +954,65 @@ final class ArModelPreview {
         return bytes;
     }
 
+    // The pretend room's solid things, as boxes (from x, y, z to x, y, z) with their colours: floor and
+    // ceiling, the walls (the wigwam's sides and back come to them or through them), a cabinet
+    // standing where the wigwam does, a suitcase by its door, and someone standing in front of it.
+    private static final float[][] ROOM = {
+        {-9f, -0.2f, -9f, 9f, 0f, 9f, 0.55f, 0.47f, 0.4f}, {-9f, 2.44f, -9f, 9f, 2.6f, 9f, 0.95f, 0.95f, 0.93f},
+        {-2.0f, 0f, -9f, -1.9f, 2.44f, 9f, 0.72f, 0.78f, 0.85f}, {2.5f, 0f, -9f, 2.6f, 2.44f, 9f, 0.72f, 0.78f, 0.85f},
+        {-9f, 0f, -3.8f, 9f, 2.44f, -3.7f, 0.66f, 0.72f, 0.8f}, {-9f, 0f, 3.4f, 9f, 2.44f, 3.5f, 0.66f, 0.72f, 0.8f},
+        {1.1f, 0f, -2.6f, 1.9f, 1.9f, -1.6f, 1f, 1f, 1f}, {-0.9f, 0f, -0.05f, -0.35f, 0.7f, 0.35f, 0.1f, 0.25f, 0.6f},
+        {-1.45f, 0f, 0.75f, -1.05f, 1.75f, 1.0f, 0.75f, 0.2f, 0.2f}};
+
+    /** The pretend room from here: its depth uploaded (with ARCore-like noise), and its picture. */
+    private static Bitmap fakeRoom(ArGl gl, float[] eye, float[] forward, float[] projection) {
+        float[] right = normalize(-forward[2], 0f, forward[0]);
+        float[] upward = {right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0]};
+        java.util.Random random = new java.util.Random(5);
+        java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocateDirect(FAKE_W * FAKE_H * 2);
+        int[] colours = new int[WIDTH * HEIGHT / 4];
+        for (int pass = 0; pass < 2; pass++) {
+            int across = pass == 0 ? FAKE_W : WIDTH / 2;
+            int down = pass == 0 ? FAKE_H : HEIGHT / 2;
+            for (int y = 0; y < down; y++) {
+                for (int x = 0; x < across; x++) {
+                    float a = (2f * (x + 0.5f) / across - 1f) / projection[0];
+                    float b = (1f - 2f * (y + 0.5f) / down) / projection[5];
+                    float nearest = 30f;
+                    float[] colour = {0f, 0f, 0f};
+                    for (float[] box : ROOM) {
+                        float in = 0f;
+                        float out = 30f;
+                        int side = 0;
+                        for (int k = 0; k < 3; k++) {
+                            float way = forward[k] + a * right[k] + b * upward[k];
+                            float t0 = (box[k] - eye[k]) / (Math.abs(way) < 1e-6f ? 1e-6f : way);
+                            float t1 = (box[k + 3] - eye[k]) / (Math.abs(way) < 1e-6f ? 1e-6f : way);
+                            if (Math.min(t0, t1) > in) {
+                                in = Math.min(t0, t1);
+                                side = k;
+                            }
+                            out = Math.min(out, Math.max(t0, t1));
+                        }
+                        if (in >= out || in <= 0f || in >= nearest) continue;
+                        nearest = in;
+                        float shade = side == 0 ? 0.82f : side == 1 ? 1f : 0.92f;
+                        colour = new float[] {box[6] * shade, box[7] * shade, box[8] * shade};
+                    }
+                    if (pass == 0) {
+                        int millimetres = Math.min(60000, Math.round(1000f * nearest * (1f + 0.035f * (float) random.nextGaussian())));
+                        bytes.put((y * across + x) * 2, (byte) (millimetres & 0xff));
+                        bytes.put((y * across + x) * 2 + 1, (byte) (millimetres >> 8));
+                    } else {
+                        colours[y * across + x] = android.graphics.Color.rgb(Math.round(255 * colour[0]), Math.round(255 * colour[1]), Math.round(255 * colour[2]));
+                    }
+                }
+            }
+        }
+        gl.uploadDepth(bytes, FAKE_W, FAKE_H);
+        return Bitmap.createBitmap(colours, WIDTH / 2, HEIGHT / 2, Bitmap.Config.ARGB_8888);
+    }
+
     /** A made-up sky mask: open sky above a ragged tree line, a round tree on the left and a pole on the right. */
     private static java.nio.ByteBuffer fakeSky() {
         java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocateDirect(FAKE_W * FAKE_H * 2);
@@ -990,6 +1064,7 @@ final class ArModelPreview {
         float[] camera = new float[16];
         float[] viewProjection = new float[16];
         boolean wigwam = asset.kind == ArPlace.Kind.WIGWAM;
+        boolean inRoom = view.name.contains("room-");
         // A phone's camera sees about this much; a little wider inside a wigwam, as a visitor looks round.
         Matrix.perspectiveM(projection, 0, wigwam && view.name.startsWith("inside") ? 64f : view.name.startsWith("sky-cycle") ? 84f : 50f,
             WIDTH / (float) HEIGHT, 0.05f, 800f);
@@ -1032,6 +1107,12 @@ final class ArModelPreview {
             gl.uploadDepth(fakeDepth(8000), FAKE_W, FAKE_H);
             float[] looking = normalize(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]);
             gl.setOcclusion(true, new float[] {1f, 0f, 0f, 0f, 1f, 0f}, view.eye, looking, WIDTH, HEIGHT, null);
+        } else if (inRoom) {
+            float[] looking = normalize(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]);
+            Bitmap seen = fakeRoom(gl, view.eye, looking, projection);
+            gl.queueTexture("qa:room", seen);
+            gl.processUploads();
+            gl.setOcclusion(true, new float[] {1f, 0f, 0f, 0f, 1f, 0f}, view.eye, looking, WIDTH, HEIGHT, null);
         } else {
             gl.occlusionOff();
         }
@@ -1042,6 +1123,19 @@ final class ArModelPreview {
             GLES20.glClearColor(0.74f, 0.73f, 0.7f, 1f);
         }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        if (inRoom) {
+            // The pretend camera picture behind it all.
+            float[] flat = new float[16];
+            float[] whole = new float[16];
+            Matrix.setIdentityM(flat, 0);
+            Matrix.setIdentityM(whole, 0);
+            Matrix.scaleM(whole, 0, 2f, 2f, 1f);
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+            gl.beginQuads();
+            gl.drawQuad(flat, whole, gl.texture("qa:room"), 1f);
+            gl.endQuads();
+            if (view.name.endsWith("-was")) for (ArGl.MeshDraw mesh : meshes) mesh.house = null;
+        }
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         gl.beginMeshes();
         for (ArGl.MeshDraw mesh : meshes) gl.drawShadow(viewProjection, mesh, gl.texture(mesh.texture), view.time);
@@ -1054,7 +1148,7 @@ final class ArModelPreview {
             float[] upward = {right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0]};
             List<ArWigwam.Quad> quads = new ArrayList<>();
             if (wigwam) {
-                ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, true, gl::hasTexture, quads);
+                ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, true, inRoom && !view.name.endsWith("-was"), gl::hasTexture, quads);
             } else if (asset.kind == ArPlace.Kind.ARCHER) {
                 ArSkyArcher.addQuads(base, ArSkyArcher.DEFAULT_SCALE, view.time, view.eye, right, upward, gl::hasTexture, quads);
                 // The shade round his rock's foot, as AR draws it.
@@ -1069,7 +1163,8 @@ final class ArModelPreview {
             gl.beginQuads();
             for (ArWigwam.Quad quad : quads) {
                 if (quad.over) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-                gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive, quad.skyOnly, quad.tint);
+                gl.drawQuad(viewProjection, quad.model, gl.texture(quad.texture), quad.alpha, true, quad.additive, quad.skyOnly, quad.tint,
+                    inRoom && !view.name.endsWith("-was") ? quad.occlude : 0f, null, wigwam && quad.inHouse ? ArWigwam.house(base, 1f) : null);
                 if (quad.over) GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             }
             gl.endQuads();

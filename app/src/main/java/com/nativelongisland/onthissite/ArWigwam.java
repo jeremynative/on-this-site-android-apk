@@ -80,6 +80,22 @@ final class ArWigwam {
         return model;
     }
 
+    /**
+     * The house's own measures, for what hides it (ArGl.HIDDEN): rows that take a world point to
+     * how far across (1 at the walls), how high (1 at the top) and how far front to back it is.
+     */
+    static float[] house(float[] base, float scale) {
+        float[] inverse = new float[16];
+        if (!Matrix.invertM(inverse, 0, model(base, scale), 0)) return null;
+        float[] rows = new float[12];
+        for (int i = 0; i < 4; i++) {
+            rows[i] = inverse[i * 4] / RX;
+            rows[4 + i] = inverse[i * 4 + 1] / HEIGHT;
+            rows[8 + i] = (inverse[i * 4 + 2] + (i == 3 ? RZ : 0f)) / RZ;
+        }
+        return rows;
+    }
+
     // ---- The things, as meshes grouped by texture ----
 
     /** One textured mesh: where it is lit from (outside or inside by the fire) and how it shines. */
@@ -226,11 +242,13 @@ final class ArWigwam {
     static void addMeshes(float[] base, float scale, float[] door, ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
         float[] model = model(base, scale);
         float[] fire = firelight(base, scale);
+        float[] house = house(base, scale);
         for (Part part : parts()) {
             if (!ready.has(part.texture)) continue;
             ArGl.MeshDraw draw = ArGl.MeshDraw.textured(part.mesh, model, part.texture);
             draw.gloss = part.gloss;
             draw.shine = part.shine;
+            draw.house = house;
             if (part.inside) {
                 draw.sun = INSIDE_SUN;
                 draw.fire = fire;
@@ -255,6 +273,7 @@ final class ArWigwam {
             draw.shine = 8f;
             draw.sun = 0.8f;
             draw.fire = fire;
+            draw.house = house;
             meshes.add(draw);
         }
     }
@@ -336,7 +355,7 @@ final class ArWigwam {
             "wig:mat", "wig:fur", "wig:corn", "wig:husk", "wig:iron", "wig:mush", "wig:basket", "wig:coil", "wig:beans",
             "wig:squash", "wig:gourd", "wig:shell", "wig:herb", "wig:feather", "wig:fibre", "wig:net", "wig:cord", "wig:door",
             "wig:flame0", "wig:flame1", "wig:flame2", "wig:flame3", "wig:ember", "wig:ash", "wig:smoke", "wig:contact",
-            "wig:doorglow", "wig:doorspill", "wig:whitebead", "wig:purplebead", "wig:sinew", "wig:quahog", "wig:bubble"));
+            "wig:doorglow", "wig:doorspill", "wig:sky", "wig:whitebead", "wig:purplebead", "wig:sinew", "wig:quahog", "wig:bubble"));
         for (Label label : LABELS) keys.add("wig:label:" + label.key);
         return keys.toArray(new String[0]);
     }
@@ -345,7 +364,7 @@ final class ArWigwam {
     static boolean repeats(String key) {
         return !(key.startsWith("wig:flame") || key.startsWith("wig:label:") || key.equals("wig:ember")
             || key.equals("wig:ash") || key.equals("wig:smoke") || key.equals("wig:fur") || key.equals("wig:husk")
-            || key.equals("wig:contact") || key.equals("wig:door") || key.equals("wig:feather") || key.equals("wig:fibre")
+            || key.equals("wig:contact") || key.equals("wig:sky") || key.equals("wig:door") || key.equals("wig:feather") || key.equals("wig:fibre")
             || key.equals("wig:endgrain") || key.equals("wig:mush") || key.equals("wig:beans") || key.equals("wig:doorglow")
             || key.equals("wig:doorspill") || key.equals("wig:quahog") || key.equals("wig:bubble"));
     }
@@ -631,6 +650,18 @@ final class ArWigwam {
         boolean skyOnly;
         // Its picture's colour multiplied by this (null: as drawn), so one white puff or spark serves every colour.
         float[] tint;
+        // How a wigwam's pictures are hidden by the real world (ArGl.drawQuad's occlude): never (0),
+        // or with this much slack, more for one lying on the floor. The plume above the roof is
+        // out in the room's own air, so a real ceiling or wall hides it; the rest are in the house.
+        float occlude;
+        boolean inHouse;
+
+        /** In the house, with this much slack. */
+        Quad housed(float slack) {
+            occlude = slack;
+            inHouse = true;
+            return this;
+        }
 
         Quad(float[] model, float[] point, String texture, float alpha, float additive) {
             this.model = model;
@@ -646,24 +677,34 @@ final class ArWigwam {
      * fire's flames (upright, turned to the camera), the embers' glow and the
      * ash round the hearth, smoke rising from the fire and a plume out of the
      * smoke hole, and (when labels shows) the words. base is the wigwam's
-     * anchor, eye the camera, right and up its axes (world).
+     * anchor, eye the camera, right and up its axes (world); indoors: under a
+     * real ceiling.
      */
     static void addQuads(float[] base, float scale, float time, float[] eye, float[] right, float[] up, boolean labels,
-                         ArModels.Ready ready, List<Quad> quads) {
+                         boolean indoors, ArModels.Ready ready, List<Quad> quads) {
         float[] model = model(base, scale);
         // Inside, the smoke is faint (it is above you, going out of the hole); outside the plume
         // rising from the hole shows, and the doorway glows with the firelight, inviting you in.
         boolean in = inside(base, scale, eye, 0f);
+        // Indoors, the smoke hole looks out on a sky instead of the room's ceiling and lamps (Jeremy,
+        // 2026-12-16: "you shouldnt see the outside objects in the wigwam"); outdoors it is the real one.
+        if (in && indoors && ready.has("wig:sky")) {
+            float[] sky = model.clone();
+            Matrix.translateM(sky, 0, 0f, SKY_HEIGHT, -RZ);
+            Matrix.rotateM(sky, 0, 90f, 1f, 0f, 0f);
+            Matrix.scaleM(sky, 0, SKY_ACROSS, SKY_ACROSS, 1f);
+            quads.add(new Quad(sky, local(model, 0f, 3f * SKY_HEIGHT, -RZ), "wig:sky", 1f, 0f));
+        }
         // Where the walls meet the ground: dark close in, fading out.
         float[] foot = model.clone();
         Matrix.translateM(foot, 0, 0f, 0.009f, -RZ);
         Matrix.rotateM(foot, 0, -90f, 1f, 0f, 0f);
         Matrix.scaleM(foot, 0, 2f * (RX + CONTACT_REACH), 2f * (RZ + CONTACT_REACH), 1f);
-        quads.add(new Quad(foot, local(model, 0f, 0f, -RZ), "wig:contact", 0.85f, 0f));
+        quads.add(new Quad(foot, local(model, 0f, 0f, -RZ), "wig:contact", 0.85f, 0f).housed(ArGl.STICKER_SLACK));
         // Ash and the embers' glow, lying on the floor.
-        quads.add(flat(model, FIRE[0], 0.009f, FIRE[2], 0.66f, "wig:ash", 0.85f, 0f));
+        quads.add(flat(model, FIRE[0], 0.009f, FIRE[2], 0.66f, "wig:ash", 0.85f, 0f).housed(ArGl.STICKER_SLACK));
         float pulse = 0.82f + 0.12f * (float) Math.sin(time * 2.3f) + 0.06f * (float) Math.sin(time * 5.7f + 1f);
-        quads.add(flat(model, FIRE[0], 0.04f, FIRE[2], 0.27f, "wig:ember", pulse, 1f));
+        quads.add(flat(model, FIRE[0], 0.04f, FIRE[2], 0.27f, "wig:ember", pulse, 1f).housed(ArGl.STICKER_SLACK));
         // Flames: three tongues, each changing shape a dozen times a second.
         float[][] tongues = {{0f, 0f, 0.38f}, {0.07f, 0.05f, 0.28f}, {-0.06f, -0.04f, 0.26f}};
         for (int i = 0; i < tongues.length; i++) {
@@ -673,7 +714,7 @@ final class ArWigwam {
             float high = wide * 1.75f * flicker;
             float[] base0 = local(model, FIRE[0] + tongues[i][0] + 0.015f * (float) Math.sin(time * 3f + i), 0.03f, FIRE[2] + tongues[i][1]);
             float[] middle = {base0[0], base0[1] + high / 2f, base0[2]};
-            quads.add(new Quad(upright(middle, eye, wide, high), middle, "wig:flame" + ((frame + 4) % 4), 1f, 0.9f));
+            quads.add(new Quad(upright(middle, eye, wide, high), middle, "wig:flame" + ((frame + 4) % 4), 1f, 0.9f).housed(1f));
         }
         // Smoke inside: rising from the fire to the hole.
         for (int i = 0; i < 7; i++) {
@@ -682,7 +723,7 @@ final class ArWigwam {
                 CRANE_Y + 0.05f + age * (HEIGHT - CRANE_Y - 0.2f), FIRE[2] + 0.04f * (float) Math.cos(time * 0.6f + i));
             float size = (0.3f + 0.6f * age) * scale;
             quads.add(new Quad(facing(point, right, up, size, size, i * 1.3f + time * 0.1f), point, "wig:smoke",
-                (in ? 0.07f : 0.11f) * (float) Math.sin(Math.PI * age), 0f));
+                (in ? 0.07f : 0.11f) * (float) Math.sin(Math.PI * age), 0f).housed(1f));
         }
         stew(model, time, right, up, scale, quads);
         // The plume: out of the hole, bending downwind and spreading as it rises,
@@ -698,8 +739,10 @@ final class ArWigwam {
             float size = (0.7f + 3.4f * age) * scale;
             float alpha = (in ? 0.1f : 0.55f) * Math.min(1f, age / 0.05f) * (float) Math.pow(1f - age, 1.3f);
             float[] point = local(model, x, y, z);
-            quads.add(new Quad(facing(point, right, up, size, size, i * 0.9f + (i % 2 == 0 ? 1f : -1f) * time * 0.12f),
-                point, "wig:smoke", alpha, 0f));
+            Quad puff = new Quad(facing(point, right, up, size, size, i * 0.9f + (i % 2 == 0 ? 1f : -1f) * time * 0.12f),
+                point, "wig:smoke", alpha, 0f);
+            puff.occlude = ArGl.STICKER_SLACK;
+            quads.add(puff);
         }
         if (!in) doorLight(model, time, pulse, eye, quads);
         if (!labels) return;
@@ -708,7 +751,7 @@ final class ArWigwam {
             if (!ready.has(key)) continue;
             float[] point = local(model, label.at[0], label.at[1], label.at[2]);
             float wide = label.width * scale;
-            Quad quad = new Quad(upright(point, eye, wide, wide * LABEL_ASPECT), point, key, 0.97f, 0f);
+            Quad quad = new Quad(upright(point, eye, wide, wide * LABEL_ASPECT), point, key, 0.97f, 0f).housed(1f);
             quad.id = LABEL_ID + label.key;
             quads.add(quad);
         }
@@ -734,7 +777,7 @@ final class ArWigwam {
             float[] glow = model.clone();
             Matrix.translateM(glow, 0, 0f, DOOR_TOP * 0.5f, plane + 0.05f);
             Matrix.scaleM(glow, 0, DOOR_HALF * 3.6f, DOOR_TOP * 1.3f, 1f);
-            Quad light = new Quad(glow, local(model, 0f, DOOR_TOP * 0.5f, plane + 0.05f), "wig:doorglow", 0.85f * flicker * seen, 1f);
+            Quad light = new Quad(glow, local(model, 0f, DOOR_TOP * 0.5f, plane + 0.05f), "wig:doorglow", 0.85f * flicker * seen, 1f).housed(1f);
             light.over = true;
             quads.add(light);
         }
@@ -742,7 +785,7 @@ final class ArWigwam {
         Matrix.translateM(spill, 0, 0f, SINK + 0.012f, plane + 1.0f);
         Matrix.rotateM(spill, 0, -90f, 1f, 0f, 0f);
         Matrix.scaleM(spill, 0, 1.8f, 2.0f, 1f);
-        quads.add(new Quad(spill, local(model, 0f, SINK, plane + 1.0f), "wig:doorspill", 0.8f * flicker, 1f));
+        quads.add(new Quad(spill, local(model, 0f, SINK, plane + 1.0f), "wig:doorspill", 0.8f * flicker, 1f).housed(ArGl.STICKER_SLACK));
     }
 
     /**
@@ -762,7 +805,7 @@ final class ArWigwam {
             float radius = age < 0.82f ? size * (0.25f + 0.75f * age / 0.82f) : size * (1f + 2f * (age - 0.82f));
             float alpha = age < 0.82f ? 0.9f : 0.9f * (1f - (age - 0.82f) / 0.18f);
             quads.add(flat(model, FIRE[0] + reach * (float) Math.cos(angle), STEW + 0.004f + radius * 0.2f,
-                FIRE[2] + reach * (float) Math.sin(angle), radius, "wig:bubble", alpha, 0f));
+                FIRE[2] + reach * (float) Math.sin(angle), radius, "wig:bubble", alpha, 0f).housed(1f));
         }
         for (int i = 0; i < 6; i++) {
             float age = ((time / 3.4f) + i / 6f) % 1f;
@@ -771,7 +814,7 @@ final class ArWigwam {
                 STEW + 0.04f + age * 0.42f, FIRE[2] + 0.05f * (float) Math.cos(time * 0.7f + i * 1.7f) * sway);
             float size = (0.07f + 0.2f * age) * scale;
             quads.add(new Quad(facing(point, right, up, size, size, i * 1.7f + time * 0.15f), point, "wig:smoke",
-                0.2f * (float) Math.sin(Math.PI * age), 0f));
+                0.2f * (float) Math.sin(Math.PI * age), 0f).housed(1f));
         }
     }
 
@@ -849,12 +892,17 @@ final class ArWigwam {
      * curve: the dome is gently lumpy, the same for the grass, the lining and the poles.
      */
     static float[] dome(float theta, float phi, float inset) {
+        return dome(theta, phi, inset, 1f);
+    }
+
+    /** lumpy: how much of the frame's lumps it has (1 all of them; the thatch evens them out near the top). */
+    static float[] dome(float theta, float phi, float inset, float lumpy) {
         float across = (float) Math.pow(Math.max(0.0, Math.cos(phi)), SHAPE);
         float rise = (float) Math.pow(Math.max(0.0, Math.sin(phi)), SHAPE);
         float lump = (float) (0.035 * Math.sin(3 * theta + 0.7) * Math.sin(2 * phi + 0.4)
             + 0.022 * Math.sin(7 * theta + 2.1 + 3 * phi) * Math.sin(phi * 1.5)
             + 0.012 * Math.sin(13 * theta + 5 * phi));
-        inset -= lump * (float) Math.sin(Math.min(phi * 2, Math.PI / 2));
+        inset -= lumpy * lump * (float) Math.sin(Math.min(phi * 2, Math.PI / 2));
         return new float[] {
             (RX - inset) * across * (float) Math.sin(theta),
             (HEIGHT - inset) * rise,
@@ -1633,11 +1681,12 @@ final class ArWigwam {
 
     /** Bundles of herbs hung to dry by the bed. */
     private static void herbs(Builder b) {
-        float[][] where = {{1.05f, 1.5f, -3.0f}, {-0.95f, 1.52f, -3.0f}};
+        // In from the wall: their strings went out through it (its side is hardly 1.7 m up there).
+        float[][] where = {{0.95f, 1.5f, -2.9f}, {-0.86f, 1.52f, -2.9f}};
         for (float[] at : where) {
             lathe(b, translate(at[0], at[1], at[2]), new float[][] {
                 {0f, 0f}, {0f, 0.07f}, {0.05f, 0.062f}, {0.12f, 0.036f}, {0.18f, 0.016f}, {0.24f, 0.012f}, {0.24f, 0f}}, 12, 0f, 2f, 1f / 0.3f);
-            log(b, new float[] {at[0], at[1] + 0.23f, at[2]}, new float[] {at[0], 2.0f, at[2] - 0.08f}, 0.003f, 0f);
+            log(b, new float[] {at[0], at[1] + 0.23f, at[2]}, new float[] {at[0], 1.81f, at[2]}, 0.003f, 0f);
         }
     }
 
@@ -1888,6 +1937,8 @@ final class ArWigwam {
                 return doorHide();
             case "wig:contact":
                 return contact();
+            case "wig:sky":
+                return sky(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY));
             case "wig:corn":
                 return cornTexture();
             case "wig:husk":
@@ -2466,6 +2517,44 @@ final class ArWigwam {
         p.setShader(new LinearGradient(width * 0.75f, 0, width, 0, Color.argb(0, 50, 34, 20), Color.argb(90, 50, 34, 20), Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, width, height, p);
         p.setShader(null);
+        return bitmap;
+    }
+
+    // The sky seen through the smoke hole from inside: this high over the floor and this wide (metres).
+    private static final float SKY_HEIGHT = 9f;
+    private static final float SKY_ACROSS = 30f;
+
+    /** The sky at this hour, straight up: blue with thin cloud by day, a dusk, or stars. */
+    private static Bitmap sky(int hour) {
+        boolean night = hour < 6 || hour >= 18;
+        // Stars are small: twice as fine a picture for them.
+        Bitmap bitmap = Bitmap.createBitmap(night ? 1024 : 512, night ? 1024 : 512, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        if (night) canvas.scale(2f, 2f);
+        Random random = new Random(hour);
+        boolean dusk = hour == 6 || hour == 17;
+        canvas.drawColor(night ? Color.rgb(12, 17, 34) : dusk ? Color.rgb(96, 108, 148) : Color.rgb(126, 168, 212));
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        // Thin cloud: many faint soft puffs strung out along the wind.
+        for (int i = 0; i < 26; i++) {
+            float x = random.nextFloat() * 512;
+            float y = random.nextFloat() * 512;
+            for (int k = 0; k < 9; k++) {
+                float at = x + (k - 4) * 15 + 10 * (float) random.nextGaussian();
+                float down = y + (k - 4) * 4 + 8 * (float) random.nextGaussian();
+                float radius = 16 + 26 * random.nextFloat();
+                int alpha = night ? 9 : 22;
+                int tone = night ? Color.argb(alpha, 70, 80, 110) : dusk ? Color.argb(alpha, 240, 190, 170) : Color.argb(alpha, 255, 255, 255);
+                p.setShader(new RadialGradient(at, down, radius, tone, tone & 0x00ffffff, Shader.TileMode.CLAMP));
+                canvas.drawCircle(at, down, radius, p);
+            }
+        }
+        p.setShader(null);
+        for (int i = 0; night && i < 1500; i++) {
+            float bright = (float) Math.pow(random.nextFloat(), 5);
+            p.setColor(Color.argb(70 + Math.round(185 * bright), 235, 238, 255));
+            canvas.drawCircle(random.nextFloat() * 512, random.nextFloat() * 512, 0.25f + 0.45f * bright, p);
+        }
         return bitmap;
     }
 
