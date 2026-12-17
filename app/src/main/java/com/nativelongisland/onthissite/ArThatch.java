@@ -18,9 +18,14 @@ import java.util.Random;
  *
  * M. R. Harrington, An Ancient Village Site of the Shinnecock Indians (1924), p. 249: the frame of
  * bent poles "was thatched with a species of grass ... put on in overlapping rows, and sewed fast to
- * the strips", and the edge of the smoke hole was plastered with clay so that the thatch would not
- * catch fire. His fig. 16 is the museum's model that William Orchard made as Wickham Cuffee taught
+ * the strips". His fig. 16 is the museum's model that William Orchard made as Wickham Cuffee taught
  * him: no poles show outside, and each row hangs over the one below.
+ *
+ * Nothing but grass round the smoke hole. Harrington was told its edge was plastered with clay so
+ * that the thatch would not catch fire, and it was modelled as a ring of clay at first. Jeremy
+ * (2026-12-16): "no wigwams have a weird brown ring in the chimney top". Orchard's model and the
+ * photograph of the house built in Southampton in 1890 show none: the last row of grass simply ends
+ * there, its stalks loose and uneven.
  *
  * The website's and the headset map's wigwam are covered the same way (scripts/quest/thatch.py in
  * the web repository): change both together. It lies on the wigwam's own dome (ArWigwam.dome).
@@ -47,6 +52,13 @@ final class ArThatch {
     // above the frame's dome by the smoke hole (metres).
     private static final int BUNDLES = 5;
     private static final float CROWN = 0.3f;
+    // Where in the picture a row comes out of the shade of the one above it.
+    private static final float LIT = 0.31f;
+    // And where the grass folded in at the smoke hole begins: in the shade, dark from the smoke, light by the sky.
+    private static final float SMOKED = 0.14f;
+    // How far the last row's ends reach over the smoke hole (phi, from the rim), and how far up they stand (metres).
+    private static final float LIP_OVER = 0.058f;
+    private static final float LIP_UP = 0.05f;
     // Down a row, from its top to its ends, and how far it has come off the wall by there (of the most).
     private static final float[] DOWN = {0f, 0.22f, 0.5f, 0.8f, 1f};
     private static final float[] STAND = {0f, 0.3f, 0.62f, 0.9f, 1f};
@@ -114,6 +126,7 @@ final class ArThatch {
             int columns = beside ? 88 : 96 - 10 * (r - BESIDE);
             row(b, random, r, beside, low, high, hang, off, first, last, columns);
         }
+        crown(b, random);
     }
 
     private static void row(ArWigwam.Builder b, Random random, int r, boolean beside, float low, float high, float hang,
@@ -138,6 +151,8 @@ final class ArThatch {
         }
         int rows = DOWN.length;
         int from = b.count();
+        // Nothing lies over the last row, so its top is not in the shade.
+        float shaded = r == BESIDE + OVER - 1 ? LIT : ROW_TOP;
         for (int s = 0; s < rows; s++) {
             for (int c = 0; c <= columns; c++) {
                 float theta = first + (last - first) * c / columns;
@@ -146,7 +161,7 @@ final class ArThatch {
                 float[] p = cover(theta, phi, out);
                 if (r == 0 && s == rows - 1) p[1] = -0.03f;
                 float[] n = faces(theta, phi, out, 0.2f);
-                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], start + around[c], ROW_TOP + (ROW_ENDS - ROW_TOP) * DOWN[s]);
+                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], start + around[c], shaded + (ROW_ENDS - shaded) * DOWN[s]);
             }
         }
         sheet(b, from, rows, columns + 1);
@@ -263,35 +278,50 @@ final class ArThatch {
         }
     }
 
+    // The grass folded in at the smoke hole, from inside up: how far up the frame (phi, from the rim), and how
+    // far in from it. The poles end at the rim and the top hoop lies a little below it: the grass begins inside
+    // the hoop and lies over the poles at once, so that they pass under the hoop and are gone.
+    private static final float[][] FOLDED = {{-0.121f, 0.13f}, {-0.108f, 0.168f}, {-0.06f, 0.18f}, {-0.025f, 0.19f}, {0.004f, 0.188f}};
+    // Then over the edge: how far up the covering, and how far out from it.
+    private static final float[][] EDGE = {{0f, -0.3f}, {0.012f, -0.15f}, {0.032f, -0.035f}};
+
     /**
-     * Clay plastered over the thatch's edge round the smoke hole (Harrington: so that it would not
-     * catch fire): up the inside of the hole from the frame, over the lip, and down onto the grass,
-     * smeared to an uneven edge.
+     * The smoke hole's edge: grass alone. The last row's grass is folded in over the frame's top hoop
+     * and the poles' ends, stands up round the hole, and ends in loose stalks of every length, as on
+     * Orchard's model and the house of 1890.
      */
-    static void clayRim(ArWigwam.Builder b) {
-        Random random = new Random(249);
+    private static void crown(ArWigwam.Builder b, Random random) {
         int columns = 72;
         float rim = ArWigwam.phiRim();
-        // Up from the frame and over: how far along the covering (phi, from the rim), and out from it.
-        float[][] line = {{-9f, 0f}, {0.03f, -0.03f}, {0.038f, 0.02f}, {0.03f, 0.06f}, {0.008f, 0.085f}, {-0.02f, 0.087f}, {-0.045f, 0.077f}, {-0.07f, 0.045f}};
-        float[][] thick = new float[line.length][];
-        for (int r = 0; r < line.length; r++) thick[r] = uneven(random, columns + 1, 0.006f, true);
-        float[] smear = uneven(random, columns + 1, 0.014f, true);
-        float[][][] at = new float[line.length][columns + 1][];
-        for (int r = 0; r < line.length; r++) {
+        float[] over = uneven(random, columns + 1, 0.009f, true);
+        float[] up = uneven(random, columns + 1, 0.012f, true);
+        int rows = FOLDED.length + EDGE.length + 1;
+        float[][][] at = new float[rows][columns + 1][];
+        float[] along = new float[rows];
+        for (int r = 0; r < rows; r++) {
+            float[] rough = uneven(random, columns + 1, r < FOLDED.length ? 0.004f : 0.008f, true);
             for (int c = 0; c <= columns; c++) {
                 float theta = (float) (2 * Math.PI * c / columns);
-                float down = r < 5 ? 0f : smear[c] * (r - 4) / 3f;
-                at[r][c] = r == 0 ? ArWigwam.dome(theta, rim - 0.05f, 0.03f) : cover(theta, rim + line[r][0] - down, line[r][1] + thick[r][c]);
+                if (r < FOLDED.length) {
+                    at[r][c] = ArWigwam.dome(theta, rim + FOLDED[r][0], FOLDED[r][1] + (r == 0 ? 0f : Math.abs(rough[c])));
+                } else if (r < rows - 1) {
+                    float[] edge = EDGE[r - FOLDED.length];
+                    at[r][c] = cover(theta, rim + edge[0], edge[1] + rough[c]);
+                } else {
+                    at[r][c] = cover(theta, rim + LIP_OVER + over[c], LIP_UP + up[c]);
+                }
+                if (r > 0) along[r] += distance(at[r - 1][c], at[r][c]) / (columns + 1);
             }
+            if (r > 0) along[r] += along[r - 1];
         }
-        int first = b.count();
-        for (int r = 0; r < line.length; r++) {
+        float round = 3f / columns;     // three of the picture's widths round the hole
+        int from = b.count();
+        for (int r = 0; r < rows; r++) {
             for (int c = 0; c <= columns; c++) {
                 float[] left = at[r][(c + columns - 1) % columns];
                 float[] right = at[r][(c + 1) % columns];
                 float[] back = at[Math.max(0, r - 1)][c];
-                float[] on = at[Math.min(line.length - 1, r + 1)][c];
+                float[] on = at[Math.min(rows - 1, r + 1)][c];
                 float ax = right[0] - left[0];
                 float ay = right[1] - left[1];
                 float az = right[2] - left[2];
@@ -300,16 +330,56 @@ final class ArThatch {
                 float bz = back[2] - on[2];
                 float[] n = normal(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
                 float[] p = at[r][c];
-                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], c * 6f / columns, r / (float) (line.length - 1));
+                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], c * round, SMOKED + (ROW_ENDS - SMOKED) * along[r] / along[rows - 1]);
             }
         }
-        for (int r = 0; r < line.length - 1; r++) {
-            for (int c = 0; c < columns; c++) {
-                int a = first + r * (columns + 1) + c;
-                int d = a + columns + 1;
-                b.triangle(a, d + 1, d);
-                b.triangle(a, a + 1, d + 1);
+        sheet(b, from, rows, columns + 1);
+        // The same ends seen from outside, over the top of the last row: from the ends down, so that its front is outside.
+        from = b.count();
+        float start = ROW_ENDS - 0.1f;
+        for (int s = 0; s < 3; s++) {
+            float t = 1f - s / 2f;
+            for (int c = 0; c <= columns; c++) {
+                float theta = (float) (2 * Math.PI * c / columns);
+                float phi = rim + (LIP_OVER + over[c]) * t;
+                float out = 0.02f + (LIP_UP + up[c] - 0.02f) * t;
+                float[] p = cover(theta, phi, out);
+                float[] n = faces(theta, phi, out, 0.2f);
+                b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], c * round, start + (ROW_ENDS - start) * t);
             }
+        }
+        sheet(b, from, 3, columns + 1);
+        int count = 100;
+        for (int k = 0; k < count; k++) end(b, random, rim, (float) (2 * Math.PI * (k + between(random, -0.4f, 0.4f)) / count));
+    }
+
+    /** A loose bundle with its ends up at the smoke hole, with a side of its own toward the hole, lit by the sky as its front is. */
+    private static void end(ArWigwam.Builder b, Random random, float rim, float middle) {
+        float half = between(random, 0.16f, 0.3f) / ArWigwam.HOLE / 2;
+        float lean = (float) random.nextGaussian() * 0.12f;
+        float loose = (float) Math.pow(random.nextFloat(), 2);
+        int bundle = random.nextInt(BUNDLES);
+        float tip = LIP_OVER - 0.016f + 0.062f * loose;
+        float up = LIP_UP + between(random, -0.03f, 0.03f) + 0.07f * loose * random.nextFloat();
+        float low = -0.1f - between(random, 0f, 0.06f);
+        float lift = 0.028f;
+        for (int side = 0; side < 2; side++) {
+            // The front from its ends down; the side toward the hole from the lip up.
+            float[] steps = side == 0 ? new float[] {1f, 0.45f, 0f} : new float[] {0.68f, 0.85f, 1f};
+            int from = b.count();
+            for (float s : steps) {
+                float phi = rim + low + (tip - low) * s;
+                float out = lift - 0.014f * side + (up - lift) * (float) Math.pow(s, 1.4);
+                for (int c = -1; c <= 1; c++) {
+                    float theta = middle + c * half * (1f - 0.12f * s) + lean * s;
+                    float[] p = cover(theta, phi, out);
+                    float[] n = faces(theta, phi, out, 0.22f);
+                    if (side == 1) n = normal(-n[0], 0.2f * n[1] + 0.5f, -n[2]);
+                    b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], (bundle + 0.03f + 0.47f * (c + 1)) / BUNDLES,
+                        LOOSE_TOP + (LOOSE_ENDS - LOOSE_TOP) * s);
+                }
+            }
+            sheet(b, from, 3, 3);
         }
     }
 
@@ -399,18 +469,7 @@ final class ArThatch {
         }
     }
 
-    /** Dried clay, browned by the smoke (256 by 256). */
-    static Bitmap clay() {
-        Bitmap bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(Color.rgb(132, 113, 90));
-        Random random = new Random(16);
-        ArWigwam.mottle(canvas, random, 256, 256, 60, 26, 34f);
-        ArWigwam.speckle(canvas, random, 256, 256, 1400, 22, 1.2f);
-        return bitmap;
-    }
-
-    /** The drawer's picture: the wigwam from the front, its rows of grass, its clay rim, the dark doorway and a wisp of smoke. */
+    /** The drawer's picture: the wigwam from the front, its rows of grass, the loose ends round the smoke hole, the dark doorway and a wisp of smoke. */
     static void tile(Canvas canvas) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         p.setShader(new RadialGradient(128, 214, 120, Color.argb(120, 0, 0, 0), Color.argb(0, 0, 0, 0), Shader.TileMode.CLAMP));
@@ -459,17 +518,18 @@ final class ArThatch {
         canvas.drawCircle(128, 206, 26, p);
         canvas.restore();
         p.setShader(null);
-        // The clay round the smoke hole, seen nearly edge on.
+        // The grass ends loose and uneven round the smoke hole, the far side first.
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(5f);
-        p.setColor(Color.rgb(122, 104, 82));
-        Path clay = new Path();
-        for (int i = 0; i <= 32; i++) {
-            float[] at = seen(cover((float) (2 * Math.PI * i / 32), rim, 0f));
-            if (i == 0) clay.moveTo(at[0], at[1]);
-            else clay.lineTo(at[0], at[1]);
+        Random random = new Random(16);
+        for (int i = 0; i < 260; i++) {
+            float theta = (float) Math.PI * (1f + i / 130f * (i % 2 == 0 ? 0.5f : -0.5f));
+            float lean = (float) random.nextGaussian() * 0.06f;
+            float[] foot = seen(cover(theta, rim - 0.07f, 0.03f));
+            float[] tip = seen(cover(theta + lean, rim + between(random, 0.02f, 0.07f), LIP_UP + between(random, -0.02f, 0.05f)));
+            p.setStrokeWidth(between(random, 0.8f, 1.6f));
+            p.setColor(tint(TONES[random.nextInt(TONES.length)], between(random, 0.6f, 0.85f) + 0.2f * i / 260f));
+            canvas.drawLine(foot[0], foot[1], tip[0], tip[1], p);
         }
-        canvas.drawPath(clay, p);
     }
 
     /** Where a point of the wigwam is in the drawer's picture (256 by 256), seen from the front and a little above. */

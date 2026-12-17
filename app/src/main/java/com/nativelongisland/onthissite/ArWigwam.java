@@ -22,7 +22,7 @@ import java.util.Random;
 /**
  * A wigwam a visitor can plant and walk into: a dome thatched with grass in
  * overlapping rows (ArThatch) over a frame of bent poles lashed together, an open
- * smoke hole at the top, its edge plastered with clay (the sky shows through it
+ * smoke hole at the top where the grass ends loose (the sky shows through it
  * from inside), a low doorway (a grown person stoops) hung with a
  * hide door that swings aside as the visitor pushes through, glowing with the
  * firelight from outside, and a plume of smoke rising from the hole and
@@ -130,9 +130,6 @@ final class ArWigwam {
         Builder thatch = new Builder();
         ArThatch.rows(thatch);
         list.add(new Part("wig:thatch", thatch.build(), false, 0.03f, 6f));
-        Builder clay = new Builder();
-        ArThatch.clayRim(clay);
-        list.add(new Part("wig:clay", clay.build(), false, 0.02f, 6f));
         Builder poles = new Builder();
         doorFrame(poles);
         list.add(new Part("wig:pole", poles.build(), false, 0.05f, 10f));
@@ -234,7 +231,7 @@ final class ArWigwam {
     private static final float FLAP_HEIGHT = DOOR_TOP - 0.06f;
 
     /**
-     * The meshes for a wigwam at base: its grass, clay and door frame outside in
+     * The meshes for a wigwam at base: its grass and door frame outside in
      * daylight; inside, its lining, floor and everything in it lit dimly by day
      * and by the fire; and the hide door, its flaps swung as door says (the
      * door's state, null for hanging closed). Parts show as their textures are ready.
@@ -351,7 +348,7 @@ final class ArWigwam {
     /** Every texture the wigwam draws with: its meshes', then the fire's, the smoke's and the labels'. */
     static String[] textures() {
         List<String> keys = new ArrayList<>(Arrays.asList(
-            "wig:thatch", "wig:clay", "wig:pole", "wig:inner", "wig:floor", "wig:stone", "wig:char", "wig:wood", "wig:endgrain",
+            "wig:thatch", "wig:pole", "wig:inner", "wig:floor", "wig:stone", "wig:char", "wig:wood", "wig:endgrain",
             "wig:mat", "wig:fur", "wig:corn", "wig:husk", "wig:iron", "wig:mush", "wig:basket", "wig:coil", "wig:beans",
             "wig:squash", "wig:gourd", "wig:shell", "wig:herb", "wig:feather", "wig:fibre", "wig:net", "wig:cord", "wig:door",
             "wig:flame0", "wig:flame1", "wig:flame2", "wig:flame3", "wig:ember", "wig:ash", "wig:smoke", "wig:contact",
@@ -1903,8 +1900,6 @@ final class ArWigwam {
         switch (key) {
             case "wig:thatch":
                 return ArThatch.grass();
-            case "wig:clay":
-                return ArThatch.clay();
             case "wig:pole":
                 return poleBark();
             case "wig:inner":
@@ -3079,7 +3074,7 @@ final class ArWigwam {
         return bitmap;
     }
 
-    /** The drawer's picture: the wigwam from the front, its rows of grass, clay rim, dark doorway and a wisp of smoke. */
+    /** The drawer's picture: the wigwam from the front, its rows of grass, dark doorway and a wisp of smoke. */
     static Bitmap tile() {
         int size = 256;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
