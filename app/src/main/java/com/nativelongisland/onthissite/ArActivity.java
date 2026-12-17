@@ -10198,7 +10198,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 words.append(" arrow bow shoot 3d");
                 break;
             case WIGWAM:
-                words.append(" wigwam house home bark lodge walk inside 3d");
+                words.append(" wigwam house home grass thatch lodge walk inside 3d");
                 break;
             case MONUMENT:
                 words.append(" monument statue princess nowedonah lois hunter woman basket shinnecock 3d");

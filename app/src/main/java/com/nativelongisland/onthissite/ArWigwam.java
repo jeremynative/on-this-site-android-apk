@@ -1,7 +1,6 @@
 package com.nativelongisland.onthissite;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -21,9 +20,10 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * A wigwam a visitor can plant and walk into: a dome of bark slabs over a frame
- * of bent poles lashed together, an open smoke hole at the top (the sky shows
- * through it from inside), a low doorway (a grown person stoops) hung with a
+ * A wigwam a visitor can plant and walk into: a dome thatched with grass in
+ * overlapping rows (ArThatch) over a frame of bent poles lashed together, an open
+ * smoke hole at the top, its edge plastered with clay (the sky shows through it
+ * from inside), a low doorway (a grown person stoops) hung with a
  * hide door that swings aside as the visitor pushes through, glowing with the
  * firelight from outside, and a plume of smoke rising from the hole and
  * drifting off, seen from far away. Inside, reed mats hang round the
@@ -111,11 +111,14 @@ final class ArWigwam {
     static synchronized List<Part> parts() {
         if (parts != null) return parts;
         List<Part> list = new ArrayList<>();
-        Builder bark = new Builder();
-        outerShell(bark);
-        list.add(new Part("wig:bark", bark.build(), false, 0.03f, 6f));
+        Builder thatch = new Builder();
+        ArThatch.rows(thatch);
+        list.add(new Part("wig:thatch", thatch.build(), false, 0.03f, 6f));
+        Builder clay = new Builder();
+        ArThatch.clayRim(clay);
+        list.add(new Part("wig:clay", clay.build(), false, 0.02f, 6f));
         Builder poles = new Builder();
-        outerPoles(poles);
+        doorFrame(poles);
         list.add(new Part("wig:pole", poles.build(), false, 0.05f, 10f));
         Builder lining = new Builder();
         innerLining(lining);
@@ -215,7 +218,7 @@ final class ArWigwam {
     private static final float FLAP_HEIGHT = DOOR_TOP - 0.06f;
 
     /**
-     * The meshes for a wigwam at base: its bark, poles and door frame outside in
+     * The meshes for a wigwam at base: its grass, clay and door frame outside in
      * daylight; inside, its lining, floor and everything in it lit dimly by day
      * and by the fire; and the hide door, its flaps swung as door says (the
      * door's state, null for hanging closed). Parts show as their textures are ready.
@@ -329,7 +332,7 @@ final class ArWigwam {
     /** Every texture the wigwam draws with: its meshes', then the fire's, the smoke's and the labels'. */
     static String[] textures() {
         List<String> keys = new ArrayList<>(Arrays.asList(
-            "wig:bark", "wig:pole", "wig:inner", "wig:floor", "wig:stone", "wig:char", "wig:wood", "wig:endgrain",
+            "wig:thatch", "wig:clay", "wig:pole", "wig:inner", "wig:floor", "wig:stone", "wig:char", "wig:wood", "wig:endgrain",
             "wig:mat", "wig:fur", "wig:corn", "wig:husk", "wig:iron", "wig:mush", "wig:basket", "wig:coil", "wig:beans",
             "wig:squash", "wig:gourd", "wig:shell", "wig:herb", "wig:feather", "wig:fibre", "wig:net", "wig:cord", "wig:door",
             "wig:flame0", "wig:flame1", "wig:flame2", "wig:flame3", "wig:ember", "wig:ash", "wig:smoke", "wig:contact",
@@ -480,7 +483,8 @@ final class ArWigwam {
                 + "phragmites, cattails and bluestem grasses used for dwelling coverings and mats, and deer hides hung as door "
                 + "coverings. In a June 10, 1658 agreement with Lion Gardiner, Wyandanch kept the summer harvest of flags and "
                 + "bulrushes for mats. Lois Marie Hunter wrote that Wickham Cuffee, a Shinnecock elder, remembered the last wigwam "
-                + "used as a home and helped explain how it was built; in 1902 he made a model for M. R. Harrington.",
+                + "used as a home and helped explain how it was built. He told M. R. Harrington about the old houses in 1902, and later "
+                + "taught William Orchard, who made a museum's model of one.",
             "Harrington wrote wíkam for house in his 1903 Shinnecock and Poosepatuck list. At Poospatuck in 1791 Thomas Jefferson "
                 + "wrote weécho; the modern Unkechaug spelling is wicuw, house or dwelling place.",
             CITE_HARRINGTON + "; On This Site, \"Wickham Cuffee\", \"Wyandanch\" and \"Phragmites and reed work\"; " + CITE_HUNTER
@@ -842,9 +846,9 @@ final class ArWigwam {
     /**
      * A point on the dome at angle theta round from the door and phi up from the
      * ground, moved in by inset (out if negative). Bent poles never make a true
-     * curve: the dome is gently lumpy, the same for the bark, the lining and the poles.
+     * curve: the dome is gently lumpy, the same for the grass, the lining and the poles.
      */
-    private static float[] dome(float theta, float phi, float inset) {
+    static float[] dome(float theta, float phi, float inset) {
         float across = (float) Math.pow(Math.max(0.0, Math.cos(phi)), SHAPE);
         float rise = (float) Math.pow(Math.max(0.0, Math.sin(phi)), SHAPE);
         float lump = (float) (0.035 * Math.sin(3 * theta + 0.7) * Math.sin(2 * phi + 0.4)
@@ -857,19 +861,19 @@ final class ArWigwam {
             -RZ + (RZ - inset) * across * (float) Math.cos(theta)};
     }
 
-    private static float[] domeNormal(float[] p) {
+    static float[] domeNormal(float[] p) {
         return normalize(p[0] / (RX * RX), p[1] / (HEIGHT * HEIGHT) * 1.3f, (p[2] + RZ) / (RZ * RZ));
     }
 
-    private static float phiAt(float y) {
+    static float phiAt(float y) {
         return (float) Math.asin(Math.pow(Math.min(1f, y / HEIGHT), 1f / SHAPE));
     }
 
-    private static float phiRim() {
+    static float phiRim() {
         return (float) Math.acos(Math.pow(HOLE / RX, 1f / SHAPE));
     }
 
-    private static float doorAngle() {
+    static float doorAngle() {
         return (float) Math.asin(DOOR_HALF / RX);
     }
 
@@ -890,57 +894,6 @@ final class ArWigwam {
         for (int i = 0; i <= 4; i++) columns[i] = -door + 2f * door * i / 4f;
         for (int i = 1; i <= 60; i++) columns[4 + i] = door + (float) (2 * Math.PI - 2 * door) * i / 60f;
         return columns;
-    }
-
-    /**
-     * The bark: in rings, each a row of separate slabs of uneven width, every
-     * slab from one of four barks, standing out from the wall by its own amount,
-     * hanging a little lower or higher over the row below and a little askew, so
-     * no two rows or slabs line up. The rows above the door stop at its top.
-     */
-    private static void outerShell(Builder b) {
-        float[] rows = rows();
-        float[] columns = columns();
-        Random random = new Random(41);
-        double tile = 2 * Math.PI / 7;
-        for (int r = 0; r < rows.length - 1; r++) {
-            boolean belowDoor = r < 4;
-            boolean overDoor = r == 4;
-            int c = belowDoor ? 4 : 0;
-            while (c < columns.length - 1) {
-                int end = Math.min(columns.length - 1, c + 2 + random.nextInt(3));
-                // A slab is all over the door or all beside it.
-                if (c < 4 && end > 4) end = 4;
-                boolean door = overDoor && c < 4;
-                int variant = random.nextInt(4);
-                float out = door ? 0.004f : 0.018f + 0.04f * random.nextFloat();
-                float top = 0.003f + 0.01f * random.nextFloat();
-                float drop = r == 0 || door ? 0f : 0.025f + 0.06f * random.nextFloat();
-                float skew = r == 0 || door ? 0f : (random.nextFloat() - 0.5f) * 0.05f;
-                float widen = end - c > 1 ? 0.018f : 0.01f;
-                float from = columns[c] - (c == 0 || c == 4 ? 0f : widen);
-                float to = columns[end] + (end == 4 ? 0f : widen);
-                float spanU = (float) ((to - from) / tile);
-                float u0 = random.nextFloat() * Math.max(0f, 1f - spanU);
-                float vTop = variant / 4f + 0.006f;
-                float vBottom = (variant + 1) / 4f - 0.006f;
-                int steps = end - c;
-                for (int k = 0; k < steps; k++) {
-                    float t0 = k / (float) steps;
-                    float t1 = (k + 1) / (float) steps;
-                    float a0 = from + (to - from) * t0;
-                    float a1 = from + (to - from) * t1;
-                    float low0 = Math.max(0f, rows[r] - drop + skew * (t0 - 0.5f));
-                    float low1 = Math.max(0f, rows[r] - drop + skew * (t1 - 0.5f));
-                    float[] p0 = dome(a0, low0, -out - 0.008f * (float) Math.sin(Math.PI * t0));
-                    float[] p1 = dome(a1, low1, -out - 0.008f * (float) Math.sin(Math.PI * t1));
-                    float[] p2 = dome(a1, rows[r + 1], -top);
-                    float[] p3 = dome(a0, rows[r + 1], -top);
-                    quad(b, p0, p1, p2, p3, u0 + spanU * t0, vBottom, u0 + spanU * t1, vBottom, u0 + spanU * t1, vTop, u0 + spanU * t0, vTop);
-                }
-                c = end;
-            }
-        }
     }
 
     /**
@@ -967,11 +920,14 @@ final class ArWigwam {
             for (int r = 0; r < rows.length - 1; r++) {
                 // Over the door only the rows above it.
                 if (r < 4 && c < 4) continue;
+                // Beside the door a strip ends at its post; above it, the strips there overlap too.
+                float left = from - (r >= 4 && (c == 0 || c == 4) ? 0.012f : 0f);
+                float right = to + (r >= 4 && end == 4 ? 0.012f : 0f);
                 for (int k = 0; k < steps; k++) {
                     float t0 = k / (float) steps;
                     float t1 = (k + 1) / (float) steps;
-                    float a0 = from + (to - from) * t0;
-                    float a1 = from + (to - from) * t1;
+                    float a0 = left + (right - left) * t0;
+                    float a1 = left + (right - left) * t1;
                     float[] q0 = bellied(a0, rows[r], inset, t0, r == 0);
                     float[] q1 = bellied(a1, rows[r], inset, t1, r == 0);
                     float[] q2 = bellied(a1, rows[r + 1], inset, t1, false);
@@ -991,26 +947,9 @@ final class ArWigwam {
         return dome(theta, phi, inset + belly);
     }
 
-    /** The poles lashed over the bark outside, the door's frame and the smoke hole's rim. */
-    private static void outerPoles(Builder b) {
+    /** The door's posts and lintel, between the grass and the lining. */
+    private static void doorFrame(Builder b) {
         float door = doorAngle();
-        float rim = phiRim();
-        // Rings round the outside, open over the door below its top.
-        float[] heights = {0.42f, 1.12f, 1.62f, 2.08f};
-        for (float y : heights) {
-            float phi = phiAt(y);
-            boolean open = y < DOOR_TOP;
-            float from = open ? door + 0.06f : 0f;
-            float to = open ? (float) (2 * Math.PI) - door - 0.06f : (float) (2 * Math.PI);
-            List<float[]> path = new ArrayList<>();
-            for (int i = 0; i <= 60; i++) path.add(dome(from + (to - from) * i / 60f, phi, -0.06f));
-            tube(b, path, 0.024f, 6, 1f);
-        }
-        // Poles bent up the dome to the smoke hole's rim, from both sides (none crosses the hole).
-        for (float degrees : new float[] {28f, 72f, 116f, 160f}) {
-            arch(b, (float) Math.toRadians(degrees), rim, -0.065f, 0.026f);
-        }
-        // The door's posts and lintel, between the bark and the lining.
         for (int side = -1; side <= 1; side += 2) {
             List<float[]> post = new ArrayList<>();
             float phiTop = phiAt(DOOR_TOP);
@@ -1021,9 +960,6 @@ final class ArWigwam {
         List<float[]> lintel = new ArrayList<>();
         for (int i = 0; i <= 8; i++) lintel.add(dome(-door - 0.03f + (2 * door + 0.06f) * i / 8f, phiAt(DOOR_TOP), 0.035f));
         tube(b, lintel, 0.045f, 7, 1f);
-        List<float[]> ring = new ArrayList<>();
-        for (int i = 0; i <= 40; i++) ring.add(dome((float) (2 * Math.PI * i / 40), rim, 0.035f));
-        tube(b, ring, 0.034f, 7, 1f);
     }
 
     /** The bent poles inside, over the lining: arches over the top and rings round, a lattice tied where they cross. */
@@ -1916,8 +1852,10 @@ final class ArWigwam {
         }
         if (key.startsWith("wig:flame")) return flame(key.charAt(key.length() - 1) - '0');
         switch (key) {
-            case "wig:bark":
-                return bark();
+            case "wig:thatch":
+                return ArThatch.grass();
+            case "wig:clay":
+                return ArThatch.clay();
             case "wig:pole":
                 return poleBark();
             case "wig:inner":
@@ -2007,7 +1945,7 @@ final class ArWigwam {
     }
 
     /** Speckle: small dots of light and dark over the whole picture. */
-    private static void speckle(Canvas canvas, Random random, int width, int height, int count, int alpha, float size) {
+    static void speckle(Canvas canvas, Random random, int width, int height, int count, int alpha, float size) {
         Paint p = paint();
         for (int i = 0; i < count; i++) {
             p.setColor(random.nextBoolean() ? Color.argb(alpha, 255, 255, 255) : Color.argb(alpha, 0, 0, 0));
@@ -2016,7 +1954,7 @@ final class ArWigwam {
     }
 
     /** Soft blotches of lighter and darker over the picture. */
-    private static void mottle(Canvas canvas, Random random, int width, int height, int count, int alpha, float size) {
+    static void mottle(Canvas canvas, Random random, int width, int height, int count, int alpha, float size) {
         Paint p = paint();
         for (int i = 0; i < count; i++) {
             float x = random.nextFloat() * width;
@@ -2026,148 +1964,6 @@ final class ArWigwam {
             p.setShader(new RadialGradient(x, y, r, tint, tint & 0x00FFFFFF, Shader.TileMode.CLAMP));
             canvas.drawCircle(x, y, r, p);
         }
-    }
-
-    /**
-     * Four barks one above another (1024 by 1024; each a band about 1.8 m long,
-     * a quarter high): grey elm, warm brown, dark and weathered, and silvery old
-     * bark. Each is in slabs of uneven width, stringy with ridges running down,
-     * cracked, holed here and there, with lichen and (on the dark one) moss,
-     * shadowed where the band above lies over it, and torn along its bottom edge.
-     */
-    private static Bitmap bark() {
-        int width = 1024;
-        int height = 1024;
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        int[] tones = {Color.rgb(104, 96, 86), Color.rgb(112, 98, 82), Color.rgb(92, 86, 78), Color.rgb(118, 112, 102)};
-        for (int variant = 0; variant < 4; variant++) {
-            canvas.save();
-            canvas.translate(0, variant * 256);
-            canvas.clipRect(0, 0, width, 256);
-            barkBand(canvas, width, 256, tones[variant], new Random(1 + variant * 101), variant);
-            canvas.restore();
-        }
-        return bitmap;
-    }
-
-    private static void barkBand(Canvas canvas, int width, int height, int base, Random random, int variant) {
-        canvas.drawColor(base);
-        Paint p = paint();
-        int x = 0;
-        while (x < width) {
-            int slab = Math.min(width - x, 160 + random.nextInt(300));
-            if (width - x - slab < 120) slab = width - x;
-            int tone = vary(random, base, 16);
-            p.setColor(tone);
-            canvas.drawRect(x, 0, x + slab, height, p);
-            // A slab lighter or darker towards one side, as it curls.
-            p.setShader(new LinearGradient(x, 0, x + slab, 0, Color.argb(random.nextInt(40), 255, 250, 240), Color.argb(random.nextInt(50), 0, 0, 0), Shader.TileMode.CLAMP));
-            canvas.drawRect(x, 0, x + slab, height, p);
-            p.setShader(null);
-            // Stringy ridges: some long, some short, some thick.
-            p.setStyle(Paint.Style.STROKE);
-            int ridges = slab / 2 + random.nextInt(slab / 2 + 1);
-            for (int i = 0; i < ridges; i++) {
-                float lx = x + random.nextFloat() * slab;
-                p.setStrokeWidth(0.8f + random.nextFloat() * (variant == 1 ? 5f : 3.4f));
-                p.setColor(random.nextFloat() < 0.6f ? Color.argb(40 + random.nextInt(80), 34, 28, 22) : Color.argb(25 + random.nextInt(45), 205, 196, 180));
-                Path ridge = new Path();
-                float top = random.nextFloat() * height * 0.5f;
-                float bottom = top + height * (0.2f + 0.8f * random.nextFloat());
-                ridge.moveTo(lx, top);
-                float y = top;
-                while (y < bottom) {
-                    y += 10 + random.nextFloat() * 24;
-                    lx += (random.nextFloat() - 0.5f) * 5f;
-                    ridge.lineTo(lx, y);
-                }
-                canvas.drawPath(ridge, p);
-            }
-            // Cracks across and splits along.
-            p.setColor(Color.argb(120, 26, 20, 16));
-            for (int i = 0; i < 2 + random.nextInt(6); i++) {
-                float cy = random.nextFloat() * height;
-                float cx = x + random.nextFloat() * slab;
-                p.setStrokeWidth(1f + random.nextFloat() * 2f);
-                canvas.drawLine(cx, cy, cx + 10 + random.nextFloat() * 50, cy + (random.nextFloat() - 0.5f) * 6f, p);
-            }
-            for (int i = 0; i < random.nextInt(3); i++) {
-                float sx = x + random.nextFloat() * slab;
-                float sy = random.nextFloat() * height * 0.6f;
-                p.setStrokeWidth(2f + random.nextFloat() * 2f);
-                canvas.drawLine(sx, sy, sx + (random.nextFloat() - 0.5f) * 8f, sy + 30 + random.nextFloat() * 80, p);
-            }
-            p.setStyle(Paint.Style.FILL);
-            // Now and then a hole worn through.
-            if (random.nextFloat() < 0.35f) {
-                float hx = x + slab * (0.2f + 0.6f * random.nextFloat());
-                float hy = height * (0.3f + 0.5f * random.nextFloat());
-                float hr = 4f + random.nextFloat() * 9f;
-                p.setColor(Color.argb(220, 24, 18, 14));
-                canvas.drawOval(new RectF(hx - hr * 1.4f, hy - hr, hx + hr * 1.4f, hy + hr), p);
-            }
-            // The slab's edge: a dark gap and a curled, paler lip.
-            Path edge = new Path();
-            edge.moveTo(x + slab, 0);
-            for (int y = 0; y <= height; y += 14) edge.lineTo(x + slab + (random.nextFloat() - 0.5f) * 9f, y);
-            Paint gap = paint();
-            gap.setStyle(Paint.Style.STROKE);
-            gap.setStrokeWidth(3f + random.nextFloat() * 5f);
-            gap.setColor(Color.argb(210, 24, 20, 16));
-            canvas.drawPath(edge, gap);
-            gap.setStrokeWidth(2f);
-            gap.setColor(Color.argb(120, 214, 204, 188));
-            edge.offset(-4f, 0f);
-            canvas.drawPath(edge, gap);
-            x += slab;
-        }
-        // Lichen, more on the dark and old barks; moss on the dark one.
-        int lichen = variant == 2 ? 30 : variant == 3 ? 24 : 14;
-        for (int i = 0; i < lichen; i++) {
-            float lx = random.nextFloat() * width;
-            float ly = height * 0.3f + random.nextFloat() * height * 0.7f;
-            p.setColor(Color.argb(18 + random.nextInt(34), 160, 170, 140));
-            for (int k = 0; k < 8; k++) canvas.drawCircle(lx + (random.nextFloat() - 0.5f) * 26f, ly + (random.nextFloat() - 0.5f) * 12f, 2f + random.nextFloat() * 5f, p);
-        }
-        if (variant == 2) {
-            for (int i = 0; i < 22; i++) {
-                float mx = random.nextFloat() * width;
-                float my = height * (0.55f + 0.4f * random.nextFloat());
-                float mr = 8f + random.nextFloat() * 22f;
-                p.setShader(new RadialGradient(mx, my, mr, Color.argb(100, 76, 96, 52), Color.argb(0, 76, 96, 52), Shader.TileMode.CLAMP));
-                canvas.drawCircle(mx, my, mr, p);
-            }
-            p.setShader(null);
-        }
-        mottle(canvas, random, width, height, 40, 24, 40f);
-        // In the shadow of the band above.
-        p.setShader(new LinearGradient(0, 0, 0, height * 0.35f, Color.argb(150, 20, 16, 12), Color.argb(0, 20, 16, 12), Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, width, height * 0.35f, p);
-        p.setShader(null);
-        // The bottom edge torn and uneven (cut away), with a pale lip above the tear.
-        Path tear = new Path();
-        tear.moveTo(-4, height + 4);
-        float edgeY = height - 6;
-        for (int tx = 0; tx <= width; tx += 8) {
-            edgeY += (random.nextFloat() - 0.5f) * 10f;
-            edgeY = Math.max(height - 30, Math.min(height - 2, edgeY));
-            float bite = random.nextFloat() < 0.05f ? 14f + random.nextFloat() * 16f : 0f;
-            tear.lineTo(tx, edgeY - bite);
-        }
-        tear.lineTo(width + 4, height + 4);
-        tear.close();
-        Paint lip = paint();
-        lip.setStyle(Paint.Style.STROKE);
-        lip.setStrokeWidth(6f);
-        lip.setColor(Color.argb(90, 220, 210, 190));
-        canvas.save();
-        canvas.translate(0, -4);
-        canvas.drawPath(tear, lip);
-        canvas.restore();
-        Paint cut = paint();
-        cut.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
-        canvas.drawPath(tear, cut);
     }
 
     /** Sapling bark for poles (128 round by 512 along a metre): grey-brown, with pale lenticels across. */
@@ -3194,58 +2990,12 @@ final class ArWigwam {
         return bitmap;
     }
 
-    /** The drawer's picture: the wigwam from the front, its bark, poles, dark doorway and a wisp of smoke. */
+    /** The drawer's picture: the wigwam from the front, its rows of grass, clay rim, dark doorway and a wisp of smoke. */
     static Bitmap tile() {
         int size = 256;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        Paint p = paint();
-        p.setShader(new RadialGradient(128, 214, 120, Color.argb(120, 0, 0, 0), Color.argb(0, 0, 0, 0), Shader.TileMode.CLAMP));
-        canvas.drawOval(new RectF(10, 190, 246, 236), p);
-        p.setShader(null);
-        Path domePath = new Path();
-        domePath.moveTo(18, 212);
-        domePath.cubicTo(14, 120, 60, 66, 128, 64);
-        domePath.cubicTo(196, 66, 242, 120, 238, 212);
-        domePath.close();
-        canvas.save();
-        canvas.clipPath(domePath);
-        Bitmap bark = bark();
-        p.setFilterBitmap(true);
-        BitmapShader shader = new BitmapShader(bark, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
-        p.setShader(shader);
-        for (int band = 0; band < 6; band++) {
-            float top = 64 + band * 26;
-            android.graphics.Matrix shift = new android.graphics.Matrix();
-            shift.setScale(0.22f, 0.13f);
-            shift.postTranslate(band * 37f, top);
-            shader.setLocalMatrix(shift);
-            canvas.drawRect(0, top, size, top + 30, p);
-        }
-        p.setShader(new LinearGradient(0, 64, 0, 212, Color.argb(0, 0, 0, 0), Color.argb(70, 0, 0, 0), Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, size, size, p);
-        p.setShader(null);
-        bark.recycle();
-        Paint pole = paint();
-        pole.setStyle(Paint.Style.STROKE);
-        pole.setStrokeWidth(3.5f);
-        pole.setColor(Color.rgb(96, 82, 68));
-        canvas.drawLine(10, 176, 246, 176, pole);
-        canvas.drawLine(10, 128, 246, 128, pole);
-        canvas.drawLine(30, 212, 100, 66, pole);
-        canvas.drawLine(226, 212, 156, 66, pole);
-        canvas.restore();
-        Path door = new Path();
-        door.moveTo(100, 212);
-        door.lineTo(104, 134);
-        door.quadTo(128, 126, 152, 134);
-        door.lineTo(156, 212);
-        door.close();
-        p.setColor(Color.rgb(24, 18, 14));
-        canvas.drawPath(door, p);
-        p.setShader(new RadialGradient(128, 206, 26, Color.argb(220, 255, 150, 50), Color.argb(0, 255, 120, 30), Shader.TileMode.CLAMP));
-        canvas.drawCircle(128, 206, 26, p);
-        p.setShader(null);
+        ArThatch.tile(canvas);
         Paint smokePaint = paint();
         smokePaint.setStyle(Paint.Style.STROKE);
         smokePaint.setStrokeCap(Paint.Cap.ROUND);
