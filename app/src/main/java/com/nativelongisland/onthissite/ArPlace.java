@@ -332,7 +332,7 @@ final class ArPlace {
             String group = style.traditional ? "Arrows, wood and feather (3D)" : "Arrows, carbon and plastic (3D)";
             assets.add(new Asset("arrow:" + style.id, group, style.label, Kind.ARROW, false, 0f, null, style.id));
         }
-        assets.add(new Asset("wigwam", "Wigwam (3D, walk inside)", "Wigwam", Kind.WIGWAM, false, 0f, null, "bark"));
+        assets.add(new Asset("wigwam", "Wigwam (3D, walk inside)", "Wigwam", Kind.WIGWAM, false, 0f, null, "grass"));
         assets.add(new Asset("monument:marsh", "Monuments (3D)", "Princess Nowedonah", Kind.MONUMENT, false, 0f, null, "marsh"));
         assets.add(new Asset("monument:sky-archer", "Monuments (3D)", "Archer and the sky ships", Kind.ARCHER, false, 0f, null, "bronze"));
         assets.add(new Asset("monument:shinnecock-nation", "Monuments (3D)", "Shinnecock Monument", Kind.BILLBOARD, false, 0f, null, "sign"));
