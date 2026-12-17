@@ -35,6 +35,10 @@ final class ArEmerge {
         return Math.max(1.1f, Math.min(5.2f, 0.9f + 0.26f * height));
     }
 
+    // The Shinnecock Monument comes up slowly, over this long whatever its size (Jeremy, 2026-12-17:
+    // it shouldn't "pop up so quickly it should slowly emergy"; it had taken about 2 s).
+    static final float MONUMENT_RISE_S = 15f;
+
     // After the rise, the cracks and dust fade over this long.
     static final float SETTLE_S = 2.6f;
 
@@ -112,7 +116,8 @@ final class ArEmerge {
 
         /** The crack's size (metres across) and how strongly it shows at t. */
         float crackSize(float t) {
-            float open = Math.min(1f, t / (sticker ? 0.16f : 0.35f));
+            // A slow rise opens its crack slowly too.
+            float open = Math.min(1f, t / (sticker ? 0.16f : Math.max(0.35f, Math.min(1.5f, duration * 0.08f))));
             float eased = 1f - (1f - open) * (1f - open);
             return radius * (sticker ? 2.7f : 2.4f) * (0.35f + 0.65f * eased);
         }
