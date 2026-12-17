@@ -3,10 +3,10 @@
 Jeremy was shown the bark wigwam (A) beside the grass-covered one built in Southampton in 1890 (B): "i like b".
 
 - **What it follows:** M. R. Harrington, *An Ancient Village Site of the Shinnecock Indians* (1924), p. 249 and fig. 16: grass
-  put on in overlapping rows and sewed to the strips of a frame of bent poles, the smoke hole's edge plastered with clay.
+  put on in overlapping rows and sewed to the strips of a frame of bent poles.
   Fig. 16 is the museum's model that William Orchard made as Wickham Cuffee taught him. No poles show outside.
 - **`ArThatch`:** eight rows on the wigwam's own dome (`ArWigwam.dome`), each hanging over the one below, with loose grass over
-  them (about 8,500 points); the clay rim; the two pictures (`wig:thatch`, cut out, and `wig:clay`); the drawer's picture.
+  them (about 8,500 points); its picture (`wig:thatch`, cut out); the drawer's picture.
 - **Gone:** the bark and its picture, the poles lashed outside, the pole ring round the smoke hole. The door, the lining, the
   fire and everything inside are as they were. The mats above the door now overlap: the brighter grass showed a crack there.
 - **The website and the headset map** are covered by the same recipe in the web repository, `scripts/quest/thatch.py`
@@ -39,3 +39,17 @@ out and you shouldnt see the outside objects in the wigwam".
 - **Checked** on tablet B, off screen, in a pretend room with walls, a low ceiling, a cabinet standing in it, a suitcase and a person
   in front of it, and a noisy depth: `files/qa-ar-models` "wigwam" draws `room-*` (and `room-*-was`, without the rule).
   **Not checked:** full AR, or the S25 (the tablets have no ARCore depth).
+
+## No ring at the top (same night)
+
+Jeremy: "look at more wigwams no wigwams have a weird brown ring in the chimney top".
+
+- **Gone:** the clay round the smoke hole, with its picture (`wig:clay`). Harrington was told of clay there; the two things this
+  wigwam follows, Orchard's model and the photograph of the house of 1890, show only grass.
+- **Now (`ArThatch.crown`):** the last row's grass is folded in over the frame's top hoop and the poles' ends, stands up round the
+  hole and ends in loose stalks of every length. The hole stays as large and as empty as it was. Same recipe as the website and the
+  headset map (web PR 1380, `crown` in `scripts/quest/thatch.py`).
+- **Two things the website's does not have:** the folded grass begins in the shade, dark from the smoke, and lightens toward the sky
+  (`SMOKED`; lit all the way it read as a bright collar from inside); and from inside the house cut-out edges are drawn solid
+  (`u_Solid` in `ArGl`), because the room's pale ceiling showed through them as a bright line round every stalk against an evening sky.
+- **Checked** on tablet B, off screen, from outside, above, below and in the pretend room. **Not checked:** full AR, or the S25.
