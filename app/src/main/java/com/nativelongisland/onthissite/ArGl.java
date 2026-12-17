@@ -320,6 +320,7 @@ final class ArGl {
             + "uniform float u_Gloss;\n"
             + "uniform float u_Shine;\n"
             + "uniform float u_Metal;\n"
+            + "uniform float u_Solid;\n"
             + "uniform float u_Ambient;\n"
             + "uniform float u_ShadowAlpha;\n"
             + "uniform float u_SoftShadow;\n"
@@ -366,6 +367,7 @@ final class ArGl {
             + "    gl_FragColor = vec4(0.0, 0.0, 0.0, u_ShadowAlpha * v_Fade.x * (1.0 - behind));\n"
             + "    return;\n"
             + "  }\n"
+            + "  if (u_Solid > 0.5) cloth = vec4(cloth.rgb / cloth.a, 1.0);\n"
             + "  vec3 normal = normalize(v_Normal);\n"
             + "  vec3 sun = u_LightOn > 0.5 ? u_LightDir : normalize(vec3(0.35, 0.9, 0.25));\n"
             + "  vec4 base = u_UseTexture > 0.5 ? cloth * u_Color : u_Color;\n"
@@ -980,6 +982,9 @@ final class ArGl {
         GLES20.glUniform3f(GLES20.glGetUniformLocation(meshProgram, "u_FireLight"), 1f * flame, 0.56f * flame, 0.24f * flame);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Shine"), draw.shine);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Metal"), draw.metal);
+        // Seen from inside its house, a cut-out's soft edges are drawn solid: they let the room's pale ceiling through, a bright
+        // line round every stalk of grass at the smoke hole against the evening sky drawn there after them.
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Solid"), draw.house != null && within(draw.house, eye) ? 1f : 0f);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Color"), 1, draw.color, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_ShadowAlpha"), 0f);
@@ -1339,11 +1344,17 @@ final class ArGl {
         float x = row(house, 0, occlusionEye);
         float y = row(house, 4, occlusionEye);
         float z = row(house, 8, occlusionEye);
-        if (x * x + z * z < 1f && y < 1.1f) GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_Occlude"), 0f);
+        if (within(house, occlusionEye)) GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_Occlude"), 0f);
         GLES20.glUniform4f(at, x, y, z, 1f);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_HouseX"), 1, house, 0);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_HouseY"), 1, house, 4);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "u_HouseZ"), 1, house, 8);
+    }
+
+    private static boolean within(float[] house, float[] point) {
+        float x = row(house, 0, point);
+        float z = row(house, 8, point);
+        return x * x + z * z < 1f && row(house, 4, point) < 1.1f;
     }
 
     private static float row(float[] rows, int from, float[] point) {
