@@ -142,6 +142,7 @@ final class ArWigwam {
         Builder frame = new Builder();
         innerFrame(frame);
         furnitureWood(frame);
+        firewood(frame);
         list.add(new Part("wig:pole", frame.build(), true, 0.06f, 12f));
         Builder stones = new Builder();
         hearthStones(stones);
@@ -178,19 +179,25 @@ final class ArWigwam {
         list.add(new Part("wig:basket", wicker.build(), true, 0.03f, 8f));
         list.add(new Part("wig:coil", coiled.build(), true, 0.04f, 10f));
         Builder beans = new Builder();
-        disc(beans, translate(BEANS[0], 0.15f, BEANS[2]), 0.15f, 0.15f, 18, 0f);
+        beanHeap(beans);
         list.add(new Part("wig:beans", beans.build(), true, 0.1f, 20f));
+        // The squash's stems' picture serves the gourds' too; the clams go in the net bag as well as the bowl.
         Builder squash = new Builder();
         squash(squash);
-        list.add(new Part("wig:squash", squash.build(), true, 0.2f, 22f));
         Builder gourd = new Builder();
-        gourds(gourd);
-        list.add(new Part("wig:gourd", gourd.build(), true, 0.15f, 18f));
+        gourds(gourd, squash);
         Builder shells = new Builder();
         shells(shells);
+        quahog(shells);
+        Builder net = new Builder();
+        Builder cord = new Builder();
+        netBag(net, shells, cord);
+        cordCoil(cord);
+        list.add(new Part("wig:squash", squash.build(), true, 0.2f, 22f));
+        list.add(new Part("wig:gourd", gourd.build(), true, 0.15f, 18f));
         list.add(new Part("wig:shell", shells.build(), true, 0.25f, 30f));
         Builder herbs = new Builder();
-        herbs(herbs);
+        herbs(herbs, cord);
         list.add(new Part("wig:herb", herbs.build(), true, 0f, 4f));
         Builder feathers = new Builder();
         feathers(feathers);
@@ -198,11 +205,7 @@ final class ArWigwam {
         Builder fibres = new Builder();
         fibres(fibres);
         list.add(new Part("wig:fibre", fibres.build(), true, 0.02f, 6f));
-        Builder net = new Builder();
-        netBag(net);
         list.add(new Part("wig:net", net.build(), true, 0.02f, 6f));
-        Builder cord = new Builder();
-        cordCoil(cord);
         list.add(new Part("wig:cord", cord.build(), true, 0.04f, 8f));
         Builder white = new Builder();
         Builder purple = new Builder();
@@ -212,9 +215,6 @@ final class ArWigwam {
         list.add(new Part("wig:whitebead", white.build(), true, 0.35f, 40f));
         list.add(new Part("wig:purplebead", purple.build(), true, 0.35f, 40f));
         list.add(new Part("wig:sinew", sinew.build(), true, 0.2f, 16f));
-        Builder quahog = new Builder();
-        quahog(quahog);
-        list.add(new Part("wig:quahog", quahog.build(), true, 0.3f, 30f));
         parts = list;
         return parts;
     }
@@ -352,7 +352,7 @@ final class ArWigwam {
             "wig:mat", "wig:fur", "wig:corn", "wig:husk", "wig:iron", "wig:mush", "wig:basket", "wig:coil", "wig:beans",
             "wig:squash", "wig:gourd", "wig:shell", "wig:herb", "wig:feather", "wig:fibre", "wig:net", "wig:cord", "wig:door",
             "wig:flame0", "wig:flame1", "wig:flame2", "wig:flame3", "wig:ember", "wig:ash", "wig:smoke", "wig:contact",
-            "wig:doorglow", "wig:doorspill", "wig:sky", "wig:whitebead", "wig:purplebead", "wig:sinew", "wig:quahog", "wig:bubble"));
+            "wig:doorglow", "wig:doorspill", "wig:sky", "wig:whitebead", "wig:purplebead", "wig:sinew", "wig:bubble"));
         for (Label label : LABELS) keys.add("wig:label:" + label.key);
         return keys.toArray(new String[0]);
     }
@@ -363,7 +363,8 @@ final class ArWigwam {
             || key.equals("wig:ash") || key.equals("wig:smoke") || key.equals("wig:fur") || key.equals("wig:husk")
             || key.equals("wig:contact") || key.equals("wig:sky") || key.equals("wig:door") || key.equals("wig:feather") || key.equals("wig:fibre")
             || key.equals("wig:endgrain") || key.equals("wig:mush") || key.equals("wig:beans") || key.equals("wig:doorglow")
-            || key.equals("wig:doorspill") || key.equals("wig:quahog") || key.equals("wig:bubble"));
+            || key.equals("wig:doorspill") || key.equals("wig:bubble") || key.equals("wig:char") || key.equals("wig:herb")
+            || key.equals("wig:stone") || key.equals("wig:shell") || key.equals("wig:squash") || key.equals("wig:gourd"));
     }
 
     // ---- Where things stand inside (the fire is at FIRE) ----
@@ -1040,61 +1041,196 @@ final class ArWigwam {
 
     // ---- The hearth ----
 
+    /**
+     * Fieldstones round the fire, as Long Island's glacial cobbles are: rounded, blocky, of
+     * several stones (grey and pink granite, dark gneiss, buff sandstone), set into the floor,
+     * each blackened on the side toward the fire (the texture's column edges: its seam faces it).
+     */
     private static void hearthStones(Builder b) {
         Random random = new Random(7);
-        int count = 13;
+        int count = 15;
         for (int i = 0; i < count; i++) {
-            double angle = 2 * Math.PI * i / count + random.nextFloat() * 0.15f;
-            float x = FIRE[0] + 0.5f * (float) Math.cos(angle);
-            float z = FIRE[2] + 0.5f * (float) Math.sin(angle);
-            float[] m = translate(x, 0.03f, z);
-            Matrix.rotateM(m, 0, random.nextFloat() * 360f, 0f, 1f, 0f);
-            float size = 0.8f + 0.45f * random.nextFloat();
-            Matrix.scaleM(m, 0, (0.11f + 0.03f * random.nextFloat()) * size, (0.065f + 0.03f * random.nextFloat()) * size, (0.095f + 0.03f * random.nextFloat()) * size);
-            rock(b, m, random.nextInt(1000), random.nextFloat());
+            double angle = 2 * Math.PI * (i + 0.35f * (random.nextFloat() - 0.5f)) / count;
+            float ring = 0.47f + 0.06f * random.nextFloat();
+            float x = FIRE[0] + ring * (float) Math.cos(angle);
+            float z = FIRE[2] + ring * (float) Math.sin(angle);
+            float size = 0.75f + 0.5f * random.nextFloat();
+            float sx = (0.085f + 0.035f * random.nextFloat()) * size;
+            float sy = (0.05f + 0.03f * random.nextFloat()) * size;
+            float sz = (0.065f + 0.03f * random.nextFloat()) * size;
+            // Its +x (the seam) toward the fire, turned a little.
+            float[] m = translate(x, sy * 0.45f, z);
+            Matrix.rotateM(m, 0, (float) Math.toDegrees(Math.PI - angle) + (random.nextFloat() - 0.5f) * 30f, 0f, 1f, 0f);
+            Matrix.rotateM(m, 0, (random.nextFloat() - 0.5f) * 16f, 0f, 0f, 1f);
+            int kind = random.nextInt(4);
+            grid(b, m, cobble(sx, sy, sz, 2.1f + 0.6f * random.nextFloat(), random.nextInt(1000)), 7, 10, true,
+                (kind + 0.03f) / 4f, (kind + 0.97f) / 4f, 0.02f, 0.98f);
         }
     }
 
-    /** A rounded, lumpy stone of radius 1 (scaled by m). */
-    private static void rock(Builder b, float[] m, int seed, float uOffset) {
-        int rings = 7;
-        int segments = 10;
+    /**
+     * A rounded, blocky lump: half-sizes sx, sy, sz, squarer as blocky grows past 2 (a ball), its
+     * underside flatter, its lumps by seed. t runs from its top to its bottom, s round it from +x.
+     */
+    private static Surface cobble(float sx, float sy, float sz, float blocky, int seed) {
+        return (t, s) -> {
+            double polar = Math.PI * t;
+            double around = 2 * Math.PI * s;
+            float nx = (float) (Math.sin(polar) * Math.cos(around));
+            float ny = (float) Math.cos(polar);
+            float nz = (float) (Math.sin(polar) * Math.sin(around));
+            float k = (float) Math.pow(Math.pow(Math.abs(nx), blocky) + Math.pow(Math.abs(ny), blocky) + Math.pow(Math.abs(nz), blocky), -1.0 / blocky);
+            float lump = 1f + (float) Math.sin(polar) * (0.07f * (float) (Math.sin(2 * around + seed) * Math.sin(2 * polar + seed * 0.3))
+                + 0.04f * (float) Math.cos(3 * around + seed * 1.7 + polar * 2) + 0.025f * (float) Math.sin(5 * around + seed * 0.9 + polar * 3));
+            float y = ny < 0 ? ny * 0.6f : ny;
+            return new float[] {sx * nx * k * lump, sy * y * k * lump, sz * nz * k * lump};
+        };
+    }
+
+    /**
+     * The fire: sticks laid in a star, as a cooking fire is kept, each pushed in as its end burns
+     * away; crooked and of different sizes, still barked at their outer ends, charred and cracked
+     * toward the middle and glowing at their tips (the texture runs from bark at v 0 to embers at
+     * 1), with coals and burnt ends among them.
+     */
+    private static void fireLogs(Builder b) {
+        Random random = new Random(3);
+        float[] turns = {0.3f, 1.25f, 2.05f, 2.95f, 3.9f, 4.7f, 5.6f};
+        for (int i = 0; i < turns.length; i++) {
+            float angle = turns[i] + (random.nextFloat() - 0.5f) * 0.2f;
+            float cos = (float) Math.cos(angle);
+            float sin = (float) Math.sin(angle);
+            float outer = 0.36f + 0.2f * random.nextFloat();
+            float inner = 0.03f + 0.04f * random.nextFloat();
+            float radius = 0.022f + 0.022f * random.nextFloat();
+            // The outer end lies on the floor, or on a stone when it reaches the ring; the tips are raised where they cross.
+            float outerY = outer > 0.47f ? 0.085f : radius;
+            float innerY = 0.05f + 0.06f * random.nextFloat();
+            List<float[]> path = new ArrayList<>();
+            int points = 6;
+            float[] radii = new float[points];
+            float bend = (random.nextFloat() - 0.5f) * 0.05f;
+            for (int k = 0; k < points; k++) {
+                float t = k / (points - 1f);
+                float out = outer + (inner - outer) * t;
+                float side = bend * (float) Math.sin(Math.PI * t) + (random.nextFloat() - 0.5f) * 0.008f;
+                float y = outerY + (innerY - outerY) * t + 0.01f * (float) Math.sin(Math.PI * t);
+                path.add(new float[] {FIRE[0] + out * cos - side * sin, y, FIRE[2] + out * sin + side * cos});
+                // Burnt toward the tip: thinner, and uneven where it is eaten away.
+                float burnt = Math.max(0f, (t - 0.45f) / 0.55f);
+                radii[k] = radius * (1f - 0.55f * burnt * burnt) * (1f + 0.08f * (random.nextFloat() - 0.5f));
+            }
+            limb(b, path, radii, 7, 0.03f, 0.97f, 0.35f, 0.15f);
+        }
+        // Coals and burnt pieces in the middle, black and glowing.
+        for (int i = 0; i < 11; i++) {
+            float angle = random.nextFloat() * 6.2832f;
+            float out = 0.17f * (float) Math.sqrt(random.nextFloat());
+            float size = 0.012f + 0.016f * random.nextFloat();
+            float[] m = translate(FIRE[0] + out * (float) Math.cos(angle), size * 0.4f, FIRE[2] + out * (float) Math.sin(angle));
+            Matrix.rotateM(m, 0, random.nextFloat() * 360f, 0f, 1f, 0f);
+            boolean glowing = out < 0.09f || random.nextFloat() < 0.3f;
+            grid(b, m, cobble(size * (1.2f + 0.8f * random.nextFloat()), size * 0.75f, size, 3.2f, random.nextInt(1000)), 4, 6, true,
+                0f, 1f, glowing ? 0.9f : 0.7f, glowing ? 0.97f : 0.86f);
+        }
+    }
+
+    /**
+     * A crooked stick or branch along the path, radii[i] at each point, sides round; its texture's
+     * v from v0 at the first point to v1 at the last, u once round. Each end is closed by a blunt
+     * point pushed out by its radius times startCap and endCap (a broken or burnt end).
+     */
+    private static void limb(Builder b, List<float[]> path, float[] radii, int sides, float v0, float v1, float startCap, float endCap) {
+        float total = 0f;
+        for (int i = 1; i < path.size(); i++) total += distance(path.get(i), path.get(i - 1));
+        float[] side = null;
+        float along = 0f;
         int first = b.count();
-        for (int r = 0; r <= rings; r++) {
-            double polar = Math.PI * r / rings;
-            for (int s = 0; s <= segments; s++) {
-                double around = 2 * Math.PI * s / segments;
-                float lump = 1f + 0.09f * (float) Math.sin(2 * around + seed) * (float) Math.sin(2 * polar + seed * 0.3)
-                    + 0.05f * (float) Math.cos(3 * around + seed * 1.7 + polar * 2);
-                if (r == 0 || r == rings) lump = 1f;
-                float nx = (float) (Math.sin(polar) * Math.cos(around));
-                float ny = (float) Math.cos(polar);
-                float nz = (float) (Math.sin(polar) * Math.sin(around));
-                // Flatter underneath, where it sits.
-                float y = ny < 0 ? ny * 0.55f : ny;
-                b.vertex(m, nx * lump, y * lump, nz * lump, nx, ny, nz, s / (float) segments * 0.5f + uOffset, r / (float) rings * 0.5f);
+        float[][] tangents = new float[path.size()][];
+        for (int i = 0; i < path.size(); i++) {
+            float[] p = path.get(i);
+            float[] prev = path.get(Math.max(0, i - 1));
+            float[] next = path.get(Math.min(path.size() - 1, i + 1));
+            float[] tangent = normalize(next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]);
+            tangents[i] = tangent;
+            if (side == null) {
+                float[] reference = Math.abs(tangent[1]) < 0.9f ? new float[] {0f, 1f, 0f} : new float[] {1f, 0f, 0f};
+                side = normalize(tangent[1] * reference[2] - tangent[2] * reference[1], tangent[2] * reference[0] - tangent[0] * reference[2],
+                    tangent[0] * reference[1] - tangent[1] * reference[0]);
+            } else {
+                float d = side[0] * tangent[0] + side[1] * tangent[1] + side[2] * tangent[2];
+                side = normalize(side[0] - tangent[0] * d, side[1] - tangent[1] * d, side[2] - tangent[2] * d);
+            }
+            float[] other = cross(tangent, side);
+            if (i > 0) along += distance(p, prev);
+            float v = v0 + (v1 - v0) * along / total;
+            for (int k = 0; k <= sides; k++) {
+                double angle = 2 * Math.PI * k / sides;
+                float c = (float) Math.cos(angle);
+                float s = (float) Math.sin(angle);
+                float nx = side[0] * c + other[0] * s;
+                float ny = side[1] * c + other[1] * s;
+                float nz = side[2] * c + other[2] * s;
+                float r = radii[i];
+                b.vertex(p[0] + nx * r, p[1] + ny * r, p[2] + nz * r, nx, ny, nz, k / (float) sides, v);
             }
         }
-        for (int r = 0; r < rings; r++) {
-            for (int s = 0; s < segments; s++) {
-                int a = first + r * (segments + 1) + s;
-                int c = a + segments + 1;
+        for (int i = 0; i < path.size() - 1; i++) {
+            for (int k = 0; k < sides; k++) {
+                int a = first + i * (sides + 1) + k;
+                int c = a + sides + 1;
                 b.triangle(a, c, a + 1);
                 b.triangle(c, c + 1, a + 1);
             }
         }
+        // The ends.
+        for (int end = 0; end < 2; end++) {
+            int i = end == 0 ? 0 : path.size() - 1;
+            float[] p = path.get(i);
+            float[] t = tangents[i];
+            float push = radii[i] * (end == 0 ? -startCap : endCap);
+            int tip = b.vertex(p[0] + t[0] * push, p[1] + t[1] * push, p[2] + t[2] * push, t[0] * (end == 0 ? -1 : 1), t[1] * (end == 0 ? -1 : 1),
+                t[2] * (end == 0 ? -1 : 1), 0.5f, end == 0 ? v0 : v1);
+            int ring = first + i * (sides + 1);
+            for (int k = 0; k < sides; k++) b.triangle(tip, ring + k, ring + k + 1);
+        }
     }
 
-    /** Charred logs laid in a star, their ends meeting in the fire. */
-    private static void fireLogs(Builder b) {
-        Random random = new Random(3);
-        for (int i = 0; i < 5; i++) {
-            double angle = 2 * Math.PI * i / 5 + 0.3;
-            float outer = 0.4f;
-            float[] start = {FIRE[0] + outer * (float) Math.cos(angle), 0.03f, FIRE[2] + outer * (float) Math.sin(angle)};
-            float[] end = {FIRE[0] + 0.04f * (float) Math.cos(angle), 0.13f, FIRE[2] + 0.04f * (float) Math.sin(angle)};
-            float r = 0.032f + 0.015f * random.nextFloat();
-            log(b, start, end, r, random.nextFloat());
+    /**
+     * Firewood gathered under the rack: dead branches broken to length, crooked, thick at the butt
+     * and thinner toward the top, heaped along the wall with a few twigs.
+     */
+    private static void firewood(Builder b) {
+        Random random = new Random(11);
+        // Rows from the floor up (each sitting in the last's gaps), and how many in each; the last is twigs.
+        float[][] layers = {{0f, 4f}, {1f, 4f}, {2f, 3f}, {3f, 4f}};
+        for (float[] layer : layers) {
+            int count = (int) layer[1];
+            boolean twigs = layer[0] == 3f;
+            for (int i = 0; i < count; i++) {
+                float radius = twigs ? 0.005f + 0.004f * random.nextFloat() : 0.014f + 0.02f * random.nextFloat();
+                float length = twigs ? 0.45f + 0.35f * random.nextFloat() : 0.75f + 0.55f * random.nextFloat();
+                float z = RACK_BACK + 0.08f + (RACK_FRONT - RACK_BACK - 0.16f) * (i + 0.25f + 0.5f * (layer[0] % 2)) / count
+                    + (random.nextFloat() - 0.5f) * 0.02f;
+                float y = radius + Math.min(layer[0], 2.6f) * 0.05f + 0.004f;
+                float start = RACK_LEFT - 0.05f + (RACK_RIGHT - RACK_LEFT - length + 0.1f) * random.nextFloat();
+                boolean flip = random.nextBoolean();
+                List<float[]> path = new ArrayList<>();
+                int points = 6;
+                float[] radii = new float[points];
+                float bendZ = (random.nextFloat() - 0.5f) * 0.06f;
+                float bendY = (random.nextFloat() - 0.5f) * 0.03f;
+                for (int k = 0; k < points; k++) {
+                    float t = k / (points - 1f);
+                    float x = start + length * (flip ? 1f - t : t);
+                    float crook = (float) Math.sin(Math.PI * t);
+                    path.add(new float[] {x, y + bendY * crook * (layer[0] > 0 ? 1f : 0.3f) + (random.nextFloat() - 0.5f) * 0.006f,
+                        z + bendZ * crook + (random.nextFloat() - 0.5f) * 0.012f});
+                    radii[k] = radius * (1f - 0.4f * t) * (1f + 0.1f * (random.nextFloat() - 0.5f));
+                }
+                float v = random.nextFloat();
+                limb(b, path, radii, twigs ? 4 : 6, v, v + length, 0.25f, 0.6f);
+            }
         }
     }
 
@@ -1135,16 +1271,6 @@ final class ArWigwam {
             for (int i = 0; i < 11; i++) {
                 float x = RACK_LEFT + 0.05f + (RACK_RIGHT - RACK_LEFT - 0.1f) * i / 10f;
                 log(b, new float[] {x, y + 0.03f, RACK_BACK - 0.02f}, new float[] {x, y + 0.03f, RACK_FRONT + 0.02f}, 0.018f, i * 0.2f);
-            }
-        }
-        // Firewood stacked under the rack, ends out.
-        Random random = new Random(11);
-        for (int row = 0; row < 3; row++) {
-            for (int i = 0; i < 9 - row; i++) {
-                float x = RACK_LEFT + 0.1f + i * 0.17f + row * 0.08f;
-                float y = 0.06f + row * 0.11f;
-                float r = 0.048f + 0.012f * random.nextFloat();
-                log(b, new float[] {x, y, RACK_BACK + 0.02f}, new float[] {x + 0.02f * (random.nextFloat() - 0.5f), y, RACK_FRONT + 0.04f}, r, random.nextFloat());
             }
         }
         // The stump's bark.
@@ -1412,46 +1538,6 @@ final class ArWigwam {
         return m;
     }
 
-    /** Three squash on the floor by the wall, ribbed, each its own colour. */
-    private static void squash(Builder b) {
-        for (int i = 0; i < SQUASH.length; i++) {
-            float[] m = translate(SQUASH[i][0], 0.1f, SQUASH[i][2]);
-            Matrix.rotateM(m, 0, i * 47f, 0f, 1f, 0f);
-            Matrix.scaleM(m, 0, 0.14f - i * 0.012f, 0.1f - i * 0.008f, 0.14f - i * 0.012f);
-            int rings = 9;
-            int segments = 20;
-            int first = b.count();
-            for (int r = 0; r <= rings; r++) {
-                double polar = Math.PI * r / rings;
-                for (int s = 0; s <= segments; s++) {
-                    double around = 2 * Math.PI * s / segments;
-                    float rib = 1f + 0.07f * (float) Math.cos(10 * around);
-                    float nx = (float) (Math.sin(polar) * Math.cos(around));
-                    float ny = (float) Math.cos(polar);
-                    float nz = (float) (Math.sin(polar) * Math.sin(around));
-                    b.vertex(m, nx * rib, ny, nz * rib, nx, ny, nz, (i + s / (float) segments) / 3f, r / (float) rings);
-                }
-            }
-            for (int r = 0; r < rings; r++) {
-                for (int s = 0; s < segments; s++) {
-                    int a = first + r * (segments + 1) + s;
-                    int c = a + segments + 1;
-                    b.triangle(a, c, a + 1);
-                    b.triangle(c, c + 1, a + 1);
-                }
-            }
-        }
-    }
-
-    /** Gourds: a bottle gourd on the top shelf (its word over it), a round one, and a dipper by the beans. */
-    private static void gourds(Builder b) {
-        float[][] bottle = {{0f, 0f}, {0.02f, 0.06f}, {0.07f, 0.085f}, {0.12f, 0.07f}, {0.16f, 0.036f}, {0.2f, 0.03f}, {0.26f, 0.032f}, {0.29f, 0.02f}, {0.3f, 0f}};
-        float[][] round = {{0f, 0f}, {0.01f, 0.05f}, {0.05f, 0.09f}, {0.1f, 0.095f}, {0.15f, 0.07f}, {0.18f, 0.03f}, {0.2f, 0.012f}, {0.21f, 0f}};
-        lathe(b, place(GOURD[0], GOURD[1], GOURD[2], 1f, 0f), bottle, 16, 0f, 1f, 1f / 0.36f);
-        lathe(b, place(0.3f, SHELVES[0] + 0.05f, RACK_BACK + 0.14f, 0.9f, 30f), round, 16, 0f, 1f, 1f / 0.3f);
-        lathe(b, place(-0.3f, SHELVES[1] + 0.04f, RACK_FRONT - 0.1f, 0.8f, 60f), round, 16, 0f, 1f, 1f / 0.3f);
-    }
-
     /** Feather plumes hanging from the frame: a fan of long feathers tied at their quills. */
     private static void feathers(Builder b) {
         float[][] where = {{-0.42f, 2.0f, -2.92f}, {1.12f, 1.98f, -1.55f}};
@@ -1479,12 +1565,6 @@ final class ArWigwam {
         }
     }
 
-    /** A netted bag hanging on the wall over the bench. */
-    private static void netBag(Builder b) {
-        float[] m = translate(-1.35f, 1.0f, -2.75f);
-        lathe(b, m, new float[][] {{0f, 0f}, {0.02f, 0.08f}, {0.1f, 0.15f}, {0.22f, 0.16f}, {0.3f, 0.13f}, {0.32f, 0.12f}}, 16, 0f, 2f, 2.5f);
-    }
-
     /** A coil of cord hanging on a peg by the rack. */
     private static void cordCoil(Builder b) {
         float[] m = translate(RACK_RIGHT + 0.42f, 1.05f, -2.95f);
@@ -1498,40 +1578,6 @@ final class ArWigwam {
                 ring.add(transform(m, new float[] {r * (float) Math.cos(a), 0.012f * i, r * (float) Math.sin(a)}));
             }
             tube(b, ring, 0.007f, 5, 6f);
-        }
-    }
-
-    /** Quahog and clam shells heaped in the wooden bowl. */
-    private static void shells(Builder b) {
-        Random random = new Random(13);
-        for (int i = 0; i < 9; i++) {
-            float angle = random.nextFloat() * 6.28f;
-            float reach = 0.06f * (float) Math.sqrt(random.nextFloat());
-            float[] m = translate(BOWL[0] + reach * (float) Math.cos(angle), 0.1f + 0.012f * (i % 3), BOWL[2] + reach * (float) Math.sin(angle));
-            Matrix.rotateM(m, 0, random.nextFloat() * 360f, 0f, 1f, 0f);
-            Matrix.rotateM(m, 0, (random.nextFloat() - 0.5f) * 50f, 1f, 0f, 0f);
-            Matrix.scaleM(m, 0, 0.042f, 0.014f, 0.036f);
-            int rings = 5;
-            int segments = 12;
-            int first = b.count();
-            for (int r = 0; r <= rings; r++) {
-                double polar = Math.PI / 2 * r / rings;
-                for (int s = 0; s <= segments; s++) {
-                    double around = 2 * Math.PI * s / segments;
-                    float nx = (float) (Math.sin(polar) * Math.cos(around));
-                    float ny = (float) Math.cos(polar);
-                    float nz = (float) (Math.sin(polar) * Math.sin(around));
-                    b.vertex(m, nx, ny, nz, nx, ny, nz, s / (float) segments, r / (float) rings);
-                }
-            }
-            for (int r = 0; r < rings; r++) {
-                for (int s = 0; s < segments; s++) {
-                    int a = first + r * (segments + 1) + s;
-                    int c = a + segments + 1;
-                    b.triangle(a, c, a + 1);
-                    b.triangle(c, c + 1, a + 1);
-                }
-            }
         }
     }
 
@@ -1554,7 +1600,9 @@ final class ArWigwam {
             for (int c = 0; c < across; c++) {
                 int diamond = Math.abs(c - 3) + Math.abs(r % 8 - 4);
                 boolean light = c == 0 || c == across - 1 || diamond == 2 || diamond == 0;
-                bead(light ? white : purple, new float[] {x0 + c * length + 0.0003f, y, z}, new float[] {1f, 0f, 0f}, length - 0.0006f, radius);
+                // Woven, a bead's ends meet its neighbours': only the row's two outer ends are made.
+                bead(light ? white : purple, new float[] {x0 + c * length + 0.0003f, y, z}, new float[] {1f, 0f, 0f}, length - 0.0006f, radius,
+                    c == 0, c == across - 1);
             }
         }
         // The warps: between the beads' ends through the woven rows, gathered to a knot and a
@@ -1600,12 +1648,17 @@ final class ArWigwam {
         double turn = random.nextFloat() * 2 * Math.PI;
         float[] axis = {(float) Math.cos(turn), (random.nextFloat() - 0.5f) * 0.3f, (float) Math.sin(turn)};
         float[] unit = normalize(axis[0], axis[1], axis[2]);
-        bead(b, new float[] {x - unit[0] * length / 2f, y, z - unit[2] * length / 2f}, unit, length, radius);
+        bead(b, new float[] {x - unit[0] * length / 2f, y, z - unit[2] * length / 2f}, unit, length, radius, true, true);
     }
 
-    /** A tube bead from start along axis: a short cylinder with flat ends. */
-    private static void bead(Builder b, float[] start, float[] axis, float length, float radius) {
-        lathe(b, alongY(start, axis), new float[][] {{0f, 0f}, {0f, radius}, {length, radius}, {length, 0f}}, 7, 0f, 1f, 20f);
+    /** A tube bead from start along axis: a short cylinder, with flat ends where asked. */
+    private static void bead(Builder b, float[] start, float[] axis, float length, float radius, boolean startEnd, boolean endEnd) {
+        List<float[]> profile = new ArrayList<>();
+        if (startEnd) profile.add(new float[] {0f, 0f});
+        profile.add(new float[] {0f, radius});
+        profile.add(new float[] {length, radius});
+        if (endEnd) profile.add(new float[] {length, 0f});
+        lathe(b, alongY(start, axis), profile.toArray(new float[0][]), 7, 0f, 1f, 20f);
     }
 
     /** A hank of deer sinew on the board: three loose loops and two strands trailing off. */
@@ -1635,56 +1688,417 @@ final class ArWigwam {
     }
 
     /**
-     * A quahog's half shell lying open on the board, its inside up: the purple band round its
-     * inner edge shows (the outside below, grey and ringed).
+     * Three squash on the floor by the wall, as they grow here: a pumpkin, an acorn squash lying on
+     * its side (the yellow patch where it lay in the field turned down) and a white scallop squash,
+     * each with its stem. The texture's four columns are their skins and the stems'.
+     */
+    private static void squash(Builder b) {
+        // A pumpkin: round and a little flattened, twelve shallow ribs, sunk round its stem.
+        float[] pumpkin = translate(SQUASH[0][0], 0f, SQUASH[0][2]);
+        Matrix.rotateM(pumpkin, 0, 20f, 0f, 1f, 0f);
+        grid(b, pumpkin, fruit(0.15f, 0.19f, 12, 0.07f, 0.6f, 0f, 0.5f, 0f, 0.035f, 0.012f), 9, 24, true, column(0, 0f), column(0, 1f), 0.03f, 0.97f);
+        stem(b, pumpkin, 0f, 0.19f - 0.035f, 0.017f, 0.075f, 0.025f, 5, 0.012f);
+        // An acorn squash: ten deep ribs, broad at the stem and coming to a point; lying on its side.
+        float[] acorn = translate(SQUASH[1][0], 0f, SQUASH[1][2]);
+        Matrix.rotateM(acorn, 0, -35f, 0f, 1f, 0f);
+        Matrix.rotateM(acorn, 0, 78f, 0f, 0f, 1f);
+        Surface acornSkin = fruit(0.072f, 0.16f, 10, 0.2f, 0.4f, 0f, 0.72f, 0.65f, 0.012f, 0f);
+        acorn = restOnFloor(acorn, acornSkin);
+        grid(b, acorn, acornSkin, 10, 20, true, column(1, 0f), column(1, 1f), 0.03f, 0.97f);
+        stem(b, acorn, 0f, 0.16f - 0.012f, 0.011f, 0.045f, -0.006f, 5, 0.004f);
+        // A scallop squash: a flat white disc, its edge scalloped.
+        float[] scallop = translate(SQUASH[2][0], 0f, SQUASH[2][2]);
+        Matrix.rotateM(scallop, 0, 50f, 0f, 1f, 0f);
+        grid(b, scallop, fruit(0.105f, 0.075f, 14, 0.09f, 0.9f, 5f, 0.5f, 0f, 0.012f, 0.008f), 7, 28, true, column(2, 0f), column(2, 1f), 0.03f, 0.97f);
+        stem(b, scallop, 0f, 0.075f - 0.012f, 0.008f, 0.025f, 0.004f, 5, 0.003f);
+    }
+
+    /** Where s falls in the squash texture's column (0 to 3). */
+    private static float column(int which, float s) {
+        return (which + 0.06f + 0.88f * s) / 4f;
+    }
+
+    /**
+     * A ribbed fruit standing on its blossom end, its stem end up: radius r, height h; ribs ribs, their
+     * furrows depth deep (a fraction of the radius), sharp (small: narrow furrows); rim gathers the
+     * ribs to its widest part (0: from end to end); widest at shoulder (a fraction of its height,
+     * 0.5 in the middle); pointed (0 to 1) draws its lower end to a point; sunk dip round the stem
+     * and bottom at the blossom end. t runs from the bottom to the top, s round it.
+     */
+    private static Surface fruit(float r, float h, int ribs, float depth, float sharp, float rim, float shoulder, float pointed,
+                                 float dip, float bottom) {
+        return (t, s) -> {
+            float g = t < shoulder ? 0.5f * t / shoulder : 0.5f + 0.5f * (t - shoulder) / (1f - shoulder);
+            double polar = Math.PI * (1 - g);
+            double around = 2 * Math.PI * s;
+            float ring = (float) Math.sin(polar);
+            float round = 0.5f * (1f + (float) Math.cos(polar));
+            float y = h * ((1f - pointed) * round + pointed * t);
+            float lobe = (float) Math.pow(Math.abs(Math.cos(ribs * around / 2)), sharp);
+            float furrow = depth * (1f - lobe) * (rim > 0f ? (float) Math.pow(ring, rim) : 1f);
+            float radius = r * ring * (1f - furrow);
+            float end = (float) Math.pow(1f - ring, 3);
+            if (g > 0.5f) y -= dip * end;
+            else y += bottom * end;
+            return new float[] {radius * (float) Math.cos(around), y, radius * (float) Math.sin(around)};
+        };
+    }
+
+    /** m moved up or down so that the surface's lowest point rests on the floor. */
+    private static float[] restOnFloor(float[] m, Surface f) {
+        float low = Float.MAX_VALUE;
+        for (int i = 0; i <= 16; i++) {
+            for (int k = 0; k < 24; k++) low = Math.min(low, transform(m, f.at(i / 16f, k / 24f))[1]);
+        }
+        float[] moved = m.clone();
+        moved[13] -= low;
+        return moved;
+    }
+
+    /**
+     * A squash's or gourd's stem in the squash texture's last column, from (x, y) up out of the
+     * fruit (in m's frame): radius at its foot (flared where it joins), length long, leaning over by
+     * lean at its end, ridges round it, its end cut off and a little sunk (cup).
+     */
+    private static void stem(Builder b, float[] m, float x, float y, float radius, float length, float lean, int ridges, float cup) {
+        grid(b, m, (t, s) -> {
+            float along = Math.min(1f, t / 0.8f);
+            double around = 2 * Math.PI * s;
+            float r = radius * (1f + 0.7f * (float) Math.pow(1f - along, 4)) * (1f - 0.35f * along);
+            r *= 1f - 0.18f * (1f - (float) Math.pow(Math.abs(Math.cos(ridges * around / 2)), 0.5));
+            float height = length * along;
+            if (t > 0.8f) {
+                float in = (t - 0.8f) / 0.2f;
+                r *= 1f - in;
+                height -= cup * in * (1f - in) * 2f;
+            }
+            return new float[] {x + lean * along * along + r * (float) Math.cos(around), y + height, r * (float) Math.sin(around)};
+        }, 5, 10, true, column(3, 0f), column(3, 1f), 0.03f, 0.97f);
+    }
+
+    /**
+     * Gourds on the rack: a bottle gourd on the top shelf (its word over it), its neck bent, and
+     * two round ones; dried hard, each with its stem (in the squash's stem picture).
+     */
+    private static void gourds(Builder b, Builder stems) {
+        float[] bottle = place(GOURD[0], GOURD[1], GOURD[2], 1f, 0f);
+        float bend = 0.035f;
+        grid(b, bottle, bottleGourd(0.3f, bend, 3), 12, 16, true, 0f, 1f, 0.02f, 0.98f);
+        stem(stems, bottle, bend, 0.3f - 0.004f, 0.007f, 0.03f, 0.012f, 5, 0.002f);
+        float[][] rounds = {{0.3f, SHELVES[0] + 0.03f, RACK_BACK + 0.14f, 0.9f, 30f}, {-0.3f, SHELVES[1] + 0.03f, RACK_FRONT - 0.1f, 0.8f, 60f}};
+        for (int i = 0; i < rounds.length; i++) {
+            float[] m = place(rounds[i][0], rounds[i][1], rounds[i][2], rounds[i][3], rounds[i][4]);
+            grid(b, m, roundGourd(0.2f, 5 + i), 9, 16, true, 0f, 1f, 0.02f, 0.98f);
+            stem(stems, m, 0f, 0.2f * 0.95f - 0.004f, 0.008f, 0.028f, 0.01f * (i == 0 ? 1 : -1), 5, 0.002f);
+        }
+    }
+
+    /** A bottle gourd height h: a big round bulb, a smaller one and a short neck, which leans over by bend. */
+    private static Surface bottleGourd(float h, float bend, int seed) {
+        return (t, s) -> {
+            float y = h * t;
+            float low = bulb(y, 0.29f * h, 0.29f * h, 0.29f * h);
+            float high = bulb(y, 0.69f * h, 0.19f * h, 0.14f * h);
+            float neck = bulb(y, 0.87f * h, 0.13f * h, 0.075f * h);
+            float r = (float) Math.pow(Math.pow(low, 4) + Math.pow(high, 4) + Math.pow(neck, 4), 0.25);
+            double around = 2 * Math.PI * s;
+            r *= 1f + 0.04f * (float) Math.sin(around + seed) * (float) Math.sin(Math.PI * t);
+            float lean = bend * (float) Math.pow(Math.max(0f, t - 0.5f) / 0.5f, 2);
+            return new float[] {lean + r * (float) Math.cos(around), y, r * (float) Math.sin(around)};
+        };
+    }
+
+    /** A round gourd height h, a little wider than tall and fuller low down, its top dipping in round the stem. */
+    private static Surface roundGourd(float h, int seed) {
+        return (t, s) -> {
+            float y = h * t;
+            float r = bulb(y, 0.5f * h, 0.5f * h, 0.54f * h) * (1f + 0.08f * (float) Math.sin(Math.PI * t) * (0.5f - t));
+            double around = 2 * Math.PI * s;
+            r *= 1f + 0.05f * (float) Math.sin(2 * around + seed) * (float) Math.sin(Math.PI * t);
+            float dip = Math.max(0f, (t - 0.8f) / 0.2f);
+            return new float[] {r * (float) Math.cos(around), y - 0.05f * h * dip * dip, r * (float) Math.sin(around)};
+        };
+    }
+
+    /** An ellipse's half width at y: centre and half its height, radius its widest; 0 outside it. */
+    private static float bulb(float y, float centre, float half, float radius) {
+        float d = (y - centre) / half;
+        return d >= 1f || d <= -1f ? 0f : radius * (float) Math.sqrt(1f - d * d);
+    }
+
+    /** Dried beans heaped in their basket, mounded in the middle, the picture laid flat across them. */
+    private static void beanHeap(Builder b) {
+        float edge = 0.142f;
+        grid(b, translate(BEANS[0], 0.15f, BEANS[2]), (t, s) -> {
+            double a = 2 * Math.PI * s;
+            float r = edge * t * (1f + 0.025f * (float) Math.sin(5 * a + 1) * t);
+            float y = 0.045f * (1f - t * t) + 0.007f * (float) Math.sin(7 * a + 9 * t) * t * (1f - t);
+            return new float[] {r * (float) Math.cos(a), y, r * (float) Math.sin(a)};
+        }, 4, 18, true, (t, s) -> {
+            double a = 2 * Math.PI * s;
+            return new float[] {0.5f + 0.48f * t * (float) Math.cos(a), 0.5f + 0.48f * t * (float) Math.sin(a)};
+        });
+    }
+
+    /**
+     * One valve of a clam's or oyster's shell, in metres: t from its beak (0) to its edge (1), s
+     * round its edge from its back end; its hinge along x with the beak toward -x, its edge in y 0,
+     * its dome up (up 1) or down (-1), deep high. kind: 0 a quahog (rounded, the beak forward of its
+     * middle), 1 an oyster (long, ragged and uneven, the beak at its narrow end), 2 a soft-shell clam
+     * (long and thin). shrink draws the edge in, for the inside of a thick shell.
+     */
+    private static Surface valve(int kind, float length, float high, float deep, float up, float shrink, int seed) {
+        float beakX = kind == 0 ? -0.16f * length : kind == 1 ? -0.4f * length : -0.05f * length;
+        float beakZ = kind == 1 ? 0.1f * high : 0.42f * high;
+        return (t, s) -> {
+            double a = 2 * Math.PI * s;
+            float ca = (float) Math.cos(a);
+            float sa = (float) Math.sin(a);
+            float ox = 0.5f * length * ca;
+            float oz = 0.5f * high * sa;
+            float tt = t * shrink;
+            float f;
+            if (kind == 0) {
+                oz *= 1f + 0.07f * ca;
+                if (sa > 0f) ox += (beakX - ox) * 0.8f * sa * sa * sa;
+                f = (1f - tt * tt) * (0.78f + 0.22f * Math.min(1f, tt * 4f));
+            } else if (kind == 1) {
+                oz *= 0.3f + 0.7f * (1f + ca) / 2f;
+                float ragged = 1f + 0.07f * (float) Math.sin(7 * a + seed) + 0.045f * (float) Math.sin(13 * a + 2 * seed);
+                ox *= ragged;
+                oz *= ragged;
+                f = (1f - (float) Math.pow(tt, 1.6)) * (1f + 0.1f * (float) Math.sin(15 * tt + seed + 3 * a) * tt);
+            } else {
+                oz *= 1f - 0.1f * ca;
+                f = 1f - tt * tt;
+            }
+            return new float[] {beakX + tt * (ox - beakX), up * deep * f, beakZ + tt * (oz - beakZ)};
+        };
+    }
+
+    /** Where s falls in the shells' texture: outsides of a quahog (0), an oyster (1) and a steamer (2), a quahog's inside (3). */
+    private static float shellColumn(int which, float s) {
+        return (which + 0.05f + 0.9f * s) / 4f;
+    }
+
+    /** A closed clam or oyster lying on one valve (m: the middle of where its valves meet). */
+    private static void bivalve(Builder b, float[] m, int kind, float length, float high, float deepUp, float deepDown, int rows, int seed) {
+        for (float up : new float[] {1f, -1f}) {
+            grid(b, m, valve(kind, length, high, up > 0 ? deepUp : deepDown, up, 1f, seed), rows, 12, true,
+                shellColumn(kind, 0f), shellColumn(kind, 1f), 0.02f, 0.98f);
+        }
+    }
+
+    /**
+     * A quahog's half shell lying open, its inside up: the outside's dome on the ground at m, the
+     * thick edge, and the inside, white with the purple round its edge that wampum is made from.
+     */
+    private static void halfShell(Builder b, float[] m, float length, float high, float deep, float thick, int rows, int columns, int seed) {
+        float lift = deep * 0.94f;
+        Surface outside = valve(0, length, high, deep, -1f, 1f, seed);
+        Surface inside = valve(0, length, high, deep - thick, -1f, 0.94f, seed);
+        Surface under = (t, s) -> {
+            float[] p = outside.at(t, s);
+            p[1] += lift;
+            return p;
+        };
+        Surface over = (t, s) -> {
+            float[] p = inside.at(t, s);
+            p[1] += lift;
+            return p;
+        };
+        grid(b, m, under, rows, columns, true, shellColumn(0, 0f), shellColumn(0, 1f), 0.02f, 0.98f);
+        grid(b, m, over, rows, columns, true, shellColumn(3, 0f), shellColumn(3, 1f), 0.02f, 0.94f);
+        grid(b, m, (t, s) -> {
+            float[] o = under.at(1f, s);
+            float[] i = over.at(1f, s);
+            return new float[] {o[0] + (i[0] - o[0]) * t, o[1] + (i[1] - o[1]) * t, o[2] + (i[2] - o[2]) * t};
+        }, 1, columns, true, shellColumn(3, 0f), shellColumn(3, 1f), 0.97f, 0.98f);
+    }
+
+    /**
+     * Shellfish in the wooden bowl, as the Elders named them: hard clams (quahogs), oysters and
+     * steamers, closed, with a quahog opened on top.
+     */
+    private static void shells(Builder b) {
+        Random random = new Random(13);
+        int[] kinds = {0, 1, 0, 2, 1, 0};
+        for (int i = 0; i < kinds.length; i++) {
+            boolean middle = i == kinds.length - 1;
+            float angle = i * 1.2566f + 0.3f;
+            float out = middle ? 0f : 0.066f;
+            int kind = kinds[i];
+            float length = kind == 0 ? 0.072f + 0.012f * random.nextFloat() : kind == 1 ? 0.1f : 0.078f;
+            float high = kind == 0 ? length * 0.88f : kind == 1 ? length * 0.62f : length * 0.58f;
+            float deepUp = kind == 0 ? length * 0.15f : kind == 1 ? high * 0.13f : high * 0.17f;
+            float deepDown = kind == 1 ? high * 0.34f : deepUp;
+            // Bowl's floor rises from 0.03 in its middle to 0.05 at 0.125 out; those round the side lean inward.
+            float floor = 0.03f + 0.02f * out / 0.125f + (middle ? 0.024f : 0f);
+            float[] m = translate(BOWL[0] + out * (float) Math.cos(angle), floor + deepDown * 0.94f, BOWL[2] + out * (float) Math.sin(angle));
+            Matrix.rotateM(m, 0, random.nextFloat() * 360f, 0f, 1f, 0f);
+            Matrix.rotateM(m, 0, (random.nextFloat() - 0.5f) * 24f, 1f, 0f, 0f);
+            bivalve(b, m, kind, length, high, deepUp, deepDown, 4, random.nextInt(100));
+        }
+        float[] open = translate(BOWL[0] + 0.012f, 0.088f, BOWL[2] - 0.01f);
+        Matrix.rotateM(open, 0, 200f, 0f, 1f, 0f);
+        Matrix.rotateM(open, 0, 9f, 1f, 0f, 0f);
+        halfShell(b, open, 0.08f, 0.071f, 0.02f, 0.0035f, 3, 12, 4);
+    }
+
+    /**
+     * A quahog's half shell lying open on the board, its inside up: the purple round its inner edge
+     * shows, its outside below grey and ringed.
      */
     private static void quahog(Builder b) {
-        float thick = 0.004f;
-        float[] m = translate(SHELL[0], WORK[1] + thick, SHELL[2]);
+        float[] m = translate(SHELL[0], WORK[1], SHELL[2]);
         Matrix.rotateM(m, 0, 35f, 0f, 1f, 0f);
-        float rx = 0.048f;
-        float rz = 0.042f;
-        float deep = 0.022f;
-        int rings = 6;
-        int segments = 22;
-        for (int side = 0; side < 2; side++) {
-            int first = b.count();
-            for (int r = 0; r <= rings; r++) {
-                float t = r / (float) rings;
-                for (int s = 0; s <= segments; s++) {
-                    double a = 2 * Math.PI * s / segments;
-                    // Rounder at the back, a little pointed toward the beak.
-                    float outline = 1f + 0.15f * (float) Math.cos(a);
-                    float x = rx * t * outline * (float) Math.cos(a);
-                    float z = rz * t * (float) Math.sin(a);
-                    float y = deep * t * t - (side == 0 ? thick * (1f - t * t) : 0f);
-                    float[] n = normalize(-2f * deep * x / (rx * rx), 1f, -2f * deep * z / (rz * rz));
-                    if (side == 0) n = new float[] {-n[0], -n[1], -n[2]};
-                    float u = (side == 0 ? 0.25f : 0.75f) + 0.24f * t * (float) Math.cos(a);
-                    float v = 0.5f + 0.48f * t * (float) Math.sin(a);
-                    b.vertex(m, x, y, z, n[0], n[1], n[2], u, v);
-                }
+        halfShell(b, m, 0.092f, 0.082f, 0.024f, 0.0045f, 5, 20, 7);
+    }
+
+    /**
+     * A netted bag hanging on the wall over the bench, full and round at the bottom where the
+     * clams in it weigh it down, drawn in to its drawstring at the top, its cord over a peg.
+     */
+    private static void netBag(Builder net, Builder shells, Builder cord) {
+        float[] top = {-1.35f, 1.34f, -2.75f};
+        float hang = 0.27f;
+        float bottom = top[1] - hang;
+        // Seven quahogs settled in the bottom of the bag, x, height above its bottom, z, tilt.
+        float[][] clams = {
+            {0.03f, 0.036f, 0.004f, 70f}, {-0.018f, 0.034f, 0.027f, -64f}, {-0.014f, 0.036f, -0.028f, 80f},
+            {0.012f, 0.088f, 0.022f, 35f}, {-0.026f, 0.09f, -0.008f, -40f}, {0.02f, 0.094f, -0.026f, 55f},
+            {-0.002f, 0.138f, 0.002f, 20f}};
+        float round = 0.036f;
+        Random random = new Random(29);
+        for (float[] c : clams) {
+            float[] at = translate(top[0] + c[0], bottom + c[1], top[2] + c[2]);
+            Matrix.rotateM(at, 0, random.nextFloat() * 360f, 0f, 1f, 0f);
+            Matrix.rotateM(at, 0, c[3], 1f, 0f, 0f);
+            bivalve(shells, at, 0, 0.07f, 0.062f, 0.011f, 0.011f, 3, random.nextInt(100));
+        }
+        // The net drawn tight over them: round each height, it reaches out as far as the shells there
+        // push it, a little less between them, then gathers up to the drawstring.
+        float[] m = translate(top[0], bottom, top[2]);
+        grid(net, m, (t, s) -> {
+            double a = 2 * Math.PI * s;
+            float ca = (float) Math.cos(a);
+            float sa = (float) Math.sin(a);
+            float y = hang * t;
+            float r = y < 0.17f ? 0.045f * (float) Math.sin(Math.PI / 2 * Math.min(1f, y / 0.05f))
+                : 0.016f + 0.029f * (float) Math.pow(1f - (y - 0.17f) / (hang - 0.17f), 1.4);
+            for (float[] c : clams) {
+                float dy = y - c[1];
+                float reach = round * round - dy * dy;
+                if (reach <= 0f) continue;
+                float along = c[0] * ca + c[2] * sa;
+                float off = c[0] * c[0] + c[2] * c[2] - along * along;
+                float d = reach - off;
+                if (d > 0f) r = Math.max(r, along + (float) Math.sqrt(d) + 0.003f);
             }
-            for (int r = 0; r < rings; r++) {
-                for (int s = 0; s < segments; s++) {
-                    int a = first + r * (segments + 1) + s;
-                    int c = a + segments + 1;
-                    b.triangle(a, c, a + 1);
-                    b.triangle(c, c + 1, a + 1);
-                }
+            // Pulled from above, it hangs a little to the wall's side.
+            float lean = 0.01f * (float) Math.sin(Math.PI * t);
+            return new float[] {r * ca, y, r * sa + lean};
+        }, 12, 16, true, 0f, 3f, 0f, 2.2f);
+        // The drawstring round its neck, and the cord up to a peg.
+        List<float[]> ring = new ArrayList<>();
+        for (int k = 0; k <= 12; k++) {
+            double a = 2 * Math.PI * k / 12;
+            ring.add(new float[] {top[0] + 0.019f * (float) Math.cos(a), top[1] - 0.012f, top[2] + 0.019f * (float) Math.sin(a)});
+        }
+        tube(cord, ring, 0.004f, 4, 30f);
+        List<float[]> loop = new ArrayList<>();
+        for (int k = 0; k <= 10; k++) {
+            double a = Math.PI * k / 10;
+            loop.add(new float[] {top[0] + 0.02f * (float) Math.cos(a), top[1] + 0.11f * (float) Math.sin(a) - 0.008f, top[2] - 0.006f * (float) Math.sin(a)});
+        }
+        tube(cord, loop, 0.0035f, 4, 30f);
+    }
+
+    /** Bundles of herbs hung upside down to dry by the bed: sprigs tied at their stems, crossed, on strings to the frame. */
+    private static void herbs(Builder b, Builder cord) {
+        // In from the wall: their strings went out through it (its side is hardly 1.7 m up there).
+        float[][] where = {{0.95f, 1.5f, -2.9f}, {-0.86f, 1.52f, -2.9f}};
+        for (int w = 0; w < where.length; w++) {
+            float[] at = where[w];
+            float[] tie = {at[0], at[1] + 0.25f, at[2]};
+            for (int k = 0; k < 4; k++) {
+                float turn = k * (float) Math.PI / 4f + w * 0.4f;
+                float[] low = {at[0] + 0.012f * (float) Math.cos(turn * 3), at[1] - 0.01f * (k % 2), at[2] + 0.012f * (float) Math.sin(turn * 3)};
+                leaf(b, low, tie, 0.17f - 0.02f * (k % 2), 0.035f, turn, 0f);
+            }
+            List<float[]> string = new ArrayList<>();
+            string.add(new float[] {tie[0], tie[1] - 0.012f, tie[2]});
+            string.add(new float[] {tie[0], 1.81f, tie[2]});
+            tube(cord, string, 0.0028f, 4, 30f);
+        }
+    }
+
+    // ---- Shapes made from a function over a grid ----
+
+    /** A surface's point for t and s, each from 0 to 1 (s round a closed one, where 0 and 1 meet). */
+    private interface Surface {
+        float[] at(float t, float s);
+    }
+
+    /** A surface's texture coordinates for t and s. */
+    private interface Mapping {
+        float[] uv(float t, float s);
+    }
+
+    /** A surface over rows by columns (see the other grid), its texture's u from u0 to u1 with s and v from v0 to v1 with t. */
+    private static void grid(Builder b, float[] m, Surface f, int rows, int columns, boolean closed, float u0, float u1, float v0, float v1) {
+        grid(b, m, f, rows, columns, closed, (t, s) -> new float[] {u0 + (u1 - u0) * s, v0 + (v1 - v0) * t});
+    }
+
+    /**
+     * A surface over rows by columns: its points from f, moved by m (which only turns and moves);
+     * each normal found from its neighbours; closed: s goes round, 1 meeting 0. Where its points
+     * meet (a pole), the normal is taken a little way off.
+     */
+    private static void grid(Builder b, float[] m, Surface f, int rows, int columns, boolean closed, Mapping uv) {
+        int first = b.count();
+        for (int r = 0; r <= rows; r++) {
+            float t = r / (float) rows;
+            for (int c = 0; c <= columns; c++) {
+                float s = c / (float) columns;
+                float[] p = f.at(t, s);
+                float[] n = gridNormal(f, t, s, closed);
+                float[] tex = uv.uv(t, s);
+                b.vertex(m, p[0], p[1], p[2], n[0], n[1], n[2], tex[0], tex[1]);
+            }
+        }
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < columns; c++) {
+                int a = first + r * (columns + 1) + c;
+                int d = a + columns + 1;
+                b.triangle(a, a + 1, d);
+                b.triangle(a + 1, d + 1, d);
             }
         }
     }
 
-    /** Bundles of herbs hung to dry by the bed. */
-    private static void herbs(Builder b) {
-        // In from the wall: their strings went out through it (its side is hardly 1.7 m up there).
-        float[][] where = {{0.95f, 1.5f, -2.9f}, {-0.86f, 1.52f, -2.9f}};
-        for (float[] at : where) {
-            lathe(b, translate(at[0], at[1], at[2]), new float[][] {
-                {0f, 0f}, {0f, 0.07f}, {0.05f, 0.062f}, {0.12f, 0.036f}, {0.18f, 0.016f}, {0.24f, 0.012f}, {0.24f, 0f}}, 12, 0f, 2f, 1f / 0.3f);
-            log(b, new float[] {at[0], at[1] + 0.23f, at[2]}, new float[] {at[0], 1.81f, at[2]}, 0.003f, 0f);
+    private static float[] gridNormal(Surface f, float t, float s, boolean closed) {
+        float e = 0.002f;
+        float at = t;
+        for (int tries = 0; tries < 12; tries++) {
+            float s0 = closed ? s - e : Math.max(0f, s - e);
+            float s1 = closed ? s + e : Math.min(1f, s + e);
+            float[] ds = minus(f.at(at, s1), f.at(at, s0));
+            float[] dt = minus(f.at(Math.min(1f, at + e), s), f.at(Math.max(0f, at - e), s));
+            float[] n = cross(ds, dt);
+            float across = (float) Math.sqrt(ds[0] * ds[0] + ds[1] * ds[1] + ds[2] * ds[2]);
+            if (across > 1e-7f) return normalize(n[0], n[1], n[2]);
+            at += t < 0.5f ? 0.01f : -0.01f;
         }
+        return new float[] {0f, 1f, 0f};
+    }
+
+    private static float[] minus(float[] a, float[] b) {
+        return new float[] {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    }
+
+    private static float[] cross(float[] a, float[] b) {
+        return new float[] {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
     }
 
     // ---- Mesh building ----
@@ -1946,8 +2360,6 @@ final class ArWigwam {
                 return bead(Color.rgb(86, 50, 98), Color.rgb(156, 118, 168), 62);
             case "wig:sinew":
                 return sinewTexture();
-            case "wig:quahog":
-                return quahogTexture();
             case "wig:bubble":
                 return bubble();
             case "wig:mush":
@@ -2161,51 +2573,6 @@ final class ArWigwam {
             float y = random.nextFloat() * size;
             canvas.drawLine(x, y, x + (random.nextFloat() - 0.5f) * 60f, y + (random.nextFloat() - 0.5f) * 60f, p);
         }
-        return bitmap;
-    }
-
-    /** River stone (256): pale grey, smooth, faintly mottled and speckled, smoked a little. */
-    private static Bitmap stone() {
-        int size = 256;
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        Random random = new Random(5);
-        canvas.drawColor(Color.rgb(132, 132, 130));
-        mottle(canvas, random, size, size, 50, 44, 40f);
-        speckle(canvas, random, size, size, 2200, 80, 1f);
-        Paint p = paint();
-        p.setShader(new LinearGradient(0, 0, 0, size, Color.argb(0, 20, 16, 14), Color.argb(110, 20, 16, 14), Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, size, size, p);
-        return bitmap;
-    }
-
-    /** Charred wood (256): black, cracked into blocks, with ash at the cracks and a few glowing seams. */
-    private static Bitmap charred() {
-        int size = 256;
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        Random random = new Random(6);
-        canvas.drawColor(Color.rgb(30, 26, 24));
-        mottle(canvas, random, size, size, 30, 40, 30f);
-        Paint p = paint();
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1.6f);
-        for (int i = 0; i < 260; i++) {
-            float x = random.nextFloat() * size;
-            float y = random.nextFloat() * size;
-            p.setColor(Color.argb(90 + random.nextInt(60), 110, 104, 98));
-            boolean across = random.nextBoolean();
-            float l = 6f + random.nextFloat() * 14f;
-            canvas.drawLine(x, y, across ? x + l : x + (random.nextFloat() - 0.5f) * 3f, across ? y + (random.nextFloat() - 0.5f) * 3f : y + l, p);
-        }
-        p.setStyle(Paint.Style.FILL);
-        for (int i = 0; i < 14; i++) {
-            float x = random.nextFloat() * size;
-            float y = random.nextFloat() * size;
-            p.setShader(new RadialGradient(x, y, 6f, Color.argb(220, 255, 130, 40), Color.argb(0, 255, 90, 20), Shader.TileMode.CLAMP));
-            canvas.drawCircle(x, y, 6f, p);
-        }
-        p.setShader(null);
         return bitmap;
     }
 
@@ -2436,22 +2803,34 @@ final class ArWigwam {
 
     /** Netting (256, repeating): knotted twine in diamonds, open between. */
     private static Bitmap net() {
+        // Thin twine knotted into diamond meshes (64 a mesh here, about 4 cm on the bag), the shells showing through.
         int size = 256;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
+        Random random = new Random(31);
         Paint p = paint();
-        p.setStrokeWidth(7f);
-        p.setColor(Color.rgb(176, 146, 96));
-        int cell = 32;
+        p.setStrokeCap(Paint.Cap.ROUND);
+        int cell = 64;
         for (int k = -size; k < 2 * size; k += cell) {
-            canvas.drawLine(k, 0, k + size, size, p);
-            canvas.drawLine(k, size, k + size, 0, p);
+            for (int side = 0; side < 2; side++) {
+                p.setStrokeWidth(4.2f);
+                p.setColor(Color.rgb(150, 122, 80));
+                if (side == 0) canvas.drawLine(k, 0, k + size, size, p);
+                else canvas.drawLine(k, size, k + size, 0, p);
+                p.setStrokeWidth(1.6f);
+                p.setColor(Color.rgb(190, 162, 114));
+                if (side == 0) canvas.drawLine(k - 0.8f, 0, k + size - 0.8f, size, p);
+                else canvas.drawLine(k - 0.8f, size, k + size - 0.8f, 0, p);
+            }
         }
-        p.setColor(Color.rgb(140, 110, 66));
         for (int x = 0; x <= size; x += cell) {
             for (int y = 0; y <= size; y += cell) {
-                canvas.drawCircle(x, y, 6f, p);
-                canvas.drawCircle(x + cell / 2f, y + cell / 2f, 6f, p);
+                for (float[] at : new float[][] {{x, y}, {x + cell / 2f, y + cell / 2f}}) {
+                    p.setColor(vary(random, Color.rgb(128, 100, 62), 10));
+                    canvas.drawOval(new RectF(at[0] - 5f, at[1] - 4f, at[0] + 5f, at[1] + 4f), p);
+                    p.setColor(Color.argb(150, 196, 168, 120));
+                    canvas.drawCircle(at[0] - 1.5f, at[1] - 1.5f, 1.6f, p);
+                }
             }
         }
         return bitmap;
@@ -2694,32 +3073,6 @@ final class ArWigwam {
      * the middle; its inside on the right, chalk white with the purple band round the edge
      * and a purple muscle scar.
      */
-    private static Bitmap quahogTexture() {
-        Bitmap bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        Random random = new Random(55);
-        Paint p = paint();
-        p.setColor(Color.rgb(170, 164, 152));
-        canvas.drawRect(0, 0, 128, 128, p);
-        p.setStyle(Paint.Style.STROKE);
-        for (float r = 4f; r < 66f; r += 2.6f + random.nextFloat() * 2f) {
-            p.setStrokeWidth(1f + random.nextFloat());
-            p.setColor(random.nextBoolean() ? Color.argb(70, 110, 104, 94) : Color.argb(60, 214, 208, 196));
-            canvas.drawCircle(64, 64, r, p);
-        }
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(Color.rgb(238, 234, 226));
-        canvas.drawRect(128, 0, 256, 128, p);
-        p.setShader(new RadialGradient(192, 64, 62, new int[] {Color.argb(0, 96, 52, 116), Color.argb(0, 96, 52, 116),
-            Color.argb(230, 96, 52, 116), Color.argb(255, 74, 36, 92)}, new float[] {0f, 0.62f, 0.82f, 1f}, Shader.TileMode.CLAMP));
-        canvas.drawRect(128, 0, 256, 128, p);
-        p.setShader(null);
-        p.setColor(Color.argb(170, 104, 58, 124));
-        canvas.drawOval(new RectF(214, 28, 236, 50), p);
-        speckle(canvas, random, 256, 128, 160, 25, 0.7f);
-        return bitmap;
-    }
-
     /** A bubble on the mush (64): a pale rim, a shadow under it and a glint, clear in the middle. */
     private static Bitmap bubble() {
         int size = 64;
@@ -2814,95 +3167,452 @@ final class ArWigwam {
         return bitmap;
     }
 
-    /** Three squash's skins side by side (512 by 256): green with orange, orange with green, cream with green. */
+    /**
+     * Four fieldstones side by side (512 by 128, 128 each): grey granite, pink granite, dark banded
+     * gneiss and buff sandstone; each sooted toward its column's edges (the side toward the fire)
+     * and a little at its top, earthy at its foot (v 1). A stone's round is about two and a half
+     * times its height from top to foot, so each column is drawn 320 wide and squeezed into 128,
+     * and its grains come out round on the stone.
+     */
+    private static Bitmap stone() {
+        int width = 512;
+        int height = 128;
+        float wide = 320f;
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Random random = new Random(5);
+        int[] bases = {Color.rgb(140, 138, 132), Color.rgb(170, 136, 120), Color.rgb(96, 96, 94), Color.rgb(178, 160, 130)};
+        Paint p = paint();
+        for (int k = 0; k < 4; k++) {
+            canvas.save();
+            canvas.clipRect(k * 128f, 0, k * 128f + 128, height);
+            canvas.translate(k * 128f, 0);
+            canvas.scale(128f / wide, 1f);
+            p.setColor(bases[k]);
+            canvas.drawRect(0, 0, wide, height, p);
+            // Broad shading in the stone, lighter and darker.
+            for (int i = 0; i < 26; i++) {
+                float x = random.nextFloat() * wide;
+                float y = random.nextFloat() * height;
+                float r = 14f + random.nextFloat() * 30f;
+                int tint = random.nextBoolean() ? Color.argb(34, 255, 250, 240) : Color.argb(40, 0, 0, 0);
+                for (float shift : new float[] {-wide, 0f, wide}) {
+                    p.setShader(new RadialGradient(x + shift, y, r, tint, tint & 0x00FFFFFF, Shader.TileMode.CLAMP));
+                    canvas.drawCircle(x + shift, y, r, p);
+                }
+            }
+            p.setShader(null);
+            if (k == 2) {
+                // Gneiss: light and dark layers, flat through the stone, so each crosses it as a tilted ring.
+                for (int band = 0; band < 9; band++) {
+                    float middle = -30f + band * 22f + random.nextFloat() * 8f;
+                    float thick = 3f + random.nextFloat() * 8f;
+                    p.setColor(random.nextBoolean() ? Color.argb(110, 196, 192, 184) : Color.argb(90, 34, 34, 34));
+                    Path layer = new Path();
+                    for (int x = 0; x <= wide; x += 8) {
+                        float y = middle + 34f * (float) Math.sin(2 * Math.PI * x / wide + 0.6) + 2f * (float) Math.sin(x * 0.11 + band);
+                        if (x == 0) layer.moveTo(x, y);
+                        else layer.lineTo(x, y);
+                    }
+                    for (int x = (int) wide; x >= 0; x -= 8) {
+                        float y = middle + thick + 34f * (float) Math.sin(2 * Math.PI * x / wide + 0.6) + 2f * (float) Math.sin(x * 0.13 + band);
+                        layer.lineTo(x, y);
+                    }
+                    layer.close();
+                    canvas.drawPath(layer, p);
+                }
+            }
+            // Grains: dark mica, white or pink feldspar, grey quartz; in the sandstone fine sand and a rusty stain or two.
+            int grains = k == 3 ? 900 : 700;
+            for (int i = 0; i < grains; i++) {
+                float x = random.nextFloat() * wide;
+                float y = random.nextFloat() * height;
+                float roll = random.nextFloat();
+                int color;
+                float size;
+                if (k == 3) {
+                    color = roll < 0.5f ? Color.argb(60, 120, 96, 66) : Color.argb(50, 230, 220, 200);
+                    size = 0.7f + random.nextFloat() * 0.6f;
+                } else if (roll < 0.35f) {
+                    color = Color.argb(190, 34, 34, 36);
+                    size = 0.9f + random.nextFloat() * 1.3f;
+                } else if (roll < 0.6f) {
+                    color = k == 1 ? Color.argb(160, 210, 148, 128) : Color.argb(140, 226, 224, 216);
+                    size = 1.1f + random.nextFloat() * 1.7f;
+                } else {
+                    color = Color.argb(80, 204, 204, 200);
+                    size = 0.9f + random.nextFloat() * 1.2f;
+                }
+                p.setColor(color);
+                canvas.drawCircle(x, y, size, p);
+            }
+            if (k == 3) {
+                for (int i = 0; i < 4; i++) {
+                    float x = random.nextFloat() * wide;
+                    float y = random.nextFloat() * height;
+                    p.setShader(new RadialGradient(x, y, 26f, Color.argb(70, 150, 80, 30), Color.argb(0, 150, 80, 30), Shader.TileMode.CLAMP));
+                    canvas.drawCircle(x, y, 26f, p);
+                }
+                p.setShader(null);
+            }
+            // Soot toward the fire (the column's edges) and over the top, earth at the foot.
+            p.setShader(new LinearGradient(0, 0, 110, 0, Color.argb(225, 24, 20, 18), Color.argb(0, 24, 20, 18), Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, 110, height, p);
+            p.setShader(new LinearGradient(wide, 0, wide - 110, 0, Color.argb(225, 24, 20, 18), Color.argb(0, 24, 20, 18), Shader.TileMode.CLAMP));
+            canvas.drawRect(wide - 110, 0, wide, height, p);
+            p.setShader(new LinearGradient(0, 0, 0, 34, Color.argb(80, 24, 20, 18), Color.argb(0, 24, 20, 18), Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, wide, 34, p);
+            p.setShader(new LinearGradient(0, 98, 0, height, Color.argb(0, 84, 66, 48), Color.argb(170, 84, 66, 48), Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 98, wide, height, p);
+            p.setShader(null);
+            canvas.restore();
+        }
+        return bitmap;
+    }
+
+    /**
+     * A stick in the fire (128 round by 512 along it): grey-brown bark at its outer end (v 0),
+     * scorched, then charcoal split into blocks along the grain, long cracks along it and short
+     * ones across, each block's face a little silvery; toward its tip (v 1) the cracks glow orange
+     * and the blocks are filmed with white ash. Drawn so its sides meet round the stick.
+     */
+    private static Bitmap charred() {
+        int width = 128;
+        int height = 512;
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Random random = new Random(6);
+        Paint p = paint();
+        canvas.drawColor(Color.rgb(98, 84, 68));
+        // Bark: furrows along the stick, and pale lenticels across.
+        p.setStyle(Paint.Style.STROKE);
+        for (int i = 0; i < 80; i++) {
+            float x = random.nextFloat() * width;
+            float y = random.nextFloat() * 250f;
+            float length = 16f + random.nextFloat() * 50f;
+            p.setStrokeWidth(0.8f + random.nextFloat() * 1.5f);
+            p.setColor(random.nextFloat() < 0.6f ? Color.argb(150, 54, 44, 36) : Color.argb(80, 150, 134, 114));
+            float drift = (random.nextFloat() - 0.5f) * 3f;
+            for (float shift : new float[] {-width, 0f, width}) canvas.drawLine(x + shift, y, x + shift + drift, y + length, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 40; i++) {
+            float x = random.nextFloat() * width;
+            float y = random.nextFloat() * 230f;
+            p.setColor(Color.argb(110, 176, 160, 132));
+            canvas.drawRect(x - 2.5f, y - 0.6f, x + 2.5f, y + 0.6f, p);
+        }
+        // Scorched brown into black; under the blocks the cracks: black, then glowing toward the tip.
+        p.setShader(new LinearGradient(0, 196, 0, 262, Color.argb(0, 40, 28, 22), Color.argb(255, 40, 28, 22), Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 196, width, 262, p);
+        p.setShader(new LinearGradient(0, 262, 0, height, new int[] {Color.rgb(40, 28, 22), Color.rgb(10, 8, 8), Color.rgb(16, 8, 6),
+            Color.rgb(200, 70, 16), Color.rgb(255, 128, 32)}, new float[] {0f, 0.2f, 0.5f, 0.8f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 262, width, height, p);
+        p.setShader(null);
+        // The blocks, in columns round the stick: the long cracks between columns, short ones across.
+        int columns = 11;
+        float[] edges = new float[columns + 1];
+        for (int k = 0; k < columns; k++) edges[k] = width * (k + (random.nextFloat() - 0.5f) * 0.4f) / columns;
+        edges[columns] = edges[0] + width;
+        for (int k = 0; k < columns; k++) {
+            float x0 = edges[k];
+            float x1 = edges[k + 1];
+            float gapLeft = 0.6f + random.nextFloat() * 1.4f;
+            float y = 238f + random.nextFloat() * 24f;
+            while (y < height) {
+                float heat = smooth(380f, 500f, y);
+                float step = (8f + random.nextFloat() * 12f) * (1f - 0.35f * heat);
+                float burnt = smooth(238f, 300f, y);
+                float gap = 0.6f + 1.4f * heat + random.nextFloat() * 0.6f;
+                RectF block = new RectF(x0 + gapLeft, y + gap * 0.6f, x1 - 0.7f, y + step - gap * 0.6f);
+                int dark = blend(blend(Color.rgb(64, 46, 36), Color.rgb(34, 32, 32), burnt), Color.rgb(120, 34, 10), smooth(470f, 512f, y) * 0.8f);
+                int sheen = blend(Color.rgb(92, 72, 58), Color.rgb(96, 96, 102), burnt);
+                if (random.nextFloat() < 0.3f) sheen = dark;
+                p.setShader(new LinearGradient(block.left, block.top, block.right, block.bottom, sheen, dark, Shader.TileMode.CLAMP));
+                for (float shift : new float[] {-width, 0f}) {
+                    block.offset(shift, 0f);
+                    canvas.drawRoundRect(block, 1.2f, 1.2f, p);
+                    block.offset(-shift, 0f);
+                }
+                p.setShader(null);
+                if (heat > 0f && random.nextFloat() < 0.12f + 0.4f * heat) {
+                    // White ash filming the block.
+                    p.setColor(Color.argb((int) (70 + 90 * heat * random.nextFloat()), 176, 172, 166));
+                    RectF ash = new RectF(block);
+                    ash.inset(block.width() * 0.15f * random.nextFloat(), block.height() * 0.2f * random.nextFloat());
+                    for (float shift : new float[] {-width, 0f}) {
+                        ash.offset(shift, 0f);
+                        canvas.drawOval(ash, p);
+                        ash.offset(-shift, 0f);
+                    }
+                }
+                y += step;
+            }
+        }
+        return bitmap;
+    }
+
+    private static int blend(int from, int to, float t) {
+        return Color.rgb((int) (Color.red(from) + (Color.red(to) - Color.red(from)) * t),
+            (int) (Color.green(from) + (Color.green(to) - Color.green(from)) * t), (int) (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t));
+    }
+
+    /**
+     * Shellfish (512 by 256, four columns, v from the beak to the edge): the outsides of a quahog
+     * (grey-tan, its growth lines crowding toward the edge), an oyster (grey and purple-brown,
+     * rough with ruffled layers) and a steamer (chalky white, a brown skin at its edge); and a
+     * quahog's inside, white, with its muscle scars and the purple at its back and edge.
+     */
+    private static Bitmap shell() {
+        int width = 512;
+        int height = 256;
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Random random = new Random(55);
+        Paint p = paint();
+        int[] bases = {Color.rgb(150, 144, 130), Color.rgb(140, 134, 128), Color.rgb(222, 218, 204)};
+        for (int k = 0; k < 3; k++) {
+            float x0 = k * 128f;
+            canvas.save();
+            canvas.clipRect(x0, 0, x0 + 128, height);
+            canvas.drawColor(bases[k]);
+            int lines = k == 1 ? 26 : 46;
+            for (int i = 0; i < lines; i++) {
+                float v = 1f - (float) Math.pow(1f - (i + random.nextFloat() * 0.6f) / lines, 1.5);
+                float y = 6f + v * (height - 12f);
+                boolean dark = i % 2 == 0;
+                p.setStrokeWidth(k == 1 ? 2.5f + random.nextFloat() * 2f : 1f + random.nextFloat() * 0.8f);
+                p.setStyle(Paint.Style.STROKE);
+                if (k == 0) p.setColor(dark ? Color.argb(130, 112, 104, 92) : Color.argb(90, 214, 208, 194));
+                else if (k == 1) p.setColor(dark ? Color.argb(150, 104, 84, 96) : Color.argb(140, 206, 200, 192));
+                else p.setColor(Color.argb(dark ? 70 : 40, 140, 132, 118));
+                Path line = new Path();
+                line.moveTo(x0, y);
+                for (int x = 8; x <= 128; x += 8) line.lineTo(x0 + x, y + (k == 1 ? 4f : 0.8f) * (random.nextFloat() - 0.5f));
+                canvas.drawPath(line, p);
+            }
+            p.setStyle(Paint.Style.FILL);
+            if (k == 0) {
+                // A few seasons' darker bands, and the beak worn pale.
+                for (float v : new float[] {0.38f, 0.62f, 0.8f, 0.9f}) {
+                    float y = v * height;
+                    p.setColor(Color.argb(55, 96, 84, 70));
+                    canvas.drawRect(x0, y, x0 + 128, y + 5f + random.nextFloat() * 4f, p);
+                }
+                p.setShader(new LinearGradient(0, 0, 0, 40, Color.argb(160, 222, 216, 204), Color.argb(0, 222, 216, 204), Shader.TileMode.CLAMP));
+                canvas.drawRect(x0, 0, x0 + 128, 40, p);
+                p.setShader(null);
+            } else if (k == 1) {
+                for (int i = 0; i < 30; i++) {
+                    float x = x0 + random.nextFloat() * 128;
+                    float y = random.nextFloat() * height;
+                    float r = 6f + random.nextFloat() * 14f;
+                    int tint = random.nextBoolean() ? Color.argb(70, 120, 132, 112) : Color.argb(80, 96, 70, 90);
+                    p.setShader(new RadialGradient(x, y, r, tint, tint & 0x00FFFFFF, Shader.TileMode.CLAMP));
+                    canvas.drawCircle(x, y, r, p);
+                }
+                p.setShader(null);
+            } else {
+                p.setShader(new LinearGradient(0, height * 0.72f, 0, height, Color.argb(0, 140, 122, 90), Color.argb(200, 140, 122, 90), Shader.TileMode.CLAMP));
+                canvas.drawRect(x0, height * 0.72f, x0 + 128, height, p);
+                p.setShader(null);
+            }
+            canvas.restore();
+        }
+        // The quahog's inside, worked out point by point: s across (its back at both edges), v down.
+        int[] inside = new int[128 * height];
+        for (int y = 0; y < height; y++) {
+            float v = y / (float) (height - 1);
+            for (int x = 0; x < 128; x++) {
+                float s = (x / 127f - 0.05f) / 0.9f;
+                float back = (float) Math.pow(Math.cos(Math.PI * s), 2);
+                float purple = smooth(0.66f, 0.93f, v) * (0.3f + 0.7f * back);
+                // Muscle scars: one at the back (purple-stained), one at the front.
+                float scarBack = scar(s < 0.5f ? s : s - 1f, v, 0.09f, 0.6f);
+                float scarFront = scar(s - 0.5f, v, 0.08f, 0.6f);
+                purple = Math.max(purple, 0.55f * scarBack);
+                float shade = 0.08f * scarFront + 0.05f * smooth(0.84f, 0.86f, v) * (1f - smooth(0.86f, 0.88f, v));
+                int r = (int) (240 - 166 * purple - 40 * shade);
+                int g = (int) (236 - 200 * purple - 40 * shade);
+                int b = (int) (228 - 136 * purple - 36 * shade);
+                inside[y * 128 + x] = Color.rgb(clamp(r + random.nextInt(5) - 2), clamp(g + random.nextInt(5) - 2), clamp(b + random.nextInt(5) - 2));
+            }
+        }
+        bitmap.setPixels(inside, 0, 128, 384, 0, 128, height);
+        return bitmap;
+    }
+
+    private static float smooth(float from, float to, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - from) / (to - from)));
+        return t * t * (3f - 2f * t);
+    }
+
+    /** A soft oval patch (1 in its middle) at s 0 and v at, wide across s. */
+    private static float scar(float s, float v, float wide, float at) {
+        float d = (s / wide) * (s / wide) + ((v - at) / 0.1f) * ((v - at) / 0.1f);
+        return 1f - smooth(0.6f, 1f, d);
+    }
+
+    /**
+     * Three squash's skins and their stems (512 by 256, four columns, v from the blossom end to the
+     * stem): a pumpkin, orange with darker furrows; an acorn squash, dark green with the yellow-orange
+     * patch it lay on (in the middle of the column, turned down); a scallop squash, cream; the stems,
+     * corky and ridged, their cut ends pale.
+     */
     private static Bitmap squashTexture() {
         int width = 512;
         int height = 256;
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Random random = new Random(20);
-        int[][] skins = {{Color.rgb(60, 90, 46), Color.rgb(220, 140, 50)}, {Color.rgb(222, 120, 36), Color.rgb(80, 110, 50)}, {Color.rgb(236, 220, 160), Color.rgb(90, 120, 60)}};
+        int[] skins = {Color.rgb(222, 118, 34), Color.rgb(36, 60, 32), Color.rgb(234, 228, 200), Color.rgb(150, 140, 98)};
+        int[] furrows = {Color.argb(170, 160, 70, 18), Color.argb(170, 16, 30, 14), Color.argb(110, 170, 182, 130), Color.argb(150, 100, 88, 56)};
+        int[] ribs = {12, 10, 14, 5};
         Paint p = paint();
-        for (int s = 0; s < 3; s++) {
-            float x0 = s * width / 3f;
-            float x1 = (s + 1) * width / 3f;
-            p.setColor(skins[s][0]);
-            canvas.drawRect(x0, 0, x1, height, p);
-            float step = (x1 - x0) / 10f;
-            for (int i = 0; i < 10; i++) {
-                p.setColor(Color.argb(120, Color.red(skins[s][1]), Color.green(skins[s][1]), Color.blue(skins[s][1])));
-                canvas.drawRect(x0 + i * step + step * 0.35f, 0, x0 + i * step + step * 0.65f, height, p);
-                p.setColor(Color.argb(70, 0, 0, 0));
-                canvas.drawRect(x0 + i * step, 0, x0 + i * step + 2, height, p);
-            }
+        for (int k = 0; k < 4; k++) {
+            float x0 = k * 128f;
             canvas.save();
-            canvas.clipRect(x0, 0, x1, height);
-            mottle(canvas, random, width, height, 40, 30, 20f);
+            canvas.clipRect(x0, 0, x0 + 128, height);
+            canvas.drawColor(skins[k]);
+            for (int i = 0; i < 50; i++) {
+                float x = x0 + random.nextFloat() * 128;
+                float y = random.nextFloat() * height;
+                float r = 6f + random.nextFloat() * 16f;
+                int tint = random.nextBoolean() ? Color.argb(36, 255, 240, 200) : Color.argb(34, 0, 0, 0);
+                p.setShader(new RadialGradient(x, y, r, tint, tint & 0x00FFFFFF, Shader.TileMode.CLAMP));
+                canvas.drawCircle(x, y, r, p);
+            }
+            p.setShader(null);
+            if (k == 1) {
+                // Where it lay in the field.
+                float cx = x0 + 64f;
+                p.setShader(new RadialGradient(cx, 128f, 60f, Color.argb(235, 214, 150, 46), Color.argb(0, 214, 150, 46), Shader.TileMode.CLAMP));
+                canvas.save();
+                canvas.scale(0.7f, 1.6f, cx, 128f);
+                canvas.drawCircle(cx, 128f, 60f, p);
+                canvas.restore();
+                p.setShader(null);
+            }
+            // Furrows (and lighter crests between them), where the shapes' grooves fall.
+            for (int i = 0; i < ribs[k]; i++) {
+                float groove = x0 + 128f * (0.06f + 0.88f * (i + 0.5f) / ribs[k]);
+                float crest = x0 + 128f * (0.06f + 0.88f * i / ribs[k]);
+                p.setColor(furrows[k]);
+                canvas.drawRect(groove - (k == 3 ? 1.5f : 1.2f), 0, groove + (k == 3 ? 1.5f : 1.2f), height, p);
+                p.setColor(Color.argb(k == 1 ? 30 : 40, 255, 245, 210));
+                canvas.drawRect(crest - 3f, 0, crest + 3f, height, p);
+            }
+            int specks = k == 3 ? 200 : 300;
+            for (int i = 0; i < specks; i++) {
+                p.setColor(random.nextBoolean() ? Color.argb(50, 255, 250, 220) : Color.argb(45, 0, 0, 0));
+                canvas.drawCircle(x0 + random.nextFloat() * 128, random.nextFloat() * height, 0.6f + random.nextFloat() * 0.8f, p);
+            }
+            if (k < 3) {
+                // The blossom end's scar, and the skin greener where it meets the stem.
+                p.setShader(new LinearGradient(0, 0, 0, 22, Color.argb(120, 70, 56, 30), Color.argb(0, 70, 56, 30), Shader.TileMode.CLAMP));
+                canvas.drawRect(x0, 0, x0 + 128, 22, p);
+                p.setShader(new LinearGradient(0, height - 30, 0, height, Color.argb(0, 110, 120, 60), Color.argb(150, 110, 120, 60), Shader.TileMode.CLAMP));
+                canvas.drawRect(x0, height - 30, x0 + 128, height, p);
+                p.setShader(null);
+            } else {
+                p.setColor(Color.rgb(204, 190, 150));
+                canvas.drawRect(x0, height * 0.86f, x0 + 128, height, p);
+                for (int i = 0; i < 30; i++) {
+                    p.setColor(Color.argb(90, 150, 130, 90));
+                    canvas.drawCircle(x0 + random.nextFloat() * 128, height * 0.86f + random.nextFloat() * height * 0.14f, 1.5f, p);
+                }
+            }
             canvas.restore();
         }
         return bitmap;
     }
 
-    /** A dried gourd's shell (256): tan, mottled darker, faintly scratched. */
+    /**
+     * A dried gourd's shell (256, round it without a seam): tan, mottled lighter and darker, with
+     * the dark brown blotches gourds get as they dry, finely speckled.
+     */
     private static Bitmap gourdTexture() {
         int size = 256;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Random random = new Random(21);
-        canvas.drawColor(Color.rgb(192, 154, 100));
-        mottle(canvas, random, size, size, 40, 50, 24f);
+        canvas.drawColor(Color.rgb(196, 160, 106));
         Paint p = paint();
-        p.setStrokeWidth(1f);
-        for (int i = 0; i < 40; i++) {
-            p.setColor(Color.argb(60, 90, 60, 30));
+        for (int i = 0; i < 90; i++) {
             float x = random.nextFloat() * size;
             float y = random.nextFloat() * size;
-            canvas.drawLine(x, y, x + 10 + random.nextFloat() * 20, y + (random.nextFloat() - 0.5f) * 6f, p);
+            float r = 8f + random.nextFloat() * 30f;
+            int roll = random.nextInt(10);
+            int tint = roll < 4 ? Color.argb(50, 255, 236, 200) : roll < 8 ? Color.argb(46, 90, 60, 30) : Color.argb(140, 70, 46, 26);
+            if (roll >= 8) r *= 0.45f;
+            for (float shift : new float[] {-size, 0f, size}) {
+                p.setShader(new RadialGradient(x + shift, y, r, tint, tint & 0x00FFFFFF, Shader.TileMode.CLAMP));
+                canvas.drawCircle(x + shift, y, r, p);
+            }
         }
+        p.setShader(null);
+        for (int i = 0; i < 1400; i++) {
+            p.setColor(random.nextFloat() < 0.7f ? Color.argb(70, 80, 54, 30) : Color.argb(50, 255, 240, 210));
+            canvas.drawCircle(random.nextFloat() * size, random.nextFloat() * size, 0.5f + random.nextFloat() * 0.9f, p);
+        }
+        p.setShader(new LinearGradient(0, 0, 0, 20, Color.argb(110, 90, 62, 34), Color.argb(0, 90, 62, 34), Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, size, 20, p);
+        p.setShader(new LinearGradient(0, size - 16, 0, size, Color.argb(0, 90, 62, 34), Color.argb(120, 90, 62, 34), Shader.TileMode.CLAMP));
+        canvas.drawRect(0, size - 16, size, size, p);
+        p.setShader(null);
         return bitmap;
     }
 
-    /** A quahog's shell (128): off-white with growth rings, purple towards its edge. */
-    private static Bitmap shell() {
-        int width = 128;
-        int height = 128;
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(Color.rgb(226, 220, 206));
-        Paint p = paint();
-        for (int y = 0; y < height; y += 5) {
-            p.setColor(Color.argb(70, 120, 110, 96));
-            canvas.drawRect(0, y, width, y + 1.5f, p);
-        }
-        p.setShader(new LinearGradient(0, height * 0.7f, 0, height, Color.argb(0, 96, 52, 110), Color.argb(220, 96, 52, 110), Shader.TileMode.CLAMP));
-        canvas.drawRect(0, height * 0.7f, width, height, p);
-        return bitmap;
-    }
-
-    /** Dried herbs (128 by 256): dark stems and grey-green leaves. */
+    /**
+     * A bundle of herbs hung to dry (64 by 128, clear round them), its tie at the top (v 0): stems
+     * hanging down, grey-green and olive leaves drooping along them, a few dried flower heads at
+     * their ends; the card's narrowing gathers them at the tie.
+     */
     private static Bitmap herb() {
         int width = 128;
         int height = 256;
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        // Drawn at 128 by 256 into half that: it is seen from a metre or two.
+        Bitmap bitmap = Bitmap.createBitmap(width / 2, height / 2, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
+        canvas.scale(0.5f, 0.5f);
         Random random = new Random(22);
-        canvas.drawColor(Color.rgb(58, 62, 40));
         Paint p = paint();
-        p.setStrokeWidth(1.5f);
-        for (int i = 0; i < 90; i++) {
-            p.setColor(vary(random, Color.rgb(96, 78, 50), 16));
-            float x = random.nextFloat() * width;
-            canvas.drawLine(x, 0, x + (random.nextFloat() - 0.5f) * 20f, height, p);
+        int stems = 13;
+        for (int i = 0; i < stems; i++) {
+            float x = 10f + 108f * i / (stems - 1f) + (random.nextFloat() - 0.5f) * 6f;
+            float end = 190f + random.nextFloat() * 60f;
+            float sway = (random.nextFloat() - 0.5f) * 10f;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2f + random.nextFloat());
+            p.setColor(vary(random, Color.rgb(92, 76, 48), 12));
+            Path stem = new Path();
+            stem.moveTo(x, 18f);
+            stem.quadTo(x + sway, end * 0.6f, x + sway * 0.4f, end);
+            canvas.drawPath(stem, p);
+            p.setStyle(Paint.Style.FILL);
+            for (float y = 34f + random.nextFloat() * 10f; y < end - 6f; y += 9f + random.nextFloat() * 7f) {
+                float t = y / end;
+                float at = x + sway * (2f * t * (1f - t) * 0.6f * 2f) * 0.5f;
+                boolean left = random.nextBoolean();
+                int colour = random.nextFloat() < 0.15f ? Color.rgb(118, 96, 58) : random.nextBoolean() ? Color.rgb(112, 124, 86) : Color.rgb(132, 126, 80);
+                p.setColor(vary(random, colour, 14));
+                canvas.save();
+                canvas.rotate((left ? 1f : -1f) * (20f + random.nextFloat() * 30f), at, y);
+                canvas.drawOval(new RectF(at - 3f, y, at + 3f, y + 13f + random.nextFloat() * 5f), p);
+                canvas.restore();
+            }
+            if (random.nextFloat() < 0.45f) {
+                // A dried flower head: a cluster of tiny pale flowers.
+                int flower = random.nextBoolean() ? Color.rgb(222, 214, 186) : Color.rgb(196, 160, 70);
+                for (int k = 0; k < 14; k++) {
+                    p.setColor(vary(random, flower, 12));
+                    canvas.drawCircle(x + sway * 0.4f + (random.nextFloat() - 0.5f) * 12f, end + random.nextFloat() * 8f, 1.6f + random.nextFloat(), p);
+                }
+            }
         }
-        for (int i = 0; i < 420; i++) {
-            p.setColor(vary(random, random.nextBoolean() ? Color.rgb(112, 122, 84) : Color.rgb(132, 120, 76), 20));
-            float x = random.nextFloat() * width;
-            float y = random.nextFloat() * height;
-            canvas.save();
-            canvas.rotate((random.nextFloat() - 0.5f) * 60f, x, y);
-            canvas.drawOval(new RectF(x - 2.5f, y - 7, x + 2.5f, y + 7), p);
-            canvas.restore();
-        }
+        // The tie: cord wound round the stems.
+        p.setColor(Color.rgb(140, 112, 72));
+        for (int k = 0; k < 4; k++) canvas.drawRect(0f, 4f + k * 4.5f, width, 7f + k * 4.5f, p);
         return bitmap;
     }
 
