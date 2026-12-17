@@ -1001,7 +1001,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 long start = SystemClock.uptimeMillis();
                 int saved = assets.isEmpty() ? 0 : ArModelPreview.render(assets, getResources(), out);
                 if (ids.isEmpty() || ("," + ids + ",").contains(",points,")) saved += ArModelPreview.renderPoints(out);
-                if (("," + ids + ",").contains(",plants,")) saved += ArModelPreview.renderPlants(out);
+                if (("," + ids + ",").contains(",plants,")) saved += ArModelPreview.renderPlants(out, getAssets());
                 ArExport.stop();
                 android.util.Log.i("OnThisSiteAR", "QA models saved: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms");
             } catch (Exception error) {
@@ -4810,24 +4810,28 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return month;
     }
 
-    /** The atlas and glows (once), and this plant's mesh and card face, built off the GL thread. */
+    /** The shade and specks (once), and this plant's sheet, shape and card face, read off the GL thread. */
     private void ensurePlantArt(int index, int look) {
-        if (!gl.hasTexture(ArPlants.ATLAS) && loading.add(ArPlants.ATLAS)) {
+        if (!gl.hasTexture(ArPlants.SHADE) && loading.add(ArPlants.SHADE)) {
             loader.execute(() -> {
                 try {
-                    for (String key : new String[] {ArPlants.ATLAS, ArPlants.SHADE, ArPlants.MOTE}) gl.queueTexture(key, ArPlants.texture(key));
+                    for (String key : new String[] {ArPlants.SHADE, ArPlants.MOTE}) gl.queueTexture(key, ArPlants.texture(getAssets(), key));
                 } catch (Exception | OutOfMemoryError error) {
                     android.util.Log.w("OnThisSiteAR", "Plant art failed: " + error);
                 }
             });
         }
         ArPlants.Species species = ArPlants.SPECIES[index];
+        String sheet = ArPlants.sheetTexture(species);
         String face = ArPlants.faceTexture(species, look);
         if (!gl.hasTexture(face) && loading.add(face)) {
             loader.execute(() -> {
                 try {
-                    ArPlants.mesh(species, look);
-                    gl.queueTexture(face, ArPlants.texture(face));
+                    long start = SystemClock.uptimeMillis();
+                    ArPlants.mesh(getAssets(), species, look);
+                    if (!gl.hasTexture(sheet)) gl.queueTexture(sheet, ArPlants.sheetLevels(ArPlants.texture(getAssets(), sheet)), true);
+                    gl.queueTexture(face, ArPlants.texture(getAssets(), face));
+                    android.util.Log.i("OnThisSiteAR", "Plant " + species.key + ":" + look + " read in " + (SystemClock.uptimeMillis() - start) + " ms");
                 } catch (Exception | OutOfMemoryError error) {
                     android.util.Log.w("OnThisSiteAR", "Plant " + species.key + " failed: " + error);
                 }
@@ -4837,7 +4841,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private boolean plantArtReady(int index, int look) {
         ArPlants.Species species = ArPlants.SPECIES[index];
-        return gl.hasTexture(ArPlants.ATLAS) && gl.hasTexture(ArPlants.faceTexture(species, look)) && ArPlants.built(species, look) != null;
+        return gl.hasTexture(ArPlants.SHADE) && gl.hasTexture(ArPlants.sheetTexture(species)) && gl.hasTexture(ArPlants.faceTexture(species, look))
+            && ArPlants.built(species, look) != null;
     }
 
     /** Which plant comes next: one in season not yet out this visit, a kind not yet found first; -1 when none is in season. */
@@ -4878,7 +4883,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 int look = shown.look;
                 loader.execute(() -> {
                     try {
-                        ArPlants.mesh(species, look);
+                        ArPlants.mesh(getAssets(), species, look);
                     } catch (Exception | OutOfMemoryError error) {
                         android.util.Log.w("OnThisSiteAR", "Plant " + species.key + " failed: " + error);
                     }
@@ -4997,7 +5002,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
         }
         int look = ArPlants.stage(ArPlants.SPECIES[plantNext], month);
-        // Indoors no plant comes, so its art (a 1024 px atlas, a 130-160 ms upload on the S25) waits for the sky.
+        // Indoors no plant comes, so its art (its 1024 px sheet and its shape) waits for the sky.
         if (outdoors() || qaPlants()) ensurePlantArt(plantNext, look);
         if (now < plantDueAt) return;
         plantDueAt = now + 1_500;

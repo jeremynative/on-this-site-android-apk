@@ -215,6 +215,7 @@ final class ArGl {
             + "uniform vec3 u_Forward;\n"
             + "uniform mat4 u_MainViewProjection;\n"
             + "uniform vec4 u_Clip;\n"
+            + "uniform float u_NormalLight;\n"
             + "attribute vec3 a_Position;\n"
             + "attribute vec3 a_Normal;\n"
             + "attribute vec2 a_TexCoord;\n"
@@ -225,6 +226,7 @@ final class ArGl {
             + "varying vec2 v_Fade;\n"
             + "varying float v_Depth;\n"
             + "varying vec3 v_MainClip;\n"
+            + "varying float v_Light;\n"
             + HOUSE_VERTEX
             + "void main() {\n"
             + "  vec3 p = a_Position;\n"
@@ -270,6 +272,7 @@ final class ArGl {
             + "  }\n"
             + "  v_Depth = dot(world.xyz - u_ViewEye, u_Forward);\n"
             + "  v_MainClip = (u_MainViewProjection * world).xyw;\n"
+            + "  v_Light = u_NormalLight > 0.5 ? -length(a_Normal) : 1.0;\n"
             + HOUSE_POINT
             + "}\n";
     // A flag or banner reads the same from both sides: on its back the band
@@ -297,6 +300,7 @@ final class ArGl {
             + "varying vec2 v_Fade;\n"
             + "varying float v_Depth;\n"
             + "varying vec3 v_MainClip;\n"
+            + "varying float v_Light;\n"
             + "uniform sampler2D u_Texture;\n"
             + "uniform float u_Sun;\n"
             + "uniform float u_LightOn;\n"
@@ -357,6 +361,7 @@ final class ArGl {
             + "    return;\n"
             + "  }\n"
             + "  if (cloth.a < 0.5) discard;\n"
+            + "  if (v_Light < 0.0) cloth.rgb /= cloth.a;\n"
             + "  if (u_ShadowAlpha > 0.0) {\n"
             + "    gl_FragColor = vec4(0.0, 0.0, 0.0, u_ShadowAlpha * v_Fade.x * (1.0 - behind));\n"
             + "    return;\n"
@@ -364,6 +369,7 @@ final class ArGl {
             + "  vec3 normal = normalize(v_Normal);\n"
             + "  vec3 sun = u_LightOn > 0.5 ? u_LightDir : normalize(vec3(0.35, 0.9, 0.25));\n"
             + "  vec4 base = u_UseTexture > 0.5 ? cloth * u_Color : u_Color;\n"
+            + "  base.rgb *= abs(v_Light);\n"
             + "  if (u_TwoSided > 0.5 && !gl_FrontFacing) {\n"
             + "    vec4 flipped = texture2D(u_Texture, vec2(2.0 * u_Mirror.x - v_TexCoord.x, v_TexCoord.y));\n"
             + "    base = mix(base, flipped, 1.0 - smoothstep(u_Mirror.y, u_Mirror.z, abs(v_TexCoord.x - u_Mirror.x)));\n"
@@ -885,6 +891,9 @@ final class ArGl {
         // depth steps towards the eye, so from far off the two can't flicker through
         // each other in stripes (z-fighting) however small the gap between them.
         boolean decal;
+        // A native plant's mesh (ArPlantShapes): how light each part is, the length of its normal; its
+        // sheet's colours are taken back out of their multiplying by alpha (GLUtils uploads them so).
+        boolean lightInNormal;
         // Cut off below this world plane (normal x, y, z, offset; kept where dot(p, n) >= offset):
         // a piece rising out of the ground (ArEmerge) shows only above it. Null: never cut.
         float[] clip;
@@ -975,6 +984,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_ShadowAlpha"), 0f);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Clip"), 1, draw.clip != null ? draw.clip : NO_CLIP, 0);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_NormalLight"), draw.lightInNormal ? 1f : 0f);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(meshProgram, "u_Texture"), 0);
@@ -1005,6 +1015,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Time"), time);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 1f);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Clip"), 1, draw.clip != null ? draw.clip : NO_CLIP, 0);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_NormalLight"), 0f);
         bindSky(meshProgram, false);
         bindDepth(meshProgram, true);
         // Lying on its surface like a sticker, and as easily cut up by that surface's own noise.
@@ -1105,11 +1116,18 @@ final class ArGl {
         uploads.add(new Object[] {key, bitmap, repeat});
     }
 
+    /** A texture with its smaller copies made beforehand (each half the last, down to 1 x 1), not by the GPU. */
+    void queueTexture(String key, Bitmap[] levels, boolean repeat) {
+        ArExport.texture(key, levels[0]);
+        uploads.add(new Object[] {key, levels, repeat});
+    }
+
     void processUploads() {
         Object[] upload;
         while ((upload = uploads.poll()) != null) {
             String key = (String) upload[0];
-            Bitmap bitmap = (Bitmap) upload[1];
+            Bitmap[] levels = upload[1] instanceof Bitmap[] ? (Bitmap[]) upload[1] : null;
+            Bitmap bitmap = levels != null ? levels[0] : (Bitmap) upload[1];
             long started = System.nanoTime();
             int wrap = (Boolean) upload[2] ? GLES20.GL_REPEAT : GLES20.GL_CLAMP_TO_EDGE;
             int[] existing = textures.remove(key);
@@ -1121,8 +1139,12 @@ final class ArGl {
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, wrap);
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, wrap);
-            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0);
-            GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
+            if (levels != null) {
+                for (int level = 0; level < levels.length; level++) GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, level, levels[level], 0);
+            } else {
+                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0);
+                GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
+            }
             textures.put(key, new int[] {ids[0], bitmap.getWidth(), bitmap.getHeight()});
             long took = System.nanoTime() - started;
             if (took > 30_000_000L) {
