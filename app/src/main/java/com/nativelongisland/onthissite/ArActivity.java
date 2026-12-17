@@ -110,6 +110,18 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // Once one is opened, time to read it before the next comes.
     private static final long FREE_AFTER_OPEN_MS = 5000;
     private static final long FREE_FADE_MS = 1800;
+    // Placing a piece (the Place drawer or the sticker search open, one being aimed, or one just
+    // placed and chosen to size and turn): no orb comes, none opens by being walked up to or tapped,
+    // and those about fade back, so none stands in the way (Jeremy, 2026-12-17: "when placing a 3d
+    // object in the world an orb shouldnt put up right in your face or disrupt this process").
+    // After, a pause before the next. A chosen piece counts while it was touched in the last half minute.
+    private static final long FREE_AFTER_PLACING_MS = 8000;
+    private static final long PLACING_HELD_MS = 30_000;
+    private static final float PLACING_ORB_ALPHA = 0.3f;
+    private long placingSeenAt;
+    private volatile long placingTouchedAt;
+    private float orbShade = 1f;
+    private long orbShadeAt;
     private static final double FREE_APART_DEG = 60;
     private static final double FREE_APART_TIGHT_DEG = 40;
     private long lastFreeSpawnAt;
@@ -2395,6 +2407,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return bubblesHidden || shootingAsset != null || sealPlaying() || portalInside;
     }
 
+    /** Whether the visitor is placing a piece: choosing one, aiming it, or sizing and turning one just placed. Any thread. */
+    private boolean placing() {
+        return placingAsset != null
+            || (selectedPlace != null && SystemClock.uptimeMillis() - placingTouchedAt < PLACING_HELD_MS)
+            || (placeDrawer != null && placeDrawer.getVisibility() == View.VISIBLE)
+            || (stickerSearch != null && stickerSearch.getVisibility() == View.VISIBLE);
+    }
+
     private boolean inLayers(ArScene.Item item) {
         return enabledLayers.contains(item.layer) && (!item.sample || BuildConfig.DEBUG);
     }
@@ -2513,6 +2533,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         lastLookFacing = facing;
         noteLooked(facing, cameraPoint, now);
         updateLookCue(cameraPoint, facing, now);
+        // Nothing new while a piece is being placed, and for a while after.
+        if (placing()) placingSeenAt = now;
+        if (placingSeenAt != 0 && now - placingSeenAt < FREE_AFTER_PLACING_MS) return;
         // First of all, the "You are here" arrow, just ahead and below eye level, once the
         // visitor has looked round a little (the other bubbles come after it).
         ArScene.Item here = hereItem();
@@ -3288,7 +3311,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArScene.Item here = hereItem();
         boolean pinWaiting = here != null && visible(here) && !discoverAnchors.containsKey(here.id);
         // Nor inside a wigwam, where everything else waits outside.
-        if (inView || pinWaiting || bubblesOff() || placingAsset != null || selfieMode || inWigwam(cameraPoint, 0f)) lookQuietSince = 0;
+        if (inView || pinWaiting || bubblesOff() || placing() || selfieMode || inWigwam(cameraPoint, 0f)) lookQuietSince = 0;
         else if (lookQuietSince == 0) lookQuietSince = now;
         boolean quiet = lookQuietSince != 0 && now - lookQuietSince >= LOOK_CUE_QUIET_MS;
         lookCueFind = find;
@@ -3309,7 +3332,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private int lookCueSide() {
         if (qaLook()) return (SystemClock.uptimeMillis() / 4000) % 2 == 0 ? 1 : -1;
         float turn = lookCueTurn;
-        if (Float.isNaN(turn) || cameraOnly || selfieMode || placingAsset != null || shootingAsset != null || bubblesOff()
+        if (Float.isNaN(turn) || cameraOnly || selfieMode || placing() || shootingAsset != null || bubblesOff()
             || storyOn() || video != null || celebration != null || SystemClock.uptimeMillis() - lookCueAt > 1500
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)) return 0;
         return turn > 0 ? 1 : -1;
@@ -3322,6 +3345,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // the bow is out they wait where they are (unseen, and none opens) until Done.
         if (inWigwam(cameraPoint, 0f) || shootingAsset != null || sealPlaying()) return;
         long now = SystemClock.uptimeMillis();
+        // Placing a piece, the orbs not yet opened fade back (over about half a second) and none opens.
+        boolean busy = placing();
+        float shadeStep = Math.min(1f, (now - orbShadeAt) / 450f);
+        orbShade += ((busy ? PLACING_ORB_ALPHA : 1f) - orbShade) * shadeStep;
+        orbShadeAt = now;
         List<String> stopped = new ArrayList<>();
         for (ArScene.Item item : scene.items) {
             if (!visible(item)) continue;
@@ -3372,10 +3400,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             if (item.isHere() || item.isSky()) {
                 addMarker(draws, item, point, cameraPose, cameraPoint, now, stopped);
+                if (item.isHere()) {
+                    for (int i = drawn; i < draws.size(); i++) draws.get(i).alpha *= orbShade;
+                }
                 // A sign is a window and has its ✕; the pin's orb gets one once it opens into its card.
                 if (item.isSky()) addCardDismiss(draws, drawn, SKY_WIDTH_M, distance);
                 // Moved by hand, it opens with a tap, like a bubble.
-                if (item.isHere() && nudge == null && distance < DISCOVER_DISTANCE && seenLongEnough(item.id, now) && discovered.add(item.id)) {
+                if (item.isHere() && !busy && nudge == null && distance < DISCOVER_DISTANCE && seenLongEnough(item.id, now) && discovered.add(item.id)) {
                     runOnUiThread(() -> onDiscovered(item));
                 }
                 continue;
@@ -3386,7 +3417,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 stopped.add(item.id);
                 continue;
             }
-            if (!discovered.contains(item.id) && nudge == null && distance < DISCOVER_DISTANCE && seenLongEnough(item.id, now)) {
+            if (!busy && !discovered.contains(item.id) && nudge == null && distance < DISCOVER_DISTANCE && seenLongEnough(item.id, now)) {
                 discovered.add(item.id);
                 runOnUiThread(() -> onDiscovered(item));
             }
@@ -3401,14 +3432,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 float pulse = 0.85f + 0.15f * (float) Math.sin(now / 300.0);
                 // A find over a spot across the yard stays big enough to see.
                 float size = item.hasSpot() ? Math.max(0.26f, distance * 0.05f) : 0.26f;
-                watchReach(item, point, distance, now);
+                if (!busy) watchReach(item, point, distance, now);
                 // The one the reach hint is about swells and brightens while the hint shows.
                 if (item.id.equals(reachHintId) && now < reachHintUntil) {
                     size *= 1.1f + 0.15f * (float) Math.sin(now / 160.0);
                     pulse = 1f;
                 }
                 // No ✕ on an orb (a reach for it too easily put it away); its card has one once opened.
-                draws.add(Draw.billboard(item.id, point, cameraPose, key, size, size, pulse * fadeIn(item.id, now), distance));
+                draws.add(Draw.billboard(item.id, point, cameraPose, key, size, size, pulse * fadeIn(item.id, now) * orbShade, distance));
             }
         }
         for (String id : stopped) {
@@ -3543,7 +3574,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void lookForThings(Frame frame, Pose cameraPose) {
         SeenThing found;
         while ((found = seenPending.poll()) != null) confirmSeen(found);
-        if (objects == null || !objects.ready() || bubblesOff() || placingAsset != null || video != null) return;
+        if (objects == null || !objects.ready() || bubblesOff() || placing() || video != null) return;
         if (infoPanel.getVisibility() == View.VISIBLE) return;
         long now = SystemClock.uptimeMillis();
         // Held, not swung: under 15 cm and about 12 degrees of movement in the last half
@@ -4091,7 +4122,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float sink = measuring ? EMERGE_FIRST_SINK * thing.scale + 3f : (1f - shown) * thing.emergeDepth;
         float[] model = base.clone();
         if (sink > 0f) {
-            float shake = measuring ? 0f : EMERGE_SHAKE * (float) Math.sqrt(thing.emergeDepth) * Math.min(1f, 4f * (1f - shown));
+            // A slow rise trembles less: a grinding push, not a jolt.
+            float shake = measuring ? 0f : EMERGE_SHAKE * (float) Math.sqrt(thing.emergeDepth) * Math.min(1f, 4f * (1f - shown))
+                * (thing.emergeSeconds > 6f ? 0.45f : 1f);
             Matrix.translateM(model, 0, shake * (float) Math.sin(now * 0.071), -sink, shake * (float) Math.sin(now * 0.053 + 1.0));
         }
         int meshesFrom = meshes.size();
@@ -4124,11 +4157,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             float height = Math.max(0.2f, top + sink);
             thing.emergeDepth = height + 0.03f;
-            thing.emergeSeconds = ArEmerge.riseSeconds(height);
+            thing.emergeSeconds = thing.asset.kind == ArPlace.Kind.BILLBOARD ? ArEmerge.MONUMENT_RISE_S : ArEmerge.riseSeconds(height);
             thing.emergeAt = now;
             float radius = Math.max(0.25f, Math.min(4f, wide));
             thing.burst = ArEmerge.burst(foot, up, radius, thing.emergeSeconds, false, now);
-            rumble(false, thing.emergeSeconds + 0.6f);
+            // Heard from far off, quieter.
+            rumble(false, thing.emergeSeconds + 0.6f, distance > 8f ? 0.4f : 0.7f);
             android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "%s breaks up out of the ground: %.2f m tall, %.2f m across, %.1f s",
                 thing.asset.id, height, radius * 2f, thing.emergeSeconds));
             return;
@@ -4194,7 +4228,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (now < middenDueAt) return;
         middenDueAt = now + 1_500;
-        if (!outdoors() || shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode || inWigwam(cameraPoint, 0f)
+        if (!outdoors() || shootingAsset != null || placing() || sealPlaying() || selfieMode || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
             || (monumentRoseAt != 0 && now - monumentRoseAt < 30_000) || (plantRoseAt != 0 && now - plantRoseAt < 20_000)) return;
         ArPlace.Asset asset = ArPlace.asset(ArPlace.MIDDEN);
@@ -4569,7 +4603,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (now < pointDueAt) return;
         pointDueAt = now + 1_500;
         if (!ArPoints.loaded() || !gl.hasTexture(ArPoints.STONE) || portalInside || bubblesOff() || shootingAsset != null
-            || placingAsset != null || sealPlaying() || selfieMode || celebration != null || inWigwam(cameraPoint, 0f)
+            || placing() || sealPlaying() || selfieMode || celebration != null || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
             || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)
             || (plantRoseAt != 0 && now - plantRoseAt < 20_000)) return;
@@ -5007,7 +5041,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (now < plantDueAt) return;
         plantDueAt = now + 1_500;
         if (!plantArtReady(plantNext, look) || (!outdoors() && !qaPlants()) || portalInside || bubblesOff() || shootingAsset != null
-            || placingAsset != null || sealPlaying() || selfieMode || celebration != null || inWigwam(cameraPoint, 0f)
+            || placing() || sealPlaying() || selfieMode || celebration != null || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
             || (glowPoint != null && glowPoint.wokenAt == 0)
             || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)) return;
@@ -5368,34 +5402,52 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // The Shinnecock Monument rises out of the ground by itself once a visit, a few minutes in
     // (Jeremy, 2026-12-11: "Shinnecock Monument appears randomly after a while emerging from the
     // ground"): when it is due (uptime ms; 0 until tracking starts), and whether it has come.
+    // Since 2026-12-17 only outdoors, well away from the visitor, and slowly (Jeremy: "should only
+    // appear when outsdie and not close to the user and pop up so quickly it should slowly emergy").
     private long monumentDueAt;
     private boolean monumentRisen;
     private static final long MONUMENT_AFTER_MS = 100_000;
     private static final int MONUMENT_SPREAD_MS = 110_000;
-    // Its size and how far ahead: outside about 4.4 m tall, 4 to 9 m off; inside about 1.9 m, 2.2 to 3.6 m.
-    private static final float MONUMENT_OUT_SCALE = 0.24f;
-    private static final float MONUMENT_IN_SCALE = 0.1f;
+    // Its size, about 6.6 m tall (the real one is 61 ft), and how far off: 18 m if there is room
+    // that way, never nearer than 10 m.
+    private static final float MONUMENT_OUT_SCALE = 0.36f;
+    private static final float[] MONUMENT_AWAY_M = {18f, 15f, 12.5f, 10f};
+    // When the camera's depth can't tell whether the ground out there is clear, it waits this long
+    // for a way it can (then trusts the open ground and the map of walls).
+    private static final long MONUMENT_UNSURE_AFTER_MS = 40_000;
+    private long monumentLookingSince;
     // A line in the hint, for a while (the Monument rising).
     private volatile String noticeText;
     private volatile long noticeUntil;
 
+    private Boolean qaMonumentFlag;
+
+    /** QA builds with files/qa-ar-monument-rise: it is due 6 s in and counts as outdoors (the emulator never sees sky). */
+    private boolean qaMonument() {
+        if (qaMonumentFlag == null) qaMonumentFlag = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-monument-rise").exists();
+        return qaMonumentFlag;
+    }
+
     /**
-     * GL thread: once it is due, the Monument comes up out of open ground ahead of the visitor,
-     * on the mapped floor where nothing stands, unless the visitor is busy (aiming, the bow, the
-     * seal story, a card or a selfie) or has placed one already. Looked at again every 1.5 s
-     * until there is room.
+     * GL thread: once it is due, the Monument comes up out of open ground well ahead of the
+     * visitor (10 to 18 m), outdoors only, where nothing stands, unless the visitor is busy
+     * (placing, the bow, the seal story, a card or a selfie) or has placed one already. Looked at
+     * again every 1.5 s until there is room.
      */
     private void raiseMonument(float[] viewProjection, Pose cameraPose, float[] cameraPoint) {
         if (monumentRisen || cameraOnly || session == null) return;
         long now = SystemClock.uptimeMillis();
         if (monumentDueAt == 0) {
-            boolean qa = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-monument-rise").exists();
-            monumentDueAt = now + (qa ? 6_000 : MONUMENT_AFTER_MS + random.nextInt(MONUMENT_SPREAD_MS));
+            monumentDueAt = now + (qaMonument() ? 6_000 : MONUMENT_AFTER_MS + random.nextInt(MONUMENT_SPREAD_MS));
             return;
         }
         if (now < monumentDueAt) return;
         monumentDueAt = now + 1_500;
-        if (shootingAsset != null || placingAsset != null || sealPlaying() || selfieMode || inWigwam(cameraPoint, 0f)
+        if (!outdoors() && !qaMonument()) {
+            monumentLookingSince = 0;
+            return;
+        }
+        if (shootingAsset != null || placing() || sealPlaying() || selfieMode || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)) return;
         for (ArPlace.Placed thing : placed) {
             if (!thing.removed && thing.asset.kind == ArPlace.Kind.BILLBOARD) {
@@ -5406,44 +5458,67 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArPlace.Asset asset = ArPlace.asset("monument:shinnecock-nation");
         float floor = reach.floorLevel(cameraPoint);
         if (asset == null || Float.isNaN(floor) || cameraPoint[1] - floor < 0.7f || cameraPoint[1] - floor > 2.4f) return;
-        boolean outside = outdoors();
-        float want = outside ? 9f : 3.6f;
-        float least = outside ? 4f : 2.2f;
+        if (monumentLookingSince == 0) monumentLookingSince = now;
+        boolean trustOpen = now - monumentLookingSince >= MONUMENT_UNSURE_AFTER_MS || qaMonument();
         float[] back = cameraPose.getZAxis();
         double facing = Math.atan2(-back[0], back[2]);
-        for (float turn : new float[] {0f, 12f, -12f, 24f, -24f}) {
-            double heading = facing + Math.toRadians(turn);
-            float dx = (float) Math.sin(heading);
-            float dz = (float) -Math.cos(heading);
-            float away = freeDistance(viewProjection, cameraPoint, dx, dz, want, least);
-            if (away < 0) continue;
-            float[] point = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
-            if (inWigwam(point, WIGWAM_CLEAR_M) || nearPlaced(point, 1.5f)) continue;
-            Anchor anchor;
-            try {
-                anchor = session.createAnchor(new Pose(point,
-                    ArPlacement.placedRotation(new float[] {0f, 1f, 0f}, point, cameraPoint, true)));
-            } catch (RuntimeException error) {
+        for (float away : MONUMENT_AWAY_M) {
+            for (float turn : new float[] {0f, 12f, -12f, 24f, -24f}) {
+                double heading = facing + Math.toRadians(turn);
+                float dx = (float) Math.sin(heading);
+                float dz = (float) -Math.cos(heading);
+                float[] point = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
+                if (!monumentRoom(viewProjection, cameraPoint, point, dx, dz, trustOpen)) continue;
+                if (inWigwam(point, WIGWAM_CLEAR_M) || nearPlaced(point, 3f)) continue;
+                Anchor anchor;
+                try {
+                    anchor = session.createAnchor(new Pose(point,
+                        ArPlacement.placedRotation(new float[] {0f, 1f, 0f}, point, cameraPoint, true)));
+                } catch (RuntimeException error) {
+                    return;
+                }
+                if (placed.size() >= PLACED_MAX) placed.get(0).removed = true;
+                ArPlace.Placed thing = new ArPlace.Placed(asset, anchor);
+                thing.scale = MONUMENT_OUT_SCALE;
+                // Settled straight down onto the ground once a plane is seen under it (at this
+                // distance the line it was aimed along meets the ground too shallowly to follow).
+                thing.measuredFrom = away;
+                thing.unsure = true;
+                thing.emergeAt = now;
+                placed.add(thing);
+                monumentRisen = true;
+                monumentRoseAt = now;
+                noticeText = "The Shinnecock Monument is rising out of the ground in the distance";
+                noticeUntil = now + (long) (ArEmerge.MONUMENT_RISE_S * 1000) + 2_000;
+                android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "The Monument rises by itself %.1f m ahead (turned %.0f, scale %.2f%s)",
+                    away, turn, thing.scale, trustOpen ? ", open ground trusted" : ""));
                 return;
             }
-            if (placed.size() >= PLACED_MAX) placed.get(0).removed = true;
-            ArPlace.Placed thing = new ArPlace.Placed(asset, anchor);
-            thing.scale = outside ? MONUMENT_OUT_SCALE : MONUMENT_IN_SCALE;
-            // Settled onto the floor as it is seen better, like a planted piece (settleGround).
-            thing.measuredFrom = away;
-            thing.lineFrom = cameraPoint.clone();
-            thing.lineWay = normalize3(point[0] - cameraPoint[0], point[1] - cameraPoint[1], point[2] - cameraPoint[2]);
-            thing.unsure = true;
-            thing.emergeAt = now;
-            placed.add(thing);
-            monumentRisen = true;
-            monumentRoseAt = now;
-            noticeText = "The Shinnecock Monument is rising out of the ground ahead of you";
-            noticeUntil = now + 7_000;
-            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "The Monument rises by itself %.1f m ahead (%s, scale %.2f)",
-                away, outside ? "outside" : "inside", thing.scale));
-            return;
         }
+    }
+
+    /**
+     * Whether the Monument can come up at a point on the ground this far ahead: in view, no
+     * wall between, and the camera's depth sees nothing standing in front of it (a tree, a house)
+     * where it will stand, at its foot and higher up; seen clear at least once, unless open
+     * ground is trusted by now.
+     */
+    private boolean monumentRoom(float[] viewProjection, float[] cameraPoint, float[] point, float dx, float dz, boolean trustOpen) {
+        float[] screen = toScreen(viewProjection, point);
+        if (screen == null || screen[0] < viewportWidth * 0.1f || screen[0] > viewportWidth * 0.9f
+            || screen[1] < viewportHeight * 0.15f || screen[1] > viewportHeight * 0.9f) return false;
+        if (!reach.allows(point, cameraPoint, true)) return false;
+        if (reach.wallAhead(cameraPoint[0], cameraPoint[2], dx, dz) < distance(point, cameraPoint) + 2f) return false;
+        int clear = 0;
+        for (float up : new float[] {0.15f, 1.2f, 3f}) {
+            for (int side = -1; side <= 1; side++) {
+                float[] at = {point[0] - dz * 1.2f * side, point[1] + up, point[2] + dx * 1.2f * side};
+                int blocks = depthBlocks(at);
+                if (blocks == 1) return false;
+                if (blocks == 0) clear++;
+            }
+        }
+        return clear > 0 || trustOpen;
     }
 
     /** Whether something placed stands within so many metres of a point (across the ground). */
@@ -5546,7 +5621,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * The ground giving way: a rumble (ArEmerge.rumble, played once, quieter for a sticker) and a
      * few haptic knocks over it. Any thread.
      */
-    private void rumble(boolean sticker, float seconds) {
+    private void rumble(boolean sticker, float seconds, float volume) {
         new Thread(() -> {
             try {
                 int rate = 22050;
@@ -5561,7 +5636,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     .setTransferMode(android.media.AudioTrack.MODE_STATIC)
                     .setBufferSizeInBytes(samples.length * 2).build();
                 track.write(samples, 0, samples.length);
-                track.setVolume(sticker ? 0.45f : 0.7f);
+                track.setVolume(volume);
                 track.play();
                 Thread.sleep((long) (seconds * 1000) + 300);
                 track.release();
@@ -6662,8 +6737,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /** The nearest bubble or card under a point on the screen, or null. */
     private Draw pick(float x, float y, List<Draw> draws, float[] viewProjection) {
         Draw picked = null;
+        // Placing a piece, the orbs not yet opened are faded back and a tap goes through them.
+        boolean busy = placing();
         for (Draw draw : draws) {
             if (draw.itemId == null || !draw.contains(x, y, viewProjection, viewportWidth, viewportHeight)) continue;
+            if (busy && discoverAnchors.containsKey(draw.itemId) && !discovered.contains(draw.itemId)) continue;
             if (picked == null || draw.distance < picked.distance) picked = draw;
         }
         return picked;
@@ -6742,10 +6820,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         ArPlace.Placed thing = picked == null ? null : placedById(picked.itemId);
         if (thing != null || selectedPlace != null) {
-            // A placed sticker or flag is chosen to resize, turn or remove; a tap elsewhere lets it go.
+            // A placed sticker or flag is chosen to resize, turn or remove; a tap elsewhere lets it
+            // go, and only that while it was just being placed.
+            boolean wasPlacing = placing();
             selectedPlace = thing;
             runOnUiThread(this::showPlaceTools);
-            if (thing != null) {
+            if (thing != null || wasPlacing) {
                 runOnUiThread(() -> infoPanel.setVisibility(View.GONE));
                 return;
             }
@@ -6807,6 +6887,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 synchronized (lock) {
                     pinchPlaced.scale = Math.max(pinchPlaced.asset.minScale(), Math.min(PLACE_SCALE_MAX, grown));
                 }
+                placingTouchedAt = SystemClock.uptimeMillis();
                 return;
             }
             if (pinchCard != null) {
@@ -8192,6 +8273,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             thing = selectedPlace;
             choosing = placingAsset;
         }
+        placingTouchedAt = SystemClock.uptimeMillis();
         placeTools.removeAllViews();
         if (shootingAsset != null) {
             // Shooting: press anywhere to draw the bow, let go to loose; Done when finished.
