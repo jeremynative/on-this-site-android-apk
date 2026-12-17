@@ -26,7 +26,7 @@ All native to Long Island. Months are the general Long Island season for each lo
 | Wild blackberry | in flower (Jun), in fruit (Jul–Aug) |
 | Elderberry | in flower (Jun–Jul), in fruit (Aug–Sep) |
 | Chokecherry | in flower (May), in fruit (Aug) |
-| Wild grape | in fruit (Sep–Oct) |
+| Wild grape | in fruit (Sep), fall colour (Oct) |
 | Cranberry | in fruit (Sep–Jan) |
 | Milkweed | in flower (Jun–Aug), seed pods (Sep–Oct), winter split pods (Nov–Feb) |
 | Cattail | in leaf (May), seed heads (Jun–Sep), winter (Oct–Apr) |
@@ -49,16 +49,26 @@ Left out: plants that aren't native (apples, peaches, dandelion, Japanese honeys
 
 ## Code
 
-- `ArPlants`: the species and their looks, a drawn atlas (leaves in each season's colours, flowers, seed fluff, solid colours), meshes built in code per look (stems as tubes, berries and pods as balls, leaves and flowers cut out of the atlas), the card faces and full cards. Meshes are built off the GL thread when first needed and freed in `releaseMemory`.
+- `ArPlants`: the species and their looks, the card faces and full cards. Since 2026-12-17 (see below) each look's shape and each plant's sheet are files in `assets/ar/plants`, read off the GL thread when first needed (`ArPlantShapes`) and freed in `releaseMemory`; the drawn atlas and the meshes built in code are gone.
 - `ArActivity`: `collectPlants`, `revealPlant`, `wakePlant`, `plantReached`, `rustle`. Glowing points and the midden keep clear of a plant (and wait 20 s after one comes up).
 - Prefs: `ar_plants_found` (kinds found), `ar_plants_looks` (kind:look pairs seen).
 
 ## QA
 
-- `files/qa-ar-models` "plants": renders every plant in every look with its card (`plants-<key>-<look>.png`), each card face and the atlas (`ArModelPreview.renderPlants`).
+- `files/qa-ar-models` "plants": renders every plant in every look with its card (`plants-<key>-<look>.png`) and each card face (`ArModelPreview.renderPlants`). Open AR in a QA build with `am start -n com.nativelongisland.onthissite.qa/com.nativelongisland.onthissite.MainActivity --ez qa_open_ar_nearby true` after putting `{"items":[]}` in `files/qa-ar-nearby.json`.
 - `files/qa-ar-cards` "plant-<key>": opens that plant's full card.
 - `files/qa-ar-plant-found` "<key>": shows reaching that plant (pill, rustle).
 - `files/qa-ar-plants`: in full AR, the first plant comes 5 s in and the next 8 s after one goes, indoors too.
 - `files/qa-ar-plants-month` "1"–"12": pretends it is that month.
 
 Checked on the `medium_phone` emulator: the renders, the milkweed (December) and beach plum (August) full cards, the found pill. Not checked: a plant coming up and being walked up to in full AR on the S25 outdoors.
+
+## Rebuilt from the real plants (2026-12-17)
+
+Jeremy: "Many of them look absolutely nothing like their real life equivalent. act as if it is life or death to match to reality" (his photograph of real shadbush flowers beside our old one).
+
+- The 17 plants are the website's and the headset's own: `scripts/quest/plants/` in the web repo grows each by its own habit, leaf, flower, fruit and bark, compared part by part with photographs of the real plant; what each shows is in that folder's README. `build.py --app <this checkout>` copies the sheets (`<key>.webp`, 1024 px) and the shapes (`<key>-<look>.bin`); `scripts/render-model-pictures.mjs --app <this checkout>` draws the card pictures (`<key>-<look>-card.webp`), which replace the drawn leaf on the floating card.
+- `ArPlantShapes` reads a `.bin` the way the website's `plant-shapes.js` does. A plant's light is carried in its normals' length (`MeshDraw.lightInNormal`, `u_NormalLight`); its sheet is un-premultiplied in the shader before the cut, as GLUtils uploads it premultiplied.
+- `ArPlants.sheetLevels`: the sheet's smaller copies are made on the phone, each made more solid by 0.4 for every halving (the website does the same), or a pine seen from a few metres loses its needles. `ArGl.queueTexture(key, Bitmap[] levels, repeat)` uploads them.
+- Size: `assets/ar/plants` is 7.0 MB, 5.2 MB packed in the APK. Reading a look takes 3–2,000 ms on the emulator, off the GL thread.
+- Checked: every look rendered off screen on the `medium_phone` emulator, side by side with the website's. Not checked: the S25 in full AR outdoors.

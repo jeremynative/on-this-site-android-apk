@@ -208,9 +208,9 @@ final class ArModelPreview {
     /**
      * QA: the native plants (ArPlants) off screen with AR's own shaders: every plant in every look
      * it has through the year, grown on a floor with its shade and its card beside it
-     * (plants-<key>-<look>.png), each card's face (plants-face-<key>-<look>.png) and the atlas.
+     * (plants-<key>-<look>.png), and each card's face (plants-face-<key>-<look>.png).
      */
-    static int renderPlants(File out) {
+    static int renderPlants(File out, android.content.res.AssetManager assets) throws java.io.IOException {
         EGLDisplay display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
         int[] version = new int[2];
         if (!EGL14.eglInitialize(display, version, 0, version, 1)) throw new IllegalStateException("EGL unavailable");
@@ -234,19 +234,18 @@ final class ArModelPreview {
             GLES20.glViewport(0, 0, WIDTH, HEIGHT);
             gl.setRealLight(null, null, null);
             for (String key : ArPlants.textures()) {
-                Bitmap picture = ArPlants.texture(key);
+                Bitmap picture = ArPlants.texture(assets, key);
                 if (key.startsWith(ArPlants.FACE)) {
                     saved += savePicture(picture, new File(out, "plants-face-" + key.substring(ArPlants.FACE.length()).replace(':', '-') + ".png"));
-                } else if (key.equals(ArPlants.ATLAS)) {
-                    saved += savePicture(picture, new File(out, "plants-atlas.png"));
                 }
-                gl.queueTexture(key, picture);
+                if (key.startsWith(ArPlants.SHEET)) gl.queueTexture(key, ArPlants.sheetLevels(picture), true);
+                else gl.queueTexture(key, picture);
             }
             gl.processUploads();
             for (ArPlants.Species species : ArPlants.SPECIES) {
                 for (int look = 0; look < species.stages.length; look++) {
                     long start = android.os.SystemClock.uptimeMillis();
-                    ArGl.Mesh mesh = ArPlants.mesh(species, look);
+                    ArPlants.mesh(assets, species, look);
                     android.util.Log.i("OnThisSiteAR", "QA plant " + species.key + ":" + look + " built in "
                         + (android.os.SystemClock.uptimeMillis() - start) + " ms");
                     saved += savePicture(plantView(gl, species, look), new File(out, "plants-" + species.key + "-" + look + ".png"));
