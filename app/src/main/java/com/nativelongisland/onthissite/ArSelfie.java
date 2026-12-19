@@ -32,7 +32,8 @@ import java.util.Collections;
  * words, a drag moves it (off the side of the screen leaves it out of the
  * photo, with an edge left to drag it back by), and two fingers size and turn
  * it. A photo is the camera image as it was seen with the tags on the screen
- * drawn on it, reading the right way round.
+ * drawn on it, reading the right way round. With AR's Story on, it records a
+ * video the same way, with the story's subtitles written in when they are chosen.
  */
 final class ArSelfie extends FrameLayout {
     interface Host {
@@ -57,6 +58,8 @@ final class ArSelfie extends FrameLayout {
         float turn;
         // Set while there is something to show (the place tag needs a place).
         boolean shown = true;
+        // Dragged or pinched by the visitor: it stays where they put it.
+        boolean moved;
 
         Tag(ImageView view, float across, float down) {
             this.view = view;
@@ -97,6 +100,11 @@ final class ArSelfie extends FrameLayout {
     private Size previewSize;
     private boolean autoFocus;
     private int openRetries;
+    // A selfie video while it records, and the camera image each of its frames is taken into.
+    private ArVideo video;
+    private Bitmap videoFrame;
+    private final Runnable videoTick = this::recordFrame;
+    private final Paint tagPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     @SuppressLint("ClickableViewAccessibility")
     ArSelfie(Context context, Host host) {
@@ -108,13 +116,50 @@ final class ArSelfie extends FrameLayout {
         float density = getResources().getDisplayMetrics().density;
         slop = 12 * density;
         edge = 64 * density;
-        // Clear of the hint and the Photo/Video/Selfie switch under them.
-        name = new Tag(tagView(context), 0.5f, 0.58f);
+        // Clear of the hint and the controls under them.
+        name = new Tag(tagView(context), 0.5f, NAME_DOWN);
         name.view.setOnClickListener(view -> host.editName());
-        place = new Tag(tagView(context), 0.5f, 0.68f);
+        place = new Tag(tagView(context), 0.5f, PLACE_DOWN);
         place.view.setOnClickListener(view -> host.editPlace());
         place.shown = false;
         place.view.setVisibility(GONE);
+    }
+
+    // Where the tags rest, as shares of the screen's height; with a story's subtitles on the screen
+    // (two lines just above the controls) they rest a little higher and smaller, so nothing overlaps.
+    private static final float NAME_DOWN = 0.56f;
+    private static final float PLACE_DOWN = 0.66f;
+    private static final float NAME_DOWN_SUBTITLED = 0.55f;
+    private static final float PLACE_DOWN_SUBTITLED = 0.63f;
+    private static final float TAG_SCALE_SUBTITLED = 0.8f;
+    // Held sideways there is no room under a face: the name rests left of it and the place right.
+    private static final float NAME_ACROSS_SIDEWAYS = 0.18f;
+    private static final float PLACE_ACROSS_SIDEWAYS = 0.82f;
+    private static final float DOWN_SIDEWAYS = 0.5f;
+    // Above the subtitles, which run most of the width.
+    private static final float DOWN_SIDEWAYS_SUBTITLED = 0.28f;
+    private static final float TAG_SCALE_SIDEWAYS = 0.7f;
+    private boolean subtitled;
+
+    /** Story's subtitles are on the screen, or not: the tags the visitor hasn't moved make room for them. */
+    void setSubtitled(boolean on) {
+        if (on == subtitled) return;
+        subtitled = on;
+        restTags();
+    }
+
+    /** Puts the tags the visitor hasn't moved where they rest, for how the phone is held and what is on the screen. */
+    private void restTags() {
+        boolean sideways = getWidth() > getHeight();
+        for (Tag tag : new Tag[] {name, place}) {
+            if (tag.moved) continue;
+            boolean first = tag == name;
+            tag.across = !sideways ? 0.5f : first ? NAME_ACROSS_SIDEWAYS : PLACE_ACROSS_SIDEWAYS;
+            tag.down = sideways ? (subtitled ? DOWN_SIDEWAYS_SUBTITLED : DOWN_SIDEWAYS)
+                : subtitled ? (first ? NAME_DOWN_SUBTITLED : PLACE_DOWN_SUBTITLED) : first ? NAME_DOWN : PLACE_DOWN;
+            tag.scale = sideways ? TAG_SCALE_SIDEWAYS : subtitled ? TAG_SCALE_SUBTITLED : 1f;
+            placeTag(tag);
+        }
     }
 
     private ImageView tagView(Context context) {
@@ -155,6 +200,7 @@ final class ArSelfie extends FrameLayout {
                         : nearestTag((event.getX(0) + event.getX(1)) / 2f, (event.getY(0) + event.getY(1)) / 2f);
                     if (pinching == null) return true;
                     pinched = true;
+                    pinching.moved = true;
                     dragging = false;
                     pinchFromSpacing = Math.max(1f, ArActivity.fingerSpacing(event));
                     pinchFromAngle = ArActivity.fingerAngle(event);
@@ -175,6 +221,7 @@ final class ArSelfie extends FrameLayout {
                 float dy = event.getY() - downY;
                 if (!dragging && Math.hypot(dx, dy) >= slop) dragging = true;
                 if (dragging) {
+                    touched.moved = true;
                     touched.across = fromAcross + dx / Math.max(1, getWidth());
                     touched.down = fromDown + dy / Math.max(1, getHeight());
                     keepReachable(touched);
@@ -306,6 +353,7 @@ final class ArSelfie extends FrameLayout {
         int tagWidth = Math.round(Math.min(width * 0.72f, 340 * getResources().getDisplayMetrics().density));
         name.view.getLayoutParams().width = tagWidth;
         place.view.getLayoutParams().width = tagWidth;
+        restTags();
         post(() -> {
             name.view.requestLayout();
             place.view.requestLayout();
@@ -373,19 +421,65 @@ final class ArSelfie extends FrameLayout {
         frame.recycle();
         Canvas canvas = new Canvas(photo);
         float toPhoto = photo.getWidth() / (float) Math.max(1, getWidth());
+        canvas.scale(toPhoto, toPhoto);
+        drawTags(canvas);
+        return photo;
+    }
+
+    /** The tags as they are on the screen, in this view's own pixels (those dragged off left out, the front one last). */
+    private void drawTags(Canvas canvas) {
         for (int i = 0; i < getChildCount(); i++) {
             Tag tag = getChildAt(i) == name.view ? name : getChildAt(i) == place.view ? place : null;
             if (tag == null || !tag.shown || tag.art == null || tag.view.getWidth() == 0 || offPhoto(tag)) continue;
             // As on the screen: at its middle, turned and sized.
-            float size = tag.view.getWidth() / (float) tag.art.getWidth() * tag.scale * toPhoto;
+            float size = tag.view.getWidth() / (float) tag.art.getWidth() * tag.scale;
             android.graphics.Matrix where = new android.graphics.Matrix();
             where.setTranslate(-tag.art.getWidth() / 2f, -tag.art.getHeight() / 2f);
             where.postScale(size, size);
             where.postRotate(tag.turn);
-            where.postTranslate((tag.view.getX() + tag.view.getWidth() / 2f) * toPhoto, (tag.view.getY() + tag.view.getHeight() / 2f) * toPhoto);
-            canvas.drawBitmap(tag.art, where, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+            where.postTranslate(tag.view.getX() + tag.view.getWidth() / 2f, tag.view.getY() + tag.view.getHeight() / 2f);
+            canvas.drawBitmap(tag.art, where, tagPaint);
         }
-        return photo;
+    }
+
+    /** The front camera is on and its picture is on the screen, so a video can start. */
+    boolean ready() {
+        return started && session != null && preview.isAvailable() && getWidth() > 0;
+    }
+
+    /** Records what the screen shows, about 30 times a second, while a video is set (null to stop). */
+    void setVideo(ArVideo next) {
+        video = next;
+        removeCallbacks(videoTick);
+        if (next != null) {
+            postOnAnimation(videoTick);
+        } else if (videoFrame != null) {
+            videoFrame.recycle();
+            videoFrame = null;
+        }
+    }
+
+    /** The mirrored camera image, the tags over it, the foot of the video and any story subtitle. */
+    private void recordFrame() {
+        ArVideo recording = video;
+        if (recording == null || recording.failed()) return;
+        recording.drawCanvas(canvas -> {
+            if (videoFrame == null) videoFrame = Bitmap.createBitmap(recording.width, recording.height, Bitmap.Config.ARGB_8888);
+            Bitmap frame = preview.getBitmap(videoFrame);
+            canvas.drawColor(Color.BLACK);
+            if (frame != null) canvas.drawBitmap(frame, 0f, 0f, null);
+            canvas.save();
+            canvas.scale(recording.width / (float) getWidth(), recording.height / (float) getHeight());
+            drawTags(canvas);
+            canvas.restore();
+            canvas.drawBitmap(recording.credit, 0f, recording.height - recording.credit.getHeight(), null);
+            ArStoryTrack captions = recording.captions;
+            if (captions != null) {
+                captions.drawCaption(canvas, recording.width, recording.height,
+                    android.os.SystemClock.elapsedRealtime() - recording.startedAt, recording.captionFoot);
+            }
+        });
+        postOnAnimation(videoTick);
     }
 
     // ---- Camera ----

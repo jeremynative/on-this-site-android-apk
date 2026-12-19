@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * The Story helper's little picture of a choice: two phones side by side, "On your screen" and
  * "In your video", playing the place's own first words.
- * - Text in video: subtitles low on both (on screen just above the controls, in the video just
+ * - Text in video: subtitles low on both (on screen just above the story's choices, in the video just
  *   above "On This Site").
  * - Read aloud: a three-line strip near the top of the screen, scrolling, to read from; the video
  *   has no words, only a voice.
@@ -151,7 +151,7 @@ final class ArStoryPreview extends View {
             else drawScrolling(canvas, fw, fh, t);
         } else {
             // Subtitles: in the video just above On This Site; on screen just above the controls.
-            drawCaption(canvas, fw, video ? fh * 0.86f : fh * 0.755f, t);
+            drawCaption(canvas, fw, video ? fh * 0.86f : fh * 0.725f, t);
         }
         canvas.restore();
         fill.setStyle(Paint.Style.STROKE);
@@ -188,13 +188,20 @@ final class ArStoryPreview extends View {
         canvas.drawPath(ground, fill);
     }
 
-    /** The screen's controls, small: the mode switch and the record button. */
+    /** The screen's controls, small: the story's two choices, the cameras (Video in use) and the record button. */
     private void drawControls(Canvas canvas, float fw, float fh) {
+        boolean read = mode == ArStoryTrack.MODE_READ;
+        fill.setColor(Color.argb(170, 20, 26, 23));
+        box.set(fw * 0.2f, fh * 0.74f, fw * 0.8f, fh * 0.78f);
+        canvas.drawRoundRect(box, fh * 0.02f, fh * 0.02f, fill);
+        fill.setColor(Color.rgb(46, 125, 84));
+        box.set(fw * (read ? 0.21f : 0.46f), fh * 0.745f, fw * (read ? 0.45f : 0.7f), fh * 0.775f);
+        canvas.drawRoundRect(box, fh * 0.015f, fh * 0.015f, fill);
         fill.setColor(Color.argb(170, 20, 26, 23));
         box.set(fw * 0.18f, fh * 0.79f, fw * 0.82f, fh * 0.835f);
         canvas.drawRoundRect(box, fh * 0.02f, fh * 0.02f, fill);
         fill.setColor(Color.rgb(46, 125, 84));
-        box.set(fw * 0.19f, fh * 0.795f, fw * 0.36f, fh * 0.83f);
+        box.set(fw * 0.4f, fh * 0.795f, fw * 0.6f, fh * 0.83f);
         canvas.drawRoundRect(box, fh * 0.015f, fh * 0.015f, fill);
         fill.setStyle(Paint.Style.STROKE);
         fill.setStrokeWidth(fw * 0.018f);
