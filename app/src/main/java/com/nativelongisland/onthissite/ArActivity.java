@@ -271,21 +271,29 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private TextView recordPill;
     private final android.os.Handler videoTicker = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable videoTick = this::tickVideo;
-    // Story in the mode switch (Story · Photo · Video · Selfie, where AR has a place's story): a video
-    // told with the place's story, Read aloud (the words on screen to read from, never in the video)
-    // or Text in video (subtitles written in). Each choice opens a short helper with a moving
-    // preview. Before recording, the words can be dragged up or down; the subtitles go into the
+    // "Story of this place", a button of its own above the cameras (Jeremy, 2026-12-19: "story mode
+    // in AR should be stand alone not a camera mode. Because you can't do selfie mode with it").
+    // Where AR has a place's story, it puts the story on the screen and it stays on while the
+    // visitor changes between Video (what is around them) and Selfie (themselves telling it); the
+    // shutter then records. Read aloud keeps the words on screen to read from, never in the video;
+    // Text in video writes subtitles in. Each choice opens a short helper with a moving preview.
+    // Before recording, the words can be dragged up or down; the subtitles go into the
     // video at the matching height (lowest, just above On This Site, unless moved).
     private static final String PREF_STORY_MODE = "story_mode";
     // Where the subtitles end in the video (a new key: the old one held a middle, not a foot).
     private static final String PREF_STORY_CAPTION_FOOT = "story_caption_foot";
+    // The same in Selfie, kept apart: there the subtitles share the picture with the visitor's tags.
+    private static final String PREF_STORY_SELFIE_FOOT = "story_selfie_caption_foot";
     // Where the read-aloud strip sits (a new key: the old one was for the big box it replaced).
     private static final String PREF_STORY_PROMPTER_TOP = "story_reader_top";
-    private boolean storyCamera;
+    private boolean storyOpen;
+    // Story was opened from Photo and no camera chosen since, so Photo comes back when it is put away.
+    private boolean storyFromPhoto;
     private int storyMode = ArStoryTrack.MODE_TEXT;
     private float storyCaptionFoot = ArStoryTrack.CAPTION_FOOT;
+    private float storySelfieFoot = ArStoryTrack.CAPTION_FOOT;
     private float storyPrompterTop = -1f;
-    private TextView modeStory;
+    private TextView storyButton;
     private LinearLayout storyChooser;
     private View topBar;
     private View bottomBar;
@@ -7372,17 +7380,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * "Story  Photo  Video  Selfie", as a phone's camera switches modes: Story records the
-     * place's story, Photo and Video are the AR camera, Selfie the front camera with the
-     * visitor's name tag.
+     * "Photo  Video  Selfie", as a phone's camera switches modes: Photo and Video are the AR
+     * camera, Selfie the front camera with the visitor's name tag. The place's story is a button
+     * of its own above them (buildStoryButton), for Video or Selfie.
      */
     private LinearLayout buildModeSwitch() {
         modeSwitch = row();
         modeSwitch.setBackground(rounded(Color.argb(150, 20, 26, 23), 18));
         modeSwitch.setPadding(dp(4), dp(4), dp(4), dp(4));
-        modeStory = text(14, true, "Story");
-        modeStory.setContentDescription("Story of this place: a video with the place's story, read aloud or written in");
-        modeStory.setOnClickListener(v -> setStoryCameraMode());
         modePhoto = text(14, true, "Photo");
         modePhoto.setContentDescription("AR photos");
         modePhoto.setOnClickListener(v -> setCameraMode(false, false));
@@ -7392,7 +7397,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         modeSelfie = text(14, true, "Selfie");
         modeSelfie.setContentDescription("Selfie camera, with your name tag");
         modeSelfie.setOnClickListener(v -> setCameraMode(false, true));
-        for (TextView mode : new TextView[] {modeStory, modePhoto, modeVideo, modeSelfie}) {
+        for (TextView mode : new TextView[] {modePhoto, modeVideo, modeSelfie}) {
             mode.setGravity(Gravity.CENTER);
             mode.setPadding(dp(14), dp(6), dp(14), dp(6));
             modeSwitch.addView(mode, new LinearLayout.LayoutParams(-2, -2));
@@ -7401,47 +7406,53 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return modeSwitch;
     }
 
-    private void setCameraMode(boolean video, boolean selfie) {
-        storyCamera = false;
-        videoMode = video;
+    private void setCameraMode(boolean records, boolean selfie) {
+        if (video != null) return;
+        // A story takes a video to tell, so choosing Photo puts it away. Video and Selfie keep it.
+        if (!records && !selfie) storyOpen = false;
+        // Chosen by the visitor, so it is the camera they stay in when Story is put away.
+        storyFromPhoto = false;
+        videoMode = records;
         setSelfieMode(selfie);
         showMode();
-        if (video) askForMicrophoneOnce();
+        if (records) askForMicrophoneOnce();
     }
 
-    /** Story: records like Video, with the place's story to read aloud or written in. */
-    private void setStoryCameraMode() {
-        if (video != null) return;
-        if (sceneStory() == null) {
-            ArScene current = scene;
-            toast(current == null ? "AR is still starting. Try Story again in a moment."
-                : current.far ? "Story tells a Long Island place's story. It works on Long Island."
-                : "There's no story for this spot yet. Story works at a place or ancestral land on the map, online.");
-            return;
+    /**
+     * Story on or off, whichever camera is in use: the place's story to read aloud or written in.
+     * From Photo it goes to Video (and back when Story is put away); Selfie stays Selfie.
+     */
+    private void setStoryOpen(boolean open) {
+        if (video != null || open == storyOpen || (open && sceneStory() == null)) return;
+        storyOpen = open;
+        if (open) {
+            storyFromPhoto = !videoMode && !selfieMode;
+            if (storyFromPhoto) videoMode = true;
+        } else if (storyFromPhoto && !selfieMode) {
+            videoMode = false;
         }
-        storyCamera = true;
-        videoMode = true;
-        setSelfieMode(false);
-        if (storyMode != ArStoryTrack.MODE_READ && storyMode != ArStoryTrack.MODE_TEXT) storyMode = ArStoryTrack.MODE_TEXT;
         showMode();
+        if (!open) return;
         askForMicrophoneOnce();
         showStoryHelper();
     }
 
-    /** The story a recording started now would tell, and how; MODE_OFF outside Story. */
+    /** The story a recording started now would tell, and how; MODE_OFF without one. */
     private int activeStoryMode() {
-        return storyCamera && videoMode && !selfieMode && sceneStory() != null ? storyMode : ArStoryTrack.MODE_OFF;
+        return storyOn() ? storyMode : ArStoryTrack.MODE_OFF;
+    }
+
+    /** The shutter records: Video, or the place's story in Selfie. */
+    private boolean shutterRecords() {
+        return videoMode && !selfieMode || storyOn();
     }
 
     private void showMode() {
-        TextView active = selfieMode ? modeSelfie : storyCamera ? modeStory : videoMode ? modeVideo : modePhoto;
-        for (TextView mode : new TextView[] {modeStory, modePhoto, modeVideo, modeSelfie}) {
+        TextView active = selfieMode ? modeSelfie : videoMode ? modeVideo : modePhoto;
+        for (TextView mode : new TextView[] {modePhoto, modeVideo, modeSelfie}) {
             mode.setBackground(mode == active ? rounded(Color.rgb(46, 125, 84), 14) : null);
             mode.setTextColor(mode == active ? Color.WHITE : Color.rgb(200, 214, 205));
         }
-        // Story is dimmed where AR has no story (far from Long Island, or no place's page);
-        // a tap says why.
-        modeStory.setAlpha(sceneStory() == null ? 0.5f : 1f);
         showShutter();
     }
 
@@ -7451,17 +7462,18 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ring.setStroke(dp(4), Color.WHITE);
         shutter.setBackground(ring);
         boolean recording = video != null;
-        boolean records = videoMode && !selfieMode;
+        boolean records = shutterRecords();
         int inset = !records ? 19 : recording ? 23 : 13;
         shutter.setPadding(dp(inset), dp(inset), dp(inset), dp(inset));
         if (records) shutter.setImageDrawable(recording ? rounded(VIDEO_RED, 5) : oval(VIDEO_RED));
         else shutter.setImageResource(R.drawable.ic_ar_camera);
-        shutter.setContentDescription(selfieMode ? "Take a selfie" : !records ? "Take a photo" : recording ? "Stop recording" : "Record a video");
+        shutter.setContentDescription(records ? (recording ? "Stop recording" : selfieMode ? "Record a selfie video" : "Record a video")
+            : selfieMode ? "Take a selfie" : "Take a photo");
         syncStoryUi();
         showLens();
     }
 
-    // ---- Story mode: the place's story in an AR video ----
+    // ---- Story: the place's story in an AR or selfie video ----
 
     /** The place's story when AR is at a place that has one (none far from the map). */
     private ArStoryTrack sceneStory() {
@@ -7469,7 +7481,25 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return current == null || current.far ? null : current.story;
     }
 
-    /** "Read aloud · Text in video": the two ways to tell the story, in a slim pill above the mode switch. */
+    /** "Story of this place", in a slim pill above the cameras; a tap opens the story (its two choices take the pill's place). */
+    private TextView buildStoryButton() {
+        storyButton = text(13, true, "Story of this place");
+        storyButton.setGravity(Gravity.CENTER);
+        android.graphics.drawable.Drawable book = getDrawable(R.drawable.ic_ar_story).mutate();
+        book.setBounds(0, 0, dp(18), dp(18));
+        storyButton.setCompoundDrawables(book, null, null, null);
+        storyButton.setCompoundDrawablePadding(dp(7));
+        storyButton.setBackground(rounded(Color.argb(150, 20, 26, 23), 18));
+        storyButton.setPadding(dp(14), 0, dp(16), 0);
+        storyButton.setForeground(pressRipple(18));
+        ArStoryTrack story = sceneStory();
+        storyButton.setContentDescription("Story of " + (story == null || story.title.isEmpty() ? "this place" : story.title)
+            + ". Tell it in a video or a selfie video, read aloud or written in.");
+        storyButton.setOnClickListener(v -> setStoryOpen(true));
+        return storyButton;
+    }
+
+    /** "Read aloud · Text in video · ✕": the two ways to tell the story and putting it away, where the Story button was. */
     private LinearLayout buildStoryChooser() {
         storyChooser = row();
         storyChooser.setVisibility(View.GONE);
@@ -7486,12 +7516,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             views[i].setGravity(Gravity.CENTER);
             views[i].setPadding(dp(14), dp(5), dp(14), dp(5));
             views[i].setOnClickListener(v -> setStoryMode(mode));
-            storyChooser.addView(views[i], new LinearLayout.LayoutParams(-2, -2));
+            storyChooser.addView(views[i], new LinearLayout.LayoutParams(-2, -1));
         }
+        TextView close = text(15, true, "\u2715");
+        close.setGravity(Gravity.CENTER);
+        close.setTextColor(Color.rgb(200, 214, 205));
+        close.setContentDescription("Put the story away");
+        close.setOnClickListener(v -> setStoryOpen(false));
+        storyChooser.addView(close, new LinearLayout.LayoutParams(dp(38), -1));
         android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
         storyMode = prefs.getInt(PREF_STORY_MODE, ArStoryTrack.MODE_TEXT) == ArStoryTrack.MODE_READ
             ? ArStoryTrack.MODE_READ : ArStoryTrack.MODE_TEXT;
         storyCaptionFoot = clampCaptionFoot(prefs.getFloat(PREF_STORY_CAPTION_FOOT, ArStoryTrack.CAPTION_FOOT));
+        storySelfieFoot = clampCaptionFoot(prefs.getFloat(PREF_STORY_SELFIE_FOOT, ArStoryTrack.CAPTION_FOOT));
         storyPrompterTop = prefs.getFloat(PREF_STORY_PROMPTER_TOP, -1f);
         return storyChooser;
     }
@@ -7543,7 +7580,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return params;
     }
 
-    /** Opens the helper on the current choice (each time Story or a choice is tapped). */
+    /** Opens the helper on the current choice (each time the Story button or a choice is tapped). */
     private void showStoryHelper() {
         ArStoryTrack story = sceneStory();
         if (storyHelper == null || story == null || video != null) return;
@@ -7551,9 +7588,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         String place = story.title.isEmpty() ? scene.title : story.title;
         storyHelperPlace.setText(("Story of " + place).toUpperCase(Locale.US));
         storyHelperTitle.setText(read ? "Read aloud" : "Text in video");
-        storyHelperText.setText(read
+        storyHelperText.setText((read
             ? "The story scrolls in a strip near the top of your screen for you to read aloud. Only your voice goes into the video. Drag the strip to move it."
-            : "The story goes into your video as subtitles, low in the frame. Drag the words to move them.");
+            : "The story goes into your video as subtitles, low in the frame. Drag the words to move them.")
+            + " Use Video to show what's around you, or Selfie to be in it.");
         storyHelperPreview.show(storyMode, story);
         placeStoryHelper();
         shutter.removeCallbacks(storyHelperTimeout);
@@ -7645,7 +7683,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 float top = view.getTop() + storyDragFrom + event.getRawY() - storyDragDownY;
-                if (view == storyCaptionView) storyCaptionFoot = captionVideoFoot(top + view.getHeight(), height);
+                if (view == storyCaptionView) setCaptionFoot(captionVideoFoot(top + view.getHeight(), height));
                 else storyPrompterTop = top / height;
                 placeStoryWords();
                 return true;
@@ -7655,7 +7693,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 // Keep where it ended up (inside the room), for this take and the next visit.
                 android.content.SharedPreferences.Editor prefs = getPreferences(MODE_PRIVATE).edit();
                 if (view == storyCaptionView) {
-                    prefs.putFloat(PREF_STORY_CAPTION_FOOT, storyCaptionFoot);
+                    prefs.putFloat(selfieMode ? PREF_STORY_SELFIE_FOOT : PREF_STORY_CAPTION_FOOT, captionFoot());
                 } else {
                     storyPrompterTop = (view.getTop() + view.getTranslationY()) / height;
                     prefs.putFloat(PREF_STORY_PROMPTER_TOP, storyPrompterTop);
@@ -7678,16 +7716,28 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return bottomBar.getTop() + bottomBar.getPaddingTop() - dp(4);
     }
 
+    /** Where the subtitles end in a video from the camera in use, as a share of its height. */
+    private float captionFoot() {
+        return selfieMode ? storySelfieFoot : storyCaptionFoot;
+    }
+
+    private void setCaptionFoot(float foot) {
+        if (selfieMode) storySelfieFoot = foot;
+        else storyCaptionFoot = foot;
+    }
+
     /**
-     * Where the subtitles end on screen for where they end in the video. The video's range (from
-     * high up to just above On This Site) is spread over the room between the top bar and the
-     * controls, so the lowest place on screen, just above the controls, is the subtitle place in
-     * the video (which the controls don't cover).
+     * Where the subtitles end on screen for where they end in the video. The lowest place on
+     * screen, just above the controls, is the subtitle place in the video (which the controls
+     * don't cover), just above On This Site. Above that, with the back camera the video's range is
+     * spread over the room between the top bar and the controls; in Selfie the words are where the
+     * video has them, so what is clear of the visitor's tags on screen is clear of them in the video.
      */
     private float captionScreenFoot(float videoFoot, int height) {
         float high = storyRoomTop() + storyCaptionView.getHeight();
         float low = storyRoomBottom(height);
         if (low <= high) return low;
+        if (selfieMode) return Math.max(high, Math.min(low, videoFoot * height));
         float share = (videoFoot - ArStoryTrack.CAPTION_FOOT_MIN) / (ArStoryTrack.CAPTION_FOOT_MAX - ArStoryTrack.CAPTION_FOOT_MIN);
         return high + Math.max(0f, Math.min(1f, share)) * (low - high);
     }
@@ -7696,6 +7746,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float high = storyRoomTop() + storyCaptionView.getHeight();
         float low = storyRoomBottom(height);
         if (low <= high) return ArStoryTrack.CAPTION_FOOT_MAX;
+        if (selfieMode) return screenFoot >= low - dp(6) ? ArStoryTrack.CAPTION_FOOT_MAX : clampCaptionFoot(screenFoot / height);
         float share = Math.max(0f, Math.min(1f, (screenFoot - high) / (low - high)));
         return ArStoryTrack.CAPTION_FOOT_MIN + share * (ArStoryTrack.CAPTION_FOOT_MAX - ArStoryTrack.CAPTION_FOOT_MIN);
     }
@@ -7711,7 +7762,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (height <= 0) return;
         ArVideo recording = video;
         if (storyCaptionView.getVisibility() != View.GONE && storyCaptionView.getHeight() > 0) {
-            float foot = captionScreenFoot(recording != null ? recording.captionFoot : storyCaptionFoot, height);
+            float foot = captionScreenFoot(recording != null ? recording.captionFoot : captionFoot(), height);
             storyCaptionView.setTranslationY(foot - storyCaptionView.getHeight() - storyCaptionView.getTop());
         }
         if (recording == null && storyPrompter.getVisibility() == View.VISIBLE && storyPrompter.getHeight() > 0) {
@@ -7787,9 +7838,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         showStoryHelper();
     }
 
-    /** Story is on: the mode switch is on Story, AR has a story here, and the back camera is in use. */
+    /** Story is on, in Video or in Selfie: the visitor opened it, and AR has a story here. */
     private boolean storyOn() {
-        return storyCamera && videoMode && !selfieMode && sceneStory() != null;
+        return storyOpen && sceneStory() != null;
     }
 
     /**
@@ -7803,6 +7854,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean inStory = storyOn();
         boolean recording = video != null;
         storyChooser.setVisibility(inStory && !recording ? View.VISIBLE : View.GONE);
+        // INVISIBLE while a video records (the time left is in its place), so nothing below moves.
+        storyButton.setVisibility(story == null ? View.GONE : inStory || recording ? View.INVISIBLE : View.VISIBLE);
         TextView active = storyMode == ArStoryTrack.MODE_READ ? storyChoiceRead : storyChoiceText;
         for (TextView choice : new TextView[] {storyChoiceRead, storyChoiceText}) {
             choice.setBackground(choice == active ? rounded(Color.rgb(46, 125, 84), 14) : null);
@@ -7834,6 +7887,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             storyCaptionView.setAlpha(1f);
             storyCaptionView.setVisibility(View.VISIBLE);
         }
+        selfie.setSubtitled(inStory && storyMode == ArStoryTrack.MODE_TEXT);
         placeStoryWords();
     }
 
@@ -7915,6 +7969,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         hint.setText(on ? selfieHint() : "");
         hint.setVisibility(on ? View.VISIBLE : View.GONE);
         showLens();
+        // With Story on, its words keep the hint's place.
+        syncStoryUi();
     }
 
     /**
@@ -8117,7 +8173,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /**
      * The drawer's choices, made when it first opens: a heading for each group
-     * and its tiles in rows. The ancestral communities are a list of names, each
+     * and its tiles in rows. What belongs where the visitor stands comes first (Jeremy,
+     * 2026-12-19: "the suggested and relevant ones should be at the top not the landback stickers
+     * always at top"): this visit's three suggestions, then the land's own pieces, then the rest.
+     * The ancestral communities are a list of names, each
      * opening onto its looks, so their pictures are only drawn when wanted.
      */
     private void fillPlaceDrawer() {
@@ -8125,8 +8184,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float tileDp = 100f;
         float widthDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
         int perRow = Math.max(3, (int) ((widthDp - 56f) / tileDp));
-        // Admin only: photos to place for everyone, first.
-        if (scene.isAdmin()) addAdminPhotoTiles(perRow);
+        ArPlace.Phrase land = landCommunity();
+        List<ArPlace.Asset> suggested = placeSuggestions();
+        if (!suggested.isEmpty()) {
+            addPlaceHeading(land == null ? "Suggested" : "Suggested for " + land.title + " land");
+            addPlaceTiles(placeList, suggested, perRow, () -> true, true);
+        }
         Map<String, List<ArPlace.Asset>> groups = new LinkedHashMap<>();
         boolean arrowsHeld = false;
         for (ArPlace.Asset asset : ArPlace.ASSETS) {
@@ -8139,6 +8202,25 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (!groups.containsKey(asset.group)) groups.put(asset.group, new ArrayList<>());
             groups.get(asset.group).add(asset);
         }
+        for (String id : firstInDrawer(land)) {
+            if (land != null && id.equals(land.id)) {
+                // The land's banner and its name in every look (they stay in the full lists below too).
+                List<ArPlace.Asset> own = new ArrayList<>();
+                ArPlace.Asset banner = ArPlace.asset("banner:" + land.id);
+                if (banner != null) own.add(banner);
+                if (groups.get(land.title) != null) own.addAll(groups.get(land.title));
+                addPlaceHeading(land.title + " banner and name");
+                addPlaceTiles(placeList, own, perRow);
+                continue;
+            }
+            ArPlace.Asset one = ArPlace.asset(id);
+            List<ArPlace.Asset> group = one == null ? null : groups.remove(one.group);
+            if (group == null) continue;
+            addPlaceHeading(one.group);
+            addPlaceTiles(placeList, group, perRow);
+        }
+        // Admin only: photos to place for everyone, after what belongs here.
+        if (scene.isAdmin()) addAdminPhotoTiles(perRow);
         boolean communitiesHeaded = false;
         for (Map.Entry<String, List<ArPlace.Asset>> group : groups.entrySet()) {
             if (!group.getValue().get(0).community) {
@@ -8157,6 +8239,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             note.setPadding(dp(2), 0, 0, dp(6));
             placeList.addView(note);
         }
+    }
+
+    /**
+     * The groups that come first in the drawer on this land (one piece's id for each group; the
+     * land's own id for its banner and name). On Shinnecock land, the Shinnecock flag, monuments
+     * and words; on another, that land's banner and name; and off every land, what is true anywhere.
+     */
+    private static String[] firstInDrawer(ArPlace.Phrase land) {
+        String look = ":" + ArPlace.LOOKS[0][0];
+        if (land != null && "Shinnecock".equals(land.title)) {
+            return new String[] {ArPlace.FLAG + ":gold", "monument:marsh", ArPlace.FLAG_STICKER + ":sticker",
+                ArPlace.SHINNECOCK_LAND + look, "wigwam", land.id, ArPlace.TATTERED_FLAG + ":gold"};
+        }
+        return land != null ? new String[] {land.id, "wigwam", ArPlace.NATIVE_LAND + look, ArPlace.STILL_HERE + look}
+            : new String[] {ArPlace.NATIVE_LAND + look, ArPlace.STILL_HERE + look};
     }
 
     private void addPlaceHeading(String title) {
@@ -8218,7 +8315,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
             tile.setContentDescription("Place " + asset.group + ", " + asset.label);
             tile.setOnClickListener(v -> choosePlace(asset));
-            LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, -2, 1f);
+            // As tall as the row, so a name on two lines doesn't make one tile taller than the others.
+            LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, -1, 1f);
             tileParams.rightMargin = dp(8);
             tiles.addView(tile, tileParams);
             Bitmap known = placeTileCache.get(asset.id);
@@ -8243,7 +8341,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         // A short last row keeps its tiles the same width as the others.
         while (tiles != null && tiles.getChildCount() < perRow) {
-            LinearLayout.LayoutParams spacer = new LinearLayout.LayoutParams(0, 1, 1f);
+            LinearLayout.LayoutParams spacer = new LinearLayout.LayoutParams(0, -1, 1f);
             spacer.rightMargin = dp(8);
             tiles.addView(new View(this), spacer);
         }
@@ -8401,7 +8499,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /**
      * QA builds: files/qa-ar-story ("read" or "text", then optionally where the words go as a share
-     * of the height, "text 0.3") picks Story and that way of telling it, records
+     * of the height, "text 0.3", and "selfie" for the front camera) opens Story and that way of telling it, records
      * about 7 s ("long": 22 s), logs every subtitle, then opens Share's choices for the story video (the emulator's own camera).
      */
     private void openQaStory() {
@@ -8416,6 +8514,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // "text 0.6": the subtitles ending at 0.6 of the video's height, as if dragged there.
         // "still" anywhere: Story opens with its helper and nothing is recorded.
         boolean record = !wanted.contains("still");
+        boolean selfieStory = wanted.contains("selfie");
         String[] parts = wanted.split("\\s+");
         int mode = "read".equals(parts[0]) ? ArStoryTrack.MODE_READ : ArStoryTrack.MODE_TEXT;
         float placeAt = -1f;
@@ -8438,16 +8537,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // "long" anywhere: about 22 s, to see more of the subtitles go by.
         long stopAt = wanted.contains("long") ? 27000 : 12000;
         shutter.postDelayed(() -> {
-            setStoryCameraMode();
+            setStoryOpen(true);
+            if (selfieStory) setCameraMode(false, true);
             setStoryMode(mode);
             if (placed > 0f) {
-                if (mode == ArStoryTrack.MODE_TEXT) storyCaptionFoot = clampCaptionFoot(placed);
+                if (mode == ArStoryTrack.MODE_TEXT) setCaptionFoot(clampCaptionFoot(placed));
                 else storyPrompterTop = placed;
                 placeStoryWords();
             }
         }, 3000);
         if (!record) return;
-        shutter.postDelayed(this::pressShutter, 5000);
+        shutter.postDelayed(this::pressShutter, selfieStory ? 7000 : 5000);
         shutter.postDelayed(this::pressShutter, stopAt);
         shutter.postDelayed(new Runnable() {
             int tries;
@@ -8700,10 +8800,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             // Hide all / Show all, right of the shutter (keeping it centred).
             hideButton = buildHideButton();
             controls.addView(hideButton, new LinearLayout.LayoutParams(dp(68), -2));
-            // Above the mode switch, in one place: Story's two choices before recording, the time
-            // left while a video records (so the story's words above don't jump when it starts).
+            // Above the cameras, in one place: the Story button, its two choices once it is open, and
+            // the time left while a video records (so nothing jumps as one takes another's place).
             FrameLayout slot = new FrameLayout(this);
-            FrameLayout.LayoutParams chooserParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            FrameLayout.LayoutParams storyParams = new FrameLayout.LayoutParams(-2, dp(36), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            storyParams.topMargin = dp(10);
+            slot.addView(buildStoryButton(), storyParams);
+            FrameLayout.LayoutParams chooserParams = new FrameLayout.LayoutParams(-2, dp(36), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             chooserParams.topMargin = dp(10);
             slot.addView(buildStoryChooser(), chooserParams);
             FrameLayout.LayoutParams pillParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -8717,7 +8820,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             lensParams.gravity = Gravity.CENTER_HORIZONTAL;
             lensParams.topMargin = dp(8);
             bottom.addView(buildLensSwitch(), lensParams);
-            // Story, Photo, Video or Selfie, above the shutter, as on a phone's camera.
+            // Photo, Video or Selfie, above the shutter, as on a phone's camera.
             LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-2, -2);
             modeParams.gravity = Gravity.CENTER_HORIZONTAL;
             modeParams.topMargin = dp(10);
@@ -9529,13 +9632,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     // ---- AR videos ----
 
-    /** Takes a photo, or in Video mode starts or stops the recording. */
+    /** Takes a photo, or in Video (or with Story, in Selfie too) starts or stops the recording. */
     private void pressShutter() {
-        if (selfieMode || !videoMode) {
+        ArVideo recording = video;
+        if (recording == null && !shutterRecords()) {
             takeArPhoto();
             return;
         }
-        ArVideo recording = video;
         if (recording == null) startArVideo();
         else if (SystemClock.elapsedRealtime() - recording.startedAt >= VIDEO_MIN_MS) stopArVideo();
     }
@@ -9555,17 +9658,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // nothing stopped, and saving it at its minute crashed on the closed AR's stopped worker (tablet sweep
         // 2026-12-12).
         if (!resumed || isFinishing() || isDestroyed()) return;
-        if (selfieMode || video != null || captureWanted || (!cameraOnly && session == null)) return;
+        if (video != null || captureWanted || (selfieMode ? !selfie.ready() : !cameraOnly && session == null)) return;
         boolean microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-        int width = cameraOnly ? cameraField.getWidth() : viewportWidth;
-        int height = cameraOnly ? cameraField.getHeight() : viewportHeight;
+        int width = selfieMode ? selfie.getWidth() : cameraOnly ? cameraField.getWidth() : viewportWidth;
+        int height = selfieMode ? selfie.getHeight() : cameraOnly ? cameraField.getHeight() : viewportHeight;
         if (width <= 0 || height <= 0) return;
         // Story: a compact video (small enough for the map) ending in "On This Site" and
         // nativelongisland.com, with the captions written in for "Text in video", where the
         // visitor placed them.
         int storyMode = activeStoryMode();
         ArStoryTrack story = storyMode == ArStoryTrack.MODE_OFF ? null : sceneStory();
-        float captionFoot = storyCaptionFoot;
+        float captionFoot = captionFoot();
         ArVideo started;
         try {
             started = ArVideo.start(this, CaptureFileProvider.createArVideoFile(this), width, height, microphone, story != null,
@@ -9579,15 +9682,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             started.captionFoot = captionFoot;
             started.captions = story;
         }
-        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "AR video started: %dx%d, %s%s",
-            started.width, started.height, microphone ? "with sound" : "no sound",
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "%s video started: %dx%d, %s%s",
+            selfieMode ? "Selfie" : "AR", started.width, started.height, microphone ? "with sound" : "no sound",
             story == null ? "" : storyMode == ArStoryTrack.MODE_TEXT
                 ? String.format(Locale.US, ", story subtitles ending at %.2f of the height", captionFoot) : ", story read aloud"));
         if (story != null && storyMode == ArStoryTrack.MODE_READ && !microphone) {
             toast("The microphone is off for On This Site, so this video will have no sound.");
         }
         video = started;
-        if (cameraOnly) cameraField.setVideo(started);
+        if (selfieMode) selfie.setVideo(started);
+        else if (cameraOnly) cameraField.setVideo(started);
         else gl.queueTexture("video-credit", started.credit);
         vibrateConfirm();
         showShutter();
@@ -9644,8 +9748,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // A story video goes on the map placed where it ended (when AR has a good fix).
         double[] storyAt = recording.compact ? storyFix() : null;
         long durationMs = SystemClock.elapsedRealtime() - recording.startedAt;
-        if (cameraOnly) {
-            cameraField.setVideo(null);
+        if (selfieMode || cameraOnly) {
+            // (setSelfieMode and onPause stop the video before the camera changes.)
+            if (selfieMode) selfie.setVideo(null);
+            else cameraField.setVideo(null);
             saveArVideoLater(recording, storyAt, durationMs);
         } else {
             // The GL thread lets go of the video's surface before it is closed.
@@ -9675,7 +9781,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private void saveArVideo(ArVideo recording, double[] storyAt, long durationMs) {
         if (!recording.finish()) {
-            toast(recording.failed() ? "This phone couldn't record the AR view." : "That video was too short to save.");
+            toast(recording.failed() ? "This phone couldn't record the video." : "That video was too short to save.");
             return;
         }
         Bitmap still = videoStill(recording);
@@ -11709,6 +11815,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         stopPointingOutPlace();
         fillPlaceDrawer();
+        // It opens on what belongs here, wherever it was scrolled to last time.
+        if (open) ((ScrollView) placeList.getParent()).scrollTo(0, 0);
         placeDrawer.setVisibility(open ? View.VISIBLE : View.GONE);
         showPlaceTools();
     }
@@ -11934,6 +12042,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         } else if (placeTools != null && placeTools.getVisibility() == View.VISIBLE) {
             // Aiming a piece: Cancel. The bow out: put it away. A placed piece chosen: Done.
             placeAction(shootingAsset != null ? "stop-shooting" : placingAsset != null ? "cancel" : "done");
+        } else if (selfieMode && video != null) {
+            stopArVideo();
+        } else if (storyOn() && video == null) {
+            setStoryOpen(false);
         } else if (selfieMode) {
             setSelfieMode(false);
         } else {
