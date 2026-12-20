@@ -158,6 +158,9 @@ public class MainActivity extends Activity {
     private AlertDialog exitConfirmationDialog;
     private boolean backNavigationPending;
     private OnBackInvokedCallback backInvokedCallback;
+    // A player's own full-screen picture (YouTube in a place's page), over everything else while it lasts.
+    private View fullScreenVideo;
+    private WebChromeClient.CustomViewCallback fullScreenVideoCallback;
     private BillingManager billingManager;
     private View loadingCover;
     private TextView loadingCoverLabel;
@@ -632,6 +635,17 @@ public class MainActivity extends Activity {
         }
 
         webView.setWebChromeClient(new WebChromeClient() {
+            // Without these two a page's players have no full-screen button that works.
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                showFullScreenVideo(view, callback);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                hideFullScreenVideo();
+            }
+
             @Override
             public boolean onConsoleMessage(ConsoleMessage message) {
                 if (BuildConfig.DEBUG && message != null) {
@@ -2583,6 +2597,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        hideFullScreenVideo();
         unregisterConnectivityMonitoring();
         stopLoadingOutlineReveal();
         startupHandler.removeCallbacksAndMessages(null);
@@ -3521,7 +3536,60 @@ public class MainActivity extends Activity {
         handleAppBackNavigation();
     }
 
+    private void showFullScreenVideo(View view, WebChromeClient.CustomViewCallback callback) {
+        if (view == null || fullScreenVideo != null || isFinishing()) {
+            if (callback != null) callback.onCustomViewHidden();
+            return;
+        }
+        fullScreenVideo = view;
+        fullScreenVideoCallback = callback;
+        view.setBackgroundColor(Color.BLACK);
+        view.setKeepScreenOn(true);
+        ((android.view.ViewGroup) getWindow().getDecorView()).addView(view, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        view.requestFocus();
+        setSystemBarsHidden(true);
+    }
+
+    /** Puts the page back, whether the player's own button, Back or the page itself ended the full screen. */
+    private void hideFullScreenVideo() {
+        View view = fullScreenVideo;
+        WebChromeClient.CustomViewCallback callback = fullScreenVideoCallback;
+        if (view == null) return;
+        fullScreenVideo = null;
+        fullScreenVideoCallback = null;
+        view.setKeepScreenOn(false);
+        if (view.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) view.getParent()).removeView(view);
+        setSystemBarsHidden(false);
+        if (callback != null) callback.onCustomViewHidden();
+        if (webView != null) webView.post(webView::requestApplyInsets);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void setSystemBarsHidden(boolean hidden) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.view.WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars == null) return;
+            if (hidden) {
+                bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(WindowInsets.Type.systemBars());
+            } else {
+                bars.show(WindowInsets.Type.systemBars());
+            }
+            return;
+        }
+        View decor = getWindow().getDecorView();
+        int flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+        decor.setSystemUiVisibility(hidden ? decor.getSystemUiVisibility() | flags : decor.getSystemUiVisibility() & ~flags);
+    }
+
     private void handleAppBackNavigation() {
+        if (fullScreenVideo != null) {
+            hideFullScreenVideo();
+            return;
+        }
         if (webView == null) {
             showExitConfirmation();
             return;

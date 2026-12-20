@@ -2042,6 +2042,15 @@ for (const needle of [
 ]) {
   if (!nativeGoogleNavigation.includes(needle)) throw new Error(`Native Google navigation link integration is missing: ${needle}`);
 }
+// A page's players (YouTube) have a full-screen button only while the app shows their picture itself (2026-12-19), and
+// Back must end the full screen before it does anything else.
+for (const [what, held] of [
+  ["shows a player's full-screen picture", /onShowCustomView\(View view, CustomViewCallback callback\) \{\s*showFullScreenVideo\(view, callback\);/],
+  ["puts the page back when the player ends it", /onHideCustomView\(\) \{\s*hideFullScreenVideo\(\);/],
+  ["ends the full screen on Back", /private void handleAppBackNavigation\(\) \{\s*if \(fullScreenVideo != null\) \{\s*hideFullScreenVideo\(\);\s*return;/]
+]) {
+  if (!held.test(source)) throw new Error(`The app no longer ${what}.`);
+}
 const navigationLegalIndex = googleNavigationLayout.indexOf('android:id="@+id/navigation_legal"');
 const navigationCloseIndex = googleNavigationLayout.indexOf('android:id="@+id/navigation_close"');
 if (navigationLegalIndex < 0 || navigationCloseIndex < 0 || navigationCloseIndex < navigationLegalIndex) {
