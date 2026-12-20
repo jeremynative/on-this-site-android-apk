@@ -2042,6 +2042,12 @@ for (const needle of [
 ]) {
   if (!nativeGoogleNavigation.includes(needle)) throw new Error(`Native Google navigation link integration is missing: ${needle}`);
 }
+// The volume keys belong to the app's sound (a Samsung's change the ringtone otherwise; 2026-12-20).
+for (const one of ["MainActivity", "ArActivity"]) {
+  if (!/super\.onCreate\(savedInstanceState\);[^}]{0,400}setVolumeControlStream\(android\.media\.AudioManager\.STREAM_MUSIC\);/.test(fs.readFileSync(mainActivityPath.replace("MainActivity", one), "utf8"))) {
+    throw new Error(`${one} no longer gives the volume keys to the app's sound.`);
+  }
+}
 // A page's players (YouTube) have a full-screen button only while the app shows their picture itself (2026-12-19), and
 // Back must end the full screen before it does anything else.
 for (const [what, held] of [
