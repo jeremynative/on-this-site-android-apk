@@ -2049,7 +2049,7 @@ for (const [what, held] of [
   ["puts the page back when the player ends it", /onHideCustomView\(\) \{\s*hideFullScreenVideo\(\);/],
   ["ends the full screen on Back", /private void handleAppBackNavigation\(\) \{\s*if \(fullScreenVideo != null\) \{\s*hideFullScreenVideo\(\);\s*return;/]
 ]) {
-  if (!held.test(mainActivityPath)) throw new Error(`The app no longer ${what}.`);
+  if (!held.test(source)) throw new Error(`The app no longer ${what}.`);
 }
 const navigationLegalIndex = googleNavigationLayout.indexOf('android:id="@+id/navigation_legal"');
 const navigationCloseIndex = googleNavigationLayout.indexOf('android:id="@+id/navigation_close"');
