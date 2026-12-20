@@ -514,6 +514,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // The phone's volume keys turn the recordings up and down here, also before one plays (a Samsung's keys change the
+        // ringtone otherwise; Jeremy's S25, 2026-12-20).
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         current = new java.lang.ref.WeakReference<>(this);
         if (BuildConfig.DEBUG && getIntent() != null && getIntent().hasExtra("qa_on_this_date")) {
             // QA: --es qa_on_this_date YYYY-MM-DD posts that day's On This Date notification now.

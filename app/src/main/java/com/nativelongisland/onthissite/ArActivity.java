@@ -548,6 +548,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);   // as in MainActivity
         openedAt = SystemClock.uptimeMillis();
         ArLandback.setResources(getResources());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
