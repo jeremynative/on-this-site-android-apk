@@ -2748,8 +2748,20 @@ if (/nativeMapPointSignature\s*!==\s*pointSignature[\s\S]{0,400}?transientPayloa
   throw new Error("Bundled Android unread changes must not retransmit every native site point or label.");
 }
 if (!nativeMapController.includes('payload.has("unreadBadges")')
-    || !nativeMapController.includes("applyUnreadBadges(cachedState.optJSONObject(\"sitePoints\"), unreadBadges)")) {
+    || !nativeMapController.includes("stateSitePoints = applyUnreadBadges(stateSitePoints, unreadBadges)")
+    || !nativeMapController.includes("stateLabels = applyUnreadBadges(stateLabels, unreadBadges)")) {
   throw new Error("Native MapLibre must apply compact unread updates to its cached point and label sources.");
+}
+// A small update never reads or writes the whole kept state (about 3 MB) on the main thread: 1.3-1.4 s each on
+// tablet B, and a few in a row stopped the app (2026-12-21). Its changed parts are laid over the kept state when a new
+// style reads it again.
+if (/new JSONObject\(currentStateJson\)|currentStateJson\s*=\s*[a-zA-Z]+\.toString\(\)/.test(nativeTransientImplementation)
+    || !nativeTransientImplementation.includes("keepStatePart(\"events\", payload.optJSONObject(\"events\"))")
+    || !nativeMapController.includes("boolean keptState = stateJson == currentStateJson;")
+    || !/if \(keptState\) \{\s*for \(Iterator<String> keys = changedStateParts\.keys\(\)/.test(nativeMapController)
+    || !nativeMapController.includes("if (!styleReady || map == null || map.getStyle() == null) {\n            pendingStateJson = stateJson;")
+    || !nativeMapController.includes("if (currentStateJson != null) pendingStateJson = currentStateJson;")) {
+  throw new Error("A small native-map update must keep its changed parts beside the whole state, not rewrite the 3 MB state.");
 }
 if (/const\s+baseSignature\s*=\s*`[^`]*events:/.test(bundledMobileJs)) {
   throw new Error("Bundled Android calendar markers must not force a full static native-map rebuild.");

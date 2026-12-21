@@ -58,6 +58,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
@@ -340,7 +341,21 @@ final class NativeMapController {
     private String pendingStateJson;
     private String pendingTransientStateJson;
     private String bundledWaterLabelsJson;
+    /*
+     * The page's last whole map state (about 3 MB: lands, place shapes, points, names), kept to draw the map again
+     * after a new style (when the online map fails and the bundled one takes over). The page's small updates change a few of its
+     * parts (the events, the unread numbers on points and names, the place-picking mode); those parts wait in
+     * changedStateParts and are laid over the whole state when a new style reads it again (applyState). Before, each
+     * small update read the 3 MB and wrote it out again on the main thread: 1.3-1.4 s every time on tablet B, and a
+     * few in a row stopped the app ("isn't responding", 2026-12-21).
+     */
     private String currentStateJson;
+    private JSONObject changedStateParts = new JSONObject();
+    // The whole state's points and names as read by applyState, with the small updates since: the unread numbers
+    // are written into them.
+    private JSONObject stateSitePoints;
+    private JSONObject stateLabels;
+    private boolean stateRead;
     private String movingFeaturesJson = EMPTY_FEATURE_COLLECTION;
     private String roamingFeaturesJson = EMPTY_FEATURE_COLLECTION;
     private String appliedRoamingFeaturesJson;
@@ -785,6 +800,12 @@ final class NativeMapController {
         if (gesture.startsWith("qa-fade-rest:")) {
             symbolFadeNeverRests = gesture.endsWith(":0");
             wakeSymbolFade();
+            return true;
+        }
+        // qa-reload-style loads the map's style again, as when the online map fails and the bundled one takes over:
+        // the kept whole state is drawn again with the small updates since (its log line counts the unread numbers).
+        if ("qa-reload-style".equals(gesture)) {
+            mapView.post(() -> loadNativeStyle(usingOnlineArchive));
             return true;
         }
         if (!"tilt".equals(gesture) && !"rotate".equals(gesture)) return false;
@@ -2271,13 +2292,33 @@ final class NativeMapController {
 
     void applyState(String stateJson) {
         if (stateJson == null || stateJson.isEmpty() || stateJson.length() > MAX_STATE_BYTES) return;
-        currentStateJson = stateJson;
+        // The very string kept (the same object, not only the same text) is the kept state drawn again after a new
+        // style: the small updates since still apply. Anything else is a new state from the page.
+        boolean keptState = stateJson == currentStateJson;
+        if (!keptState) {
+            currentStateJson = stateJson;
+            changedStateParts = new JSONObject();
+            stateSitePoints = null;
+            stateLabels = null;
+            stateRead = false;
+        }
         if (!styleReady || map == null || map.getStyle() == null) {
             pendingStateJson = stateJson;
             return;
         }
         try {
             JSONObject payload = new JSONObject(stateJson);
+            if (keptState) {
+                for (Iterator<String> keys = changedStateParts.keys(); keys.hasNext(); ) {
+                    String key = keys.next();
+                    Object part = changedStateParts.get(key);
+                    if (part == JSONObject.NULL) payload.remove(key);
+                    else payload.put(key, part);
+                }
+            }
+            stateSitePoints = payload.optJSONObject("sitePoints");
+            stateLabels = payload.optJSONObject("labels");
+            stateRead = true;
             String signature = payload.optString("signature", "");
             String baseSignature = payload.optString("baseSignature", signature);
             suggestionMapPickMode = payload.optBoolean("suggestionMapPickMode", false);
@@ -2321,6 +2362,7 @@ final class NativeMapController {
                     + ", polygons=" + featureCount(payload.optJSONObject("sitePolygons"))
                     + ", points=" + featureCount(sitePoints)
                     + ", customIcons=" + featureCountWithStringProperty(sitePoints, "native_icon_key")
+                    + ", unread=" + featureCountWithStringProperty(sitePoints, "unread_icon")
                     + ", biographyPaths=" + featureCount(payload.optJSONObject("biographyPaths"))
                     + ", events=" + featureCount(payload.optJSONObject("events"))
                     + ", journey=" + featureCount(payload.optJSONObject("profilePath"))
@@ -2357,6 +2399,7 @@ final class NativeMapController {
             pendingTransientStateJson = stateJson;
             return;
         }
+        long startedAt = SystemClock.uptimeMillis();
         try {
             JSONObject payload = new JSONObject(stateJson);
             boolean pickModeChanged = suggestionMapPickMode != payload.optBoolean("suggestionMapPickMode", false);
@@ -2385,22 +2428,27 @@ final class NativeMapController {
             if (labelsUpdated) {
                 setSource(style, LABEL_SOURCE_ID, withBundledTerritoryLabels(payload.optJSONObject("labels")));
             }
-            if ((pointsUpdated || labelsUpdated || eventsUpdated || unreadUpdated || pickModeChanged) && currentStateJson != null && !currentStateJson.isEmpty()) {
-                JSONObject cachedState = new JSONObject(currentStateJson);
-                cachedState.put("suggestionMapPickMode", suggestionMapPickMode);
-                if (pointsUpdated) cachedState.put("sitePoints", payload.optJSONObject("sitePoints"));
-                if (labelsUpdated) cachedState.put("labels", payload.optJSONObject("labels"));
-                if (eventsUpdated) cachedState.put("events", payload.optJSONObject("events"));
+            // The kept whole state takes these parts when a new style reads it again (see currentStateJson).
+            if ((pointsUpdated || labelsUpdated || eventsUpdated || unreadUpdated || pickModeChanged) && stateRead) {
+                changedStateParts.put("suggestionMapPickMode", suggestionMapPickMode);
+                if (pointsUpdated) {
+                    stateSitePoints = payload.optJSONObject("sitePoints");
+                    keepStatePart("sitePoints", stateSitePoints);
+                }
+                if (labelsUpdated) {
+                    stateLabels = payload.optJSONObject("labels");
+                    keepStatePart("labels", stateLabels);
+                }
+                if (eventsUpdated) keepStatePart("events", payload.optJSONObject("events"));
                 if (unreadUpdated) {
                     JSONObject unreadBadges = payload.optJSONObject("unreadBadges");
-                    JSONObject sitePoints = applyUnreadBadges(cachedState.optJSONObject("sitePoints"), unreadBadges);
-                    JSONObject labels = applyUnreadBadges(cachedState.optJSONObject("labels"), unreadBadges);
-                    cachedState.put("sitePoints", sitePoints);
-                    cachedState.put("labels", labels);
-                    setSource(style, SITE_POINT_SOURCE_ID, applyBundledSiteIconKeys(sitePoints));
-                    setSource(style, LABEL_SOURCE_ID, withBundledTerritoryLabels(labels));
+                    stateSitePoints = applyUnreadBadges(stateSitePoints, unreadBadges);
+                    stateLabels = applyUnreadBadges(stateLabels, unreadBadges);
+                    keepStatePart("sitePoints", stateSitePoints);
+                    keepStatePart("labels", stateLabels);
+                    setSource(style, SITE_POINT_SOURCE_ID, applyBundledSiteIconKeys(stateSitePoints));
+                    setSource(style, LABEL_SOURCE_ID, withBundledTerritoryLabels(stateLabels));
                 }
-                currentStateJson = cachedState.toString();
             }
             lastStateSignature = signature;
             applyModeVisibility(style);
@@ -2415,10 +2463,16 @@ final class NativeMapController {
                 + ", unreadUpdated=" + unreadUpdated
                 + ", sitePointsUpdated=" + pointsUpdated
                 + ", labelsUpdated=" + labelsUpdated
-                + ", reason=" + payload.optString("reason", "state"));
+                + ", reason=" + payload.optString("reason", "state")
+                + ", ms=" + (SystemClock.uptimeMillis() - startedAt));
         } catch (Exception error) {
             Log.e(LOG_TAG, "Ignored invalid transient native map state.", error);
         }
+    }
+
+    // A part the page left out (null) is left out of the kept state too, as it was when the whole state was rewritten.
+    private void keepStatePart(String key, JSONObject part) throws Exception {
+        changedStateParts.put(key, part == null ? JSONObject.NULL : part);
     }
 
     void updateMovingFeatures(String featuresJson) {
