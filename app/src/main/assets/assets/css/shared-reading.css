@@ -1,0 +1,621 @@
+/* One reading style for every page a visitor reads: places, Knowledgebase articles, biographies, About and the other
+   site pages, news posts and events, on the website and in the app (Jeremy, 2026-12-19: "modernize and make more
+   presentable ... no double line sections or sections that have lines for no reason").
+   - One text size and colour. A heading is never bigger than the one above it: title, section, sub-heading.
+   - One white page. Sections are told apart by their headings, room around them and one thin line between them
+     (Jeremy, 2026-12-19, of plain text: "hard to look at since its wall of text"; and 2026-12-21, of a card for each
+     section over pale green: "the styling has way too much going on"). No boxes, shadows or second backgrounds:
+     only why the place matters has a tint, and nothing stands in a box inside it.
+   - In a wide panel the text keeps to the middle and the room goes to the content: a moment's date beside its text,
+     connected places side by side.
+   - Weights are 400, 600 and 700. Anything above 700 turns into a much heavier face on Windows.
+   The panel gets the class reading-page while such a page is open; other panels keep their own styles.
+   Pictures of every page type: qa/tools/reading-pages.mjs. Held by verify-reading-page-style.js. */
+.article.reading-page,
+.detail.reading-page {
+  --read-ink: #27302a;
+  --read-quiet: #5c685f;
+  --read-green: #2f5a49;
+  --read-tint: #f1f5f0;
+  --read-rule: #e4e9e3;
+  --read-gutter: 12px;
+  --read-measure: clamp(780px, 76%, 940px);
+  --read-pad: 16px;
+  background: #fff;
+}
+
+/* Header: what it is, its name, one quiet line or two about where it is. */
+.reading-page .article-head {
+  /* The name begins where the cards' text does: 16px into a card, 28px once the panel is wide. */
+  padding: 14px calc(max(var(--read-gutter), (100% - var(--read-measure)) / 2) + clamp(16px, (100% - 644px) * 999, 28px)) 16px;
+  border-bottom: 0;
+  background: #fff;
+}
+/* The panel's buttons stand at the top right: only the line beside them is shorter. */
+.reading-page .article-head::before { content: ""; float: right; width: 76px; height: 30px; }
+.reading-page.has-back .article-head::before { width: 132px; }
+/* (Beside the small picture the whole title is already clear of them: kept as well, it broke "Shinnecoc-k" in two.) */
+.reading-page.hero-docked .article-head::before { display: none; }
+.reading-page :is(.article-head, .detail-head) h2 {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #1d261f;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.reading-page .article-kicker {
+  margin: 0 0 4px;
+  color: var(--read-quiet);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-transform: none;
+}
+.reading-page :is(.article-head .article-meta, .detail-head .detail-meta, .detail-territory-link) {
+  margin: 5px 0 0;
+  color: var(--read-quiet);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.reading-page :is(.article-meta-link, .detail-territory-link) {
+  color: var(--read-green);
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+}
+.reading-page .related-site-reason { display: inline; margin: 0; padding: 0; background: none; color: inherit; font: inherit; text-transform: none; }
+.reading-page .place-adoption-byline { font-weight: 600; }
+
+/* Tags: quiet labels under the name, all the same height. */
+.reading-page :is(.site-tag-actions, .tag-list) { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.reading-page .tag-list-label { display: none; }
+.reading-page :is(.site-tag-chip, .site-tag) {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #e7efe8;
+  color: var(--read-green);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.reading-page :is(.site-tag-chip, .site-tag):is(:hover, :focus-visible) { background: #d8e6da; }
+.reading-page :is(.site-tag-chip, .site-tag):focus-visible { outline: 2px solid var(--read-green); outline-offset: 2px; }
+
+/* The cards' column: the panel's width while it is narrow, the middle of a wide one. */
+.reading-page :is(.article-body, .detail-body) { container: reading / inline-size; }
+.reading-page .article-body { padding: 0 max(var(--read-gutter), calc((100% - var(--read-measure)) / 2)) 28px; }
+.reading-page :is(.article-body, .detail-body) { color: var(--read-ink); font-size: 16px; line-height: 1.6; }
+/* Windows gives a button Arial unless told otherwise. */
+.reading-page :is(button, input, textarea, select) { font-family: inherit; }
+
+/* The header picture runs to the panel's edges while the panel is narrow; in a wide panel it keeps to the text's
+   column. The margin is worked out from the column's own width, so it needs no query. */
+.reading-page .article-body > :is(.hero-image, .site-hero-carousel):not(.is-compact) {
+  --read-bleed: clamp(calc(0px - var(--read-gutter)), calc((100% - var(--read-measure) + 1px) * 999), 0px);
+  width: calc(100% - 2 * var(--read-bleed));
+  display: block;
+  margin: 0 var(--read-bleed) 12px;
+  border: 0;
+  border-radius: 0;
+}
+.reading-page .site-hero-image-credit { margin: -2px 0 14px; padding: 0 var(--read-pad); color: var(--read-quiet); font-size: 13.5px; line-height: 1.45; }
+.reading-page .site-hero-image-credit p { margin: 0; }
+
+.reading-page :is(.article-summary, .summary, .section-content, .section > p, .timeline-body, .historic-moment-body) {
+  color: var(--read-ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+/* What the page is about, in a few sentences, before the first card. */
+.reading-page :is(.article-body > .article-summary, .detail-body > .summary) { margin: 16px 0 18px; padding: 0 var(--read-pad); font-size: 17px; line-height: 1.55; }
+
+/* A section, and each part of an article's own text (HTML_UTILS.readingParts), starts under a thin line. */
+.reading-page .section { margin: 12px 0 0; padding: 0; border: 0; background: none; }
+.reading-page .section.article-text { margin: 0; }
+/* A page with no picture and no summary starts with its first card. */
+.reading-page :is(.article-body > .article-text:first-child, .detail-body > .article-text:first-child, .detail-body > nav:first-child + .article-text) { padding-top: 12px; }
+.reading-page .section:not(.article-text, .related-sites-section, .section .section),
+.reading-page .reading-part,
+.reading-page .site-plant-grid {
+  margin: 0;
+  padding: 24px var(--read-pad) 26px;
+  border-top: 1px solid var(--read-rule);
+  border-radius: 0;
+  background: none;
+}
+/* The page's first section starts under its picture or summary, with no line. */
+.reading-page :is(.article-body, .detail-body) > .section:not(.article-text, .related-sites-section, .section ~ .section),
+.reading-page :is(.article-body, .detail-body) > .section.article-text:not(.section ~ .section) > .reading-part:first-child { padding-top: 8px; border-top: 0; }
+.reading-page .section .section { margin-top: 24px; }
+.reading-page .section .site-plant-grid { margin-top: 20px; padding: 0; border-top: 0; }
+/* The header picture's caption, where an article opens with it, stands under the picture. */
+.reading-page .section-content > figure.content-caption:first-child { margin: 0 0 14px; padding: 0 var(--read-pad); }
+.reading-page .section-content > figure.content-caption:first-child figcaption { max-width: none; margin: 0; }
+/* Why the place matters: the one tinted part, with room around it instead of lines. */
+.reading-page .section.why-matters-section:not(.article-text, .related-sites-section, .section .section),
+.reading-page .reading-part.is-why { margin: 14px 0; padding: 22px var(--read-pad) 24px; border-top: 0; border-radius: 12px; background: #eaf2eb; }
+.reading-page :is(.why-matters-section, .is-why) + :is(.section, .reading-part),
+.reading-page .article-text:has(> .reading-part.is-why:last-child) + .section { border-top: 0; }
+/* In a wide panel the header picture keeps to the text's column, with rounded corners. */
+@container reading (min-width: 775px) {
+  .reading-page .article-body > :is(.hero-image, .site-hero-carousel):not(.is-compact) { width: 100%; margin: 14px 0 12px; border-radius: 14px; overflow: hidden; }
+}
+@container reading (min-width: 820px) {
+  .reading-page :is(.article-summary, .section-content, .section > p, .timeline-body, .historic-moment-body) { font-size: 17px; }
+  .reading-page .related-site-card { font-size: 16px; }
+}
+/* A tall drawing or portrait does not fill the screen in a wide panel. */
+@container reading (min-width: 620px) {
+  .reading-page :is(.section-content, .timeline-body, .historic-moment-body) figure:not([class*="grid"], [class*="gallery"]) img:only-of-type { width: auto; max-width: 100%; height: auto; max-height: 520px; }
+}
+@container reading (min-width: 620px) {
+  .reading-page :is(.article-body, .detail-body) > * { --read-pad: 28px; }
+  .reading-page .section:not(.article-text, .related-sites-section, .section .section, .why-matters-section),
+  .reading-page .reading-part:not(.is-why),
+  .reading-page .site-plant-grid { padding: 30px var(--read-pad) 32px; }
+}
+
+/* Section headings, whether the page draws them or the article's own text does. */
+.reading-page .section > h3,
+.reading-page .section > .respect-note > h3,
+.reading-page .reading-part > :is(h1, h2):first-child,
+.reading-page .starts-at-h3 .reading-part > h3:first-child,
+.reading-page .public-faq-section > h2,
+.reading-page .site-plant-grid > h4,
+.reading-page .checkin-history-heading h3,
+.reading-page .discussion-heading h3,
+.reading-page .article-references > summary > :is(h2, h3, h4, h5, h6) {
+  margin: 0 0 8px;
+  padding: 0;
+  color: #24503f;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+/* Sub-headings inside a section. */
+.reading-page .section-content :is(h1, h2, h3, h4, h5, h6),
+.reading-page :is(.timeline-body, .historic-moment-body) h4 {
+  margin: 22px 0 6px;
+  padding: 0;
+  color: #1d261f;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.reading-page .section-content :is(h4, h5, h6) { color: #3d5348; font-size: 15px; }
+.reading-page .section-content :is(h1, h2, h3, h4) + :is(h3, h4, h5, h6) { margin-top: 6px; }
+.reading-page .reading-part > :is(h1, h2):first-child + :is(h3, h4), .reading-page .section > h3 + .section-content > :is(h3, h4):first-child { margin-top: 12px; }
+.reading-page .reading-part > :first-child,
+.reading-page .section-content > :first-child:not(h3 + .section-content > :is(h3, h4)),
+.reading-page :is(.timeline-body, .historic-moment-body) > :first-child { margin-top: 0; }
+
+.reading-page .section-content :is(p, ul, ol, blockquote, figure),
+.reading-page .section > p,
+.reading-page :is(.timeline-body, .historic-moment-body) p { margin: 0 0 14px; }
+.reading-page .section-content :is(ul, ol) { padding-left: 22px; }
+.reading-page .section-content li + li { margin-top: 6px; }
+.reading-page :is(.section-content, .reading-part, .section, .timeline-body, .historic-moment-body) > :last-child { margin-bottom: 0; }
+
+/* Links read as part of the sentence: green, thin underline, the text's own weight. */
+.reading-page :is(.article-summary, .summary, .site-hero-image-credit, .section > p, .section-content, .timeline-body, .historic-moment-body, .article-footnotes, .source-reference-card, .content-references) a:not(.button, .action, .model-card) {
+  color: var(--read-green);
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(47, 90, 73, 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.reading-page :is(.article-summary, .summary, .site-hero-image-credit, .section > p, .section-content, .timeline-body, .historic-moment-body, .article-footnotes, .source-reference-card, .content-references) a:not(.button, .action, .model-card):hover { text-decoration-color: currentColor; }
+/* Note numbers: small, and they never push a line away from the next. */
+.reading-page :is(.article-body, .detail-body) sup { font-size: 0.75em; font-weight: 600; line-height: 0; }
+.reading-page :is(.article-body, .detail-body) sup :is(a, button) { font-size: inherit; font-weight: 600; }
+.reading-page sup a { padding: 0 1px; text-decoration: none; }
+.reading-page sup + sup { margin-inline-start: 0.35em; }
+
+/* Pictures and what is said about them. */
+.reading-page .section-content figure { margin: 18px 0; }
+.reading-page .section-content figure:first-child { margin-top: 0; }
+.reading-page :is(.section-content, .timeline-body, .historic-moment-body) img { border-radius: 8px; }
+.reading-page :is(.section-content, .timeline-body, .historic-moment-body) figcaption {
+  margin: 7px 0 0;
+  padding: 0;
+  border: 0;
+  color: var(--read-quiet);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* Quotations: a quiet line at their side, not a box. */
+.reading-page :is(.section-content, .timeline-body, .historic-moment-body) :is(blockquote, .place-name-quote) {
+  margin: 16px 0;
+  padding: 2px 0 2px 16px;
+  border: 0;
+  border-left: 3px solid #c9d9cb;
+  border-radius: 0;
+  background: none;
+  color: var(--read-ink);
+}
+.reading-page blockquote > :last-child { margin-bottom: 0; }
+.reading-page .section-content .place-name-quote p { font-weight: 400; line-height: 1.55; }
+.reading-page .section-content .place-name-quote cite { color: var(--read-quiet); font-size: 13.5px; }
+
+/* Tables: whole words, quiet rules between rows, and a table wider than the column scrolls by itself. */
+.reading-page .section-content .article-table-scroll { margin: 16px 0; border: 0; border-radius: 0; }
+.reading-page .section-content table { font-size: 14.5px; line-height: 1.45; }
+.reading-page .section-content table:not(:has(tr > :nth-child(4))) { min-width: 0; }
+.reading-page .section-content table:not(.language-vocab-table) :is(th, td) { padding: 8px 14px 8px 0; border: 0; border-bottom: 1px solid #e3e9e2; background: none; overflow-wrap: break-word; word-break: normal; }
+.reading-page .section-content table:not(.language-vocab-table) th { color: var(--read-quiet); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.reading-page .section-content table:not(.language-vocab-table) tr:last-child td { border-bottom: 0; }
+.reading-page .section-content table td:first-child { color: inherit; font-weight: 600; }
+.reading-page .section-content .language-vocab-table tr { padding: 5px 0; border-top: 0; }
+.reading-page .section-content .language-vocab-table td:last-child { font-size: 13.5px; overflow-wrap: break-word; }
+
+/* The doors to our 3D models and the museum objects: a quiet card, like the page's other boxes. */
+.reading-page .model-card { border: 0; border-radius: 10px; background: var(--read-tint); box-shadow: none; }
+
+/* Historic Moments: the date in green, then what happened; beside it once there is room. The source opens from the
+   date's line. */
+.reading-page :is(.historic-moments, .timeline, .biography-path-list, .mobile-biography-path-list) { display: grid; gap: 30px; margin-top: 14px; }
+.reading-page :is(.historic-moment, .timeline-item) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.reading-page :is(.historic-moment, .timeline-item) > * { grid-column: 1 / -1; min-width: 0; }
+.reading-page :is(.historic-moment-date, .timeline-year) {
+  grid-area: 1 / 1;
+  justify-self: start;
+  margin: 0 0 6px;
+  padding: 0;
+  color: #24503f;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.reading-page :is(.historic-moment, .timeline-item) > p { margin: 0 0 6px; }
+/* A moment's name stands on the line above what happened. */
+.reading-page :is(.timeline-body, .historic-moment-body) > p:first-child:not(:last-child):has(> strong:only-child) { margin-bottom: 3px; color: #1d261f; line-height: 1.4; }
+.reading-page :is(.historic-moment-location, .timeline-location) { margin: 0 0 6px; color: var(--read-quiet); font-size: 13.5px; font-weight: 400; }
+.reading-page :is(.historic-moment-location, .timeline-location) strong { font-weight: 400; }
+.reading-page :is(.timeline-body, .historic-moment-body) figure { margin: 14px 0; }
+.reading-page :is(.timeline-body, .historic-moment-body) > figure:first-child { margin-top: 6px; }
+.reading-page :is(.timeline-body, .historic-moment-body) > figure:last-child { margin-bottom: 0; }
+/* A long list by period: a row of periods, then each period's key moments and "Show all" (foldMoments in shared-html-utils.js). */
+.reading-page .moment-periods { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.reading-page .moment-periods button,
+.reading-page .moment-period-toggle {
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #cfd9cf;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--read-green);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.reading-page .moment-periods button span { color: var(--read-quiet); font-weight: 400; }
+.reading-page :is(.moment-periods button, .moment-period-toggle):is(:hover, :focus-visible) { border-color: var(--read-green); background: #f1f6f1; }
+.reading-page :is(.historic-moments, .timeline).is-long { gap: 0; margin-top: 0; }
+.reading-page .moment-period { display: grid; min-width: 0; padding-top: 28px; }
+.reading-page .moment-period > h4 { margin: 0 0 16px; padding: 0; color: #1d261f; font-size: 19px; font-weight: 700; line-height: 1.3; }
+.reading-page .moment-period > :is(.historic-moment, .timeline-item) { margin-bottom: 26px; }
+.reading-page .moment-period > :is(.historic-moment, .timeline-item)[hidden] { margin: 0; padding: 0; }
+.reading-page .moment-period > [hidden]:not([hidden="until-found"]) { display: none; }
+@supports not (content-visibility: hidden) { .reading-page .moment-period > [hidden] { display: none; } }
+.reading-page .moment-period-toggle { justify-self: start; }
+.reading-page .moment-sources { margin-top: 22px; overflow-wrap: anywhere; }
+.reading-page .moment-sources h4 { margin: 0 0 10px; color: #1d261f; font-size: 16px; line-height: 1.35; }
+.reading-page .moment-sources h5 { margin: 0 0 8px; color: var(--read-green); font-size: 14px; line-height: 1.4; }
+.reading-page .moment-sources ul + h5 { margin-top: 18px; }
+.reading-page .moment-source-nation { display: inline-block; margin-right: 4px; padding: 0 7px; border: 1px solid rgba(92, 104, 95, 0.4); border-radius: 999px; color: var(--read-green); font-size: 12px; line-height: 1.5; }
+.reading-page .moment-sources ul { margin: 0; padding: 0; list-style: none; }
+.reading-page .moment-sources li { margin: 0 0 10px; color: var(--read-ink); font-size: 14px; line-height: 1.5; }
+.reading-page .moment-sources li li { margin: 3px 0 0 16px; }
+.reading-page .moment-sources a { color: var(--read-green); font-weight: inherit; text-decoration: underline; text-decoration-color: rgba(92, 104, 95, 0.4); text-underline-offset: 3px; }
+.reading-page .historic-moment.active,
+.reading-page .timeline-item.timeline-reading-focus {
+  margin: -10px -12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdf6dc;
+}
+.reading-page :is(.historic-moment, .timeline-item) > :is(.article-actions, .actions) { margin-top: 8px; padding: 0; }
+
+.reading-page .timeline-source-info {
+  position: static;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--read-quiet);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-decoration: underline;
+  text-decoration-color: rgba(92, 104, 95, 0.4);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.reading-page .timeline-source-info:is(:hover, :focus-visible) { color: var(--read-green); text-decoration-color: currentColor; }
+.reading-page .timeline-source-info:focus-visible { outline: 2px solid var(--read-green); outline-offset: 3px; }
+.reading-page :is(.historic-moment, .timeline-item) > .timeline-source-info { grid-area: 1 / 2; justify-self: end; }
+@container reading (min-width: 620px) {
+  .reading-page :is(.historic-moment, .timeline-item) { grid-template-columns: 148px minmax(0, 1fr) auto; gap: 0 18px; }
+  .reading-page :is(.historic-moment, .timeline-item) > * { grid-column: 2; }
+  .reading-page :is(.historic-moment, .timeline-item) > :is(.historic-moment-date, .timeline-year) { grid-area: 1 / 1 / span 12 / auto; align-self: start; text-wrap: balance; }
+  .reading-page :is(.historic-moment, .timeline-item) > .timeline-source-info { grid-area: 1 / 3; }
+}
+.reading-page .section.has-source > .timeline-source-info { position: static; display: block; margin-top: 10px; }
+/* Where a section's words come from, under it (citeSections in shared-html-utils.js). */
+.reading-page .section.is-cited > .timeline-source-info,
+.reading-page .section.is-cited > .timeline-source-popover { display: none; }
+.reading-page :is(.section, .reading-part) > .section-sources { margin: 12px 0 0; color: var(--read-quiet); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.reading-page .section-sources a { color: inherit; font-weight: inherit; text-decoration: underline; text-decoration-color: rgba(92, 104, 95, 0.4); text-underline-offset: 3px; }
+.reading-page .section-sources a:is(:hover, :focus-visible) { color: var(--read-green); text-decoration-color: currentColor; }
+.reading-page .source-reference-card:focus { outline: none; background: #fdf6dc; box-shadow: 0 0 0 8px #fdf6dc; border-radius: 4px; }
+.reading-page .timeline-source-popover { border-color: #d5ddd4; font-size: 13.5px; font-weight: 400; line-height: 1.5; }
+.reading-page .historic-moment > .timeline-source-popover { top: 28px; right: 0; bottom: auto; }
+.reading-page .section.has-source > .timeline-source-popover { right: auto; bottom: 44px; left: var(--read-pad); }
+.reading-page .timeline-source-copy-hint { border-top: 0; padding-top: 0; color: var(--read-quiet); font-size: 12.5px; font-weight: 400; }
+
+/* A biography's path: the stop's number beside its name. */
+.reading-page :is(.biography-path-place, .mobile-biography-path-place) { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding: 0 0 6px; }
+.reading-page :is(.biography-path-place, .mobile-biography-path-place) strong { color: #1d261f; font-size: 16.5px; font-weight: 700; line-height: 1.35; }
+.reading-page :is(.biography-path-place, .mobile-biography-path-place) em { margin-top: 2px; color: var(--read-quiet); font-size: 13.5px; font-weight: 400; }
+.reading-page :is(.biography-path-number, .mobile-biography-path-number) { width: 22px; height: 22px; margin-top: 1px; background: var(--read-green); font-size: 11.5px; font-weight: 700; }
+.reading-page :is(.biography-timeline-entry, .mobile-biography-timeline-entry).is-map-focused { margin: -10px -12px; padding: 10px 12px; border-radius: 8px; background: var(--read-tint); box-shadow: none; }
+
+/* The offer of a print: one quiet line under the picture. */
+.reading-page .print-panel { width: auto; margin: -2px 0 0; padding: 0 var(--read-pad); border: 0; background: none; box-shadow: none; }
+.reading-page .print-panel summary {
+  width: fit-content;
+  padding: 2px 0;
+  color: var(--read-green);
+  font-size: 13.5px;
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-color: rgba(47, 90, 73, 0.45);
+  text-underline-offset: 3px;
+}
+.reading-page .print-panel[open] { margin: 0; padding: 14px var(--read-pad) 16px; border: 1px solid var(--read-rule); border-radius: 12px; background: #fff; }
+.reading-page .print-panel[open] summary { padding: 0 0 10px; font-weight: 600; text-decoration: none; }
+
+/* Visiting, check-ins and the conversation under a page are sections like any other. */
+.reading-page .respect-note { padding: 0; border: 0; background: none; }
+.reading-page .respect-note p { margin: 0; }
+.reading-page .checkin-history-section { overflow: visible; }
+.reading-page .checkin-history-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; padding: 0; border: 0; background: none; }
+.reading-page .checkin-history-heading > div { display: contents; }
+.reading-page .checkin-history-heading h3 { grid-area: 1 / 1; margin: 0; }
+.reading-page .checkin-history-heading > strong { grid-area: 1 / 2; align-self: center; justify-self: start; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 999px; background: #e7efe8; color: var(--read-green); font-size: 13px; font-weight: 600; }
+.reading-page .checkin-history-heading > strong[hidden] { display: none; }
+.reading-page .checkin-history-heading p { grid-area: 2 / 1 / 3 / -1; margin: 0; color: var(--read-quiet); font-size: 14px; line-height: 1.5; }
+.reading-page .checkin-history-log { gap: 14px; margin-top: 12px; }
+.reading-page .checkin-history-row { padding: 0; border: 0; }
+.reading-page .checkin-history-line { font-size: 14px; }
+.reading-page .checkin-history-section > .checkin-history-empty { margin: 4px 0 0; padding: 0; color: var(--read-quiet); font-size: 14px; line-height: 1.5; }
+.reading-page .discussion-panel { gap: 12px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.reading-page .discussion-heading { display: block; }
+.reading-page .discussion-heading-icon { display: none; }
+.reading-page .discussion-heading p { margin: 0; color: var(--read-quiet); font-size: 14px; line-height: 1.5; }
+
+.reading-page .discussion-panel { margin-top: 18px; }
+.reading-page .article-social-button { border-color: #d5ddd4; background: none; color: var(--read-green); }
+.reading-page .article-social-button .action-label { font-size: 14px; font-weight: 600; }
+.reading-page .share-panel { padding: 0; border: 0; border-radius: 0; background: none; }
+.reading-page :is(.comment-author, .comment-profile-name, .comment-reply-button, .comment-vote-button, .social-comment-source a) { font-weight: 600; }
+.reading-page .reply-label { padding: 0; background: none; color: var(--read-quiet); font-size: 12px; font-weight: 400; text-transform: none; }
+.reading-page .comment-bubble { background: var(--read-tint); box-shadow: none; }
+.reading-page .social-thread + .social-thread { padding-top: 0; border-top: 0; }
+.reading-page .social-comments-note { margin: 0; padding: 0; border: 0; background: none; color: var(--read-quiet); font-size: 13px; line-height: 1.5; }
+.reading-page .discussion-section .field { margin: 0; }
+.reading-page .discussion-section .field label { color: var(--read-ink); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.reading-page .comment-empty-state { padding: 0; border: 0; background: none; text-align: left; }
+.reading-page .comment-empty-state strong { display: none; }
+
+/* Plants photographed here: one quiet card each, its facts in plain rows. */
+.reading-page .site-plant-grid { gap: 8px; border: 0; }
+.reading-page .site-plant-grid > p { margin: 0; }
+.reading-page .site-plant-season { gap: 8px; }
+.reading-page .site-plant-season + .site-plant-season { padding-top: 0; border-top: 0; }
+.reading-page .site-plant-season h5 { margin-top: 8px; color: #1d261f; font-size: 15px; font-weight: 600; }
+.reading-page .site-plant-season h5 span { min-width: 0; min-height: 0; padding: 0; background: none; color: var(--read-quiet); font-size: 14px; font-weight: 400; }
+.reading-page .site-plant-cards { gap: 14px; }
+.reading-page .site-plant-card { gap: 0; border: 0; border-radius: 10px; background: var(--read-tint); }
+.reading-page .site-plant-card > img { height: auto; min-height: 0; max-height: none; border-radius: 0; background: none; }
+.reading-page .site-plant-card-body { gap: 6px; padding: 12px 14px 14px; }
+.reading-page .site-plant-card-title { color: #1d261f; font-size: 16.5px; font-weight: 700; }
+.reading-page .site-plant-card-title span { color: var(--read-quiet); font-size: 14px; font-style: italic; font-weight: 400; }
+.reading-page :is(.site-plant-card-meta, .site-plant-card-context, .site-plant-card-location, .plant-inventory-guidance, .plant-id-check) { color: var(--read-quiet); font-size: 13.5px; line-height: 1.45; }
+.reading-page .site-plant-contributor { font-weight: 600; text-decoration-style: solid; text-decoration-thickness: 1px; }
+.reading-page .site-plant-status-pill { padding: 0; background: none; color: var(--read-quiet); font-size: 13.5px; font-weight: 400; }
+.reading-page .site-plant-status-pill::first-letter { text-transform: uppercase; }
+.reading-page .plant-status-grid { gap: 4px 18px; margin-bottom: 8px; }
+.reading-page .plant-status-tile { padding: 0; border: 0; background: none; }
+.reading-page .plant-status-tile span { margin-bottom: 1px; color: var(--read-quiet); font-size: 13px; }
+.reading-page :is(.plant-status-tile strong, .plant-status-protected strong) { color: var(--read-ink); font-size: 14.5px; font-weight: 600; }
+.reading-page .site-plant-facts { gap: 6px; }
+.reading-page .site-plant-fact, .reading-page .plant-insights .site-plant-fact { padding: 0; border-top: 0; color: var(--read-ink); font-size: 14px; line-height: 1.45; }
+.reading-page .site-plant-fact strong, .reading-page .plant-insights .site-plant-fact strong { color: var(--read-quiet); font-size: 13.5px; font-weight: 400; text-transform: none; }
+.reading-page .plant-species-sources { margin-top: 4px; font-size: 13.5px; }
+.reading-page .plant-species-sources summary { padding: 4px 0; font-weight: 600; }
+.reading-page .site-plant-card-action { padding: 6px 12px; border-color: #c9d6cb; font-size: 13.5px; font-weight: 600; }
+
+/* A news post's picture. */
+.reading-page .blog-hero { margin: 16px 0; border-radius: 0; background: none; }
+.reading-page .blog-hero > img { border-radius: 8px; background: none; }
+.reading-page .blog-hero figcaption { padding: 7px 0 0; background: none; color: var(--read-quiet); font-size: 13.5px; line-height: 1.45; }
+
+/* References: a plain list that folds. */
+.reading-page .article-references { margin: 0; border: 0; border-radius: 0; background: none; }
+.reading-page .article-references > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  color: #24503f;
+  list-style: none;
+}
+.reading-page .article-references > summary::-webkit-details-marker { display: none; }
+.reading-page .article-references > summary > :is(h2, h3, h4, h5, h6) { margin: 0; }
+.reading-page .article-references > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 2px;
+  border: solid var(--read-quiet);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.reading-page .article-references[open] > summary { margin: 0; border: 0; }
+.reading-page .article-references[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.reading-page .article-references > :not(summary) { margin-right: 0; margin-left: 0; }
+.reading-page .source-reference-list { display: grid; gap: 14px; margin: 10px 0 14px; }
+.reading-page .source-reference-card { padding: 0; border: 0; border-radius: 0; background: none; }
+.reading-page .source-reference-card strong { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.reading-page .source-reference-card span { margin-top: 1px; color: var(--read-quiet); font-size: 13px; font-weight: 400; text-transform: none; }
+.reading-page .source-reference-card p { margin: 2px 0 0; color: var(--read-quiet); font-size: 14px; line-height: 1.5; }
+.reading-page .article-footnotes { margin: 10px 0 14px; padding-inline-start: 26px; font-size: 14.5px; }
+.reading-page .article-footnotes li { padding: 0 0 10px; border: 0; line-height: 1.5; }
+.reading-page .article-footnotes li > a { min-height: 0; padding-block: 2px; font-size: 13.5px; }
+.reading-page .sources-section > :is(.article-meta, .detail-meta) { margin: 8px 0 0; color: var(--read-quiet); font-size: 13.5px; line-height: 1.5; }
+
+/* Places connected to this one: a list of a picture, the name, how near and one sentence, a thin line between them. */
+.reading-page .section.related-sites-section { margin: 0; padding: 24px 0 26px; border-top: 1px solid var(--read-rule); }
+.reading-page .related-sites-section > h3 { margin: 0 var(--read-pad) 6px; }
+.reading-page .related-sites-list { display: grid; gap: 0; margin: 0 var(--read-pad); }
+.reading-page .related-site-card {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+  min-height: 0;
+  padding: 14px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.reading-page .related-site-card + .related-site-card { border-top: 1px solid var(--read-rule); }
+.reading-page .related-site-card[hidden] { display: none; }
+.reading-page .related-site-card:not(:has(> .related-site-thumb)) { grid-template-columns: minmax(0, 1fr); }
+.reading-page .related-site-thumb { display: grid; place-items: center; width: 72px; height: 72px; overflow: hidden; border-radius: 8px; background: #e7efe8; }
+.reading-page .related-site-thumb img { display: block; width: 72px; height: 72px; max-width: none; border-radius: 0; object-fit: cover; }
+.reading-page .related-site-thumb.is-icon img { width: 52px; height: 52px; object-fit: contain; }
+.reading-page .related-site-credit { display: block; margin-top: 4px; color: var(--read-quiet); font-size: 12.5px; font-weight: 400; line-height: 1.4; }
+.reading-page .related-site-credit:empty { display: none; }
+@container reading (min-width: 620px) {
+  .reading-page .related-sites-list { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 22px; margin-top: 12px; }
+  .reading-page .related-site-card, .reading-page .related-site-card:not(:has(> .related-site-thumb)) { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; align-content: start; }
+  .reading-page .related-site-card + .related-site-card { border-top: 0; }
+  .reading-page .related-site-thumb { width: 100%; height: 132px; }
+  .reading-page .related-site-thumb:not(.is-icon) img { width: 100%; height: 132px; }
+}
+.reading-page .related-site-card :is(strong, h2) { margin: 0; color: var(--read-green); font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: 0; text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.reading-page .related-site-card:is(:hover, :focus-visible) :is(strong, h2) { text-decoration: underline; }
+.reading-page .related-site-card:focus-visible { outline: 2px solid var(--read-green); outline-offset: 4px; }
+.reading-page .related-site-card :is(.content-card-meta, .related-site-meta) { display: block; margin: 0; color: var(--read-quiet); font-size: 13.5px; font-weight: 400; line-height: 1.45; text-transform: none; }
+.reading-page .related-site-card :is(.content-card-summary, p) { display: block; margin: 0; color: var(--read-ink); font-size: 14.5px; line-height: 1.5; }
+
+/* Adopting a place: an invitation, not a sign. */
+.reading-page .adopt-place-sign { gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--read-ink); box-shadow: none; }
+.reading-page .adopt-place-kicker { color: var(--read-green); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.reading-page .adopt-place-sign h3 { margin: 0; color: #24503f; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.reading-page .adopt-place-sign p { color: var(--read-ink); font-size: 15px; line-height: 1.5; }
+.reading-page .adopt-place-sign .adopt-place-note { color: var(--read-quiet); font-size: 13.5px; }
+.reading-page .adopt-place-button { border-color: var(--read-green); background: var(--read-green); color: #fff; }
+
+/* Questions and other folded parts. */
+.reading-page .public-faq-section { gap: 8px; margin-top: 0; padding-top: 0; border-top: 0; }
+.reading-page .public-faq-intro { color: var(--read-quiet); font-size: 14px; }
+.reading-page :is(.public-faq-item, .land-history-background details) { overflow: hidden; border: 0; border-radius: 10px; background: var(--read-tint); }
+.reading-page :is(.public-faq-item, .land-history-background details) > summary { padding: 12px 14px; color: #1d261f; font-size: 15.5px; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.reading-page .public-faq-item[open] > summary { border: 0; background: none; }
+.reading-page :is(.public-faq-short, .public-faq-long) { padding: 0 14px 12px; color: var(--read-ink); }
+.reading-page .land-history-background > p { margin: 0 0 12px; }
+.reading-page .land-history-background details + details { margin-top: 8px; }
+.reading-page .land-history-background details > p { margin: 0 14px 12px; font-size: 16px; line-height: 1.6; }
+
+/* Buttons at the end of a page. An empty row takes no room. */
+.reading-page .article-actions { margin-top: 16px; padding-top: 0; border-top: 0; }
+.reading-page :is(.article-actions, .actions):empty { display: none; }
+.reading-page .article-body > .article-actions { margin-top: 24px; }
+.reading-page .about-logos + .actions { margin-top: 24px; }
+
+/* About. */
+.reading-page .page-greeting { margin: 18px 0 0; padding: 0 var(--read-pad); color: var(--read-green); font-size: 19px; font-weight: 600; }
+.reading-page .page-greeting + .article-summary { margin-top: 6px; }
+.reading-page .section .about-portrait { float: right; width: 112px; margin: 4px 0 10px 18px; }
+.reading-page .section .about-portrait img { display: block; width: 112px; height: 112px; border-radius: 50%; object-fit: cover; }
+.reading-page .section .about-years { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.reading-page .section .about-years li { margin: 0; padding: 0 0 0 58px; }
+.reading-page .section .about-years li > strong:first-child { float: left; margin-left: -58px; color: var(--read-green); font-weight: 700; }
+.reading-page .section .about-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin: 18px 0 0; }
+.reading-page .section .about-logos img { display: block; width: auto; max-width: 180px; height: 40px; object-fit: contain; border-radius: 0; cursor: pointer; }
+.reading-page .section .about-note { color: var(--read-quiet); font-size: 14px; line-height: 1.5; }
+
+@media (max-width: 860px) {
+  .article.reading-page { --read-gutter: 10px; }
+  .reading-page .article-head { padding: 10px 26px 12px; }
+  .reading-page .article-kicker { margin-bottom: 6px; }
+  .reading-page :is(.article-head, .detail-head) h2 { font-size: 22px; }
+}
+
+/* The app's own reader keeps the same page and margins as the website on a phone. */
+#detail.reading-page { --read-gutter: 10px; }
+#detail.reading-page .detail-head { padding-right: 26px; padding-left: 26px; border-bottom: 0; background: #fff; }
+#detail.reading-page .detail-body { padding-right: 10px; padding-left: 10px; }
+#detail.reading-page .detail-body > :is(.hero, .site-hero-carousel):not(.is-compact) { display: block; width: calc(100% + 20px); margin: 0 -10px 12px; border-radius: 0; }
+#detail.reading-page .detail-body > :is(.tag-list, .site-tag-actions, .actions) { margin-top: 14px; padding: 0 var(--read-pad); }
+#detail.reading-page .detail-meta:empty { display: none; }
+
+/* PBS's player takes the smallest copy of a film wider than itself, and its two smallest run at 10 and 15 frames a second:
+   its frame is laid out at least 496 pixels wide, where it takes the 640x360 copy at 30, and drawn smaller to fit
+   (shared-html-utils.js, widenPlayers; Jeremy's S25, 2026-12-20). Filling the screen, the frame is drawn whole. */
+.wide-player {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: 6px;
+  background: #111;
+}
+.wide-player > iframe[src] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max(100cqw, 496px);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0;
+  transform-origin: 0 0;
+  transform: scale(min(1, calc(100cqw / 496px)));
+}
+@supports not (transform: scale(calc(100cqw / 496px))) {
+  .wide-player > iframe[src] { width: 100%; transform: none; }
+}

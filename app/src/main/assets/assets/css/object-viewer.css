@@ -1,0 +1,493 @@
+/* Turn a museum object in 3D, or one of our models (assets/js/object-viewer.js). Loaded with it, on the first press. */
+.object-viewer-open {
+  overflow: hidden;
+}
+
+.object-viewer {
+  --line: rgba(73, 111, 93, 0.22);
+  box-sizing: border-box;
+  width: min(1180px, calc(100vw - 40px));
+  height: min(820px, calc(100dvh - 40px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: #fffdf8;
+  color: var(--ink, #1f271f);
+  box-shadow: 0 24px 70px rgba(10, 16, 12, 0.45);
+}
+
+.object-viewer[open] {
+  display: grid;
+  grid-template: "stage words" minmax(0, 1fr) "drawer drawer" auto / minmax(0, 1fr) 340px;
+}
+
+.object-viewer::backdrop {
+  background: rgba(17, 22, 18, 0.78);
+}
+
+.object-viewer-stage {
+  position: relative;
+  grid-area: stage;
+  min-width: 0;
+  min-height: 0;
+  background: radial-gradient(circle at 46% 42%, #f6f1e4 0%, #e6dfcd 62%, #d3cab4 100%);
+}
+
+.object-viewer-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.object-viewer-stage canvas.held {
+  cursor: grabbing;
+}
+
+.object-viewer-stage canvas {
+  transition: opacity 0.2s ease;
+}
+
+.object-viewer-stage canvas.fading {
+  opacity: 0;
+}
+
+.object-viewer.within :is(.object-viewer-hint) {
+  width: max-content;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(22, 18, 12, 0.62);
+  color: #fff8e8;
+}
+
+/* The words over the things inside the wigwam */
+.object-viewer-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.object-viewer-labels button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  padding: 4px 10px 5px;
+  border: 1px solid rgba(242, 196, 70, 0.75);
+  border-radius: 8px;
+  background: rgba(24, 20, 14, 0.8);
+  color: #fffaf0;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.object-viewer-labels button span {
+  color: #e9d9b4;
+  font-size: 11.5px;
+}
+
+.object-viewer-labels button.away {
+  visibility: hidden;
+}
+
+.object-viewer-stage canvas:focus {
+  outline: none;
+}
+
+.object-viewer-stage canvas:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--accent-strong, #2f5a49);
+}
+
+.object-viewer-stage p {
+  margin: 0;
+  pointer-events: none;
+}
+
+.object-viewer-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.object-viewer-status:empty {
+  display: none;
+}
+
+.object-viewer-back,
+.object-viewer-hint {
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  max-width: min(400px, calc(100% - 36px));
+  color: #4a4a3c;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.object-viewer:not(.ready) :is(.object-viewer-hint, .object-viewer-tools, .object-viewer-scale),
+.object-viewer-stage .object-viewer-back:not([hidden]) ~ .object-viewer-hint {
+  visibility: hidden;
+}
+
+.object-viewer-hint {
+  transition: opacity 0.4s ease;
+}
+
+.object-viewer-stage.touched .object-viewer-hint {
+  opacity: 0;
+}
+
+.object-viewer-scale {
+  position: absolute;
+  right: 18px;
+  bottom: 22px;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  color: #3e3f33;
+  font-size: 12px;
+  font-weight: 650;
+  pointer-events: none;
+}
+
+.object-viewer-scale[hidden] {
+  display: none;
+}
+
+.object-viewer-scale i {
+  box-sizing: border-box;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px;
+}
+
+.object-viewer-tools {
+  position: absolute;
+  left: 18px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: calc(100% - 180px);
+}
+
+.object-viewer-tools button {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.94);
+  color: var(--accent-strong, #2f5a49);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.object-viewer-tools button[aria-label] {
+  padding: 0;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.object-viewer-tools button[hidden],
+.object-viewer.flat .object-viewer-tools {
+  display: none;
+}
+
+.object-viewer-tools [data-tool="step"] {
+  border-color: transparent;
+  background: var(--accent-strong, #2f5a49);
+  color: #fff;
+}
+
+.object-viewer-tools button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.object-viewer button:hover {
+  border-color: var(--accent-strong, #2f5a49);
+}
+
+.object-viewer :is(button, a):focus-visible {
+  outline: 2px solid var(--accent-strong, #2f5a49);
+  outline-offset: 2px;
+}
+
+.object-viewer-words {
+  grid-area: words;
+  min-height: 0;
+  padding: 22px 22px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--line);
+}
+
+.object-viewer-words p {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.object-viewer-words .object-viewer-kicker {
+  margin: 0 44px 5px 0;
+  color: var(--accent-strong, #2f5a49);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.object-viewer-kicker:empty,
+.object-viewer:not(.ready) .object-viewer-place {
+  display: none;
+}
+
+.object-viewer-words h2 {
+  margin: 0 44px 5px 0;
+  font-size: 21px;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+.object-viewer-words .object-viewer-size {
+  margin-bottom: 16px;
+  color: #56635a;
+}
+
+.object-viewer-size:empty {
+  display: none;
+}
+
+.object-viewer-words h3 {
+  margin: 18px 0 5px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.object-viewer-words .object-viewer-source {
+  color: #56635a;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.object-viewer-looks,
+.object-viewer-inside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.object-viewer-looks[hidden] {
+  display: none;
+}
+
+.object-viewer-looks button,
+.object-viewer-inside button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffdf8;
+  color: var(--ink, #1f271f);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.object-viewer-looks button[aria-pressed="true"],
+.object-viewer-inside button[aria-current] {
+  border-color: var(--accent-strong, #2f5a49);
+  background: #e8f3ed;
+  color: var(--accent-strong, #2f5a49);
+  font-weight: 700;
+}
+
+.object-viewer-place a {
+  color: var(--accent-strong, #2f5a49);
+  font-weight: 650;
+}
+
+.object-viewer-words .object-viewer-credit {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: #56635a;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.object-viewer-drawer {
+  display: flex;
+  grid-area: drawer;
+  gap: 18px;
+  min-height: 96px;
+  padding: 11px 18px 9px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-top: 1px solid var(--line);
+  background: #f4efe2;
+}
+
+.object-viewer-tray > div {
+  display: flex;
+  gap: 4px;
+}
+
+.object-viewer-tray p {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  margin: 4px 0 0 4px;
+  color: #56635a;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.object-viewer-tray button {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.object-viewer-tray button[aria-current] {
+  border-color: var(--accent-strong, #2f5a49);
+  background: #fffdf8;
+}
+
+.object-viewer-tray :is(canvas, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.object-viewer-other {
+  flex: none;
+  align-self: center;
+  max-width: 190px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf8;
+  color: var(--accent-strong, #2f5a49);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.object-viewer-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffdf8;
+  color: var(--ink, #1f271f);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (max-width: 860px) {
+  .object-viewer {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .object-viewer[open] {
+    grid-template: "stage" minmax(0, 1fr) "drawer" auto "words" minmax(0, 38%) / minmax(0, 1fr);
+  }
+
+  .object-viewer-words {
+    padding: 14px 18px 20px;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .object-viewer-words :is(h2, .object-viewer-kicker) {
+    margin-right: 0;
+  }
+
+  .object-viewer-back,
+  .object-viewer-hint {
+    max-width: calc(100% - 84px);
+  }
+
+  .object-viewer-tools {
+    flex-wrap: nowrap;
+    max-width: none;
+  }
+
+  .object-viewer-scale {
+    bottom: 72px;
+  }
+
+  .object-viewer-tools button {
+    min-width: 42px;
+    height: 42px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .object-viewer-tools button[aria-label] {
+    padding: 0;
+  }
+
+  .object-viewer-close {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* A window wider than it is tall with little height: a phone on its side. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .object-viewer {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .object-viewer[open] {
+    grid-template: "stage words" minmax(0, 1fr) / minmax(0, 1fr) 42%;
+  }
+
+  .object-viewer-words :is(h2, .object-viewer-kicker) {
+    margin-right: 48px;
+  }
+
+  .object-viewer-drawer {
+    display: none;
+  }
+}

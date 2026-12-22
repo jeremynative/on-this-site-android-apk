@@ -60,10 +60,11 @@ const naming = name => new RegExp(`(^|[^A-Za-z0-9._-])${name.replace(/[.*+?^${}(
 // 1. Packaged pages, scripts and style sheets.
 const textFiles = packaged.filter(item => /\.(html|js|mjs|css)$/i.test(item.file));
 for (const item of textFiles) {
-  const text = fs.readFileSync(item.file, "utf8");
+  const source = fs.readFileSync(item.file, "utf8");
+  const text = /\.css$/i.test(item.file) ? source.replace(/\/\*[\s\S]*?\*\//g, "") : source;
   for (const name of names) {
     if (!text.includes(name)) continue;
-    // A whole-line comment in a script names nothing that is loaded.
+    // A whole-line comment in a script names nothing that is loaded, nor does any comment in a style sheet.
     const comment = /\.m?js$/i.test(item.file) ? /^\s*(\/\/|\*|\/\*)/ : null;
     const lines = text.split(/\r?\n/).filter(line => naming(name).test(line) && !(comment && comment.test(line)));
     if (lines.length) failures.push(`${relative(item.file)} names ${name}, which the APK leaves out: ${lines[0].trim().slice(0, 140)}`);

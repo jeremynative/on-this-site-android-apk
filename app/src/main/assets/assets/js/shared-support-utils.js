@@ -1,5 +1,5 @@
 (function () {
-  const adoptionTitle = "Adopt This Place - Support the On This Site Project";
+  const adoptionTitle = "Adopt This Place: Support the On This Site Project";
   // Same terms as the monthly Adopt a Place posts (research-workflow/adopt-a-place-posts-20261117).
   const adoptionRecognition = "Proceeds help maintain On This Site and its future work. With your permission, your name, your business, or a dedication in memory of a loved one will be credited on this place’s map pin, in On This Site’s social media posts, and in exhibits when its photograph is shown.";
   // Cache revision: monthly Stripe totals and public supporter summaries.
@@ -294,6 +294,8 @@
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       throw new Error("Enter a valid email address.");
     }
+    // A print's order says itself what it costs and where it goes (shared-print-support-utils.js).
+    const printOrder = window.NLI_PRINT_SUPPORT_UTILS?.printOrderFromForm?.(form) || {};
     return {
       project: config().projectName,
       frequency,
@@ -308,7 +310,8 @@
       artworkTitle: cleanText(form.querySelector("[data-support-artwork-title]")?.value, 180),
       researchQuestionId: cleanText(form.querySelector("[data-support-research-question-id]")?.value, 120),
       sourceUrl: pageUrl,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      ...printOrder
     };
   }
 
@@ -580,13 +583,12 @@
     const initialThankYousHtml = publicThankYousHtml(window.NLI_PUBLIC_SUPPORTERS || [], { escapeHtml: esc });
     const prefill = options.prefill || {};
     const adoption = options.adoption || null;
-    const printPurchase = options.printPurchase || null;
     const selectedFrequency = prefill.frequency === "monthly" ? "monthly" : "once";
     const selectedAmount = Number(prefill.amount || 0);
     const customAmount = selectedAmount > 0 && !amounts.includes(selectedAmount) ? selectedAmount : "";
-    const connection = prefill.connection || (adoption ? `Place adoption: ${adoption.siteTitle || "On This Site place"}` : (printPurchase ? `Print purchase: ${printPurchase.title || "On This Site artwork"}` : ""));
-    const artworkTitle = prefill.artworkTitle || printPurchase?.title || "";
-    const formTitle = adoption ? `Adopt ${adoption.siteTitle || "This Place"}` : (printPurchase ? "Purchase This Print" : title);
+    const connection = prefill.connection || (adoption ? `Place adoption: ${adoption.siteTitle || "On This Site place"}` : "");
+    const artworkTitle = prefill.artworkTitle || "";
+    const formTitle = adoption ? `Adopt ${adoption.siteTitle || "This Place"}` : title;
     return `
       <div class="ots-page-intro support-page-intro">
         <p class="summary">${esc(note)}</p>
@@ -594,7 +596,6 @@
       <section class="section support-form-section" data-support-form data-support-platform="${esc(options.platform || "web")}">
         <h3>${esc(formTitle)}</h3>
         ${adoption ? `<p class="article-summary">Your ${esc(money(adoption.amount || 25))}/month stewardship support helps sustain research and public information connected to this place. ${adoptionRecognition}</p>` : ""}
-        ${printPurchase ? `<p class="article-summary">${esc(`${printPurchase.sizeLabel} ${printPurchase.materialLabel} print of ${printPurchase.title}.`)}</p>` : ""}
         <p class="article-meta">${hasPlay ? "Payments are processed securely by Google Play." : (hasStripe ? (hasEmbedded ? "Secure payment opens here on the project site." : "Payments open through secure checkout.") : "Secure checkout is being connected. Payment will open here after the support system is ready.")}</p>
         ${supportReturnNoticeHtml(options.pageUrl || window.location.href, { escapeHtml: esc })}
         ${supportCompletionHtml({ escapeHtml: esc })}
@@ -653,7 +654,7 @@
         <p class="form-status" data-support-status hidden></p>
         <div class="support-embedded-checkout" data-support-embedded-checkout hidden></div>
       </section>
-      ${adoption || printPurchase ? "" : moreWaysHtml(supportConfig, esc)}
+      ${adoption ? "" : moreWaysHtml(supportConfig, esc)}
       <section class="section ots-support-strip" ${initialThankYousHtml ? "" : "hidden"}>
         <h3>Community thanks</h3>
         <div data-public-thank-yous>${initialThankYousHtml}</div>
@@ -669,24 +670,30 @@
       siteTitle: options.adoption.siteTitle || "this place",
       amount: Number(options.adoption.amount || 25)
     } : null;
-    const printPurchase = options.printPurchase || null;
-    const title = adoption ? adoptionTitle : (printPurchase ? "Purchase a Print" : "Support Project");
+    if (options.printPurchase) {
+      return {
+        headHtml: `<p class="article-kicker">On This Site</p><h2>Purchase a Print</h2><p class="article-meta">Every print supports On This Site.</p>`,
+        bodyHtml: window.NLI_PRINT_SUPPORT_UTILS.printOrderHtml(options.printPurchase, {
+          escapeHtml: esc,
+          name: identity.name && identity.name !== "Contributor" ? identity.name : "",
+          email: identity.email || "",
+          ready: Boolean(config().checkoutEndpoint)
+        })
+      };
+    }
+    const title = adoption ? adoptionTitle : "Support Project";
     return {
-      headHtml: `<p class="article-kicker">On This Site</p><h2>${title}</h2>${adoption ? `<p class="article-meta">Monthly stewardship support for ${esc(adoption.siteTitle)}.</p>` : ""}${printPurchase ? `<p class="article-meta">Secure print purchase supporting On This Site.</p>` : ""}`,
+      headHtml: `<p class="article-kicker">On This Site</p><h2>${title}</h2>${adoption ? `<p class="article-meta">Monthly stewardship support for ${esc(adoption.siteTitle)}.</p>` : ""}`,
       bodyHtml: supportFormHtml({
         settings: options.settings || {},
         platform: options.platform || "desktop",
         adoption,
-        printPurchase,
         prefill: {
           name: identity.name && identity.name !== "Contributor" ? identity.name : "",
           email: identity.email || "",
           publicDisplayName: identity.name && identity.name !== "Contributor" ? identity.name : "",
           frequency: adoption ? "monthly" : "once",
-          amount: adoption ? 25 : (printPurchase?.amount || undefined),
-          connection: printPurchase ? `Print purchase: ${printPurchase.title} — ${printPurchase.sizeLabel}, ${printPurchase.materialLabel}` : undefined,
-          artworkTitle: printPurchase?.title || undefined,
-          note: printPurchase?.customization ? `Print customization: ${printPurchase.customization}` : undefined
+          amount: adoption ? 25 : undefined
         },
         escapeHtml: esc
       })
@@ -734,7 +741,8 @@
       container.hidden = true;
       container.innerHTML = "";
     }
-    form.querySelectorAll(".support-frequency, .support-amount-grid, .field, .support-check, .actions").forEach(element => {
+    const print = form.dataset?.printOrder !== undefined;
+    form.querySelectorAll(".support-frequency, .support-amount-grid, .field, .support-check, .actions, [data-print-change]").forEach(element => {
       element.hidden = true;
     });
     const completion = form.querySelector("[data-support-complete]");
@@ -744,8 +752,10 @@
       status.hidden = false;
       status.textContent = "Payment approved. Thank you for supporting On This Site.";
       status.className = "form-status success";
+      // A print's order says so itself, under where the print is going.
+      if (print) status.hidden = true;
     }
-    if (options.updateUrl !== false) {
+    if (options.updateUrl !== false && !print) {
       try {
         const url = new URL(window.location.href);
         url.searchParams.set("page", "support");

@@ -1,0 +1,95 @@
+/* Hear Our Stories (shared-oral-stories.js), for the website and the app page: the echoes, the places' markers and the list. */
+.oral-stories-ripples { position:absolute; left:0; top:0; transform-origin:0 0; pointer-events:none; visibility:hidden; }
+/* (inherits: hidden with the page's map while the Android app's native map is the one on the screen) */
+.oral-stories-ripples.is-shown { visibility:inherit; }
+
+/* A round speaker on the place, its name beside it. */
+.oral-story-icon { border:0; background:none; }
+.oral-story-marker { position:absolute; left:-17px; top:-17px; display:inline-flex; align-items:center; gap:7px; width:max-content; height:34px; margin:0; padding:0 12px 0 0; border:0; border-radius:17px; background:#fffdf5; color:#153a4c; box-shadow:0 1px 3px #0d31434d, 0 3px 12px #0d314333; font:600 13px/1.2 "Inter", system-ui, sans-serif; letter-spacing:0; white-space:nowrap; cursor:pointer; touch-action:manipulation; transform:translateY(var(--shift, 0px)); transition:transform .28s cubic-bezier(.2, .7, .3, 1), background-color .15s; }
+.oral-story-marker.is-left { left:auto; right:-17px; flex-direction:row-reverse; padding:0 0 0 12px; }
+.oral-story-marker i { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:50%; background:#0f5c80; color:#fff; }
+.oral-story-marker:is(:hover, :focus-visible, .is-called) { background:#d9edf3; }
+/* Without a graphics card to draw the echoes, each place's own mark beats softly instead. */
+.oral-stories-plain .oral-story-marker i::before { content:""; position:absolute; width:34px; height:34px; border-radius:50%; background:#0f5c8040; z-index:-1; animation:oral-story-beat 45s ease-out infinite; }
+@keyframes oral-story-beat { from { transform:scale(1); opacity:.9; } 8%, to { transform:scale(2.8); opacity:0; } }
+.oral-story-marker:focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
+
+.oral-stories-guide { position:fixed; right:14px; bottom:44px; z-index:19; box-sizing:border-box; width:324px; max-width:calc(100vw - 24px); padding:0; border:1px solid #c7d1c9; border-radius:12px; background:#fffdf5; color:#203e30; box-shadow:0 8px 26px #1a231d2e; font:13px/1.4 "Inter", system-ui, sans-serif; }
+.oral-stories-guide[hidden] { display:none; }
+.oral-stories-guide > summary { padding:12px 14px; font-size:15px; font-weight:700; line-height:1.25; cursor:pointer; }
+.oral-stories-guide > summary small { margin:2px 0 0 15px; font-weight:400; }
+.oral-stories-guide:not([open]) > summary { padding:9px 14px; }
+.oral-stories-guide ul { margin:0; padding:0 6px 6px; list-style:none; }
+.oral-stories-guide li { margin:0; }
+.oral-stories-guide li button { display:grid; grid-template-columns:30px minmax(0, 1fr); align-items:start; gap:10px; width:100%; min-height:44px; margin:0; padding:8px; border:0; border-radius:8px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; touch-action:manipulation; }
+.oral-stories-guide li button:hover, .oral-stories-guide li button:focus-visible { background:#eaf3f4; }
+.oral-stories-guide li button:focus-visible { outline:3px solid #b46c16; outline-offset:-3px; }
+.oral-stories-guide li svg { box-sizing:border-box; width:30px; height:30px; padding:6px; border-radius:50%; background:#0f5c80; color:#fff; }
+.oral-stories-guide strong { display:block; font-weight:700; }
+.oral-stories-guide small { display:block; color:#56665c; font-size:12px; }
+
+/* Seen from far off, places on one spot share a mark ("4 stories here"). */
+.oral-story-marker.is-joined { visibility:hidden; }
+.oral-story-marker em { font-style:normal; white-space:pre; }
+@media (max-width:700px) { .oral-story-marker em { display:none; } }
+
+/* Behind the road map while it is still to come: the sea in the road map's own blue. */
+body.oral-stories-active #map.leaflet-container:not(.nli-terrain-on) { background:#aad3df; }
+
+/* Only the stories and the ancestral lands: what else the map shows, and what the page puts over it, steps out while the mode is on. */
+body.oral-stories-active :is(.daily-card-stack, .daily-card-restore-dock, .monthly-support-goal, .research-question-shell, .timeline-dock, .event-map-callouts, .leaflet-polygon-label.detail, .mobile-startup-spotlight) { display:none !important; }
+body.oral-stories-active :is(.leaflet-biography-person-icon, .leaflet-biography-person-label, .leaflet-biography-person-quote, .mapbox-amethyst-ship-icon, .leaflet-amethyst-ship-icon, .mapbox-whaling-whale-icon, .leaflet-whaling-whale-icon, .mapbox-moving-dog-icon, .leaflet-moving-dog-icon, .native-animal-map-icon, .mobile-moving-biography-mapbox-icon, .mobile-moving-dog-mapbox-icon, .mobile-moving-whale-mapbox-icon, .mobile-moving-amethyst-ship-mapbox-icon) { display:none !important; }
+
+/* In the sea south of the East End, where Long Island leaves the window free: two beside two, so it stays low. */
+@media (min-width:1001px) {
+  .oral-stories-guide[open] { width:600px; }
+  .oral-stories-guide ul { display:grid; grid-template-columns:1fr 1fr; gap:0 4px; }
+}
+/* Only as tall as leaves the island and its names in view; the rest of the list scrolls under its heading. */
+@media (max-width:1279px) {
+  .oral-stories-guide { max-height:270px; overflow:auto; overscroll-behavior:contain; }
+  .oral-stories-guide[open] > summary { position:sticky; top:0; z-index:1; border-radius:12px; background:#fffdf5; }
+}
+@media (min-width:1280px) {
+  .oral-stories-guide[open] { width:860px; }
+  .oral-stories-guide ul { grid-template-columns:repeat(3, 1fr); }
+}
+@media (max-width:860px) {
+  .oral-stories-guide { left:8px; right:8px; bottom:52px; width:auto; max-width:none; max-height:min(412px, 48vh); }
+  .oral-stories-guide li button { padding:5px 8px; }
+  body.oral-stories-active .oral-stories-toggle::after { display:none; }
+  body:is(.article-panel-open, .mobile-content-open) .oral-stories-guide { display:none; }
+}
+/* A phone held sideways (the website): unfolded, the list takes the width beside the round buttons at the map's left, two
+   places to a row, its line of explanation beside its heading; at a whole window's width it showed two places, under them. */
+@media (min-width:600px) and (max-height:560px) {
+  .oral-stories-guide[open] { left:auto; width:min(720px, calc(100vw - 120px)); max-width:none; max-height:calc(100vh - 128px); }
+  .oral-stories-guide[open] > summary small { display:inline; margin:0 0 0 10px; }
+  .oral-stories-guide ul { display:grid; grid-template-columns:1fr 1fr; gap:0 4px; }
+  .oral-stories-guide li button { padding:5px 8px; }
+  .oral-stories-guide li small { display:inline; }
+  .oral-stories-guide li small::before { content:" \00b7  "; }
+  /* (unfolded, the list has the map to itself: its zoom buttons step out from under it) */
+  body.oral-stories-list-open:not(.native-android-app) .leaflet-control-container .leaflet-control { visibility:hidden; }
+}
+/* In the app the list stands in the map, over the buttons at its foot. */
+.mobile-map-shell > .oral-stories-guide { position:absolute; left:12px; right:auto; bottom:60px; z-index:10; width:300px; max-width:calc(100% - 24px); max-height:max(150px, calc(100% - 72px)); overflow:auto; overscroll-behavior:contain; }
+.mobile-map-shell > .oral-stories-guide[open] { width:calc(100% - 24px); max-width:440px; }
+.mobile-map-shell > .oral-stories-guide[open] > summary { position:sticky; top:0; z-index:1; background:#fffdf5; }
+.mobile-map-shell > .oral-stories-guide li small { display:inline; }
+.mobile-map-shell > .oral-stories-guide li small::before { content:" \00b7  "; }
+body.oral-stories-active :is(.mobile-promo-dock > [data-mobile-promo-kind], .selected-site-map-label) { display:none !important; }
+/* Held sideways the app's map is wide and short (a phone: about 870 x 300 pixels, where the list showed two places whole):
+   unfolded, the list takes the width, two places to a row, its line of explanation beside its heading. */
+@media (min-width:600px) and (max-height:560px) {
+  .mobile-map-shell > .oral-stories-guide[open] { max-width:800px; }
+  .mobile-map-shell > .oral-stories-guide[open] > summary { padding:8px 14px; }
+  .mobile-map-shell > .oral-stories-guide[open] > summary small { display:inline; margin:0 0 0 10px; }
+  .mobile-map-shell > .oral-stories-guide ul { display:grid; grid-template-columns:1fr 1fr; gap:0 6px; }
+  .mobile-map-shell > .oral-stories-guide li button { padding:5px 8px; }
+}
+/* (unfolded, the list has the map to itself) */
+body.oral-stories-list-open :is(#mobile-activity-open, #mobile-notifications-open, #mobile-ar-open, #mobile-map-3d, #mobile-map-locate, .mobile-map-shell .maplibregl-ctrl-top-right) { visibility:hidden; }
+/* Left in the Android app, the page's map stays over the app's own until that one has drawn (nli-web-map-reveal), without the normal map's markers. */
+html.nli-native-map.nli-web-map-reveal body.oral-stories-leaving #map :is(.maplibregl-marker, .mapboxgl-marker) { visibility:hidden !important; }
+@media (prefers-reduced-motion:reduce) { .oral-story-marker { transition:none; } .oral-stories-plain .oral-story-marker i::before { animation:none; } }

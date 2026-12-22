@@ -963,3 +963,21 @@ body.research-question-page .research-question-field textarea {
   border-color: var(--nli-float-border, rgba(49, 92, 72, 0.34));
   box-shadow: var(--nli-float-shadow, 0 7px 18px rgba(20, 31, 23, 0.16));
 }
+
+/* A desktop window: the "?" is a plain question mark, never underlined, and stands where the map script found room for
+   it (placeQuestionButton in the desktop runtime: clear of the panel, its "On this page" list, the timeline and the
+   right column, wherever the panel is dragged). With no room anywhere it waits out of sight (Jeremy, 2026-12-21). */
+.research-question-restore,
+.research-question-restore:hover,
+.research-question-restore:focus-visible {
+  text-decoration: none;
+}
+@media (min-width: 861px) {
+  html body .research-question-shell-desktop.has-question-spot .research-question-restore {
+    inset: var(--research-question-y) auto auto var(--research-question-x);
+  }
+  html body .research-question-shell-desktop.no-question-room .research-question-restore {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}

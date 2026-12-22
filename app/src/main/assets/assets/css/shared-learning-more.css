@@ -1,0 +1,78 @@
+/* Learn: things to turn in 3D, AR, and ways to take part (shared-learning-more.js). Loaded when Learn opens. */
+.learning-hub .learn-things > h3,.learning-hub .learn-part > h3 { font-size:22px; line-height:1.25; margin:6px 0; }
+.learning-hub .learn-things > h3:not(:first-of-type) { margin-top:30px; }
+.learning-hub .learn-things > p,.learning-hub .learn-part > p { max-width:720px; font-size:14px; }
+.learning-hub a { color:#285840; text-decoration:underline; text-underline-offset:3px; }
+.learning-hub a:focus-visible { outline:3px solid #87621b; outline-offset:3px; }
+.learning-hub .learn-small { font-size:12px; color:#506254; }
+.learn-thing-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:14px; margin:16px 0 14px; }
+.learning-hub .learn-thing { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:12px 14px 14px; border-radius:14px; text-align:left; font-weight:400; }
+.learn-thing img { align-self:center; width:132px; height:132px; object-fit:contain; margin-bottom:6px; transition:transform .25s ease; }
+.learn-thing:hover img { transform:rotate(-5deg) scale(1.05); }
+.learn-thing b { font-size:15px; line-height:1.3; }
+.learn-thing span { font-size:13px; line-height:1.45; color:#3f5548; }
+.learn-thing small { margin-top:auto; padding-top:6px; font-size:11px; line-height:1.4; color:#5b6c61; }
+.learn-thing[aria-busy="true"] { opacity:.6; }
+.learning-hub .learn-all-things { margin-bottom:10px; }
+.learning-hub .learn-try { margin-top:20px; background:#f2e7c9; border-color:#e0d4b5; }
+.learning-hub .learn-try .learn-start { width:auto; align-self:flex-start; }
+.learn-way-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:16px; margin:16px 0; align-items:start; }
+.learn-way { display:flex; flex-direction:column; align-items:flex-start; gap:10px; min-width:0; height:100%; padding:18px; border:1px solid #d5dfd3; border-radius:14px; background:#fff; }
+.learning-hub .learn-way h4 { font-size:17px; line-height:1.3; }
+.learning-hub .learn-way p,.learn-way li { font-size:14px; }
+.learn-way ul { margin:0; padding-left:18px; }
+.learn-way li { margin:7px 0; }
+.learn-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin:18px 0; padding:0; list-style:none; counter-reset:step; }
+.learn-steps > li { display:flex; flex-direction:column; gap:9px; min-width:0; padding:18px; border:1px solid #d5dfd3; border-radius:14px; background:#fff; counter-increment:step; }
+.learning-hub .learn-steps h4 { font-size:17px; line-height:1.3; }
+.learn-steps h4::before { content:counter(step) ". "; color:#87621b; }
+.learning-hub .learn-steps p { font-size:14px; }
+.learn-plan { background:#eaf1ec; border-color:#cbd9d2; }
+.learn-plan label { display:flex; align-items:flex-start; gap:10px; min-height:32px; font-size:14px; line-height:1.4; cursor:pointer; }
+.learn-plan input[type="checkbox"] { flex:none; width:20px; height:20px; margin:0; accent-color:#2f5c46; }
+.learning-hub .learn-plan .learn-next { flex-direction:column; align-self:stretch; gap:5px; font-size:13px; font-weight:700; }
+.learn-next input { width:100%; min-height:44px; padding:10px 12px; border:1px solid #bfcdbf; border-radius:10px; background:#fff; color:#243b32; font-size:14px; }
+.learn-more-places { border-top:1px solid #cbd6cc; }
+.learn-more-places summary { min-height:44px; padding:12px 0; font-size:14px; font-weight:750; }
+.learn-more-places li { margin:8px 0; font-size:14px; }
+/* Whose homeland is it? An address looked up, in an activity and in Take part's first step. */
+.learn-steps > li:has(.learn-where) { grid-column:1 / -1; }
+.learn-where { display:grid; gap:8px; margin:4px 0; }
+.learn-where label { display:grid; gap:6px; font-size:14px; font-weight:750; color:#243b32; }
+.learn-where-row { display:flex; gap:8px; }
+.learn-where input { flex:1; min-width:0; min-height:44px; padding:10px 12px; border:1px solid #bfcdbf; border-radius:10px; background:#fff; color:#243b32; font-size:15px; font-weight:400; }
+.learning-hub .learn-where button[type="submit"] { flex:none; width:auto; min-height:44px; padding:0 16px; }
+.learn-where-answer:not(:empty) { display:grid; gap:8px; padding:14px 16px; border:1px solid #cbd9d2; border-radius:12px; background:#eaf1ec; }
+.learning-hub .learn-where-answer h4 { font-size:19px; line-height:1.3; }
+.learn-where-answer h4::before { content:none; }
+.learning-hub .learn-where-answer h5 { margin:6px 0 0; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:#7a5717; }
+.learning-hub .learn-where-answer p,.learn-where-answer li { font-size:14px; line-height:1.5; }
+.learn-where-answer ul { margin:0; padding-left:18px; }
+.learn-where-answer li { margin:5px 0; }
+.learning-hub .learn-where-spot { font-size:13px; color:#506254; }
+.learn-where-events span { display:block; font-size:13px; color:#506254; }
+.learn-where-others summary { min-height:36px; padding:8px 0; font-size:13px; font-weight:700; cursor:pointer; }
+.learning-hub .learn-where-others button { display:block; width:100%; margin:6px 0 0; text-align:left; font-size:13px; font-weight:500; }
+.learning-hub .learn-link { display:inline; width:auto; min-height:0; padding:0; border:0; background:none; color:#285840; font:inherit; text-decoration:underline; text-underline-offset:3px; }
+/* A button beside each heading copies the address of that part of Learn. */
+.learning-hub .learn-link-to { position:relative; display:inline-flex; align-items:center; justify-content:center; width:30px; min-height:30px; height:30px; margin:-4px 0 -4px 4px; padding:0; border:0; border-radius:50%; background:none; color:#5b6c61; vertical-align:middle; opacity:.6; }
+.learning-hub .learn-link-to:hover,.learning-hub .learn-link-to:focus-visible { opacity:1; background:#e3ece6; color:#285840; }
+.learn-link-to[data-learn-said]::after { content:attr(data-learn-said); position:absolute; left:50%; bottom:calc(100% + 4px); transform:translateX(-50%); padding:3px 8px; border-radius:6px; background:#243b32; color:#fff; font-size:12px; font-weight:650; letter-spacing:0; text-transform:none; white-space:nowrap; pointer-events:none; }
+.learn-link-copy { width:100%; min-height:36px; padding:6px 8px; border:1px solid #bfcdbf; border-radius:8px; font-size:12px; }
+.learn-arrived { animation:learn-arrived 2.6s ease-out; border-radius:6px; }
+@keyframes learn-arrived { from { background:#f2e7c9; } to { background:transparent; } }
+@container (max-width:540px) { .learn-thing-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .learning-hub .learn-thing { padding:10px; } .learn-thing img { width:104px; height:104px; } .learn-thing b { font-size:14px; } }
+@media (prefers-reduced-motion:reduce) { .learn-arrived { animation:none; } .learn-thing img { transition:none; } .learn-thing:hover img { transform:none; } }
+/* Additional reading: one card per book, Long Island's first. */
+.learning-hub .learn-reading > h3 { font-size:22px; line-height:1.25; margin:6px 0; }
+.learning-hub .learn-reading > p { max-width:720px; font-size:14px; }
+.learning-hub .learn-reading > h4 { margin:22px 0 8px; font-size:16px; }
+.learn-books { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; margin:0; padding:0; list-style:none; }
+.learn-book { display:flex; flex-direction:column; gap:3px; padding:14px 16px; border:1px solid #d5dfd3; border-radius:14px; background:#fff; font-size:13px; line-height:1.45; }
+.learn-book cite { font-size:15px; font-weight:650; font-style:italic; line-height:1.3; }
+.learn-book-by { color:#506254; font-size:12px; }
+.learn-book p { margin:4px 0 0; }
+.learn-book-links { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:auto !important; padding-top:6px; font-size:12px; }
+.learn-book-cited { color:#87621b; font-weight:650; }
+/* A linked heading lands below the sticky row of views, not under it. */
+.learning-hub [data-learn-section] { scroll-margin-top:84px; }
