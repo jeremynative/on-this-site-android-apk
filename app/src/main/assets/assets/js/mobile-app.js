@@ -210,6 +210,7 @@
       "e98ed5ef-1b3c-4a49-a7d6-81084516104c": "assets/map-icons/manitou-hill-icon.png",
       "b2562ac4-4d51-4536-bd9e-b1f930f6e908": "assets/map-icons/mas-house-logo-marker.png",
       "2833b659-933b-4456-a45b-861dcb73a46c": "assets/map-icons/matinecock-way-icon.png",
+      "adcf14d8-9e26-460f-996f-28c4c905dd26": "assets/map-icons/mica-tablet-icon.png",
       "45f2e7fd-636d-48e9-9e36-ed5ba2dd669e": EXHIBIT_MARKER_ICON,
       "051fb219-f05e-4fee-a2d9-a6a837ca3b45": "assets/map-icons/shinnecock-hills-golf-club-icon.png",
       "5a1d550a-10f1-4090-aa54-44120290ed49": "assets/map-icons/shinnecock-reservation-flag-icon.png",
@@ -1808,19 +1809,20 @@
       const account = event.target.closest?.("[data-contributor-invitation-account]");
       if (account) {
         dismissContributorInvite();
-        if (state.profile) return;
-        openSheet(loginSheetEl);
-        const registering = account.dataset.contributorInvitationAccount === "register";
-        registerPanelEl.hidden = !registering;
-        passwordResetPanelEl.hidden = true;
-        const target = registering ? registerNameEl : loginEmailEl;
-        // Take the user directly to the form they chose.
-        if (registering) registerPanelEl.scrollIntoView({ block: "start" });
-        target?.focus({ preventScroll: true });
-        return;
+        return openAccountForm(account.dataset.contributorInvitationAccount === "register");
       }
       if (event.target === contributorInvitationEl || event.target.closest?.("[data-contributor-invitation-dismiss]")) dismissContributorInvite();
     });
+
+    // Takes someone directly to the form they chose.
+    function openAccountForm(registering) {
+      if (state.profile) return;
+      openSheet(loginSheetEl);
+      registerPanelEl.hidden = !registering;
+      passwordResetPanelEl.hidden = true;
+      if (registering) registerPanelEl.scrollIntoView({ block: "start" });
+      (registering ? registerNameEl : loginEmailEl)?.focus({ preventScroll: true });
+    }
 
     function expireProfileSession(message = "Your login expired. Please log back in.") {
       if (!state.profile) return;
@@ -1953,8 +1955,8 @@
     async function awardDailyLoginReward(options = {}) {
       try {
         const result = await recordDailyLoginReward(state.profile || currentContributorProfile());
+        void settleBeads();
         if (result?.earned && !options.silent) {
-          showBanner(`Daily visit point saved. ${result.currentStreak} day streak.`);
           renderProfile();
           renderProfiles();
         }
@@ -2358,11 +2360,11 @@
         if (correct && !saved?._languagePointEvent) throw new Error("Your answer was saved, but the language point could not be confirmed. Please try again.");
         if (result) {
           result.textContent = correct
-            ? (saved?._existingAttempt ? "Language point is saved. Word is on your profile." : "+1 point. Word added to your Language profile.")
+            ? (saved?._existingAttempt ? "This word is on your profile." : "Word added to your Language profile.")
             : `Not this time. The answer is ${word.algonquian}.`;
         }
         detailBodyEl.querySelector(`.language-quiz-marker[data-language-quiz-id="${CSS.escape(word.id)}"]`)?.remove();
-        showBanner(correct ? "Language point added." : "Language quiz saved for today.");
+        if (!correct) showBanner("Language quiz saved for today.");
       } catch (error) {
         buttons.forEach(item => {
           delete item.dataset.answered;
@@ -3848,14 +3850,14 @@
         if (eventType === "vocab_guess") mergeLanguageAttemptRecords([result.source]);
         if (eventType === "site_visit" || eventType === "site_checkin") mergeVisitRecords([result.source]);
       }
-      if (result?.data?.id && ["daily_open", "site_visit", "site_checkin", "vocab_guess", "approved_comment", "helpful_vote"].includes(eventType)) {
-        mergePointEventRecords([result.data]);
-      }
+      if (!PROFILE_UTILS.takeEarned(eventType, result, mergePointEventRecords, () => state.profilePointEvents, activeContributorProfileId)) return result;
       state.profileActivityCache = null;
       updateProfileMenuButton();
       if (loginSheetEl?.classList.contains("open")) renderProfile();
       return result;
     }
+
+    const settleBeads = PROFILE_UTILS.beadKeeper(commitEngagementAction, activeContributorProfileId, () => state.selectedSite?.slug);
 
     async function recordProfilePointEvent(event = {}) {
       const profileId = Number(relationId(event.member_profile));
@@ -6063,6 +6065,7 @@
       syncMobilePromoDock();
       landHistoryController.restoreRoute();
       installStoriesMode();
+      PROFILE_UTILS.hideBead({ settle: settleBeads, profileId: activeContributorProfileId, account: openAccountForm, place: placeHiddenBead });
       if (!landHistoryEnabled()) refreshMobileMapSources({ force: true });
       window.addEventListener("popstate", () => landHistoryController.restoreRoute());
     }
@@ -6088,6 +6091,19 @@
       // Not placed while the mode hid them. While the markers' clock is held, at the time it was held at.
       if (!enabled && !nativeMapBridgeAvailable()) placeMobileRoamers(state.mobileMovingMarkerPausedAt || performance.now());
       syncNativeMapState("land-history-toggle");
+    }
+
+    // The purple bead hidden on the map (hide in shared-wampum.js). The Android app's own map draws it among the animals, in a
+    // build that carries its picture.
+    function placeHiddenBead(at, element, press) {
+      if (nativeMapBridgeAvailable()) {
+        if (nativeAppHasMapIcon("animal-wampum-bead")) state.hiddenBead = { at, press };
+        return () => { state.hiddenBead = null; };
+      }
+      if (!state.map) return null;
+      const marker = new mapboxgl.Marker({ element, anchor: "center" }).setLngLat(at).addTo(state.map);
+      bindMobileMovingMarkerButton(element, () => {});
+      return () => marker.remove();
     }
 
     // Hear Our Stories (shared-oral-stories.js), loaded the first time it is wanted. In the Android app this page's own map
@@ -8661,6 +8677,7 @@
               revealActivity: true
             });
           }
+          if (kind === "bead") { state.hiddenBead?.press(); return true; }
           if (kind === "wiki") {
             const slug = String(key || "");
             if (!slug) return false;
@@ -9891,6 +9908,8 @@
         : (APK_LOCAL_MAP_ICON_OVERRIDES[raw] || (SITE_UTILS.isExhibitSite(site) ? EXHIBIT_MARKER_ICON : ""));
       if (!assetPath) return "";
       const filename = String(assetPath).split("/").pop()?.replace(/\.png$/i, "") || "";
+      // (An app from before this picture, 2026-12-22, draws the place's dot.)
+      if (filename === "mica-tablet-icon" && !nativeAppHasMapIcon(filename)) return "";
       const key = SHARED_UTILS.sanitizeDomKey(filename);
       return key ? `nli-icon-${key}` : "";
     }
@@ -10842,6 +10861,7 @@
           ...(created.data || {})
         });
         dismissMobileSheet(mapStorySheetEl);
+        void settleBeads();
         syncMapStoryMarkers();
         refreshMapStories();
         if (activitySheetEl?.classList.contains("open")) renderMobileActivitySheet();
@@ -13782,6 +13802,7 @@
           ...(createdObservation.data || {})
         };
         mergePlantObservationRecords([observationRecord]);
+        void settleBeads();
 
         if (button) button.textContent = "Sharing Story...";
         const now = new Date();
@@ -15225,6 +15246,7 @@
           properties.display_offset = mobileBiographyDrawnOffset(item, motion.coordinates, !properties.on_water);
         }
       });
+      if (state.hiddenBead) features.push({ type: "Feature", geometry: { type: "Point", coordinates: state.hiddenBead.at }, properties: { native_kind: "bead", native_key: "bead", moving_kind: "animal", icon_key: "nli-icon-animal-wampum-bead", show_label: false } });
       if (!mobileMovingAnimalsEnabled()) return nativeMapFeatureCollection(features);
       const dogMotion = mobileMovingPingPong(MOBILE_DOG_ROUTE, MOBILE_DOG_ONE_WAY_MS, MOBILE_DOG_START_OFFSET_MS, motionNow);
       if (state.mobileFollowedRoamer === MOVING_DOG_WIKI_SLUG) state.mobileFollowedRoamerAt = dogMotion.coordinates;
@@ -16541,6 +16563,7 @@
       setMobileContentRoute({ path: path.slug }, options);
       const completed = completedMobileLearningPathStops(path.slug);
       state.activeLearningPathSlug = path.slug;
+      if (path.stops.length && path.stops.every(stop => completed.has(String(stop.id)))) void settleBeads({ learning_paths: [{ slug: path.slug, title: path.title }] });
       openInfoPanel(path.title, `Lesson plan · ${completed.size} of ${path.stops.length} stops complete`, `
         <button class="action secondary" type="button" data-mobile-learning-path-back>All learning paths</button>
         ${window.NLILearningGuide.mobileOverview(path, completed)}
@@ -20303,7 +20326,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       return `
         <details class="community-extra">
           <summary>Invite a friend</summary>
-          <p class="detail-meta">Email a one-time invite code. If your friend registers with the code tied to that email, you receive 100 profile points.</p>
+          <p class="detail-meta">Email a one-time invite code. You earn wampum beads when your friend registers with it and first checks in at a place.</p>
           <div class="field">
             <label for="mobile-invite-name">Friend name (optional)</label>
             <input id="mobile-invite-name" data-account-invite-name autocomplete="name">
@@ -20839,6 +20862,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const chips = [["checkin", "Check-ins"], ["comment", "Comments"], ["story", "Photo stories"], ["plant", "Plant finds"], ["language", "Words learned"], ["quiz", "Word quizzes"], ["suggestion", "Suggested sites"]]
         .filter(([type]) => Number(model.counts[type] || 0));
       return `
+        ${PROFILE_UTILS.wampumHtml(stats, { own: PROFILE_UTILS.profilesShareIdentity(profile, currentContributorProfile()) })}
         <section class="mobile-profile-progress-overview" data-mobile-profile-map-summary>
           <div class="mobile-profile-progress-heading"><div><span>Personal learning path</span><strong>Progress map</strong></div><b>${model.groups.length} mapped</b></div>
           <p>Each numbered dot is a place, in the order it was first contributed to; its color shows the main kind of contribution. Tap a dot or a moment below.</p>
@@ -21019,15 +21043,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
 
     function spreadMobileProfileProgressMarkers(mode = state.profileMapMode) {
       if (!mode || mode !== state.profileMapMode || !state.map || !Array.isArray(mode.domMarkers)) return;
-      const placed = [];
-      const candidates = [[0, 0], [0, -18], [18, 0], [0, 18], [-18, 0], [14, -14], [14, 14], [-14, 14], [-14, -14], [0, -30], [30, 0], [0, 30], [-30, 0]];
-      mode.domMarkers.forEach(marker => {
-        const origin = state.map.project(marker.getLngLat());
-        const offset = candidates.find(([x, y]) => placed.every(point => Math.hypot(origin.x + x - point.x, origin.y + y - point.y) >= 29)) || [0, 0];
-        marker.setOffset(offset);
-        placed.push({ x: origin.x + offset[0], y: origin.y + offset[1] });
-      });
-      PROFILE_UTILS.layoutProfileStopLabels(mode.domMarkers.map((marker, index) => ({ group: mode.model.groups[index], marker: marker.getElement(), label: marker.getElement().lastChild })), { selected: mode.selectedStopNumber, container: state.map.getContainer(), zoom: state.map.getZoom() });
+      const offsets = PROFILE_UTILS.spreadProfileStops(mode.domMarkers.map(marker => state.map.project(marker.getLngLat())));
+      mode.domMarkers.forEach((marker, index) => marker.setOffset(offsets[index]));
+      PROFILE_UTILS.layoutProfileStopLabels(mode.domMarkers.map((marker, index) => ({ group: mode.model.groups[index], marker: marker.getElement(), label: marker.getElement().lastChild })), { selected: mode.selectedStopNumber, windows: [mode.sheet, state.profileMapPopup?.element], container: state.map.getContainer(), zoom: state.map.getZoom() });
     }
 
     function installApkSiteCameraAudit() {
@@ -27085,7 +27103,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         if (registerInviteCodeEl) registerInviteCodeEl.value = "";
         registerAgreementEl.checked = false;
         const message = profile.inviteRedeemed
-          ? "Check your email to verify and activate your account. Your invite code was accepted and 100 points were awarded to the friend who invited you."
+          ? "Check your email to verify and activate your account. Your invite code was accepted. Your friend earns wampum beads when you first check in at a place."
           : profile.inviteError
             ? `Check your email to verify and activate your account. Invite code note: ${profile.inviteError}`
             : "Check your email to verify and activate your account.";

@@ -203,7 +203,7 @@
 .reading-page :is(.section-content, .reading-part, .section, .timeline-body, .historic-moment-body) > :last-child { margin-bottom: 0; }
 
 /* Links read as part of the sentence: green, thin underline, the text's own weight. */
-.reading-page :is(.article-summary, .summary, .site-hero-image-credit, .section > p, .section-content, .timeline-body, .historic-moment-body, .article-footnotes, .source-reference-card, .content-references) a:not(.button, .action, .model-card) {
+.reading-page :is(.article-summary, .summary, .site-hero-image-credit, .section > p, .section-content, .timeline-body, .historic-moment-body, .article-footnotes, .source-reference-card, .content-references) a:not(.button, .action, .model-card, sup a) {
   color: var(--read-green);
   font-weight: inherit;
   text-decoration: underline;
@@ -211,11 +211,12 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.reading-page :is(.article-summary, .summary, .site-hero-image-credit, .section > p, .section-content, .timeline-body, .historic-moment-body, .article-footnotes, .source-reference-card, .content-references) a:not(.button, .action, .model-card):hover { text-decoration-color: currentColor; }
-/* Note numbers: small, and they never push a line away from the next. */
-.reading-page :is(.article-body, .detail-body) sup { font-size: 0.75em; font-weight: 600; line-height: 0; }
-.reading-page :is(.article-body, .detail-body) sup :is(a, button) { font-size: inherit; font-weight: 600; }
-.reading-page sup a { padding: 0 1px; text-decoration: none; }
+.reading-page :is(.article-summary, .summary, .site-hero-image-credit, .section > p, .section-content, .timeline-body, .historic-moment-body, .article-footnotes, .source-reference-card, .content-references) a:not(.button, .action, .model-card, sup a):hover { text-decoration-color: currentColor; }
+/* Note numbers: very small and plain, never underlined (the links' rule above leaves them out by name), and they never
+   push a line away from the next. The unseen edge round each one keeps it easy to press. */
+.reading-page :is(.article-body, .detail-body) sup { font-size: 0.6em; font-weight: 600; line-height: 0; }
+.reading-page :is(.article-body, .detail-body) sup :is(a, button) { position: relative; padding: 0 1px; color: var(--read-green); font-size: inherit; font-weight: 600; text-decoration: none; }
+.reading-page sup :is(a, button)::after { position: absolute; inset: -10px -3px; content: ""; }
 .reading-page sup + sup { margin-inline-start: 0.35em; }
 
 /* Pictures and what is said about them. */

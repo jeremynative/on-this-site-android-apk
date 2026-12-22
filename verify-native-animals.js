@@ -33,6 +33,9 @@ for (const name of ['american-black-duck-flying-up', 'american-black-duck-flying
   const png = fs.readFileSync(base + `assets/map-icons/animal-${name}.png`);
   assert.equal(png.readUInt32BE(16), 150); assert.equal(png.readUInt32BE(20), 100);
 }
+// The hidden wampum bead (web shared-wampum.js) goes on the animals' layer, small in its square: a quarter of a figure's size.
+const bead = fs.readFileSync(base + 'assets/map-icons/animal-wampum-bead.png');
+assert.equal(bead.readUInt32BE(16), 112); assert.equal(bead.readUInt32BE(20), 112);
 const bridge = fs.readFileSync('app/src/main/java/com/nativelongisland/onthissite/AppBridge.java', 'utf8');
 assert(/@JavascriptInterface\s+public boolean hasMapIcon\(String name\)/.test(bridge), 'hasMapIcon bridge missing');
 assert(bridge.includes('name.matches("[a-z0-9-]{1,80}")'), 'hasMapIcon must accept icon names only');

@@ -5204,27 +5204,18 @@
     [data-progress-type="place"] { --profile-type-color: #c49a3a; }
 
     .profile-journey {
-      display: grid;
-      gap: 9px;
-      padding-top: 10px;
+      padding-top: 8px;
       border-top: 1px solid rgba(49, 92, 72, 0.14);
     }
 
-    .profile-journey-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .profile-journey-head h4 {
-      margin: 0;
+    .profile-journey summary {
+      padding: 10px 2px;
       color: #173528;
       font-size: 14px;
+      font-weight: 750;
+      cursor: pointer;
     }
 
-    .profile-journey-head span,
-    .profile-journey-months small,
     .profile-journey-milestones div span,
     .profile-journey-milestones time {
       overflow: hidden;
@@ -5233,39 +5224,6 @@
       font-weight: 700;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-
-    .profile-journey-months {
-      display: grid;
-      grid-auto-columns: minmax(0, 1fr);
-      grid-auto-flow: column;
-      gap: 3px;
-      height: 54px;
-    }
-
-    .profile-journey-months > span {
-      display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
-      gap: 2px;
-      min-width: 0;
-      text-align: center;
-    }
-
-    .profile-journey-months i {
-      align-self: end;
-      min-height: 2px;
-      border-radius: 3px 3px 1px 1px;
-      background: linear-gradient(180deg, #4f8a6c, #315c48);
-    }
-
-    .profile-journey-next {
-      margin: 0;
-      padding: 6px 9px;
-      border-left: 3px solid var(--profile-type-color, #315c48);
-      border-radius: 0 7px 7px 0;
-      background: rgba(255, 255, 255, 0.85);
-      color: #315c48;
-      font-size: 12px;
     }
 
     .profile-journey-milestones {
@@ -5310,14 +5268,6 @@
     .profile-journey-milestones strong {
       color: #173528;
       font-size: 12.5px;
-    }
-
-    .profile-journey-earlier summary {
-      min-height: 36px;
-      padding: 8px 2px;
-      color: #315c48;
-      font-size: 12px;
-      font-weight: 800;
     }
 
     .mobile-profile-progress-stats {
@@ -10384,8 +10334,8 @@ body.mobile-profile-map-mode .native-animal-map-icon { visibility:hidden!importa
 
     #map :is(.mapboxgl-popup, .maplibregl-popup) { z-index: 40; }
 
-sup.article-footnote { margin-inline-start: .15em; font-size: .75em; line-height: 0; }
-sup.article-footnote a { padding: .25em; font-weight: 750; text-decoration: underline; text-underline-offset: .15em; }
+sup.article-footnote { margin-inline-start: .15em; font-size: .6em; line-height: 0; }
+sup.article-footnote a { padding: .25em; font-weight: 600; text-decoration: none; }
 .article-footnotes { padding-inline-start: 1.8rem; margin: .75rem 0 1.5rem; }
 .article-footnotes li { padding: .65rem .25rem; border-bottom: 1px solid #d8e1da; line-height: 1.55; overflow-wrap: anywhere; scroll-margin-block: 5rem; }
 .article-footnotes li > a { display: inline-block; margin-inline-end: .85rem; font-size: .88em; min-height: 44px; padding-block: .55rem; }
