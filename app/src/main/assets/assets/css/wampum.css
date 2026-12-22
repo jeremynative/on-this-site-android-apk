@@ -1,0 +1,93 @@
+/* Wampum beads (shared-wampum.js), for the website and the app page: the strands, the belts and the pop-up. The beads are one
+   picture, 7 purple and 5 white side by side; the shell was drawn for this project. */
+.wampum-bead { display:block; flex:none; width:var(--bead); aspect-ratio:48 / 66; background:url("../images/wampum-beads.webp") 0 0 / 1200% 100% no-repeat; }
+.wampum-bead.p1 { background-position-x:9.0909%; }
+.wampum-bead.p2 { background-position-x:18.1818%; }
+.wampum-bead.p3 { background-position-x:27.2727%; }
+.wampum-bead.p4 { background-position-x:36.3636%; }
+.wampum-bead.p5 { background-position-x:45.4545%; }
+.wampum-bead.p6 { background-position-x:54.5454%; }
+.wampum-bead.w0 { background-position-x:63.6363%; }
+.wampum-bead.w1 { background-position-x:72.7272%; }
+.wampum-bead.w2 { background-position-x:81.8181%; }
+.wampum-bead.w3 { background-position-x:90.909%; }
+.wampum-bead.w4 { background-position-x:100%; }
+
+.wampum { container-type:inline-size; margin:0 0 18px; padding:14px; border-radius:14px; background:linear-gradient(#b3d1d5, #8dbabf); color:#0f2c30; }
+.wampum-head { display:flex; flex-wrap:wrap; gap:2px 16px; align-items:baseline; justify-content:space-between; margin:0 0 12px; }
+.wampum .wampum-head h3 { margin:0; color:inherit; font-size:20px; line-height:1.25; }
+.wampum .wampum-head p, .wampum .wampum-goal { margin:0; color:inherit; font-size:15px; line-height:1.45; }
+.wampum-head b { font-size:20px; font-variant-numeric:tabular-nums; }
+.wampum-loom { --bead:clamp(9px, 2.35cqw, 15px); position:relative; display:grid; grid-template-columns:repeat(20, minmax(0, 1fr)); padding-top:8px; }
+.wampum-loom::before { content:""; position:absolute; inset:0 -6px auto; height:9px; border-radius:5px; background:linear-gradient(#a4714a, #6b4226); box-shadow:0 2px 4px #0f2c3040; }
+.wampum-strand { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; box-sizing:border-box; height:calc(var(--longest) * (var(--bead) * 1.375 + .5px) + 30px); padding-bottom:8px; }
+.wampum-strand::before { content:""; position:absolute; top:0; bottom:3px; left:calc(50% - .75px); width:1.5px; background:#f3ead6; }
+.wampum-strand::after { content:""; position:absolute; bottom:0; left:calc(50% - 3px); width:6px; height:6px; border-radius:50%; background:#f3ead6; }
+.wampum-strand.is-bare { opacity:.6; }
+.wampum .wampum-deed { position:relative; display:flex; flex-direction:column; align-items:center; width:100%; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:4px; background:none; box-shadow:none; cursor:pointer; }
+.wampum-deed .wampum-bead { filter:drop-shadow(1px 1px 1px #0f2c3050); }
+.wampum .wampum-deed.is-lit { background:#ffffff80; }
+.wampum .wampum-deed:focus-visible { outline:3px solid #b46c16; outline-offset:1px; }
+.wampum-months { display:grid; grid-template-columns:repeat(20, minmax(0, 1fr)); height:18px; margin-top:5px; font-size:12px; font-weight:600; line-height:18px; }
+.wampum-months span { overflow:visible; text-align:center; white-space:nowrap; }
+.wampum-note { display:grid; gap:1px; align-content:center; min-height:62px; margin:8px 0 10px; padding:9px 12px; border-radius:10px; background:#fff; color:#22302a; }
+.wampum-note strong { font-size:16px; line-height:1.3; }
+.wampum-note span { color:#4f5f55; font-size:14px; line-height:1.35; }
+.wampum-belts { margin-top:14px; padding-top:12px; border-top:1px solid #0f2c3030; }
+.wampum .wampum-belts h4 { margin:0 0 8px; color:inherit; font-size:16px; }
+.wampum-belt-figure { margin:0 0 12px; }
+.wampum-belt { --bead:min(calc((100cqw - 20px) / var(--cols)), 15px); display:grid; grid-template-rows:repeat(7, auto); width:max-content; max-width:100%; box-sizing:border-box; padding:2px 0; border-inline:7px solid #8a6a48; border-radius:5px; background:repeating-linear-gradient(#e6d8bd 0 1px, transparent 1px 6px); }
+.wampum-belt .wampum-bead { cursor:help; }
+.wampum-belt .is-lit { outline:2px solid #ffb84d; outline-offset:-1px; }
+.wampum-belt-figure.is-given .wampum-belt { opacity:.78; }
+.wampum-belt-figure figcaption { min-height:20px; margin-top:5px; font-size:14px; line-height:1.4; }
+
+.wampum-pop { --bead:30px; position:fixed; z-index:2147482000; left:50%; bottom:calc(52px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); display:grid; grid-template-columns:136px minmax(0, 1fr); gap:6px 18px; align-items:center; box-sizing:border-box; width:min(540px, calc(100vw - 24px)); margin:0; padding:20px 46px 20px 18px; border:2px solid #5b3a7e; border-radius:20px; background:#fffefa; color:#22302a; font:inherit; font-size:14px; line-height:1.35; text-align:left; box-shadow:0 18px 54px #0f2c3073; cursor:pointer; }
+.wampum-pop.is-small { --bead:24px; grid-template-columns:auto minmax(0, 1fr); width:auto; max-width:min(440px, calc(100vw - 24px)); padding:14px 44px 14px 16px; }
+.wampum-pop-shell { grid-row:1 / 4; width:136px; aspect-ratio:480 / 400; background:url("../images/wampum-shell.webp") center / contain no-repeat; }
+.wampum-pop-beads { display:flex; flex-wrap:wrap; gap:3px; min-height:41px; }
+.is-small .wampum-pop-beads { min-height:33px; }
+.wampum-pop-close { position:absolute; top:8px; right:14px; color:#4f5f55; font-size:24px; font-style:normal; line-height:1; }
+.is-small .wampum-pop-beads { grid-row:1 / 3; }
+.wampum-pop strong { font-size:24px; line-height:1.2; }
+.is-small strong { font-size:18px; }
+.wampum-pop small { color:#3f4f46; font-size:16.5px; line-height:1.4; }
+.wampum-pop:focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
+.wampum-pop.wampum-found { cursor:default; }
+.wampum-found .wampum-pop-shell { grid-row:1 / 5; align-self:start; }
+.wampum-found-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.wampum-found-actions button { min-height:44px; margin:0; padding:8px 14px; border:1px solid #245f44; border-radius:9px; background:#fff; color:#245f44; font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+.wampum-found-actions button:first-child { background:#245f44; color:#fff; }
+@media (max-width:480px) {
+  .wampum-found .wampum-pop-shell { grid-row:1 / 4; }
+  .wampum-found-actions { grid-column:1 / -1; margin-right:-32px; }
+  .wampum-found-actions button { flex:1 1 auto; }
+}
+.wampum-found .wampum-found-close { position:absolute; top:4px; right:4px; width:40px; height:40px; min-height:0; margin:0; padding:0; border:0; background:none; color:#4f5f55; font-size:24px; line-height:1; cursor:pointer; }
+.wampum-found button:focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
+
+/* The bead hidden on the map: small beside a walker (24 pixels), with room around it for a finger. */
+.wampum-hidden-icon { border:0; background:none; }
+/* Above the wide touch areas of the walkers and animals beside it: a press on the bead is a press on the bead. */
+.mapboxgl-marker.wampum-hidden, .maplibregl-marker.wampum-hidden { z-index:9; }
+.wampum-hidden { --bead:8px; display:grid; place-items:center; box-sizing:border-box; width:30px; height:30px; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:50%; background:none; box-shadow:none; cursor:pointer; }
+/* It grows and shrinks with the people walking on the map, down to where it can still be seen. */
+.wampum-hidden .wampum-bead { scale:max(.68, var(--biography-icon-scale, 1)); transform:rotate(24deg); filter:drop-shadow(0 1px 1px #0f2c3066); }
+.wampum-hidden:focus-visible { outline:3px solid #b46c16; }
+body:is(.land-history-active, .oral-stories-active, .learning-path-open, .profile-progress-map-mode, .mobile-profile-map-mode) .wampum-hidden { display:none; }
+
+/* On a phone the bottom holds the buttons and cards one is reaching for: the pop-up comes in at the top. */
+@media (max-width:767px) { .wampum-pop { top:calc(10px + var(--app-top-safe, env(safe-area-inset-top, 0px))); bottom:auto; } }
+@media (max-width:480px) {
+  .wampum-pop:not(.is-small) { grid-template-columns:104px minmax(0, 1fr); gap:5px 14px; padding:16px 40px 16px 14px; }
+  .wampum-pop-shell { width:104px; }
+  .wampum-pop:not(.is-small) strong { font-size:21px; }
+  .wampum-pop small { font-size:16px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .wampum-pop { animation:wampum-pop-in .45s cubic-bezier(.2, .8, .3, 1.15) both, wampum-glow 1.5s ease-out .5s 2; }
+  .wampum-pop:not(.is-small) .wampum-bead { animation:wampum-made .7s cubic-bezier(.2, .7, .3, 1) both; animation-delay:calc(.35s + var(--turn) * .1s); }
+  @keyframes wampum-pop-in { from { opacity:0; transform:translate(-50%, 26px) scale(.94); } }
+  @keyframes wampum-glow { 40% { box-shadow:0 18px 54px #0f2c3073, 0 0 0 9px #7a55a559; } }
+  @keyframes wampum-made { from { opacity:0; transform:translate(-90px, 22px) rotate(-140deg) scale(.4); } 35% { opacity:1; } }
+}

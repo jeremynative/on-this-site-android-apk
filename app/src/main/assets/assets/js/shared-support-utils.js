@@ -727,6 +727,8 @@
 
   async function completeEmbeddedCheckout(form, options = {}) {
     if (!form) return false;
+    // A dollar given is a white bead (settleBeads in the pages' scripts).
+    window.dispatchEvent(new CustomEvent("nli:gave"));
     const checkout = form.__supportEmbeddedCheckout;
     form.__supportEmbeddedCheckout = null;
     if (checkout?.destroy) {

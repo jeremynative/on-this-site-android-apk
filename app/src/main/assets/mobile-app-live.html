@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://directus.nativelongisland.com">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link href="assets/vendor/maplibre-gl/maplibre-gl.css?v=ab1e70d59ec4" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/mobile-app.css?v=b77ddefba257">
+  <link rel="stylesheet" href="assets/css/mobile-app.css?v=38f3e7fc4128">
   <link rel="stylesheet" href="assets/css/shared-research-question.css?v=49e9c8d75862">
   <link rel="stylesheet" href="assets/css/shared-plant-insights.css?v=70518b5cdce9">
   <link rel="stylesheet" href="assets/css/shared-learning-hub.css?v=d86f23b72bd4">
@@ -26,10 +26,11 @@
   <template id="nli-learn-more-runtime"><link rel="stylesheet" href="assets/css/shared-learning-more.css?v=65d658aaf67f"><script src="assets/js/shared-learning-more.js?v=ed9917b02208" defer></script></template>
   <template id="nli-object-viewer-runtime"><link rel="stylesheet" href="assets/css/object-viewer.css?v=e2b07e05cdc5"><script src="assets/js/plant-shapes.js?v=9e696b06d491" defer></script><script src="assets/js/object-models.js?v=c3cf998c0216" defer></script><script src="assets/js/object-viewer.js?v=6d82146bbce1" defer></script></template>
   <template id="nli-oral-stories-runtime"><link rel="stylesheet" href="assets/css/oral-stories.css?v=43c10ba81b16"><script src="assets/js/shared-oral-stories.js?v=84a89b1155ed" defer></script></template>
+  <template id="nli-wampum-runtime"><link rel="stylesheet" href="assets/css/wampum.css?v=371c6371b436"><script src="assets/js/shared-wampum.js?v=70c9919223f1" defer></script></template>
   <template id="nli-map-animals-runtime"><script src="assets/js/map-animals-3d.js?v=1a37d95a4ed7" defer></script></template>
   <link rel="stylesheet" href="assets/css/shared-article-contents.css?v=f4521c98b4b1">
   <link rel="stylesheet" href="assets/css/shared-blog.css?v=0818400c7399">
-  <link rel="stylesheet" href="assets/css/shared-reading.css?v=556ab9572729">
+  <link rel="stylesheet" href="assets/css/shared-reading.css?v=1c5e27720bf5">
 </head>
 <body>
   <div class="loading-screen" id="loading-screen" role="progressbar" aria-label="Loading On This Site" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -768,8 +769,8 @@
 
   <div class="banner" id="banner"></div>
 
-  <script>window.NLI_SITE_DETAIL_MANIFEST_URL = "assets/data/native-long-island-site-detail-manifest.cebd498fb081.js";</script>
-<script>window.NLI_WIKI_DETAIL_MANIFEST_URL = "assets/data/native-long-island-wiki-detail-manifest.ca11c7d4783a.js";</script>
+  <script>window.NLI_SITE_DETAIL_MANIFEST_URL = "assets/data/native-long-island-site-detail-manifest.51676bd750e8.js";</script>
+<script>window.NLI_WIKI_DETAIL_MANIFEST_URL = "assets/data/native-long-island-wiki-detail-manifest.79bf392d6656.js";</script>
 <script src="assets/data/mobile-media-map.js?v=33cb744d09fe" defer></script>
 <script src="assets/data/place-name-area-overlays.js?v=b88a3039dedc" defer></script>
 <script id="maplibre-gl-script" src="assets/vendor/maplibre-gl/maplibre-gl.js?v=45a9b07a9189" async></script>
@@ -782,7 +783,7 @@
   <script src="assets/js/shared-site-title-utils.js?v=79b8bc2c2216" defer></script>
   <script src="assets/js/shared-search-utils.js?v=d2ccc3604e25" defer></script>
   <script src="assets/js/shared-lifecycle-utils.js?v=3b8473cbc8a7" defer></script>
-  <script src="assets/js/shared-profile-utils.a7823ebdaf01.js?v=a7823ebdaf01" defer></script>
+  <script src="assets/js/shared-profile-utils.0a0e1da3089b.js?v=0a0e1da3089b" defer></script>
   <script src="assets/js/shared-map-story-utils.09cee4b5ee0d.js?v=09cee4b5ee0d" defer></script>
   <script src="assets/js/shared-learning-card-utils.js?v=61b351e0cc97" defer></script>
   <script src="assets/js/shared-learning-paths.js?v=d2dfea94dc8d" defer></script>
@@ -800,7 +801,7 @@
   <script src="assets/js/shared-calendar-utils.fd39d95e4cad.js?v=fd39d95e4cad" defer></script>
   <script src="assets/js/shared-geometry-utils.3db4a507ce79.js?v=3db4a507ce79" defer></script>
   <script src="assets/js/shared-route-utils.js?v=d9a13190c21a" defer></script>
-  <script src="assets/js/shared-html-utils.c69e2be6c22e.js?v=c69e2be6c22e" defer></script>
+  <script src="assets/js/shared-html-utils.22bd45786641.js?v=22bd45786641" defer></script>
   <script src="assets/js/shared-directus-client.5773ef9683cc.js?v=5773ef9683cc" defer></script>
   <script src="assets/js/shared-scan-spaces.d8cc994bd353.js?v=d8cc994bd353" defer></script>
   <script src="assets/js/shared-map-idle.ae488c006a69.js?v=ae488c006a69" defer></script>
@@ -810,11 +811,11 @@
   <script src="assets/js/shared-map-utils.8d6f81194282.js?v=8d6f81194282" defer></script>
   <script src="assets/js/shared-feedback-utils.88061b2d9117.js?v=88061b2d9117" defer></script>
   <script src="assets/js/support-public-config.js?v=ef1c524e1ffc" defer></script>
-  <script src="assets/js/shared-support-utils.js?v=df2d02866d81" defer></script>
+  <script src="assets/js/shared-support-utils.js?v=4506c7e55efc" defer></script>
   <script src="assets/js/shared-research-question-utils.js?v=47ae56d6ccb8" defer></script>
   <script src="assets/js/language-quiz-words.js?v=b5c7fb3047d4" defer></script>
   <script src="assets/js/userviews-tracker.js?v=00fc67f6be64" defer></script>
-  <script src="assets/js/mobile-app.js?v=6f86f735bab9" defer></script>
+  <script src="assets/js/mobile-app.js?v=f26b28429eb0" defer></script>
   <script src="assets/js/shared-article-contents.js?v=c77c18d3847e" defer></script>
 </body>
 </html>
