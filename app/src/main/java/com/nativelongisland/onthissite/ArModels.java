@@ -53,6 +53,10 @@ final class ArModels {
             addArrow(asset, base, scale, inAir, ready, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.SEAL) {
+            ArSealRelief.addMeshes(base, scale, ready, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.WIGWAM) {
             ArWigwam.addMeshes(base, scale, null, ready, meshes);
             return;

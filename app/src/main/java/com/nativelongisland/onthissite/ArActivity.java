@@ -5712,6 +5712,26 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             return;
         }
+        if (asset.kind == ArPlace.Kind.SEAL) {
+            ArModels.add(asset, base, scale, inAir, 0f, gl::hasTexture, meshes);
+            // Lying on its surface: its tap box covers it, and a ring shows round it while it is chosen.
+            float[] flat = base.clone();
+            Matrix.rotateM(flat, 0, -90f, 1f, 0f, 0f);
+            if (selected) {
+                float[] ring = flat.clone();
+                Matrix.translateM(ring, 0, 0f, 0f, 0.004f);
+                Matrix.scaleM(ring, 0, ArSealRelief.WIDTH * 1.2f * scale, ArSealRelief.WIDTH * 1.2f * scale, 1f);
+                Draw round = Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f);
+                round.occlude = ArGl.STICKER_SLACK;
+                draws.add(round);
+            }
+            if (id != null) {
+                Matrix.translateM(flat, 0, 0f, 0f, ArSealRelief.DEPTH * scale);
+                Matrix.scaleM(flat, 0, ArSealRelief.WIDTH * scale, ArSealRelief.WIDTH * scale, 1f);
+                draws.add(Draw.of(id, flat, null, 0f, distance));
+            }
+            return;
+        }
         if (asset.standsUp()) {
             ArModels.add(asset, base, scale, false, placeSeconds(), gl::hasTexture, meshes);
             float[] pole = base.clone();
@@ -6386,6 +6406,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (activity != null && !activity.isDestroyed()) return;
         ArMonument.releaseMemory();
         ArMidden.releaseMemory();
+        ArSealRelief.releaseMemory();
         ArPoints.releaseMemory();
         ArPlants.releaseMemory();
         ArSkyArcher.releaseMemory();
@@ -8250,7 +8271,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static String[] firstInDrawer(ArPlace.Phrase land) {
         String look = ":" + ArPlace.LOOKS[0][0];
         if (land != null && "Shinnecock".equals(land.title)) {
-            return new String[] {ArPlace.FLAG + ":gold", "monument:marsh", ArPlace.FLAG_STICKER + ":sticker",
+            return new String[] {ArPlace.FLAG + ":gold", "monument:marsh", ArSealRelief.ID, ArPlace.FLAG_STICKER + ":sticker",
                 ArPlace.SHINNECOCK_LAND + look, "wigwam", land.id, ArPlace.TATTERED_FLAG + ":gold"};
         }
         return land != null ? new String[] {land.id, "wigwam", ArPlace.NATIVE_LAND + look, ArPlace.STILL_HERE + look}
@@ -10015,6 +10036,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (land != null && "Shinnecock".equals(land.title)) {
             kinds.add(new String[] {ArPlace.FLAG + ":gold", ArPlace.TATTERED_FLAG + ":gold", ArPlace.FLAG_STICKER + ":sticker", ArPlace.FLAG_STICKER + ":flat"});
             kinds.add(new String[] {"monument:marsh", "monument:shinnecock-nation"});
+            kinds.add(new String[] {ArSealRelief.ID});
             kinds.add(new String[] {ArPlace.SHINNECOCK_LAND + ":" + look, land.id + ":" + look, "banner:" + land.id});
             kinds.add(new String[] {"wigwam"});
         } else {
@@ -10083,6 +10105,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return "a wigwam to walk into";
             case ARCHER:
                 return "the archer and the sky ships";
+            case SEAL:
+                return "the Shinnecock seal";
             case FLAG:
                 return asset.tattered() ? "the tattered Shinnecock flag" : "the Shinnecock flag";
             case BANNER:
@@ -10406,6 +10430,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 break;
             case BILLBOARD:
                 words.append(" shinnecock monument sign screen led billboard 3d");
+                break;
+            case SEAL:
+                words.append(" great seal shinnecock indian nation flag circle emblem turtle whales sticker 3d");
                 break;
             case ARCHER:
                 words.append(" archer statue bow arrow ships bronze monument 3d");

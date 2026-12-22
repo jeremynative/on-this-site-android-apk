@@ -902,6 +902,8 @@ final class ArGl {
         // The house it is part of (ArWigwam.house): nothing real standing where the house stands
         // hides it. Null: none.
         float[] house;
+        // How much slack it has against the camera's depth (1; STICKER_SLACK for one lying flat on its surface).
+        float slack = 1f;
 
         static MeshDraw solid(Mesh mesh, float[] model, float[] color) {
             MeshDraw draw = new MeshDraw();
@@ -961,6 +963,7 @@ final class ArGl {
         bindSky(meshProgram, draw.skyOnly);
         if (meshProgram == 0 || draw.shadowOnly) return;
         bindDepth(meshProgram, !draw.skyOnly);
+        if (draw.slack != 1f) GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Slack"), draw.slack);
         bindHouse(meshProgram, draw.house);
         bindLight(meshProgram);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_SoftShadow"), 0f);

@@ -928,6 +928,15 @@ final class ArModelPreview {
             }
             return views;
         }
+        if (asset.kind == ArPlace.Kind.SEAL) {
+            // On a wall: from in front, from the side, and close; and on the ground, as looked down at.
+            float[] onWall = {0f, 0f, 1f};
+            views.add(new View("wall", new float[] {0f, 0.02f, 0.62f}, new float[] {0f, 0f, 0f}, onWall, false, 0f));
+            views.add(new View("wall-side", new float[] {0.5f, 0.12f, 0.36f}, new float[] {0f, 0f, 0f}, onWall, false, 0f));
+            views.add(new View("wall-close", new float[] {-0.05f, -0.06f, 0.24f}, new float[] {-0.03f, 0f, 0f}, onWall, false, 0f));
+            views.add(new View("ground", new float[] {0f, 1.4f, 0.8f}, new float[] {0f, 0f, 0f}, up, false, 0f));
+            return views;
+        }
         // An arrow in a wall facing +Z (seen from in front, from the side and
         // close to its fletching), in the ground, and in the air.
         float[] wall = {0f, 0f, 1f};
