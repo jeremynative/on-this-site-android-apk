@@ -1807,6 +1807,8 @@ if (!bundledMobileJs.includes("function isApkSnapshotMode()") || !bundledApp.inc
 if (!bundledMobileJs.includes("const text = isOfflineTextMode()")) {
   throw new Error("The live Android shell must not label every Android WebView as an APK snapshot.");
 }
+// (Read in the packaged script alone: mobile-app.html is left out of the APK and keeps its October text.)
+if (!bundledLiveRuntime.includes("connectedSitesFor(site, { limit: 3 })")) throw new Error("APK related sites must be capped at three.");
 for (const [needle, message] of [
   ["--mobile-map-actions-top", "APK activity controls must track the visible map top."],
   ["body.mobile-content-open .mobile-notification-button", "APK floating controls must hide while content panels are open."],
@@ -1815,7 +1817,6 @@ for (const [needle, message] of [
   ["if (options.restoreMapState !== true && options.focus !== false)", "APK focus:false listing opens must preserve the visitor's camera."],
   ["function installApkSiteCameraAudit()", "Debug APKs must expose the site-camera stability audit."],
   ["function resizeMobileProfileProgressMap()", "APK contributor mode must resize its overlay without refitting the geographic camera."],
-  ["limit: options.limit || 3", "APK related sites must be capped at three."],
   // (MOBILE_CANOE_LAND_SAMPLE_RADIUS_DEG left the runtime in web PR 1051: only an uncalled function used it.)
   ["result = insidePolygons.size > 0", "APK canoe state must classify the exact position against polygon edges, preserving creeks and islands."],
   ["Number(coordinates[0]).toFixed(5)", "APK canoe cache must retain metre-scale shoreline positions."],

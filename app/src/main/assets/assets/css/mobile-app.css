@@ -1545,8 +1545,33 @@
       position: absolute;
       z-index: 6;
       inset: 0;
-      overflow: hidden;
+      clip-path: inset(calc(-1 * var(--nli-reach, 0px)));
       pointer-events: none;
+    }
+
+    /* An animal or a walking person in three dimensions (map-animals-3d.js): its picture in its own marker, the flat icon
+       hidden under it. --nli-reach is how far it stands out of the marker's box, and pins in front of it are cut there. */
+    #map .nli-animal-3d {
+      position: absolute;
+      max-width: none !important;
+      max-height: none !important;
+      pointer-events: none;
+    }
+
+    #map .native-animal-marker.is-3d {
+      position: relative;
+    }
+
+    #map .is-3d > :is(.native-animal-shell, .mobile-moving-whale-shell, .mobile-moving-dog-shell, .mobile-moving-biography-shell) {
+      visibility: hidden;
+    }
+
+    #map .is-3d > :is(.mobile-moving-dog-label, .mobile-moving-biography-label) {
+      bottom: calc(50% + var(--nli-animal-top, 16px));
+    }
+
+    #map .is-3d:is(:focus-visible, [data-followed="true"]) > .nli-animal-3d {
+      filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #1e2a21);
     }
 
     #map .nli-front-pin {
@@ -2031,6 +2056,124 @@
       background: #fff6d8;
     }
 
+    /* A tip about one of the buttons (Jeremy, 2026-12-21): beside its button, an arrow pointing at it, the button ringed
+       in gold while it shows. */
+    .feature-tip {
+      position: fixed;
+      z-index: 121;
+      box-sizing: border-box;
+      padding: 10px 46px 11px 12px;
+      border: 1px solid rgba(214, 164, 31, 0.6);
+      border-radius: 10px;
+      background: rgb(255, 252, 235);
+      color: var(--ink);
+      box-shadow: 0 12px 28px rgba(20, 31, 23, 0.22);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    .feature-tip.show {
+      opacity: 1;
+      transform: none;
+    }
+
+    .feature-tip[hidden] {
+      display: none;
+    }
+
+    .feature-tip-kicker {
+      display: block;
+      color: var(--accent-strong);
+      font-size: 10px;
+      font-weight: 860;
+      text-transform: uppercase;
+    }
+
+    .feature-tip strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 15px;
+      line-height: 1.18;
+    }
+
+    .feature-tip p {
+      margin: 4px 0 0;
+      color: #4d5b50;
+      font-size: 12.5px;
+      line-height: 1.38;
+    }
+
+    .feature-tip-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin: 8px -34px 0 0;
+    }
+
+    .feature-tip-try {
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid rgba(214, 164, 31, 0.56);
+      border-radius: 8px;
+      background: #fff6d8;
+      color: var(--accent-strong);
+      font-size: 12px;
+      font-weight: 820;
+      touch-action: manipulation;
+    }
+
+    .feature-tip-close {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      min-height: 0;
+      padding: 0;
+      border: 1px solid rgba(45, 61, 52, 0.2);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 800;
+      touch-action: manipulation;
+    }
+
+    .feature-tip-arrow {
+      position: absolute;
+      left: var(--feature-tip-arrow, 50%);
+      width: 14px;
+      height: 14px;
+      margin-left: -7px;
+      box-sizing: border-box;
+      background: rgb(255, 252, 235);
+      border: 1px solid rgba(214, 164, 31, 0.6);
+      transform: rotate(45deg);
+    }
+
+    .feature-tip:not(.is-below) .feature-tip-arrow {
+      bottom: -8px;
+      border-top: 0;
+      border-left: 0;
+    }
+
+    .feature-tip.is-below .feature-tip-arrow {
+      top: -8px;
+      border-right: 0;
+      border-bottom: 0;
+    }
+
+    .feature-tip-target {
+      box-shadow: 0 0 0 3px rgba(214, 164, 31, 0.9), 0 0 0 8px rgba(214, 164, 31, 0.28) !important;
+    }
+
+    body.mobile-content-open .feature-tip,
+    body.research-question-dialog-open .feature-tip {
+      display: none;
+    }
+
     body.mobile-content-open .mobile-startup-spotlight,
     body.research-question-dialog-open .mobile-startup-spotlight {
       display: none;
@@ -2067,6 +2210,7 @@
     .offline-text-mode video,
     .offline-text-mode audio,
     .offline-text-mode iframe,
+    .offline-text-mode .wide-player,
     .offline-text-mode picture {
       display: none !important;
     }
@@ -2799,6 +2943,113 @@
       color: #445148;
       font-size: 12.5px;
       line-height: 1.45;
+    }
+
+    /* "Turn in 3D", as on the desktop: under a photograph whose objects open in the 3D window, on their gallery
+       cards, and a card on each article with a model of its own. */
+    .turn-object-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      width: max-content;
+      max-width: 100%;
+      min-height: 38px;
+      margin: 8px 0 4px;
+      padding: 0 14px 0 11px;
+      border: 1px solid rgba(37, 111, 90, 0.48);
+      border-radius: 999px;
+      background: #fffdf8;
+      color: var(--accent-strong);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 750;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .turn-object-button:active,
+    .turn-object-button[aria-busy="true"] {
+      background: #e8f3ed;
+    }
+
+    .turn-object-button svg {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linejoin: round;
+      stroke-width: 1.7;
+    }
+
+    .mobile-material-views .turn-object-button {
+      min-height: 34px;
+      margin: 0 auto 0 0;
+      font-size: 12.5px;
+    }
+
+    .mobile-material-cell {
+      position: relative;
+      display: grid;
+    }
+
+    .mobile-material-cell .turn-object-button {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      min-height: 32px;
+      margin: 0;
+      padding: 0 10px 0 7px;
+      font-size: 12px;
+      box-shadow: 0 1px 5px rgba(20, 30, 24, 0.22);
+    }
+
+    .model-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      margin: 4px 0 16px;
+      padding: 7px 12px 7px 8px;
+      border: 1px solid rgba(37, 111, 90, 0.4);
+      border-radius: 12px;
+      background: #f6f1e4;
+      color: var(--ink);
+      font: inherit;
+      text-align: left;
+    }
+
+    .model-card:active,
+    .model-card[aria-busy="true"] {
+      border-color: var(--accent-strong);
+      background: #efe8d6;
+    }
+
+    .model-card img,
+    .section-content .model-card img {
+      flex: none;
+      width: 64px;
+      height: 64px;
+      border-radius: 0;
+      margin: 0;
+      border: 0;
+      object-fit: contain;
+    }
+
+    .model-card b,
+    .model-card span span {
+      display: block;
+      line-height: 1.35;
+    }
+
+    .model-card b {
+      color: var(--accent-strong);
+      font-size: 15px;
+    }
+
+    .model-card span span {
+      margin-top: 2px;
+      font-size: 13px;
     }
 
     .mobile-knowledgebase-back-row {
@@ -7871,6 +8122,66 @@
       font-size: 15px;
     }
 
+    /* Held upright, a page's header is one row (Jeremy, 2026-12-19: "much more hidden and compact to allow users to
+       actually scroll the content"): the handle, then the title with its buttons. shared-article-contents.js sets the
+       class, makes "On this page" one of the buttons and puts the lines under the title at the start of the page. */
+    #detail.detail.compact-head .detail-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 6px;
+      padding: 0 14px 6px;
+      border-radius: 18px 18px 0 0;
+    }
+
+    #detail.detail.compact-head.reading-page .detail-head {
+      padding-left: 26px;
+    }
+
+    #detail.compact-head .detail-drawer-handle {
+      flex: 0 0 100%;
+      height: 28px;
+      margin: 0 0 -8px;
+    }
+
+    #detail.compact-head .detail-drawer-handle::before {
+      margin: 8px auto 15px;
+    }
+
+    #detail.compact-head #detail-title {
+      display: block;
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    #detail.compact-head .detail-head #detail-title > h2 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.2;
+    }
+
+    #detail.compact-head .detail-head-actions {
+      gap: 6px;
+      margin: 0;
+    }
+
+    #detail.compact-head .detail-head :is(.close, .site-ar-button, .nli-listing-top-navigation, .article-contents-toggle) {
+      flex: none;
+      align-self: center;
+      width: 36px;
+      height: 36px;
+      min-height: 36px;
+      margin: 0;
+    }
+
+    #detail.compact-head .detail-hero-dock {
+      display: none;
+    }
+
+    #detail.compact-head .detail-body {
+      padding-top: 0;
+    }
+
     /* The same tile, cube and label as the map's AR button. */
     .site-ar-button {
       position: relative;
@@ -7958,7 +8269,7 @@
 
     .site-hero-carousel.hero.article-sticky-hero:not(.is-compact) {
       height: auto;
-      aspect-ratio: 3 / 2;
+      aspect-ratio: var(--site-hero-ratio, 3 / 2);
       max-height: min(52vh, 520px);
     }
 
@@ -9190,6 +9501,9 @@
       background: #111;
     }
 
+    /* SoundCloud's player has no picture to keep in shape. */
+    .section-content iframe[src*="soundcloud.com"] { height: 166px; aspect-ratio: auto; background: #f2f2f2; }
+
     .section-content .video-embed {
       margin: 16px 0 6px;
     }
@@ -10151,6 +10465,7 @@ sup.article-footnote a { padding: .25em; font-weight: 750; text-decoration: unde
 .mobile-map-shell > .land-history-guide { position:absolute; bottom:58px; z-index:10; width:260px; max-width:calc(100% - 100px); } body.mobile-content-open .land-history-guide { display:none; }
 .mobile-promo-dock .land-history-toggle { font-size:0; flex-shrink:0; }
 .mobile-promo-dock .land-history-toggle::before { content:""; width:23px; height:23px; background:currentColor; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h11v15H6a2 2 0 0 1-2-2V5a2 2 0 0 1 4 0H4M6 18v3h14v-3h-3M9 8h5M9 11h5'/%3E%3Ccircle cx='12' cy='15' r='1'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat; }
+.mobile-promo-dock .oral-stories-toggle[aria-pressed="true"] { background:#0f5c80; color:white; border-color:white; }
 .mobile-promo-dock .land-history-toggle[aria-pressed="true"] { background:#203e30; color:white; border-color:white; }
 /* At the map's top right: clear of the side buttons and of the chapter guide it points to (tablet sweep 2026-12-12). */
 .mobile-land-history-notice { position:absolute; top:12px; right:12px; z-index:12; width:300px; max-width:calc(100% - 80px); max-height:calc(100% - 24px); overflow:auto; box-sizing:border-box; padding:14px; border:1px solid #c7d1c9; border-radius:12px; background:#fffdf5; color:#203e30; box-shadow:0 3px 14px #0003; font:14px/1.45 system-ui,sans-serif; }

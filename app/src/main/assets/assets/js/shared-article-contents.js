@@ -19,13 +19,13 @@
     if (!scope) {
       const range = document.createRange(); range.selectNodeContents(body); range.setStartAfter(heading);
       const level = Number(heading.tagName[1]);
-      const next = [...body.querySelectorAll('h2,h3,h4')].find(h => (heading.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && Number(h.tagName[1]) <= level && !h.closest('article,.article-references'));
+      const next = [...body.querySelectorAll('h2,h3,h4')].find(h => (heading.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && Number(h.tagName[1]) <= level && !body.contains(h.closest('article,.article-references')));
       if (next) range.setEndBefore(next);
       scope = range.cloneContents();
     }
     if (history) return scope.querySelectorAll('.checkin-history-row').length;
     if (moments) return scope.querySelectorAll('.historic-moment,.timeline-item').length;
-    const records = scope.querySelectorAll('.source-reference-card,.article-footnotes > li');
+    const records = scope.querySelectorAll('.source-reference-card,.article-footnotes > li,.moment-source');
     if (records.length) return records.length;
     const items = [...scope.querySelectorAll('li')].filter(li => !li.parentElement.closest('li'));
     if (items.length) return items.length;
@@ -59,6 +59,27 @@
     const ignored = 'article, .timeline-item, .timeline-event, .timeline-card, .biography-path-stop, .related-site-card, .source-reference-list, .plant-observation-card, .plant-species-insights, .activity-item, [hidden], details:not([open])';
     let entries = [], offsets = [], active = -1, floating = false, expanded = false;
     let frame = 0, dirty = true, measure = true, destroyed = false, revealCurrent = false;
+    // A phone (app page, either way up; website's reading pages, upright): the header is one row, "On this page" one of its buttons.
+    // The lines under the title open the page itself and scroll away with it.
+    const head = panel.querySelector('.detail-head,.article-head'), title = mobile ? head?.querySelector('#detail-title') : head;
+    const upright = title && window.matchMedia ? matchMedia(mobile ? '(orientation: portrait), (max-width: 560px), (max-height: 560px)' : '(max-width: 860px) and (orientation: portrait) and (min-height: 601px)') : null;
+    const facts = document.createElement('div'); facts.className = 'detail-facts';
+    let factsOf = null, inHead = false;
+    function settleHead() {
+      if (!upright) return;
+      const compact = upright.matches && (mobile || panel.matches('.reading-page:not(.path-lesson-panel)'));
+      panel.classList.toggle('compact-head', compact);
+      const name = title.querySelector('h2'), rows = [...title.children].filter(one => one !== name);
+      if (name !== factsOf) { factsOf = name; facts.replaceChildren(); }
+      // The website's Back restores saved text: take up the lines in it again.
+      const saved = body.firstElementChild;
+      if (saved !== facts && saved?.classList.contains('detail-facts')) { if (!rows.length && !facts.childElementCount) facts.append(...saved.children); saved.remove(); }
+      if (compact && (!mobile || body.classList.contains('content-entry-body'))) {
+        if (rows.length) facts.append(...rows);
+        if (!facts.childElementCount) facts.remove();
+        else if (body.firstElementChild !== facts) body.prepend(facts);
+      } else if (facts.childElementCount) { title.append(...facts.children); facts.remove(); }
+    }
     function schedule(rebuild = false, geometry = false) {
       dirty ||= rebuild; measure ||= geometry;
       if (!frame && !destroyed) frame = requestAnimationFrame(update);
@@ -109,11 +130,14 @@
     function position(rect = panel.getBoundingClientRect()) {
       const available = innerWidth - rect.right - 24;
       const nextFloating = !mobile && innerWidth > 860 && available >= 216;
-      if (nextFloating !== floating || (nextFloating ? nav.parentNode !== document.body : nav.parentNode !== panel)) {
+      inHead = !nextFloating && panel.classList.contains('compact-head');
+      const home = nextFloating ? document.body : inHead && mobile ? head : panel;
+      if (nextFloating !== floating || nav.parentNode !== home || nav.classList.contains('is-in-head') !== inHead) {
         floating = nextFloating;
-        if (floating) document.body.append(nav); else panel.insertBefore(nav, body);
-        nav.classList.toggle('is-floating', floating);
-        panel.classList.toggle('has-article-contents-inline', !floating);
+        // (The website rewrites its header with each page: there the button stands before it.)
+        if (floating) document.body.append(nav); else if (!inHead) panel.insertBefore(nav, body); else if (mobile) title.after(nav); else panel.insertBefore(nav, head);
+        nav.classList.toggle('is-floating', floating); nav.classList.toggle('is-in-head', inHead);
+        panel.classList.toggle('has-article-contents-inline', !floating && !(inHead && mobile));
         setExpanded(floating); measure = true;
       }
       const viewportHeight = window.visualViewport?.height || innerHeight;
@@ -125,6 +149,7 @@
       } else {
         nav.style.removeProperty('left'); nav.style.removeProperty('top'); nav.style.removeProperty('max-height');
         nav.style.setProperty('--contents-list-height', Math.max(44,Math.min(240,rect.height * .45,body.clientHeight - 12)) + 'px');
+        if (inHead) nav.style.setProperty('--head-height', head.offsetHeight + 'px');
       }
     }
     function update() {
@@ -143,7 +168,7 @@
       if (nav.hidden) { panel.classList.toggle('has-article-contents-inline', false); return; }
       position(panelRect);
       // Restoring a closed reader must restore its reserved inline row, too.
-      panel.classList.toggle('has-article-contents-inline', !floating);
+      panel.classList.toggle('has-article-contents-inline', !floating && !(inHead && mobile));
       if (measure) {
         const top = body.getBoundingClientRect().top;
         offsets = entries.map(e => e.heading === body ? 0 : e.heading.getBoundingClientRect().top - top + body.scrollTop);
@@ -200,18 +225,21 @@
     };
     const onResize = () => schedule(false,true);
     const onTransition = () => schedule(true,true);
-    const observer = new MutationObserver(() => schedule(true,true));
+    const observer = new MutationObserver(() => { settleHead(); schedule(true,true); });
     observer.observe(body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','hidden','open']});
     const panelObserver = new MutationObserver(() => schedule(true,true));
     panelObserver.observe(panel,{attributes:true,attributeFilter:['class','style','inert']});
+    const onTurn = () => { settleHead(); schedule(true,true); }, titleObserver = new MutationObserver(settleHead);
+    if (upright) { titleObserver.observe(title,{childList:true}); upright.addEventListener?.('change',onTurn); }
     const resize = new ResizeObserver(onResize); resize.observe(panel); resize.observe(body);
     body.addEventListener('scroll',onScroll,{passive:true}); body.addEventListener('load',onResize,true);
     body.addEventListener('click',onReferenceLink,true);
     panel.addEventListener('transitionend',onTransition); window.addEventListener('resize',onResize);
     window.visualViewport?.addEventListener('resize',onResize);
-    setExpanded(false); schedule(true,true);
+    settleHead(); setExpanded(false); schedule(true,true);
     return { refresh:()=>schedule(true,true), destroy(){
       destroyed=true; cancelAnimationFrame(frame); observer.disconnect(); panelObserver.disconnect(); resize.disconnect();
+      titleObserver.disconnect(); upright?.removeEventListener?.('change',onTurn);
       body.removeEventListener('scroll',onScroll); body.removeEventListener('load',onResize,true);
       body.removeEventListener('click',onReferenceLink,true);
       panel.removeEventListener('transitionend',onTransition); window.removeEventListener('resize',onResize);

@@ -45,33 +45,8 @@
     "manhansett-ancestral-land"
   ]);
 
-  const SITE_CONTENT_APPEND_OVERRIDES = {
-    "shinnecock-hills-golf-club": {
-      field: "whereintheworld_content",
-      marker: "Df9SfZ2L3Z0",
-      html: `
-        <figure class="video-embed">
-          <iframe src="https://www.youtube.com/embed/Df9SfZ2L3Z0" title="The Land We Share | 2026 U.S. Open | Golf Channel" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-          <figcaption>The Land We Share, a Golf Channel video connected with the 2026 U.S. Open at Shinnecock Hills.</figcaption>
-        </figure>
-      `
-    }
-  };
-
   function siteUsesDefaultBluePin(site = {}) {
     return DEFAULT_BLUE_PIN_SITE_SLUGS.has(String(site?.slug || "").trim().toLowerCase());
-  }
-
-  function siteWithContentOverrides(site = {}) {
-    const slug = String(site?.slug || "").trim().toLowerCase();
-    const override = SITE_CONTENT_APPEND_OVERRIDES[slug];
-    if (!override?.field || !override.html) return site;
-    const current = String(site?.[override.field] || "");
-    if (override.marker && current.includes(override.marker)) return site;
-    return {
-      ...site,
-      [override.field]: `${current.trimEnd()}${current.trim() ? "\n" : ""}${override.html.trim()}`
-    };
   }
 
   const PUBLIC_SITE_CONTENT_FIELDS = [
@@ -358,54 +333,119 @@
       /\b(?:is|was)\s+(?:a|an)\s+(?:[^.]{0,70}\s)?place-?name\s+(?:recorded|connected|associated|interpreted)\b/.test(text);
   }
 
+  // ---- Tags ----
+  // Every place up to REVIEWED_THROUGH was read and tagged by hand (2026-12-19; Jeremy, on a place well inland tagged
+  // Water and Shore: "obviously nonsense"). The lists are written by
+  // research-workflow/reading-pages-tags-20261219/tags.cjs. Water and Shore means the place itself is water, an
+  // island, a neck, a point, a beach, a marsh or a landing; a page that only mentions a bay doesn't have it.
+  const REVIEWED_THROUGH = 561;
+  const REVIEWED_TAGS = {
+    water: "3 5 6 8-10 13-19 23 25 27 29 30 33 34 36 40 41 44 45 48 50 51 53 54 59 64 66 71 73 75 77 78 82 84 86-88 90 92 94 97 98 100 106 108 111 118 122 124-127 129-135 156-162 164-176 178 179 181-187 190 192 194-206 210 213-215 217-223 225-229 231-233 235 237-240 243 245 249-255 257 261 262 264-267 269-274 276-278 280-282 285-288 290 292 293 295-297 301-307 309-320 322-324 329-333 335-337 339-342 344-346 348 350 353-359 361-363 365 366 368-373 377-381 384-392 394-397 399 400 404-411 413 414 416 418-421 424 425 427 428 430 436-438 443 445 447 458 461 467 468 470 482-484 486 488 511-514 516-519 528 530 539 547 553 560 561",
+    records: "2 21 31 47 52 66 70 87 111 126 127 164-166 171 178 194 195 199 210 221 223 224 226 235 239 243 248 254 261 270 280 281 287 300 317 331 332 334 342 343 349 354 360 365 375 380 390 401 424 461 471 472 479 483 484 486 533-535 540 543 544 546 547",
+    culture: "15 25 40-42 50 59 65 72 82 91 122 124 158 164 437",
+    exhibits: "10 24 85 97 148 150 448 459 462 472 475 476 478 481 489 490 520 523-525 527",
+    marker: "431 467",
+    midden: "8 97 98 108",
+    trail: "327 435 479 526 551",
+    museum: "24 85 97 475 476 478 481 490 520 524",
+    park: "19 64 468-470 478 482 521",
+    community: "22 28 103 434 522",
+    church: "38 39 63 72 536 541",
+    house: "52 80 104 105",
+    powwow: "42 82 91",
+    reservation: "44 66",
+    activism: "31 49 65 69 74 449-454 458 466",
+    burial: "117 119",
+    monument: "37",
+    territory: "139",
+    name: "5 23 54 93 94 443 486 488",
+    notName: "6 343 383"
+  };
+  const SITE_TAGS = {
+    territory: ["theme:ancestral-territory", "Ancestral Territory"],
+    reservation: ["type:reservation-living-nation", "Reservation"],
+    name: ["theme:algonquian-place-name", "Algonquian Place Name"],
+    marker: ["type:historical-marker", "Historical Marker"],
+    monument: ["type:monument", "Monument"],
+    museum: ["type:museum", "Museum"],
+    exhibits: ["theme:exhibits", "Exhibits and Art"],
+    powwow: ["type:event-site-public-education", "Powwow Grounds"],
+    park: ["type:nature-preserve", "Park or Preserve"],
+    community: ["type:historic-community", "Historic Community"],
+    church: ["type:church", "Church"],
+    house: ["type:historic-house", "Historic House"],
+    midden: ["type:shell-midden", "Shell Midden"],
+    trail: ["type:trail", "Trail"],
+    burial: ["type:burial-site", "Burial Ground"],
+    activism: ["type:activism-protest", "Activism"],
+    water: ["theme:water", "Water and Shore"],
+    records: ["theme:records", "Records and Deeds"],
+    culture: ["theme:cultural-practices", "Cultural Practices"]
+  };
+  // Tags that were folded into another one; their old addresses (?tag=...) still open.
+  const SITE_TAG_ALIASES = {
+    "type:deed": "theme:records",
+    "type:territory": "theme:ancestral-territory",
+    "type:waterway": "theme:water",
+    "type:cultural-practice": "theme:cultural-practices",
+    "type:exhibit-supporter": "theme:exhibits",
+    "type:sensitive-activism-protest": "type:activism-protest"
+  };
+  const reviewedTagIds = {};
+
+  function reviewedTag(kind, id) {
+    if (!reviewedTagIds[kind]) {
+      const ids = new Set();
+      for (const part of (REVIEWED_TAGS[kind] || "").split(" ")) {
+        const [from, to = from] = part.split("-").map(Number);
+        for (let value = from; value <= to; value++) ids.add(value);
+      }
+      reviewedTagIds[kind] = ids;
+    }
+    return reviewedTagIds[kind].has(id);
+  }
+
+  const currentTagKey = key => SITE_TAG_ALIASES[key] || key;
+
+  // A place newer than the review is tagged only from its title and its type, never from a word somewhere in its text.
+  function newSiteHasTag(kind, site, type) {
+    const title = normalizeText(site.title);
+    if (kind === "water") return type === "waterway" || /\b(river|creek|brook|pond|lake|bay|harbor|inlet|cove|island|beach|marsh|meadows?|swamp|canal|spring|neck)\b/.test(title);
+    if (kind === "culture") return type === "cultural practice" || /\b(powwow|wampum|whaling)\b/.test(title);
+    if (kind === "exhibits") return /^(exhibit|exhibit supporter|arts cultural center|gallery|public art)$/.test(type);
+    if (kind === "museum") return /\bmuseum\b/.test(`${type} ${title}`);
+    if (kind === "trail") return /\b(trail|path)\b/.test(`${type} ${title}`);
+    return { reservation: "reservation living nation", powwow: "event site public education", park: "nature preserve", midden: "shell midden", community: "historic community" }[kind] === type;
+  }
+
+  function siteIsByWater(site = {}) {
+    const id = Number(site.id);
+    return id > 0 && id <= REVIEWED_THROUGH ? reviewedTag("water", id) : newSiteHasTag("water", site, normalizeText(site.site_type));
+  }
+
   function siteCategoryTags(site, options = {}) {
     if (!site) return [];
-    if (Array.isArray(site.precomputed_category_tags) && site.precomputed_category_tags.length) {
+    if (Array.isArray(site.precomputed_category_tags)) {
       return site.precomputed_category_tags
         .filter(tag => tag?.key && tag?.label)
         .map(tag => ({ key: String(tag.key), label: String(tag.label) }));
     }
-    const normalize = options.normalizeText || normalizeText;
-    const tags = new Map();
-    const labels = new Set();
-    const addTag = (key, label) => {
-      const cleanKey = String(key || "").trim();
-      const cleanLabel = String(label || "").trim();
-      const labelKey = normalize(cleanLabel);
-      if (cleanKey && cleanLabel && !tags.has(cleanKey) && !labels.has(labelKey)) {
-        tags.set(cleanKey, cleanLabel);
-        labels.add(labelKey);
-      }
-    };
-    const rawType = String(site.site_type || "").trim();
-    const useDisplayType = options.typeMode === "display";
-    const typeLabel = useDisplayType ? siteDisplayType(site, options) : rawType;
-    const normalizedRawType = normalize(rawType).replace(/\s+/g, "-");
-    if (typeLabel) {
-      const normalizedType = useDisplayType ? normalize(typeLabel).replace(/\s+/g, "-") : normalizedRawType;
-      const excludedType = /^(place-name|placename|historic-site|historical-site|historicsite|historicalsite|site|map-pin|pin)$/.test(normalizedType);
-      if (!excludedType) {
-        addTag(`type:${normalizedType}`, useDisplayType ? typeLabel : titleCaseSiteType(rawType));
-      }
-    }
-    const text = normalize([site.title, site.summary, site.introduction_content, site.history_content].join(" "));
-    const typeText = normalize(rawType).replace(/[^a-z0-9]+/g, " ");
+    const id = Number(site.id);
+    const reviewed = id > 0 && id <= REVIEWED_THROUGH;
+    const type = normalizeText(site.site_type);
     const broad = typeof options.isBroadTerritory === "function"
       ? options.isBroadTerritory(site)
       : isBroadTerritory(site, options);
-    if (broad) addTag("theme:ancestral-territory", "Ancestral Territory");
-    const algonquian = typeof options.isAlgonquianPlaceName === "function"
-      ? options.isAlgonquianPlaceName(site)
-      : siteIsAlgonquianPlaceName(site, { ...options, isBroadTerritory: () => broad });
-    if (algonquian) addTag("theme:algonquian-place-name", "Algonquian Place Name");
-    if (/\b(deed|deeds|patent|patents|treaty|treaties|court|document|documents|archive|archives|land record|land records|town record|town records|colonial record|colonial records)\b/.test(typeText) ||
-      /\b(deed|deeds|patent|patents|treaty|treaties|court case|court cases|colonial document|colonial documents|land record|land records|town record|town records|archival record|archival records|records and deeds)\b/.test(text)) {
-      addTag("theme:records", "Records and Deeds");
-    }
-    if (/water|river|bay|pond|harbor|inlet|shore|beach|fish|whal|shellfish/.test(text)) addTag("theme:water", "Water and Shore");
-    if (/whaling|powwow|ceremony|spiritual|cosmology|ritual|tradition|cultural practice|wampum|food/.test(text)) addTag("theme:cultural-practices", "Cultural Practices");
-    if (isExhibitSite(site)) addTag("theme:exhibits", "Exhibits and Art");
-    return [...tags.entries()].slice(0, 5).map(([key, label]) => ({ key, label }));
+    return Object.keys(SITE_TAGS).filter(kind => {
+      if (kind === "marker" && type === "historical marker") return true;
+      if (kind === "monument" && type === "monument") return true;
+      if (kind === "records" && type === "deed") return true;
+      if (kind === "activism" && /activism protest/.test(type)) return true;
+      if (kind === "territory" && broad) return true;
+      if (kind === "name" && /^place ?name$/.test(type)) return !(reviewed && reviewedTag("notName", id));
+      if (reviewed) return reviewedTag(kind, id);
+      return kind === "name" ? !broad && siteIsAlgonquianPlaceName(site, { ...options, isBroadTerritory: () => broad }) : newSiteHasTag(kind, site, type);
+    }).map(kind => ({ key: SITE_TAGS[kind][0], label: SITE_TAGS[kind][1] }));
   }
 
   const SITE_LAYER_CATEGORIES = [
@@ -481,7 +521,6 @@
   const CATEGORY_TEXT_BURIAL = /\bburial|burial site|cemetery|grave|sacred|ceremonial|spiritual|council rock|ritual\b/;
   const CATEGORY_TEXT_VILLAGE = /\bvillage|settlement|camp|wigwam|fort|reservation|community|neighborhood\b/;
   const CATEGORY_TEXT_TRAIL = /\btrail|path|route|road|travel|portage|crossing|neck|landing\b/;
-  const CATEGORY_TEXT_WATER = /\bwater|river|bay|pond|harbor|inlet|shore|beach|coast|coastal|creek|brook|spring|well|island|neck|marsh|meadow\b/;
   const CATEGORY_TEXT_ISLAND = /\bisland\b/;
   const CATEGORY_TEXT_MARSH = /\bmarsh|meadow|wetland|swamp|bog\b/;
   const CATEGORY_TEXT_TOWN = /\btown|township|hamlet|village|district|neighborhood|community|area\b/;
@@ -505,7 +544,7 @@
     if (matches(CATEGORY_TEXT_BURIAL) || /burial|sacred/.test(rawType)) add("burial-sacred");
     if (matches(CATEGORY_TEXT_VILLAGE) || /village|settlement|reservation/.test(rawType)) add("villages-settlements");
     if (matches(CATEGORY_TEXT_TRAIL)) add("trails-routes");
-    if (matches(CATEGORY_TEXT_WATER)) add("waterways-coastal");
+    if (siteIsByWater(site)) add("waterways-coastal");
     if (siteIsAlgonquianPlaceName(site)) add("place-names");
     if (matches(CATEGORY_TEXT_ISLAND)) add("islands");
     if (matches(CATEGORY_TEXT_MARSH)) add("marshes-wetlands");
@@ -727,6 +766,8 @@
     isBroadTerritory,
     siteIsAlgonquianPlaceName,
     siteCategoryTags,
+    currentTagKey,
+    SITE_TAG_ALIASES,
     SITE_LAYER_CATEGORIES,
     siteLayerCategoryKeys,
     layerFilterSetFromInputs,
@@ -740,7 +781,6 @@
     sanitizePublicSiteContent,
     siteIntroductionPresentation,
     stripInternalPublicSiteSections,
-    siteWithContentOverrides,
     siteTerritoryFillColor
   };
 }());

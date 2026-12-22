@@ -33,3 +33,23 @@
 .article-references > summary:focus-visible { outline:2px solid #3e7454; outline-offset:2px; }
 .article-contents-count { display:inline-block; margin-left:7px; padding:1px 6px; border-radius:9px; background:#e3ebe1; color:#46624e; font-size:10px; font-weight:650; line-height:1.5; font-variant-numeric:tabular-nums; vertical-align:middle; }
 .article-contents-link[aria-current] .article-contents-count { background:#d0dfcc; color:#214d36; }
+/* In the app page's one-row header: a button like the others; its list opens under the header. */
+.article-contents.is-in-head:not(.is-floating) { position:static; flex:none; border:0; background:transparent; }
+.article-contents.is-in-head .article-contents-toggle { padding:0; border:1px solid #c9d2c8; border-radius:8px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23284d3d' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E") center/18px no-repeat; }
+.article-contents.is-in-head .article-contents-toggle > * { display:none; }
+.article-contents.is-in-head.is-expanded .article-contents-toggle { background-color:#e5eee4; }
+/* The lines under the title, at the start of the page (one-row header only). */
+.detail-facts { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; margin:0 -10px; padding:0 26px 9px; background:#fff; color:#5c685f; }
+.detail-facts > * { margin:0 !important; font-size:13px !important; line-height:1.45; }
+.detail-facts > :empty { display:none; }
+/* The website on an upright phone: the title beside the panel's own buttons, "On this page" the first of them. */
+.article.article.compact-head .article-head { min-height:0; padding:8px 130px 8px 26px; }
+.article.article.compact-head.has-back .article-head { padding-right:186px; }
+.article.compact-head .article-head::before { display:none; }
+.article.article.compact-head .article-head h2 { display:flex; align-items:center; min-height:32px; margin:0; font-size:17px; line-height:1.2; }
+.article.compact-head .article-hero-dock { display:none; }
+.article.compact-head .detail-facts { row-gap:6px; padding-bottom:12px; }
+.article.compact-head > .article-contents.is-in-head { position:relative; height:0; z-index:9; }
+.article.compact-head > .article-contents.is-in-head .article-contents-toggle { position:absolute; top:8px; right:86px; width:32px; height:32px; min-height:32px; }
+.article.compact-head.has-back > .article-contents.is-in-head .article-contents-toggle { right:141px; }
+.article.compact-head > .article-contents.is-in-head .article-contents-list { top:var(--head-height,48px); }
