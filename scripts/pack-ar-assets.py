@@ -36,10 +36,10 @@ import numpy as np
 AR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'src', 'main', 'assets', 'ar')
 
 # Meshes whose vertices may be reordered (no other file depends on their order).
-REORDER = {'monument-marsh.bin'}
-MESHES = ['monument-marsh.bin', 'sky-archer.bin']
+REORDER = {'monument-marsh.bin', 'shinnecock-seal.bin'}
+MESHES = ['monument-marsh.bin', 'sky-archer.bin', 'shinnecock-seal.bin']
 PNGS = ['seal/sprite-native.png', 'seal/sprite-colonist.png', 'seal/sprite-rowboat.png', 'seal/sprite-ship.png',
-        'monument-marsh-tile.png', 'sky-archer-tile.png', 'billboard/tile.png']
+        'monument-marsh-tile.png', 'sky-archer-tile.png', 'billboard/tile.png', 'shinnecock-seal-tile.png']
 SOUNDS = ['sound/fire-crackle.wav']
 
 
