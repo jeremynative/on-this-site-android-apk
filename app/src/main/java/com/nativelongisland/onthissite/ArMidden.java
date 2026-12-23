@@ -197,6 +197,10 @@ final class ArMidden {
 
     /** A card's face as it floats before it is opened: its kicker over its title, on dark glass with a shell-white edge. */
     private static Bitmap cardFace(Card card) {
+        return face(card.tag, card.title);
+    }
+
+    static Bitmap face(String kicker, String name) {
         int width = 512;
         int height = Math.round(width * LABEL_ASPECT);
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
@@ -223,11 +227,11 @@ final class ArMidden {
         title.setTextSize(44);
         title.setColor(Color.WHITE);
         int pad = 26;
-        canvas.drawText(card.tag, pad, pad + 28, tag);
-        StaticLayout lines = titleLines(card.title, title, width - pad * 2);
+        canvas.drawText(kicker, pad, pad + 28, tag);
+        StaticLayout lines = titleLines(name, title, width - pad * 2);
         if (lines.getLineCount() > 1) {
             title.setTextSize(38);
-            lines = titleLines(card.title, title, width - pad * 2);
+            lines = titleLines(name, title, width - pad * 2);
         }
         canvas.save();
         canvas.translate(pad, pad + 44);

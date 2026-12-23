@@ -57,6 +57,10 @@ final class ArModels {
             ArSealRelief.addMeshes(base, scale, ready, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.HANDWORK) {
+            ArHandwork.addMeshes(asset.handwork(), base, scale, ready, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.WIGWAM) {
             ArWigwam.addMeshes(base, scale, null, ready, meshes);
             return;

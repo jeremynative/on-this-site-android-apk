@@ -1127,6 +1127,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (monumentCard != null) infoPanel.postDelayed(() -> showItem(monumentCard), 1500);
         ArScene.Item middenCard = ArMidden.item(openId);
         if (middenCard != null) infoPanel.postDelayed(() -> showItem(middenCard), 1500);
+        ArScene.Item madeCard = ArHandwork.item(openId, getResources());
+        if (madeCard != null) infoPanel.postDelayed(() -> showItem(madeCard), 1500);
         ArScene.Item pointCard = ArPoints.item(openId);
         if (pointCard != null) infoPanel.postDelayed(() -> showItem(pointCard), 1500);
         ArScene.Item plantCard = ArPlants.item(openId, plantMonth());
@@ -6152,6 +6154,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             addMiddenDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.HANDWORK) {
+            addHandworkDraws(id, asset.handwork(), base, scale, distance, selected, cameraPoint, draws, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
             addBillboardDraws(id, base, scale, distance, selected, cameraPoint, draws, meshes);
             return;
@@ -6405,6 +6411,42 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Matrix.scaleM(ring, 0, 2f * ArMidden.RADIUS, 2f * ArMidden.RADIUS, 1f);
             draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
         }
+    }
+
+    /**
+     * Something made by hand (ArHandwork): the thing itself, its name just over it (hidden by Hide all;
+     * a tap on it opens the card), and what a tap on it meets: a box that turns to the visitor, and
+     * for one lying on its back a flat one over it. While aiming, a ring round where it will go.
+     */
+    private void addHandworkDraws(String id, ArHandwork.Thing thing, float[] base, float scale, float distance, boolean selected,
+                                  float[] cameraPoint, List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        ArHandwork.addMeshes(thing, base, scale, gl::hasTexture, meshes);
+        float[] flat = base.clone();
+        Matrix.rotateM(flat, 0, -90f, 1f, 0f, 0f);
+        if (id == null) {
+            if (!selected) return;
+            Matrix.translateM(flat, 0, 0f, 0f, 0.004f);
+            Matrix.scaleM(flat, 0, thing.across() * 1.3f * scale, thing.across() * 1.3f * scale, 1f);
+            draws.add(Draw.of(null, flat, "place:ring", 0.9f, distance + 0.01f));
+            return;
+        }
+        if (!bubblesOff() && gl.hasTexture(thing.labelTexture())) {
+            float[] at = ArHandwork.labelPoint(thing, base, scale);
+            draws.add(Draw.of(ArHandwork.ITEM_PREFIX + thing.key, ArHandwork.labelModel(thing, base, scale, cameraPoint), thing.labelTexture(), 0.96f,
+                distance(at, cameraPoint)));
+        }
+        if (thing.lies) {
+            Matrix.translateM(flat, 0, 0f, 0f, thing.tall * scale);
+            Matrix.scaleM(flat, 0, Math.max(0.12f, thing.wide * scale), Math.max(0.12f, thing.deep * scale), 1f);
+            draws.add(Draw.of(id, flat, null, 0f, distance));
+            return;
+        }
+        float[] middle = new float[4];
+        Matrix.multiplyMV(middle, 0, base, 0, new float[] {0f, thing.tall * scale / 2f, 0f, 1f}, 0);
+        float[] point = {middle[0], middle[1], middle[2]};
+        float yaw = ArPlacement.yawTowards(point[0], point[2], cameraPoint[0], cameraPoint[2]);
+        draws.add(Draw.posed(id, new Pose(point, ArPlacement.yawQuaternion(yaw)), null, Math.max(0.12f, thing.wide * scale),
+            Math.max(0.12f, thing.tall * scale), 0f, distance(point, cameraPoint)));
     }
 
     /** The midden's cards, as Princess Nowedonah's: a title until the visitor walks up to one, then the opened card with its ✕. */
@@ -6871,6 +6913,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArMonument.releaseMemory();
         ArMidden.releaseMemory();
         ArSealRelief.releaseMemory();
+        ArHandwork.releaseMemory();
         ArPoints.releaseMemory();
         ArPlants.releaseMemory();
         ArSkyArcher.releaseMemory();
@@ -7303,6 +7346,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return;
             }
         }
+        ArScene.Item made = picked == null ? null : ArHandwork.item(picked.itemId, getResources());
+        if (made != null) {
+            runOnUiThread(() -> showItem(made));
+            return;
+        }
         if (picked != null && (picked.itemId.startsWith(ArMonument.ITEM_PREFIX) || picked.itemId.startsWith(ArMidden.ITEM_PREFIX))) {
             // One of Princess Nowedonah's cards or the shell midden's: a tap opens it, from afar too, and reads it in full.
             ArScene.Item card = picked.itemId.startsWith(ArMidden.ITEM_PREFIX) ? ArMidden.item(picked.itemId) : ArMonument.item(picked.itemId);
@@ -7588,6 +7636,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return aimFound ? "Tap to set the wigwam's door here (it is 4 m across) \u00b7 pinch to size it"
                     : "Aim at open ground nearby, moving the phone slowly";
             }
+            if (placingAsset.kind == ArPlace.Kind.HANDWORK) {
+                return aimFound ? "Tap to set the " + placingAsset.noun() + " down here \u00b7 pinch to size it"
+                    : "Aim at a table or the ground, moving the phone slowly";
+            }
             if (!aimFound) {
                 return placingAsset.standsUp() ? "Aim at the ground nearby, moving the phone slowly"
                     : arrow ? "Aim at a wall, a tree or the ground, moving the phone slowly"
@@ -7598,7 +7650,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         String notice = noticeText;
         if (notice != null && SystemClock.uptimeMillis() < noticeUntil) return notice;
-        if (selectedPlace != null) return "Pinch to make it bigger or smaller";
+        ArPlace.Placed chosen = selectedPlace;
+        if (chosen != null && chosen.asset.kind == ArPlace.Kind.HANDWORK && !bubblesHidden) return "Tap its name to read about it \u00b7 pinch to size it";
+        if (chosen != null) return "Pinch to make it bigger or smaller";
         if (bubblesHidden) return "";
         String id = reachHintId;
         if (id != null && SystemClock.uptimeMillis() < reachHintUntil && discoverAnchors.containsKey(id) && !discovered.contains(id)) return REACH_HINT;
@@ -8730,10 +8784,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         String look = ":" + ArPlace.LOOKS[0][0];
         if (land != null && "Shinnecock".equals(land.title)) {
             return new String[] {ArPlace.FLAG + ":gold", "monument:marsh", ArSealRelief.ID, ArPlace.FLAG_STICKER + ":sticker",
-                ArPlace.SHINNECOCK_LAND + look, "wigwam", land.id, ArPlace.TATTERED_FLAG + ":gold"};
+                ArPlace.SHINNECOCK_LAND + look, "wigwam", "made:basket", "made:wampum", land.id, ArPlace.TATTERED_FLAG + ":gold"};
         }
-        return land != null ? new String[] {land.id, "wigwam", ArPlace.NATIVE_LAND + look, ArPlace.STILL_HERE + look}
-            : new String[] {ArPlace.NATIVE_LAND + look, ArPlace.STILL_HERE + look};
+        return land != null ? new String[] {land.id, "wigwam", "made:basket", "made:wampum", ArPlace.NATIVE_LAND + look, ArPlace.STILL_HERE + look}
+            : new String[] {ArPlace.NATIVE_LAND + look, ArPlace.STILL_HERE + look, "made:basket", "made:wampum"};
     }
 
     private void addPlaceHeading(String title) {
@@ -10552,6 +10606,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return "the archer and the sky ships";
             case SEAL:
                 return "the Shinnecock seal";
+            case HANDWORK:
+                return "the " + asset.noun();
             case FLAG:
                 return asset.tattered() ? "the tattered Shinnecock flag" : "the Shinnecock flag";
             case BANNER:
@@ -10907,6 +10963,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 break;
             case SEAL:
                 words.append(" great seal shinnecock indian nation flag circle emblem turtle whales sticker 3d");
+                break;
+            case HANDWORK:
+                words.append(" object made by hand archaeology museum ").append(asset.handwork().words).append(" 3d");
                 break;
             case ARCHER:
                 words.append(" archer statue bow arrow ships bronze monument 3d");
@@ -11976,6 +12035,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (plane.getType() != Plane.Type.HORIZONTAL_UPWARD_FACING || plane.getTrackingState() != TrackingState.TRACKING
                 || plane.getSubsumedBy() != null) continue;
             float height = plane.getCenterPose().ty();
+            // Set down on a table the depth saw, a small thing stays there: the floor under the table isn't its place.
+            if (thing.asset.kind == ArPlace.Kind.HANDWORK && !thing.unsure && point[1] - height > ArHandwork.TABLE_DROP) continue;
             float score;
             float[] at;
             if (thing.lineWay != null) {
