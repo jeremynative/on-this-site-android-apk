@@ -1642,7 +1642,9 @@ public class MainActivity extends Activity {
                 // initialization shield can safely replace the native cover.
                 + "var liveStatus=((document.querySelector('.mobile-header-instruction')||{}).textContent||'').trim();"
                 + "var app=document.querySelector('.app');"
-                + "var archiveTextReady=/\\d+\\s+listings[\\s\\S]*loaded\\b/i.test(liveStatus);"
+                // "N listings ... loaded", or any words that count the places: on 2026-12-23 friendlier words on the website
+                // made every app wait 22 s and open its saved copy.
+                + "var archiveTextReady=/\\d+\\s+listings[\\s\\S]*loaded\\b|\\d+\\s+places\\b/i.test(liveStatus);"
                 + "var geometryStatus=app&&app.getAttribute('data-site-geometry');"
                 // The native map is visually complete only after the reviewed
                 // detailed geometry payload has replaced the compact startup

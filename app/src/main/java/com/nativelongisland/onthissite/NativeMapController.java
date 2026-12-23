@@ -356,6 +356,22 @@ final class NativeMapController {
     private JSONObject stateSitePoints;
     private JSONObject stateLabels;
     private boolean stateRead;
+    /*
+     * Reading the 3 MB and writing its five large layers out again for MapLibre holds a thread for about half a second
+     * on tablet B, so it is done on this one, in the order the page sent the states (2026-12-23); the main thread only
+     * hands the finished text over. The page's small updates that arrive meanwhile wait their turn.
+     */
+    private final java.util.concurrent.ExecutorService stateReader = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private int statesBeingRead;
+    private final java.util.ArrayList<String> updatesAfterState = new java.util.ArrayList<>();
+
+    private static final class ReadState {
+        JSONObject payload;
+        JSONObject sitePoints;
+        final java.util.HashMap<String, String> layers = new java.util.HashMap<>();
+        Exception error;
+        long readMs;
+    }
     private String movingFeaturesJson = EMPTY_FEATURE_COLLECTION;
     private String roamingFeaturesJson = EMPTY_FEATURE_COLLECTION;
     private String appliedRoamingFeaturesJson;
@@ -663,8 +679,9 @@ final class NativeMapController {
             params.leftMargin = safeLeft;
             params.topMargin = safeTop;
             container.setLayoutParams(params);
-            setMapCreditExpanded(mapCreditExpanded);
         }
+        // A panel that closes uncovers the map without changing its size: the credit goes back down with it.
+        if (boundsChanged || occlusionChanged) setMapCreditExpanded(mapCreditExpanded);
         setVisible(nextVisibility == View.VISIBLE);
         if (boundsChanged && cameraToPreserve != null) {
             Log.d(LOG_TAG, "Preserving camera through viewport change: "
@@ -2306,16 +2323,72 @@ final class NativeMapController {
             pendingStateJson = stateJson;
             return;
         }
+        JSONObject laterParts = keptState ? changedStateParts : null;
+        String drawnBaseSignature = lastBaseStateSignature;
+        long cameraRevision = cameraIntentRevision;
+        statesBeingRead += 1;
+        stateReader.execute(() -> {
+            ReadState read = readState(stateJson, laterParts, drawnBaseSignature);
+            activity.runOnUiThread(() -> {
+                statesBeingRead -= 1;
+                drawState(stateJson, read, cameraRevision);
+                if (statesBeingRead > 0) return;
+                java.util.ArrayList<String> updates = new java.util.ArrayList<>(updatesAfterState);
+                updatesAfterState.clear();
+                for (String update : updates) applyTransientState(update);
+            });
+        });
+    }
+
+    // On the stateReader thread: nothing here may touch the map or its style.
+    private ReadState readState(String stateJson, JSONObject laterParts, String drawnBaseSignature) {
+        ReadState read = new ReadState();
+        long startedAt = SystemClock.uptimeMillis();
         try {
             JSONObject payload = new JSONObject(stateJson);
-            if (keptState) {
-                for (Iterator<String> keys = changedStateParts.keys(); keys.hasNext(); ) {
+            if (laterParts != null) {
+                for (Iterator<String> keys = laterParts.keys(); keys.hasNext(); ) {
                     String key = keys.next();
-                    Object part = changedStateParts.get(key);
+                    Object part = laterParts.get(key);
                     if (part == JSONObject.NULL) payload.remove(key);
                     else payload.put(key, part);
                 }
             }
+            read.payload = payload;
+            String baseSignature = payload.optString("baseSignature", payload.optString("signature", ""));
+            if (baseSignature.isEmpty() || !baseSignature.equals(drawnBaseSignature)) {
+                read.sitePoints = applyBundledSiteIconKeys(payload.optJSONObject("sitePoints"));
+                JSONObject territories = payload.optJSONObject("territories");
+                read.layers.put(TERRITORY_SOURCE_ID, featureCount(territories) >= BUNDLED_TERRITORY_SLUGS.length
+                    ? territories.toString()
+                    : bundledTerritoryGeoJson(false));
+                read.layers.put(SITE_POLYGON_SOURCE_ID, geoJsonText(payload.optJSONObject("sitePolygons")));
+                read.layers.put(SITE_POINT_SOURCE_ID, geoJsonText(read.sitePoints));
+                read.layers.put(LABEL_SOURCE_ID, geoJsonText(withBundledTerritoryLabels(payload.optJSONObject("labels"))));
+                read.layers.put(BIOGRAPHY_PATH_SOURCE_ID, geoJsonText(payload.optJSONObject("biographyPaths")));
+            }
+        } catch (Exception error) {
+            read.error = error;
+        }
+        read.readMs = SystemClock.uptimeMillis() - startedAt;
+        return read;
+    }
+
+    private void drawState(String stateJson, ReadState read, long cameraRevision) {
+        if (read.error != null) {
+            Log.e(LOG_TAG, "Ignored invalid native map state.", read.error);
+            return;
+        }
+        if (!styleReady || map == null || map.getStyle() == null) {
+            // The style changed while the state was read: the new one draws the newest state when it is ready.
+            if (currentStateJson != null) pendingStateJson = currentStateJson;
+            return;
+        }
+        long startedAt = SystemClock.uptimeMillis();
+        try {
+            JSONObject payload = read.payload;
+            // The page's camera, unless a finger or a flight has moved the map since the page sent this state.
+            JSONObject camera = cameraRevision == cameraIntentRevision ? payload.optJSONObject("camera") : null;
             stateSitePoints = payload.optJSONObject("sitePoints");
             stateLabels = payload.optJSONObject("labels");
             stateRead = true;
@@ -2331,26 +2404,27 @@ final class NativeMapController {
             Style style = map.getStyle();
             if (!signature.isEmpty() && signature.equals(lastStateSignature)) {
                 applyModeVisibility(style);
-                applyCamera(payload.optJSONObject("camera"));
+                applyCamera(camera);
                 return;
             }
             boolean baseStateChanged = baseSignature.isEmpty() || !baseSignature.equals(lastBaseStateSignature);
             // New places, names or labels from the page fade in and out as before.
             wakeSymbolFade();
             if (baseStateChanged) {
-                JSONObject sitePoints = applyBundledSiteIconKeys(payload.optJSONObject("sitePoints"));
+                // Read against an older state than the one drawn now (two states close together): its layers are written here.
+                if (read.layers.isEmpty()) read = readState(stateJson, null, "");
+                JSONObject sitePoints = read.sitePoints;
                 boolean authoritativeGeometryReady = payload.optBoolean("geometryReady", false);
                 boolean nextStartupStateReady = authoritativeGeometryReady
                     && (profileMode || featureCount(sitePoints) > 0);
                 boolean startupStateChanged = !startupStateReady || baseSignature.isEmpty() || !baseSignature.equals(lastBaseStateSignature);
                 startupStateReady = startupStateReady || nextStartupStateReady;
                 if (startupVisualTracking && nextStartupStateReady && startupStateChanged) markStartupVisualChange();
-                setTerritorySource(style, payload.optJSONObject("territories"));
-                setSource(style, SITE_POLYGON_SOURCE_ID, payload.optJSONObject("sitePolygons"));
-                setSource(style, SITE_POINT_SOURCE_ID, sitePoints);
+                for (java.util.Map.Entry<String, String> layer : read.layers.entrySet()) {
+                    GeoJsonSource source = style.getSourceAs(layer.getKey());
+                    if (source != null) source.setGeoJson(layer.getValue());
+                }
                 mapView.postDelayed(this::requestVisibleSiteThumbs, 700L);
-                setSource(style, LABEL_SOURCE_ID, withBundledTerritoryLabels(payload.optJSONObject("labels")));
-                setSource(style, BIOGRAPHY_PATH_SOURCE_ID, payload.optJSONObject("biographyPaths"));
                 setSource(style, EVENT_SOURCE_ID, payload.optJSONObject("events"));
                 requestEventPhotos(payload.optJSONObject("events"));
                 setSource(style, PROFILE_PATH_SOURCE_ID, payload.optJSONObject("profilePath"));
@@ -2366,7 +2440,9 @@ final class NativeMapController {
                     + ", biographyPaths=" + featureCount(payload.optJSONObject("biographyPaths"))
                     + ", events=" + featureCount(payload.optJSONObject("events"))
                     + ", journey=" + featureCount(payload.optJSONObject("profilePath"))
-                    + ", profilePoints=" + featureCount(payload.optJSONObject("profilePoints")));
+                    + ", profilePoints=" + featureCount(payload.optJSONObject("profilePoints"))
+                    + ", readMs=" + read.readMs
+                    + ", ms=" + (SystemClock.uptimeMillis() - startedAt));
                 lastBaseStateSignature = baseSignature;
             }
             setSource(style, USER_LOCATION_SOURCE_ID, payload.optJSONObject("userLocation"));
@@ -2386,7 +2462,7 @@ final class NativeMapController {
             }
             lastStateSignature = signature;
             applyModeVisibility(style);
-            applyCamera(payload.optJSONObject("camera"));
+            applyCamera(camera);
             mapView.invalidate();
         } catch (Exception error) {
             Log.e(LOG_TAG, "Ignored invalid native map state.", error);
@@ -2397,6 +2473,10 @@ final class NativeMapController {
         if (stateJson == null || stateJson.isEmpty() || stateJson.length() > 512 * 1024) return;
         if (!styleReady || map == null || map.getStyle() == null) {
             pendingTransientStateJson = stateJson;
+            return;
+        }
+        if (statesBeingRead > 0) {
+            updatesAfterState.add(stateJson);
             return;
         }
         long startedAt = SystemClock.uptimeMillis();
@@ -2768,16 +2848,6 @@ final class NativeMapController {
         movingFeatureDebugMaxGapMs = 0L;
     }
 
-    private void setTerritorySource(Style style, JSONObject collection) throws Exception {
-        GeoJsonSource source = style.getSourceAs(TERRITORY_SOURCE_ID);
-        if (source == null) return;
-        if (featureCount(collection) >= BUNDLED_TERRITORY_SLUGS.length) {
-            source.setGeoJson(FeatureCollection.fromJson(collection.toString()));
-        } else {
-            source.setGeoJson(FeatureCollection.fromJson(bundledTerritoryGeoJson(false)));
-        }
-    }
-
     private String selectedLabelSlug = "";
 
     /**
@@ -2862,7 +2932,13 @@ final class NativeMapController {
                 }
             }
         }
-        source.setGeoJson(FeatureCollection.fromJson(collection == null ? EMPTY_FEATURE_COLLECTION : collection.toString()));
+        // MapLibre reads the text itself, off the main thread. Making Java objects of it first held the main thread up
+        // for seconds at a cold start (tablet B, 2026-12-22 and 23).
+        source.setGeoJson(geoJsonText(collection));
+    }
+
+    private static String geoJsonText(JSONObject collection) {
+        return collection == null ? EMPTY_FEATURE_COLLECTION : collection.toString();
     }
 
     private int featureCount(JSONObject collection) {
@@ -3505,7 +3581,7 @@ final class NativeMapController {
         return labels.toString();
     }
 
-    private String bundledTerritoryGeoJson(boolean labelsOnly) throws Exception {
+    private synchronized String bundledTerritoryGeoJson(boolean labelsOnly) throws Exception {
         if (bundledTerritoryFallback == null) {
             bundledTerritoryFallback = new JSONObject(readAsset("map/ancestral-territory-fallback.json"));
         }
@@ -4104,6 +4180,7 @@ final class NativeMapController {
 
     void onDestroy() {
         siteThumbExecutor.shutdownNow();
+        stateReader.shutdownNow();
         mapView.onDestroy();
         map = null;
         styleReady = false;

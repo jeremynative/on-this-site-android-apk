@@ -492,7 +492,7 @@ if (!nativeMapController.includes("mapTapHitRadiusPx()")
 }
 if (!nativeMapController.includes('new SymbolLayer("nli-site-point-labels", SITE_POINT_SOURCE_ID)')
     || !nativeMapController.includes("sitePointLabelLayer.setMinZoom(8.2f)")
-    || !nativeMapController.includes("setTerritorySource(style, payload.optJSONObject(\"territories\"))")
+    || !nativeMapController.includes("read.layers.put(TERRITORY_SOURCE_ID, featureCount(territories) >= BUNDLED_TERRITORY_SLUGS.length")
     || !nativeMapController.includes("withBundledTerritoryLabels(payload.optJSONObject(\"labels\"))")
     || !nativeMapController.includes("setLayerVisibility(style, TERRITORY_FILL_LAYER_ID, !satelliteBasemap)")
     || !nativeMapController.includes('setLayerVisibility(style, "nli-moving-biography-icons", !profileMode)')) {
@@ -1118,6 +1118,7 @@ requireText('showLoadingCover("Loading On This Site");', "Android cold startup m
 requireText("STARTUP_VISUAL_STABLE_MS = 600", "Android must keep a bounded stability window without delaying the first usable map.");
 requireText("STARTUP_DOM_STABLE_MS = 350", "Android must settle the initial controls without waiting on idle community data.");
 requireText("listings[\\\\s\\\\S]*loaded\\\\b", "Android readiness must accept both live and APK snapshot loaded messages.");
+requireText("|\\\\d+\\\\s+places\\\\b/i.test(liveStatus)", "Android readiness must also accept plain words that count the places.");
 if (!bundledMobileJs.includes('style: isNativeAndroidApp() ? mobileBasemapStyle("blank") : mobileBasemapStyle(savedBasemap)')) {
   throw new Error("Android must not download and paint a duplicate hidden raster basemap under the native map.");
 }
@@ -1515,6 +1516,14 @@ if (!transientPayloadBlock
     || !nativeTransientImplementation
     || nativeTransientImplementation.includes("applyCamera(")) {
   throw new Error("APK content-only map updates must not resend or apply a stale hidden-WebView camera.");
+}
+// The whole state is read on its own thread; what the page sends meanwhile keeps its order (2026-12-23).
+const stateReading = nativeMapController.slice(nativeMapController.indexOf("    void applyState(String stateJson) {"), nativeMapController.indexOf("    private void drawState("));
+if (!stateReading.includes("stateReader.execute(() -> {") || !stateReading.includes("activity.runOnUiThread(() -> {")
+    || /map\.getStyle\(\)|style\.get/.test(stateReading.slice(stateReading.indexOf("private ReadState readState(")))
+    || !nativeTransientImplementation.includes("updatesAfterState.add(stateJson);")
+    || !nativeMapController.includes("cameraRevision == cameraIntentRevision ? payload.optJSONObject(\"camera\") : null")) {
+  throw new Error("The app reads the page's whole map state off the main thread, keeps the updates' order and never brings an old camera back.");
 }
 if (!nativeMapController.includes('payload.optBoolean("geometryReady", false)')
     || !nativeMapController.includes("authoritativeGeometryReady")) {
@@ -2759,7 +2768,8 @@ if (!nativeMapController.includes('payload.has("unreadBadges")')
 if (/new JSONObject\(currentStateJson\)|currentStateJson\s*=\s*[a-zA-Z]+\.toString\(\)/.test(nativeTransientImplementation)
     || !nativeTransientImplementation.includes("keepStatePart(\"events\", payload.optJSONObject(\"events\"))")
     || !nativeMapController.includes("boolean keptState = stateJson == currentStateJson;")
-    || !/if \(keptState\) \{\s*for \(Iterator<String> keys = changedStateParts\.keys\(\)/.test(nativeMapController)
+    || !nativeMapController.includes("JSONObject laterParts = keptState ? changedStateParts : null;")
+    || !/if \(laterParts != null\) \{\s*for \(Iterator<String> keys = laterParts\.keys\(\)/.test(nativeMapController)
     || !nativeMapController.includes("if (!styleReady || map == null || map.getStyle() == null) {\n            pendingStateJson = stateJson;")
     || !nativeMapController.includes("if (currentStateJson != null) pendingStateJson = currentStateJson;")) {
   throw new Error("A small native-map update must keep its changed parts beside the whole state, not rewrite the 3 MB state.");
