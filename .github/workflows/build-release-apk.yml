@@ -50,6 +50,7 @@ jobs:
           node verify-roaming-markers-set.js
           node verify-wigwam-house.js
           node verify-listening.js
+          node verify-tour-glide.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js
