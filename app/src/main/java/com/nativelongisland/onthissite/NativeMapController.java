@@ -158,18 +158,20 @@ final class NativeMapController {
     private static final float EVENT_PHOTO_OFFSET = 42f;
     private static final String USER_LOCATION_SOURCE_ID = "nli-user-location";
     private static final String COMMUNITY_SOURCE_ID = "nli-community-contributions";
-    // A map story with a photo shows its newest photo, round in a gold ring whose tail
+    // A map story with a photo shows its newest photo, round, with a gold triangle that
     // points at the story's spot, as on the website (the web payload's story_photo_url).
     private static final String STORY_PHOTO_LAYER_ID = "nli-story-photo-markers";
     private static final String STORY_PHOTO_BADGE_LAYER_ID = "nli-story-photo-count-badges";
     private static final String STORY_PHOTO_COUNT_LAYER_ID = "nli-story-photo-count-labels";
     private static final String STORY_PHOTO_IMAGE_PREFIX = "nli-story-photo-";
-    // The marker picture is 48 dp square: the ring's circle is 44 dp across, up and right
-    // of the tail's tip at the picture's lower left corner, which sits on the story.
+    // The marker picture is 48 dp square: the photo is 44 dp across, up and right of the
+    // triangle's tip at the picture's lower left corner, which sits on the story.
     private static final int STORY_PHOTO_SIZE_DP = 48;
-    // The page sends each story's point where its photo's middle goes: 24 dp (at full size) up and right of the
-    // story. The picture is moved back by that much, so its tail's tip is on the story, as on the website.
-    private static final Float[] STORY_PHOTO_OFFSET = { -24f, 24f };
+    // Drawn at three quarters of that (Jeremy, 2026-12-23: "way too big and out of place").
+    private static final float STORY_PHOTO_DRAWN = 0.75f;
+    // The page sends each story's point 24 dp (at full size) up and right of the story. The picture is moved back by
+    // that much (these offsets are multiplied by the icon's size), so its tip is on the story, as on the website.
+    private static final Float[] STORY_PHOTO_OFFSET = { -24f / STORY_PHOTO_DRAWN, 24f / STORY_PHOTO_DRAWN };
     // Story photos are about a site dot's size with the island in view and grow back to full size close in
     // (Jeremy, 2026-12-06: "ridiculously big, especially when you're zoomed out"); the page's own map uses the
     // same curve (mobile-app.js STORY_PHOTO_SCALE_*). Counts show from zoom 12, where the photo is at 0.8.
@@ -177,19 +179,19 @@ final class NativeMapController {
     private static final float STORY_PHOTO_SCALE_FROM_ZOOM = 9f;
     private static final float STORY_PHOTO_SCALE_FULL_ZOOM = 13f;
     private static final float STORY_PHOTO_COUNT_MIN_ZOOM = 12f;
-    // Where the count badge's middle sits from the point, in dp at full size (the website's top -5, right -6).
-    private static final Float[] STORY_PHOTO_BADGE_OFFSET = { 18.5f, -19.5f };
+    // Where the count badge's middle sits from the point, in dp at full size: on the photo's top right.
+    private static final Float[] STORY_PHOTO_BADGE_OFFSET = { 8.5f, -8.5f };
     // A story at a place's pin (the page sends story_side) stands beside the pin, to its right, its tail pointing
     // left at the pin, so the place's name keeps its spot above the pin. Its point is the usual spot, 24 dp right of
-    // and above the pin; the side picture's top left goes 4 dp left of and 9 dp below that (the tail's tip 20 dp
-    // right of the pin's centre, level with it), with the count on its ring's top right.
+    // and above the pin; the side picture's top left goes 4 dp left of and 12.75 dp below that (the triangle's tip
+    // 20 dp right of the pin's centre, level with it), with the count on its photo's top right.
     private static final String STORY_PHOTO_SIDE_LAYER_ID = "nli-story-photo-side-markers";
     private static final String STORY_PHOTO_SIDE_BADGE_LAYER_ID = "nli-story-photo-side-count-badges";
     private static final String STORY_PHOTO_SIDE_COUNT_LAYER_ID = "nli-story-photo-side-count-labels";
     private static final String STORY_PHOTO_SIDE_IMAGE_PREFIX = STORY_PHOTO_IMAGE_PREFIX + "side-";
     private static final int STORY_PHOTO_SIDE_WIDTH_DP = 52;
-    private static final Float[] STORY_PHOTO_SIDE_OFFSET = { -4f, 9f };
-    private static final Float[] STORY_PHOTO_SIDE_BADGE_OFFSET = { 44.5f, 13.5f };
+    private static final Float[] STORY_PHOTO_SIDE_OFFSET = { -4f / STORY_PHOTO_DRAWN, 12.75f / STORY_PHOTO_DRAWN };
+    private static final Float[] STORY_PHOTO_SIDE_BADGE_OFFSET = { 32.5f, 15.5f };
     private static final String TEMPORARY_SOURCE_ID = "nli-temporary-markers";
     private static final String SEARCH_FOCUS_SOURCE_ID = "nli-search-focus";
     private static final String PROFILE_PATH_SOURCE_ID = "nli-profile-path";
@@ -1485,7 +1487,7 @@ final class NativeMapController {
                 .withFilter(storySideFilter(storyMarkerFilter(true), false))
                 .withProperties(
                     iconImage(Expression.concat(Expression.literal(STORY_PHOTO_IMAGE_PREFIX), Expression.get("story_photo_key"))),
-                    iconSize(storyPhotoScale(1f)),
+                    iconSize(storyPhotoScale(STORY_PHOTO_DRAWN)),
                     iconAnchor(Property.ICON_ANCHOR_BOTTOM_LEFT),
                     // Multiplied by the icon's size, like the side picture's offset.
                     org.maplibre.android.style.layers.PropertyFactory.iconOffset(STORY_PHOTO_OFFSET),
@@ -1496,7 +1498,7 @@ final class NativeMapController {
                 .withFilter(storySideFilter(storyMarkerFilter(true), true))
                 .withProperties(
                     iconImage(Expression.concat(Expression.literal(STORY_PHOTO_SIDE_IMAGE_PREFIX), Expression.get("story_photo_key"))),
-                    iconSize(storyPhotoScale(1f)),
+                    iconSize(storyPhotoScale(STORY_PHOTO_DRAWN)),
                     iconAnchor(Property.ICON_ANCHOR_TOP_LEFT),
                     org.maplibre.android.style.layers.PropertyFactory.iconOffset(STORY_PHOTO_SIDE_OFFSET),
                     iconAllowOverlap(true),
@@ -1507,8 +1509,7 @@ final class NativeMapController {
                 CircleLayer badges = new CircleLayer(side ? STORY_PHOTO_SIDE_BADGE_LAYER_ID : STORY_PHOTO_BADGE_LAYER_ID, COMMUNITY_SOURCE_ID)
                     .withFilter(storySideFilter(storyCountFilter(), side))
                     .withProperties(
-                        circleRadius(storyPhotoScale(8.5f)), circleColor("#bc302b"),
-                        circleStrokeColor("#ffffff"), circleStrokeWidth(1.5f),
+                        circleRadius(storyPhotoScale(8f)), circleColor("#bc302b"),
                         circleTranslate(storyPhotoBadgeTranslate(badgeOffset)),
                         circleTranslateAnchor(Property.CIRCLE_TRANSLATE_ANCHOR_VIEWPORT)
                     );
@@ -1522,7 +1523,7 @@ final class NativeMapController {
                             Expression.literal("99+"),
                             Expression.toString(Expression.get("story_count")))),
                         textFont(new String[] { "Noto Sans Regular" }),
-                        textSize(storyPhotoScale(10.5f)), textColor("#ffffff"),
+                        textSize(storyPhotoScale(10f)), textColor("#ffffff"),
                         textTranslate(storyPhotoBadgeTranslate(badgeOffset)),
                         textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_VIEWPORT),
                         textAllowOverlap(true), textIgnorePlacement(true)
@@ -3433,11 +3434,11 @@ final class NativeMapController {
             );
             if (feature.hasProperty("story_photo_key")
                 && storyPhotosLoaded.contains(feature.getStringProperty("story_photo_key"))) {
-                // Measured from the ring's middle, at the size drawn now: just above the point, or (beside a pin)
-                // down and right of it.
+                // Measured from the photo's middle, at the size drawn now: just down and left of the point, or (beside
+                // a pin) down and right of it.
                 float scale = storyPhotoScaleAt((float) map.getCameraPosition().zoom);
-                if (isStorySide(feature)) renderedPoint.offset(dp(26) * scale, dp(31) * scale);
-                else renderedPoint.offset(0f, -dp(2) * scale);
+                if (isStorySide(feature)) renderedPoint.offset(dp(37) / 2f * scale, dp(29) * scale);
+                else renderedPoint.offset(-dp(6) * scale, dp(9) / 2f * scale);
             }
             if (feature.hasProperty("event_key") && eventPhotosLoaded.contains(feature.getStringProperty("event_key"))
                 && map.getCameraPosition().zoom >= SITE_THUMB_MIN_ZOOM) {
@@ -4122,10 +4123,10 @@ final class NativeMapController {
         }
     }
 
-    // The website's story photo marker: the photo, centre-cropped in a circle with a white
-    // edge, in a gold ring (#f2c446) with a faint dark rim and a soft shadow, and a gold
-    // tail from the ring's lower left to the picture's corner, where the story is. The side
-    // picture (beside a place's pin) is 4 dp wider, its tail pointing left from the ring.
+    // The website's story photo marker: the photo, centre-cropped in a circle, no ring or
+    // edge (Jeremy, 2026-12-23), a soft shadow, and a gold triangle (#f2c446) from its lower
+    // left to the picture's corner, where the story is. The side picture (beside a place's
+    // pin) is 4 dp wider, its triangle pointing left from the photo.
     private static Bitmap storyPhotoMarker(Bitmap source, int size, boolean side) {
         float unit = size / (float) STORY_PHOTO_SIZE_DP;
         Bitmap output = Bitmap.createBitmap(side ? Math.round(STORY_PHOTO_SIDE_WIDTH_DP * unit) : size, size, Bitmap.Config.ARGB_8888);
@@ -4133,43 +4134,41 @@ final class NativeMapController {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         float cx = (side ? 30f : 24f) * unit;
         float cy = 22f * unit;
-        float ring = 22f * unit;
-        int gold = Color.rgb(242, 196, 70);
+        float radius = 21.5f * unit;
         paint.setColor(Color.argb(56, 22, 33, 26));
-        canvas.drawCircle(cx, cy + 1.6f * unit, ring + 0.6f * unit, paint);
-        paint.setColor(Color.argb(82, 120, 88, 12));
-        canvas.drawCircle(cx, cy, ring, paint);
-        paint.setColor(gold);
-        canvas.drawCircle(cx, cy, ring - 0.8f * unit, paint);
+        canvas.drawCircle(cx, cy + 1.4f * unit, radius + 0.5f * unit, paint);
+        paint.setColor(Color.rgb(242, 196, 70));
         Path tail = new Path();
         if (side) {
             // Tip at the picture's left edge, 15 dp down (level with the pin's centre).
             tail.moveTo(0f, 15f * unit);
-            tail.lineTo(14f * unit, 8f * unit);
-            tail.lineTo(14f * unit, 22f * unit);
+            tail.lineTo(16f * unit, 8f * unit);
+            tail.lineTo(16f * unit, 22f * unit);
         } else {
             tail.moveTo(0f, size);
-            tail.lineTo(4.5f * unit, 34.8f * unit);
-            tail.lineTo(13.2f * unit, 43.5f * unit);
+            tail.lineTo(6f * unit, 29.5f * unit);
+            tail.lineTo(16.5f * unit, 40f * unit);
         }
         tail.close();
         canvas.drawPath(tail, paint);
-        paint.setColor(Color.WHITE);
-        canvas.drawCircle(cx, cy, ring - 2.5f * unit, paint);
-        float inner = ring - 4.5f * unit;
-        int crop = Math.min(source.getWidth(), source.getHeight());
-        android.graphics.Rect cropRect = new android.graphics.Rect(
-            (source.getWidth() - crop) / 2, (source.getHeight() - crop) / 2,
-            (source.getWidth() + crop) / 2, (source.getHeight() + crop) / 2);
-        Path clip = new Path();
-        clip.addCircle(cx, cy, inner, Path.Direction.CW);
-        canvas.save();
-        canvas.clipPath(clip);
-        paint.setColor(Color.rgb(223, 232, 225));
-        canvas.drawCircle(cx, cy, inner, paint);
-        canvas.drawBitmap(source, cropRect, new RectF(cx - inner, cy - inner, cx + inner, cy + inner), paint);
-        canvas.restore();
+        drawRoundPhoto(canvas, source, cx, cy, radius);
         return output;
+    }
+
+    /** A photo, centre-cropped in a circle with a smooth edge (a clipped circle's edge is jagged on a canvas). */
+    static void drawRoundPhoto(Canvas canvas, Bitmap source, float cx, float cy, float radius) {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        paint.setColor(Color.rgb(223, 232, 225));
+        canvas.drawCircle(cx, cy, radius, paint);
+        android.graphics.BitmapShader photo = new android.graphics.BitmapShader(source,
+            android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+        float fit = 2f * radius / Math.min(source.getWidth(), source.getHeight());
+        Matrix place = new Matrix();
+        place.setScale(fit, fit);
+        place.postTranslate(cx - source.getWidth() * fit / 2f, cy - source.getHeight() * fit / 2f);
+        photo.setLocalMatrix(place);
+        paint.setShader(photo);
+        canvas.drawCircle(cx, cy, radius, paint);
     }
 
     void onStart() { mapView.onStart(); }
