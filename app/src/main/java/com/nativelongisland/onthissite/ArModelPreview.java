@@ -893,6 +893,17 @@ final class ArModelPreview {
             views.add(new View("cards", new float[] {0.4f, 1.7f, 4.6f}, new float[] {0f, 0.8f, 0f}, up, false, 0f));
             return views;
         }
+        if (asset.kind == ArPlace.Kind.HANDWORK) {
+            // On a table: standing before it, from the side, looking down, and close by.
+            ArHandwork.Thing thing = asset.handwork();
+            float far = Math.max(thing.across(), thing.tall) * 1.9f + 0.12f;
+            float[] middle = {0f, thing.tall * 0.5f, 0f};
+            views.add(new View("front", new float[] {0.15f * far, thing.tall * 0.5f + far * 0.75f, far}, middle, up, false, 0f));
+            views.add(new View("side", new float[] {far, thing.tall * 0.5f + far * 0.5f, 0.35f * far}, middle, up, false, 0f));
+            views.add(new View("above", new float[] {0f, far * 1.3f, 0.12f * far}, middle, up, false, 0f));
+            views.add(new View("close", new float[] {0.25f * far, thing.tall * 0.6f + far * 0.4f, 0.5f * far}, middle, up, false, 0f));
+            return views;
+        }
         if (asset.kind == ArPlace.Kind.MONUMENT) {
             // Life size (scale 1): all round, then close to her face and the basket.
             float[] body = {0f, 1.0f, 0f};
@@ -1149,7 +1160,8 @@ final class ArModelPreview {
         for (ArGl.MeshDraw mesh : meshes) gl.drawShadow(viewProjection, mesh, gl.texture(mesh.texture), view.time);
         for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, gl.texture(mesh.texture), view.time, view.eye);
         gl.endMeshes();
-        if (wigwam || asset.kind == ArPlace.Kind.MONUMENT || asset.kind == ArPlace.Kind.ARCHER || asset.kind == ArPlace.Kind.MIDDEN) {
+        if (wigwam || asset.kind == ArPlace.Kind.MONUMENT || asset.kind == ArPlace.Kind.ARCHER || asset.kind == ArPlace.Kind.MIDDEN
+            || asset.kind == ArPlace.Kind.HANDWORK) {
             // A wigwam's fire, smoke and words, or the cards round the monument, back to front, as AR draws them.
             float[] forward = normalize(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]);
             float[] right = normalize(forward[1] * 0f - forward[2] * 1f, forward[2] * 0f - forward[0] * 0f, forward[0] * 1f - forward[1] * 0f);
@@ -1164,6 +1176,10 @@ final class ArModelPreview {
                     ArSkyArcher.FOOT, 1f, 0f));
             } else if (asset.kind == ArPlace.Kind.MIDDEN) {
                 if (view.name.equals("cards")) ArMidden.addLabels(base, 1f, view.time, view.eye, gl::hasTexture, quads);
+            } else if (asset.kind == ArPlace.Kind.HANDWORK) {
+                ArHandwork.Thing thing = asset.handwork();
+                if (view.name.equals("front")) quads.add(new ArWigwam.Quad(ArHandwork.labelModel(thing, base, 1f, view.eye),
+                    ArHandwork.labelPoint(thing, base, 1f), thing.labelTexture(), 0.96f, 0f));
             } else {
                 ArMonument.addLabels(base, 1f, view.time, view.eye, gl::hasTexture, quads);
             }

@@ -173,7 +173,7 @@ final class ArPlace {
     static final float ARROW_SCALE = 0.8f / 1.25f;
 
     /** What a placeable thing is: a flat sticker, or a 3D flag, land banner, arrow, wigwam or monument. */
-    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD, ARCHER, LANDBACK, MIDDEN, SEAL }
+    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD, ARCHER, LANDBACK, MIDDEN, SEAL, HANDWORK }
 
     /** One placeable thing in the drawer: a sticker in one look, the flag on one colour of pole, a land banner or an arrow. */
     static final class Asset {
@@ -215,7 +215,7 @@ final class ArPlace {
         float defaultScale() {
             if (kind == Kind.ARROW) return ARROW_SCALE;
             if (kind == Kind.MIDDEN) return ArMidden.DEFAULT_SCALE;
-            if (kind == Kind.SEAL) return 1f;
+            if (kind == Kind.SEAL || kind == Kind.HANDWORK) return 1f;
             return kind == Kind.WIGWAM ? 1f : kind == Kind.MONUMENT ? ArMonument.DEFAULT_SCALE : kind == Kind.ARCHER ? ArSkyArcher.DEFAULT_SCALE
                 : kind == Kind.BILLBOARD ? ArBillboard.DEFAULT_SCALE : model() ? 0.8f : 1f;
         }
@@ -228,7 +228,7 @@ final class ArPlace {
         /** Planted upright on the ground (the flag and the banners) rather than stuck to whatever was aimed at. */
         boolean standsUp() {
             return kind == Kind.FLAG || kind == Kind.BANNER || kind == Kind.WIGWAM || kind == Kind.MONUMENT || kind == Kind.BILLBOARD
-                || kind == Kind.ARCHER || kind == Kind.LANDBACK || kind == Kind.MIDDEN;
+                || kind == Kind.ARCHER || kind == Kind.LANDBACK || kind == Kind.MIDDEN || kind == Kind.HANDWORK;
         }
 
         /** What it is called in hints: "flag", "banner", "arrow", or "it". */
@@ -252,6 +252,8 @@ final class ArPlace {
                     return "midden";
                 case SEAL:
                     return "seal";
+                case HANDWORK:
+                    return handwork().noun;
                 default:
                     return "it";
             }
@@ -273,6 +275,8 @@ final class ArPlace {
                     return ArMidden.textures();
                 case SEAL:
                     return new String[] {ArSealRelief.TEXTURE};
+                case HANDWORK:
+                    return handwork().textures();
                 case ARCHER:
                     return ArSkyArcher.textures();
                 case LANDBACK:
@@ -298,6 +302,10 @@ final class ArPlace {
 
         ArArrow.Style arrow() {
             return ArArrow.style(look);
+        }
+
+        ArHandwork.Thing handwork() {
+            return ArHandwork.thing(look);
         }
 
         ArLandback.Design landback() {
@@ -344,6 +352,9 @@ final class ArPlace {
         assets.add(new Asset("monument:sky-archer", "Monuments (3D)", "Archer and the sky ships", Kind.ARCHER, false, 0f, null, "bronze"));
         assets.add(new Asset("monument:shinnecock-nation", "Monuments (3D)", "Shinnecock Monument", Kind.BILLBOARD, false, 0f, null, "sign"));
         // Found first: it shows in the drawer once a visitor has walked up to one that came up by itself.
+        for (ArHandwork.Thing thing : ArHandwork.THINGS) {
+            assets.add(new Asset("made:" + thing.key, thing.group, thing.label, Kind.HANDWORK, false, 0f, null, thing.key));
+        }
         assets.add(new Asset(MIDDEN, "Shell midden (3D)", "Shell midden", Kind.MIDDEN, false, 0f, null, "shells"));
         return assets.toArray(new Asset[0]);
     }
@@ -474,6 +485,8 @@ final class ArPlace {
                 return ArMidden.texture(key);
             case SEAL:
                 return ArSealRelief.texture(resources);
+            case HANDWORK:
+                return ArHandwork.texture(key, resources);
             case ARCHER:
                 return ArSkyArcher.texture(key, resources);
             case LANDBACK:
@@ -1222,6 +1235,7 @@ final class ArPlace {
         if (asset.kind == Kind.MONUMENT) return ArMonument.tile(resources);
         if (asset.kind == Kind.MIDDEN) return ArMidden.tile();
         if (asset.kind == Kind.SEAL) return ArSealRelief.tile(resources);
+        if (asset.kind == Kind.HANDWORK) return ArHandwork.tile(asset.handwork(), resources);
         if (asset.kind == Kind.ARCHER) return ArSkyArcher.tile(resources);
         if (asset.kind == Kind.LANDBACK) return ArLandback.tile(asset.landback(), resources);
         if (asset.kind == Kind.BILLBOARD) return ArBillboard.tile(resources);

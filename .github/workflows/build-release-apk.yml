@@ -64,6 +64,9 @@ jobs:
       - name: Check that AR stickers lie flat and still
         run: node verify-ar-surface.js
 
+      - name: Check AR's things made by hand
+        run: node verify-ar-handwork.js
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
