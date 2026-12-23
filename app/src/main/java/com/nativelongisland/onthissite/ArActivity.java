@@ -7802,20 +7802,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         placeDrawer.setBackground(rounded(Color.argb(235, 20, 26, 23), 22));
         placeDrawer.setPadding(dp(16), dp(14), dp(16), dp(12));
         placeDrawer.setClickable(true);
-        LinearLayout drawerTop = row();
-        drawerTop.setGravity(Gravity.CENTER_VERTICAL);
-        drawerTop.addView(text(17, true, "Place in your space"), new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView drawerSearch = text(13, true, "\uD83D\uDD0D Search");
-        drawerSearch.setBackground(rounded(Color.argb(60, 255, 255, 255), 14));
-        drawerSearch.setPadding(dp(12), dp(6), dp(12), dp(6));
-        drawerSearch.setContentDescription("Search all stickers, flags and 3D pieces");
-        drawerSearch.setOnClickListener(v -> openStickerSearch(""));
-        drawerTop.addView(drawerSearch);
-        placeDrawer.addView(drawerTop);
+        placeDrawer.addView(text(17, true, "Place in your space"));
         TextView how = text(13, false, "Choose one, aim at a wall or the ground, then tap. It stays put while AR is open.");
         how.setTextColor(Color.rgb(200, 214, 205));
         how.setPadding(0, dp(2), 0, dp(10));
         placeDrawer.addView(how);
+        LinearLayout.LayoutParams drawerSearchParams = new LinearLayout.LayoutParams(-1, dp(44));
+        drawerSearchParams.bottomMargin = dp(12);
+        placeDrawer.addView(searchButton(), drawerSearchParams);
         // The choices scroll up and down, grouped: each sticker's looks, then the flag's colours.
         placeList = column();
         ScrollView scroller = new ScrollView(this);
@@ -8803,7 +8797,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             tile.setOnClickListener(v -> choosePlace(asset));
             // As tall as the row, so a name on two lines doesn't make one tile taller than the others.
             LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, -1, 1f);
-            tileParams.rightMargin = dp(8);
+            // The last of a row ends where the search box above it does.
+            tileParams.rightMargin = tiles.getChildCount() == perRow - 1 ? 0 : dp(8);
             tiles.addView(tile, tileParams);
             Bitmap known = placeTileCache.get(asset.id);
             if (known != null) {
@@ -8828,7 +8823,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         // A short last row keeps its tiles the same width as the others.
         while (tiles != null && tiles.getChildCount() < perRow) {
             LinearLayout.LayoutParams spacer = new LinearLayout.LayoutParams(0, -1, 1f);
-            spacer.rightMargin = dp(8);
+            spacer.rightMargin = tiles.getChildCount() == perRow - 1 ? 0 : dp(8);
             tiles.addView(new View(this), spacer);
         }
     }
@@ -9418,6 +9413,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (BuildConfig.DEBUG) {
             java.io.File celebrateFile = new java.io.File(getFilesDir(), "qa-ar-celebrate");
             java.io.File searchFile = new java.io.File(getFilesDir(), "qa-ar-search");
+            // files/qa-ar-drawer opens the Place drawer, also where nothing can be placed.
+            if (new java.io.File(getFilesDir(), "qa-ar-drawer").exists()) root.postDelayed(() -> togglePlaceDrawer(true), 4000);
             if (celebrateFile.exists()) root.postDelayed(() -> celebrate(12), 4000);
             // files/qa-ar-midden-found shows finding a shell midden (files/qa-ar-midden brings one up in full AR).
             if (new java.io.File(getFilesDir(), "qa-ar-midden-found").exists()) root.postDelayed(this::middenFound, 4000);
@@ -10687,19 +10684,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
         rowParams.topMargin = dp(10);
         infoChoices.addView(row, rowParams);
-        TextView search = text(15, true, "\uD83D\uDD0D  Search all stickers");
-        search.setGravity(Gravity.CENTER);
-        search.setTextColor(Color.rgb(32, 26, 10));
-        search.setBackground(rounded(Color.rgb(242, 196, 70), 18));
-        search.setPadding(dp(14), dp(11), dp(14), dp(11));
-        search.setContentDescription("Search all stickers, flags and 3D pieces");
-        search.setOnClickListener(v -> {
-            infoPanel.setVisibility(View.GONE);
-            stopPointingOutPlace();
-            openStickerSearch("");
-        });
-        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, -2);
-        searchParams.topMargin = dp(10);
+        View search = searchButton();
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, dp(44));
+        searchParams.topMargin = dp(12);
         infoChoices.addView(search, searchParams);
     }
 
@@ -10712,6 +10699,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // Bumped with every new list, so tiles for an older one aren't drawn.
     private int stickerSearchRound;
     private static final int SEARCH_SHOWN_MAX = 36;
+    private static final String SEARCH_HINT = "Search stickers";
+    private static final int SEARCH_GREY = Color.rgb(172, 184, 177);
+    private View stickerClear;
     private final android.util.LruCache<String, Bitmap> placeTileCache = new android.util.LruCache<String, Bitmap>(16 * 1024 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
@@ -10739,6 +10729,49 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }, 150);
     }
 
+    /** A plain search box: one quiet rounded field with a magnifier (Jeremy, 2026-12-23: "a normal minimal search box"). */
+    private LinearLayout searchBox() {
+        LinearLayout box = row();
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable field = rounded(Color.argb(26, 255, 255, 255), 12);
+        field.setStroke(Math.max(1, dp(1)), Color.argb(64, 255, 255, 255));
+        box.setBackground(field);
+        box.setPadding(dp(12), 0, dp(4), 0);
+        ImageView glass = new ImageView(this);
+        glass.setImageResource(R.drawable.ic_ar_search);
+        glass.setColorFilter(SEARCH_GREY);
+        LinearLayout.LayoutParams glassParams = new LinearLayout.LayoutParams(dp(20), dp(20));
+        glassParams.rightMargin = dp(10);
+        box.addView(glass, glassParams);
+        return box;
+    }
+
+    /** The search box where it only opens the search (the Place drawer, the suggestions card). */
+    private View searchButton() {
+        LinearLayout box = searchBox();
+        TextView words = text(16, false, SEARCH_HINT);
+        words.setTextColor(SEARCH_GREY);
+        box.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        box.setContentDescription("Search all stickers, flags and 3D pieces");
+        box.setForeground(pressRipple(12));
+        box.setOnClickListener(v -> {
+            infoPanel.setVisibility(View.GONE);
+            stopPointingOutPlace();
+            openStickerSearch("");
+        });
+        return box;
+    }
+
+    /** A plain X, 44 dp to press. */
+    private ImageView plainX(int size, String says) {
+        ImageView x = new ImageView(this);
+        x.setImageResource(R.drawable.ic_ar_close);
+        x.setPadding(dp((44 - size) / 2), dp((44 - size) / 2), dp((44 - size) / 2), dp((44 - size) / 2));
+        x.setContentDescription(says);
+        x.setBackground(pressRipple(22));
+        return x;
+    }
+
     private void closeStickerSearch() {
         if (stickerSearch == null || stickerSearch.getVisibility() != View.VISIBLE) return;
         android.view.inputmethod.InputMethodManager keys = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
@@ -10762,12 +10795,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         top.setGravity(Gravity.CENTER_VERTICAL);
         stickerQuery = new android.widget.EditText(this);
         stickerQuery.setSingleLine(true);
-        stickerQuery.setHint("Search: Shinnecock, flag, Lois Hunter, neon\u2026");
-        stickerQuery.setHintTextColor(Color.rgb(150, 165, 156));
+        stickerQuery.setHint(SEARCH_HINT);
+        stickerQuery.setHintTextColor(SEARCH_GREY);
         stickerQuery.setTextColor(Color.WHITE);
         stickerQuery.setTextSize(16);
-        stickerQuery.setBackground(rounded(Color.argb(60, 255, 255, 255), 16));
-        stickerQuery.setPadding(dp(14), dp(10), dp(14), dp(10));
+        stickerQuery.setBackground(null);
+        stickerQuery.setPadding(0, 0, 0, 0);
         stickerQuery.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         stickerQuery.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         stickerQuery.setOnEditorActionListener((view, action, event) -> {
@@ -10787,53 +10820,46 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
             @Override
             public void afterTextChanged(android.text.Editable text) {
+                stickerClear.setVisibility(text.length() == 0 ? View.GONE : View.VISIBLE);
                 stickerQuery.removeCallbacks(refresh);
                 stickerQuery.postDelayed(refresh, 200);
             }
         });
-        top.addView(stickerQuery, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView close = text(14, true, "Close");
-        close.setPadding(dp(14), dp(10), dp(6), dp(10));
+        LinearLayout box = searchBox();
+        box.addView(stickerQuery, new LinearLayout.LayoutParams(0, -1, 1f));
+        TextView clear = text(14, false, "Clear");
+        clear.setTextColor(SEARCH_GREY);
+        clear.setGravity(Gravity.CENTER);
+        clear.setPadding(dp(10), 0, dp(10), 0);
+        clear.setVisibility(View.GONE);
+        clear.setOnClickListener(v -> stickerQuery.setText(""));
+        stickerClear = clear;
+        box.addView(clear, new LinearLayout.LayoutParams(-2, -1));
+        top.addView(box, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        ImageView close = plainX(22, "Close the search");
         close.setOnClickListener(v -> closeStickerSearch());
-        top.addView(close);
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+        closeParams.leftMargin = dp(4);
+        top.addView(close, closeParams);
         panel.addView(top);
-
-        // A tap fills in a common search.
-        android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(this);
-        chipScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout chips = row();
-        List<String> words = new ArrayList<>();
-        ArPlace.Phrase land = landCommunity();
-        if (land != null) words.add(land.title);
-        for (String word : new String[] {"Shinnecock", "Flag", "LANDBACK", "Monument", "Banner", "Neon", "Badge", "Still Here"}) {
-            if (!words.contains(word)) words.add(word);
-        }
-        for (String word : words) {
-            TextView chip = text(13, true, word);
-            chip.setBackground(rounded(Color.argb(60, 255, 255, 255), 14));
-            chip.setPadding(dp(12), dp(6), dp(12), dp(6));
-            chip.setOnClickListener(v -> {
-                stickerQuery.setText(word);
-                stickerQuery.setSelection(word.length());
-            });
-            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, -2);
-            chipParams.rightMargin = dp(6);
-            chips.addView(chip, chipParams);
-        }
-        chipScroll.addView(chips);
-        LinearLayout.LayoutParams chipsParams = new LinearLayout.LayoutParams(-1, -2);
-        chipsParams.topMargin = dp(8);
-        panel.addView(chipScroll, chipsParams);
 
         stickerCount = text(12, false, "");
         stickerCount.setTextColor(Color.rgb(200, 214, 205));
-        stickerCount.setPadding(dp(2), dp(8), 0, dp(4));
+        stickerCount.setPadding(dp(2), dp(10), 0, 0);
         panel.addView(stickerCount);
         stickerResults = column();
-        ScrollView scroller = new ScrollView(this);
+        // About the top half at most, as the keyboard comes up under it; no taller than what was found.
+        int tallest = Math.round(getResources().getDisplayMetrics().heightPixels * 0.4f);
+        ScrollView scroller = new ScrollView(this) {
+            @Override
+            protected void onMeasure(int width, int height) {
+                super.onMeasure(width, MeasureSpec.makeMeasureSpec(tallest, MeasureSpec.AT_MOST));
+            }
+        };
         scroller.addView(stickerResults, new FrameLayout.LayoutParams(-1, -2));
-        // About the top half: the keyboard comes up under it.
-        panel.addView(scroller, new LinearLayout.LayoutParams(-1, Math.round(getResources().getDisplayMetrics().heightPixels * 0.4f)));
+        LinearLayout.LayoutParams resultsParams = new LinearLayout.LayoutParams(-1, -2);
+        resultsParams.topMargin = dp(12);
+        panel.addView(scroller, resultsParams);
 
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         panelParams.setMargins(dp(10), dp(10), dp(10), 0);
@@ -10912,7 +10938,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         int perRow = Math.max(3, (int) ((widthDp - 76f) / 100f));
         String query = stickerQuery.getText().toString().trim().toLowerCase(Locale.US);
         if (query.isEmpty()) {
-            stickerCount.setText("Type a name, a kind (flag, banner, monument) or a look (neon, badge, graffiti).");
+            stickerCount.setVisibility(View.GONE);
             List<ArPlace.Asset> picks = placeSuggestions();
             if (!picks.isEmpty()) {
                 addSearchHeading("Suggested here");
@@ -10920,6 +10946,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
             return;
         }
+        stickerCount.setVisibility(View.VISIBLE);
         String[] typed = query.split("\\s+");
         Map<String, List<ArPlace.Asset>> groups = new LinkedHashMap<>();
         int found = 0;
