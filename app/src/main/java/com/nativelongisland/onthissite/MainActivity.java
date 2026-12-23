@@ -2391,6 +2391,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        shown = true;
         if (nativeMapController != null) nativeMapController.onStart();
     }
 
@@ -2570,7 +2571,8 @@ public class MainActivity extends Activity {
                 "(function(){try{if(window.__nliCaptureAndroidLifecycleSnapshot){window.__nliCaptureAndroidLifecycleSnapshot();return true;}return false;}catch(error){return false;}})();",
                 value -> Log.d(LOG_TAG, "Android lifecycle snapshot saved before pause: " + value)
             );
-            webView.onPause();
+            // A recording goes on behind the screen (ListenService); a film while it is still to be seen (the small window).
+            if (!ListenService.isListening() && !filmPlaying) webView.onPause();
         }
         super.onPause();
     }
@@ -2578,7 +2580,97 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         if (nativeMapController != null) nativeMapController.onStop();
+        // Out of sight altogether (the screen off, the small window closed): YouTube allows no film to play on there.
+        if (filmPlaying && webView != null) {
+            tellPlayer("pause", 0);
+            webView.postDelayed(() -> { if (!shown && webView != null) webView.onPause(); }, 400);
+        }
+        shown = false;
         super.onStop();
+    }
+
+    // ---- Listening (shared-listen.js on the website): a recording goes on with the screen off, a film in Android's small
+    // window over the phone's other apps (Jeremy, 2026-12-22: "play in the background like a podcast or music player").
+
+    /** A film (a player that has to be seen) plays on the page. */
+    private boolean filmPlaying;
+    private boolean shown;
+
+    /** The page's {kind: sound | film | "", playing, title, by, at, long, box: [left, top, width, height]}. */
+    void setListening(String stateJson) {
+        try {
+            JSONObject state = new JSONObject(stateJson);
+            String kind = state.optString("kind");
+            boolean playing = state.optBoolean("playing");
+            filmPlaying = playing && "film".equals(kind);
+            if ("sound".equals(kind)) {
+                ListenService.tell(this, state.optString("title"), state.optString("by"), playing, state.optDouble("at", 0), state.optDouble("long", 0));
+            } else {
+                ListenService.still(this);
+            }
+            offerSmallWindow(state.optJSONArray("box"));
+        } catch (org.json.JSONException error) {
+            Log.w(LOG_TAG, "What the page plays could not be read: " + error);
+        }
+    }
+
+    private boolean canShrink() {
+        return Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    private android.app.PictureInPictureParams smallWindow(org.json.JSONArray box) {
+        android.app.PictureInPictureParams.Builder params = new android.app.PictureInPictureParams.Builder()
+            .setAspectRatio(new android.util.Rational(16, 9));
+        if (box != null && box.length() == 4 && webView != null) {
+            int[] corner = new int[2];
+            webView.getLocationInWindow(corner);
+            int left = corner[0] + box.optInt(0), top = corner[1] + box.optInt(1);
+            params.setSourceRectHint(new android.graphics.Rect(left, top, left + box.optInt(2), top + box.optInt(3)));
+        }
+        if (Build.VERSION.SDK_INT >= 31) params.setAutoEnterEnabled(filmPlaying).setSeamlessResizeEnabled(true);
+        return params.build();
+    }
+
+    private void offerSmallWindow(org.json.JSONArray box) {
+        if (!canShrink()) return;
+        try {
+            setPictureInPictureParams(smallWindow(box));
+        } catch (RuntimeException error) {
+            Log.d(LOG_TAG, "No small window here: " + error);
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // Android 12 and later do this by themselves (setAutoEnterEnabled), also for the gesture that leads home.
+        if (!filmPlaying || !canShrink() || Build.VERSION.SDK_INT >= 31) return;
+        try {
+            enterPictureInPictureMode(smallWindow(null));
+        } catch (RuntimeException error) {
+            Log.d(LOG_TAG, "No small window here: " + error);
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean small, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(small, newConfig);
+        // The page shows the film alone while the window is small.
+        tellPlayer("small", small ? 1 : 0);
+    }
+
+    /** A button pressed outside the page: play, pause, stop, seek (to a second), skip (by seconds), small. */
+    static boolean tellPlayer(String what, double value) {
+        MainActivity activity = current.get();
+        if (activity == null || activity.webView == null || activity.isDestroyed()) return false;
+        activity.runOnUiThread(() -> {
+            if (activity.webView == null) return;
+            // Paused in the app, left, and begun again from the lock screen: the page was put to rest meanwhile.
+            if ("play".equals(what)) activity.webView.onResume();
+            activity.webView.evaluateJavascript(
+                "window.onAndroidListen&&window.onAndroidListen(" + activity.jsString(what) + "," + value + ")", null);
+        });
+        return true;
     }
 
     @Override
@@ -2600,6 +2692,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ListenService.still(this);
         hideFullScreenVideo();
         unregisterConnectivityMonitoring();
         stopLoadingOutlineReveal();
