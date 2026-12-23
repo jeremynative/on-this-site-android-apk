@@ -2614,10 +2614,12 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Android 8 and later; whoever asks also checks the version, where the release check can see it. */
     private boolean canShrink() {
-        return Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+        return getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
     }
 
+    @android.annotation.TargetApi(Build.VERSION_CODES.O)
     private android.app.PictureInPictureParams smallWindow(org.json.JSONArray box) {
         android.app.PictureInPictureParams.Builder params = new android.app.PictureInPictureParams.Builder()
             .setAspectRatio(new android.util.Rational(16, 9));
@@ -2632,7 +2634,7 @@ public class MainActivity extends Activity {
     }
 
     private void offerSmallWindow(org.json.JSONArray box) {
-        if (!canShrink()) return;
+        if (Build.VERSION.SDK_INT < 26 || !canShrink()) return;
         try {
             setPictureInPictureParams(smallWindow(box));
         } catch (RuntimeException error) {
@@ -2644,7 +2646,7 @@ public class MainActivity extends Activity {
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
         // Android 12 and later do this by themselves (setAutoEnterEnabled), also for the gesture that leads home.
-        if (!filmPlaying || !canShrink() || Build.VERSION.SDK_INT >= 31) return;
+        if (Build.VERSION.SDK_INT < 26 || Build.VERSION.SDK_INT >= 31 || !filmPlaying || !canShrink()) return;
         try {
             enterPictureInPictureMode(smallWindow(null));
         } catch (RuntimeException error) {
@@ -2653,6 +2655,7 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    @android.annotation.TargetApi(Build.VERSION_CODES.O)
     public void onPictureInPictureModeChanged(boolean small, Configuration newConfig) {
         super.onPictureInPictureModeChanged(small, newConfig);
         // The page shows the film alone while the window is small.
