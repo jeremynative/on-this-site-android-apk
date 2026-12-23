@@ -92,6 +92,8 @@ git push origin v0.1.50
 
 Normal pushes to `main` also build signed testing releases as `0.1.<run number>`.
 
+Every change to the app adds a line at the top of `WHATS_NEW.md`, in plain words. The release lists the lines the last one didn't have, and Obtainium shows them.
+
 ## Google Drive Archive
 
 Target Drive folder:

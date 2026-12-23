@@ -51,6 +51,7 @@ jobs:
           node verify-wigwam-house.js
           node verify-listening.js
           node verify-tour-glide.js
+          node verify-release-notes.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js
@@ -179,16 +180,25 @@ jobs:
           name: on-this-site-play-bundle
           path: app/build/outputs/bundle/release/app-release.aab
 
+      # What Obtainium shows: the lines of WHATS_NEW.md that the last release didn't have.
+      - name: Write what is new
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.apk_version.outputs.version_name }}
+        run: |
+          gh release view --json body --jq .body > last-release.md || true
+          title="$(git log -1 --format=%b | head -n 1)"
+          node scripts/release-notes.js "$VERSION_NAME" last-release.md "$title" > release-notes.md
+          cat release-notes.md
+
       - name: Publish Obtainium testing release APK
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ steps.apk_version.outputs.release_tag }}
           name: On This Site Android ${{ steps.apk_version.outputs.version_name }}
-          body: |
-            APK for testing the On This Site Android wrapper through Obtainium.
-
-            Most map, content, UI, and data updates load from the live mobile site and do not require reinstalling the APK. Reinstall this only after native Android wrapper changes such as permissions, WebView behavior, or app packaging.
+          bodyFile: release-notes.md
           artifacts: "release/on-this-site-latest.apk"
           allowUpdates: true
           removeArtifacts: true
