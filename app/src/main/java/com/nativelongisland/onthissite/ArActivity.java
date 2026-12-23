@@ -9563,8 +9563,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * The photo as its map story marker will show it: centre-cropped round, with a white edge,
-     * in a gold ring with a tail at its lower left (NativeMapController.storyPhotoMarker, and the website's).
+     * The photo as its map story marker will show it: centre-cropped round, with a gold
+     * triangle at its lower left (NativeMapController.storyPhotoMarker, and the website's).
      */
     private static Bitmap storyMarkPreview(Bitmap source, int size) {
         Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
@@ -9573,30 +9573,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float unit = size / 48f;
         float cx = 24f * unit;
         float cy = 22f * unit;
-        float ring = 22f * unit;
-        paint.setColor(Color.argb(82, 120, 88, 12));
-        canvas.drawCircle(cx, cy, ring, paint);
         paint.setColor(Color.rgb(242, 196, 70));
-        canvas.drawCircle(cx, cy, ring - 0.8f * unit, paint);
         android.graphics.Path tail = new android.graphics.Path();
         tail.moveTo(0f, size);
-        tail.lineTo(4.5f * unit, 34.8f * unit);
-        tail.lineTo(13.2f * unit, 43.5f * unit);
+        tail.lineTo(6f * unit, 29.5f * unit);
+        tail.lineTo(16.5f * unit, 40f * unit);
         tail.close();
         canvas.drawPath(tail, paint);
-        paint.setColor(Color.WHITE);
-        canvas.drawCircle(cx, cy, ring - 2.5f * unit, paint);
-        float inner = ring - 4.5f * unit;
-        int crop = Math.min(source.getWidth(), source.getHeight());
-        android.graphics.Rect cropRect = new android.graphics.Rect(
-            (source.getWidth() - crop) / 2, (source.getHeight() - crop) / 2,
-            (source.getWidth() + crop) / 2, (source.getHeight() + crop) / 2);
-        android.graphics.Path clip = new android.graphics.Path();
-        clip.addCircle(cx, cy, inner, android.graphics.Path.Direction.CW);
-        canvas.save();
-        canvas.clipPath(clip);
-        canvas.drawBitmap(source, cropRect, new android.graphics.RectF(cx - inner, cy - inner, cx + inner, cy + inner), paint);
-        canvas.restore();
+        NativeMapController.drawRoundPhoto(canvas, source, cx, cy, 21.5f * unit);
         return output;
     }
 
