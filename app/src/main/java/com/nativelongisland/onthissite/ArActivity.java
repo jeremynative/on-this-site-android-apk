@@ -1898,6 +1898,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 compass.relearn();
                 // After a loss ARCore may start a new map: what was walked is mapped again.
                 reach.clear();
+                solidPoints.clear();
             }
             wasTracking = true;
             Pose cameraPose = camera.getDisplayOrientedPose();
@@ -1911,6 +1912,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             updateLight(frame);
             // At .6 too: the main lens's depth, found by the main lens's view of each thing.
             updateOcclusion(frame, cameraPose, projection, viewProjection, pictureTime);
+            keepSolidPoints(frame);
             updateReach(cameraPoint);
             stage(3);
             spawnAnywhere(frame, cameraPoint);
@@ -3796,15 +3798,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         final Trackable trackable;
         // False when it is only a guess from what is near (an arrow's is looked at again soon).
         final boolean sure;
+        // How well a flat thing's tilt there is known (ArSurface.GUESSED to DETECTED).
+        final int known;
 
         Aim(Pose pose, Trackable trackable) {
             this(pose, trackable, true);
         }
 
         Aim(Pose pose, Trackable trackable, boolean sure) {
+            this(pose, trackable, sure, ArSurface.GUESSED);
+        }
+
+        Aim(Pose pose, Trackable trackable, boolean sure, int known) {
             this.pose = pose;
             this.trackable = trackable;
             this.sure = sure;
+            this.known = known;
         }
     }
 
@@ -3912,19 +3921,26 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private long aimSurfaceAt;
     private Plane aimSurfacePlane;
     private long aimLoggedAt;
-    // A plane goes on past the outline ARCore has drawn of it by up to this (metres) where the depth agrees.
+    // A plane goes on past the outline ARCore has drawn of it by up to this (metres) where the depth
+    // agrees; a wall by more, since ARCore finds only the parts of it with something to see on them.
     private static final float PLANE_BEYOND_M = 0.5f;
+    private static final float WALL_BEYOND_M = 1.2f;
+    // What a tilt is known from, for the log.
+    private static final String[] KNOWN = {"a guess", "the smoothed depth", "measured points", "a detected plane"};
 
     /** One look at a flat surface: its normal toward the visitor, where the line meets it, and the detected plane it is, if one. */
     private static final class FlatLook {
         final float[] normal;
         final float[] point;
         final Plane plane;
+        // How well its tilt is known (ArSurface.GUESSED to DETECTED).
+        final int known;
 
-        FlatLook(float[] normal, float[] point, Plane plane) {
+        FlatLook(float[] normal, float[] point, Plane plane, int known) {
             this.normal = normal;
             this.point = point;
             this.plane = plane;
+            this.known = known;
         }
     }
 
@@ -3951,7 +3967,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             FlatLook look = lookFlat(frame, viewportWidth / 2f, viewportHeight / 2f, eye, flatHalf(frame, asset, scale, aimSurface.lastAway()));
             if (look != null) {
                 if (look.plane != null) aimSurfacePlane = look.plane;
-                aimSurface.look(look.normal, look.point, look.plane != null, eye, way, now);
+                aimSurface.look(look.normal, look.point, look.known, eye, way, now);
             }
             if (now - aimLoggedAt > 1000) {
                 aimLoggedAt = now;
@@ -3962,7 +3978,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (at == null) return null;
         Plane plane = aimSurface.sure() && aimSurfacePlane != null && aimSurfacePlane.getTrackingState() == TrackingState.TRACKING
             ? aimSurfacePlane : null;
-        return new Aim(new Pose(at, ArPlacement.placedRotation(aimSurface.normal(), at, eye, false)), plane, aimSurface.sure());
+        return new Aim(new Pose(at, ArPlacement.placedRotation(aimSurface.normal(), at, eye, false)), plane, aimSurface.sure(), aimSurface.trust());
     }
 
     /** The preview's place this picture: on the crosshair's line, easing when the surface under it changes. */
@@ -3987,42 +4003,236 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     /**
      * One look at the flat surface under a screen point: a wall, floor or table ARCore has
      * detected there (or just beyond its outline, where the depth agrees), unless the depth sees
-     * something nearer; else what a whole patch of the depth shows; else a feature point's
-     * distance, facing the visitor. Null with nothing there.
+     * something nearer; else a wall as points measured on it lie (its feature points and the
+     * confident depth); else what the smoothed depth shows, close by and over most of the view;
+     * else a feature point's distance, facing the visitor. Null with nothing there.
      */
     private FlatLook lookFlat(Frame frame, float x, float y, float[] eye, float half) {
         float[] way = rayThrough(frame, x, y, eye);
         if (way == null) return null;
-        ArSurface.Look seen = depthPatch(eye, way, half);
-        float real = seen == null ? Float.NaN
-            : dot3(new float[] {seen.point[0] - eye[0], seen.point[1] - eye[1], seen.point[2] - eye[2]}, way);
-        float slack = 0.03f * real * real + 0.03f;
-        float point = Float.NaN;
-        for (HitResult hit : frame.hitTest(x, y)) {
-            Trackable trackable = hit.getTrackable();
-            Pose pose = hit.getHitPose();
-            float away = distance(pose.getTranslation(), eye);
-            if (!(trackable instanceof Plane)) {
+        ArSurface.Look wide = depthPatch(eye, way, 0.46f, true);
+        ArSurface.Look seen = ArSurface.join(depthPatch(eye, way, half, false), wide, eye);
+        patchLook = seen;
+        float real = Float.NaN;
+        if (seen != null) {
+            real = dot3(new float[] {seen.point[0] - eye[0], seen.point[1] - eye[1], seen.point[2] - eye[2]}, way);
+        } else {
+            for (HitResult hit : frame.hitTest(x, y)) {
+                Trackable trackable = hit.getTrackable();
                 boolean feature = trackable instanceof DepthPoint || trackable instanceof Point
                     && ((Point) trackable).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL;
-                if (feature && Float.isNaN(point) && away > 0.3f) point = away;
-                continue;
+                float away = distance(hit.getHitPose().getTranslation(), eye);
+                if (!feature || away < 0.3f) continue;
+                real = away;
+                break;
             }
-            Plane plane = (Plane) trackable;
-            if (plane.getTrackingState() != TrackingState.TRACKING || plane.getSubsumedBy() != null || away < 0.2f) continue;
-            float[] normal = pose.getYAxis();
-            if (dot3(normal, way) > 0f) normal = negate(normal);
-            boolean inside = plane.isPoseInPolygon(pose);
-            if (seen != null) {
-                if (away > real + slack) continue;
-                if (!inside && (away < real - slack || seen.kind != ArSurface.Kind.FACING && dot3(normal, seen.normal) < 0.64f)) continue;
-            }
-            if (!inside && (seen == null || beyondOutline(plane, pose) > PLANE_BEYOND_M)) continue;
-            return new FlatLook(normal, pose.getTranslation(), plane);
         }
-        if (seen != null) return new FlatLook(seen.normal, seen.point, null);
-        if (Float.isNaN(point)) return null;
-        return new FlatLook(ArSurface.facing(way), new float[] {eye[0] + way[0] * point, eye[1] + way[1] * point, eye[2] + way[2] * point}, null);
+        float[] wall = seen == null || seen.kind == ArSurface.Kind.WALL || seen.kind == ArSurface.Kind.FACING || Math.abs(seen.normal[1]) < 0.5f
+            ? measuredWall(frame, eye, way, real) : null;
+        FlatLook plane = planeUnder(eye, way, seen, real, wall);
+        if (plane != null) return plane;
+        if (wall != null) return new FlatLook(new float[] {wall[0], wall[1], wall[2]}, new float[] {wall[3], wall[4], wall[5]}, null, ArSurface.MEASURED);
+        if (seen != null) return new FlatLook(seen.normal, seen.point, null, seen.kind == ArSurface.Kind.FACING ? ArSurface.GUESSED : ArSurface.SHOWN);
+        if (Float.isNaN(real)) return null;
+        return new FlatLook(ArSurface.facing(way), new float[] {eye[0] + way[0] * real, eye[1] + way[1] * real, eye[2] + way[2] * real}, null, ArSurface.GUESSED);
+    }
+
+    /** The plane ARCore has detected where a line from the eye goes: the nearest one it meets inside its outline, else the one it meets least far outside. */
+    private FlatLook planeUnder(float[] eye, float[] way, ArSurface.Look seen, float real, float[] wall) {
+        Session current = session;
+        if (current == null) return null;
+        // Within how far out the depth can be there.
+        float slack = 0.03f * real * real + 0.05f;
+        FlatLook best = null;
+        float bestScore = Float.MAX_VALUE;
+        for (Plane plane : current.getAllTrackables(Plane.class)) {
+            if (plane.getTrackingState() != TrackingState.TRACKING || plane.getSubsumedBy() != null) continue;
+            Pose centre = plane.getCenterPose();
+            float[] normal = centre.getYAxis();
+            if (dot3(normal, way) > 0f) normal = negate(normal);
+            float lean = dot3(normal, way);
+            if (lean > -0.08f) continue;
+            float away = dot3(normal, new float[] {centre.tx() - eye[0], centre.ty() - eye[1], centre.tz() - eye[2]}) / lean;
+            if (away < 0.2f || away > 12f) continue;
+            if (seen != null && away > real + slack) continue;
+            float[] at = {eye[0] + way[0] * away, eye[1] + way[1] * away, eye[2] + way[2] * away};
+            Pose pose = new Pose(at, centre.getRotationQuaternion());
+            boolean upright = plane.getType() == Plane.Type.VERTICAL;
+            float score = away;
+            if (!plane.isPoseInPolygon(pose)) {
+                if (seen == null || away < real - slack) continue;
+                // Beyond its outline it must face as what is seen there does. A wall's slant in the
+                // smoothed depth is poor, so for a wall that only rules out one round the corner.
+                boolean wallSeen = upright && Math.abs(seen.normal[1]) < 0.3f;
+                if (seen.kind != ArSurface.Kind.FACING && dot3(normal, seen.normal) < (wallSeen ? 0.25f : 0.64f)) continue;
+                if (wall != null && dot3(normal, wall) < 0.9f) continue;
+                float beyond = beyondOutline(plane, pose);
+                if (beyond > (upright ? WALL_BEYOND_M : PLANE_BEYOND_M)) continue;
+                score = 100f + beyond;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = new FlatLook(normal, at, plane, ArSurface.DETECTED);
+            }
+        }
+        return best;
+    }
+
+    // Points measured on what is round the visitor: ARCore's feature points by their number (x, y, z,
+    // confidence, when last seen in uptime seconds), those seen last at the end.
+    private final java.util.LinkedHashMap<Integer, float[]> solidPoints = new java.util.LinkedHashMap<>();
+    private static final int SOLID_MAX = 2500;
+    private static final float SOLID_KEPT_S = 20f;
+    private long solidCloudAt;
+    private long solidCloudTime;
+    // The confident depth readings of the last raw depth picture (x, y, z, confidence each).
+    private static final int RAW_SIDE = 21;
+    private final float[] rawPoints = new float[RAW_SIDE * RAW_SIDE * 4];
+    private int rawCount;
+    private long rawTime = Long.MIN_VALUE;
+    private float rawX = Float.NaN;
+    private float rawY = Float.NaN;
+    private float[] wallPoints = new float[1024];
+    private int wallPointsUsed;
+
+    /** GL thread, every picture: ARCore's feature points are kept for a while, ten times a second. */
+    private void keepSolidPoints(Frame frame) {
+        long now = SystemClock.uptimeMillis();
+        if (now - solidCloudAt < 100) return;
+        solidCloudAt = now;
+        try (com.google.ar.core.PointCloud cloud = frame.acquirePointCloud()) {
+            if (cloud.getTimestamp() == solidCloudTime) return;
+            solidCloudTime = cloud.getTimestamp();
+            java.nio.FloatBuffer points = cloud.getPoints();
+            java.nio.IntBuffer ids = cloud.getIds();
+            int count = Math.min(ids.remaining(), points.remaining() / 4);
+            for (int i = 0; i < count; i++) {
+                float sure = points.get(points.position() + 4 * i + 3);
+                if (sure < 0.2f) continue;
+                Integer id = ids.get(ids.position() + i);
+                float[] at = solidPoints.remove(id);
+                if (at == null) at = new float[5];
+                for (int k = 0; k < 3; k++) at[k] = points.get(points.position() + 4 * i + k);
+                at[3] = sure;
+                at[4] = now / 1000f;
+                solidPoints.put(id, at);
+            }
+        } catch (RuntimeException none) {
+            return;
+        }
+        java.util.Iterator<float[]> oldest = solidPoints.values().iterator();
+        while (oldest.hasNext()) {
+            float[] at = oldest.next();
+            if (solidPoints.size() <= SOLID_MAX && now / 1000f - at[4] < SOLID_KEPT_S) break;
+            oldest.remove();
+        }
+    }
+
+    /** The upright wall that measured points near where a line from the eye goes lie on (ArSurface.wall), or null. */
+    private float[] measuredWall(Frame frame, float[] eye, float[] way, float away) {
+        wallPointsUsed = 0;
+        if (Float.isNaN(away) || away > 7f) return null;
+        readRawDepth(frame, eye, way, away);
+        if (wallPoints.length < 4 * (solidPoints.size() + rawCount)) wallPoints = new float[4 * (solidPoints.size() + rawCount) + 1024];
+        float[] at = {eye[0] + way[0] * away, eye[1] + way[1] * away, eye[2] + way[2] * away};
+        float floor = floorHeight();
+        float reach = Math.max(1f, away);
+        int count = 0;
+        for (float[] point : solidPoints.values()) {
+            if (Math.abs(point[0] - at[0]) > reach || Math.abs(point[2] - at[2]) > reach || point[1] < floor + 0.08f) continue;
+            System.arraycopy(point, 0, wallPoints, 4 * count++, 4);
+        }
+        // The depth's readings are many and alike: together they count for a couple of dozen points.
+        float each = rawCount == 0 ? 0f : Math.min(0.35f, 12f / rawCount);
+        for (int i = 0; i < rawCount; i++) {
+            if (rawPoints[4 * i + 1] < floor + 0.08f) continue;
+            System.arraycopy(rawPoints, 4 * i, wallPoints, 4 * count, 3);
+            wallPoints[4 * count++ + 3] = rawPoints[4 * i + 3] * each;
+        }
+        wallPointsUsed = count;
+        return ArSurface.wall(wallPoints, count, eye, way, away);
+    }
+
+    /**
+     * The readings ARCore is confident of in its raw depth (not smoothed or filled in), over the
+     * middle of the view round where a line from the eye goes, as points in the world. Read once
+     * for each raw depth picture.
+     */
+    private void readRawDepth(Frame frame, float[] eye, float[] way, float away) {
+        if (!depthSeen) {
+            rawCount = 0;
+            return;
+        }
+        try (android.media.Image depth = frame.acquireRawDepthImage16Bits();
+             android.media.Image confidence = frame.acquireRawDepthConfidenceImage()) {
+            long time = depth.getTimestamp();
+            int taken = updateAt(time);
+            float[] fromEye = taken < 0 ? depthEye : updateEyes[taken];
+            float[] forward = taken < 0 ? depthForward : updateForwards[taken];
+            float[] seenBy = new float[16];
+            if (taken < 0) {
+                System.arraycopy(depthViewProjection, 0, seenBy, 0, 16);
+            } else {
+                float[] projection = new float[16];
+                frame.getCamera().getProjectionMatrix(projection, 0, 0.05f, FAR);
+                Matrix.multiplyMM(seenBy, 0, projection, 0, updateViews[taken], 0);
+            }
+            float[] clip = new float[4];
+            Matrix.multiplyMV(clip, 0, seenBy, 0, new float[] {eye[0] + way[0] * away, eye[1] + way[1] * away, eye[2] + way[2] * away, 1f}, 0);
+            if (clip[3] <= 0.05f) return;
+            float middleX = clip[0] / clip[3];
+            float middleY = clip[1] / clip[3];
+            if (time == rawTime && Math.abs(middleX - rawX) + Math.abs(middleY - rawY) < 0.1f) return;
+            rawTime = time;
+            rawX = middleX;
+            rawY = middleY;
+            rawCount = 0;
+            float[] inverse = new float[16];
+            if (!Matrix.invertM(inverse, 0, seenBy, 0)) return;
+            int width = depth.getWidth();
+            int height = depth.getHeight();
+            android.media.Image.Plane plane = depth.getPlanes()[0];
+            java.nio.ByteBuffer far = plane.getBuffer().order(java.nio.ByteOrder.nativeOrder());
+            int stride = plane.getRowStride();
+            android.media.Image.Plane surePlane = confidence.getPlanes()[0];
+            java.nio.ByteBuffer sure = surePlane.getBuffer();
+            int sureStride = surePlane.getRowStride();
+            float narrow = Math.min(viewportWidth, viewportHeight);
+            for (int i = 0; i < RAW_SIDE * RAW_SIDE; i++) {
+                float x = middleX + ((i % RAW_SIDE) * 2f / (RAW_SIDE - 1) - 1f) * 0.92f * narrow / viewportWidth;
+                float y = middleY + ((i / RAW_SIDE) * 2f / (RAW_SIDE - 1) - 1f) * 0.92f * narrow / viewportHeight;
+                float viewX = (x + 1f) / 2f;
+                float viewY = 1f - (y + 1f) / 2f;
+                if (viewX < 0.01f || viewX > 0.99f || viewY < 0.01f || viewY > 0.99f) continue;
+                int column = (int) ((depthMap[0] * viewX + depthMap[1] * viewY + depthMap[2]) * width);
+                int row = (int) ((depthMap[3] * viewX + depthMap[4] * viewY + depthMap[5]) * height);
+                if (column < 0 || row < 0 || column >= width || row >= height) continue;
+                int believed = sure.get(row * sureStride + column) & 0xff;
+                int millimetres = far.getShort(row * stride + column * 2) & 0xffff;
+                if (believed < 128 || millimetres < 250 || millimetres > 8000) continue;
+                float[] end = new float[4];
+                Matrix.multiplyMV(end, 0, inverse, 0, new float[] {x, y, 1f, 1f}, 0);
+                float[] ahead = normalize3(end[0] / end[3] - fromEye[0], end[1] / end[3] - fromEye[1], end[2] / end[3] - fromEye[2]);
+                float lean = dot3(ahead, forward);
+                if (Float.isNaN(lean) || lean < 0.2f) continue;
+                float along = millimetres / 1000f / lean;
+                for (int k = 0; k < 3; k++) rawPoints[4 * rawCount + k] = fromEye[k] + ahead[k] * along;
+                rawPoints[4 * rawCount++ + 3] = believed / 255f;
+            }
+        } catch (Exception notYet) {
+            rawCount = 0;
+        }
+    }
+
+    /** The update (of those kept) whose time, or picture's time, is this one's, or -1. */
+    private int updateAt(long time) {
+        for (int i = 0; i < updatesKept; i++) {
+            if (Math.abs(updateTimes[i] - time) <= DEPTH_MATCH_NANOS) return i;
+        }
+        for (int i = 0; i < updatesKept; i++) {
+            if (Math.abs(updatePictureTimes[i] - time) <= DEPTH_MATCH_NANOS) return i;
+        }
+        return -1;
     }
 
     /** How far outside a plane's outline a point on it lies (metres). */
@@ -4049,9 +4259,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private final float[] patchAways = new float[ArSurface.COUNT];
     private ArSurface.Look patchLook;
 
-    /** What the camera's depth shows round where a line from the eye meets it: a patch `half` of the view's narrow side each way. Null with no depth there. */
-    private ArSurface.Look depthPatch(float[] eye, float[] way, float half) {
-        patchLook = null;
+    /** What the camera's depth shows round where a line from the eye meets it: a patch `half` of the view's narrow side each way (wide: over most of the view). Null with no depth there. */
+    private ArSurface.Look depthPatch(float[] eye, float[] way, float half, boolean wide) {
         if (!depthSeen || viewportWidth <= 0 || viewportHeight <= 0) return null;
         // Where that line is in the depth's own picture, which was taken a moment ago from a little way off.
         float[] middle = null;
@@ -4088,8 +4297,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             patchAways[i] = Float.isNaN(real) ? Float.NaN : real / Math.max(0.1f, dot3(ahead, depthForward));
             if (i == ArSurface.COUNT / 2) centre = ahead;
         }
-        patchLook = ArSurface.read(depthEye, patchWays, patchAways, centre, floorHeight());
-        return patchLook;
+        return ArSurface.read(depthEye, patchWays, patchAways, centre, floorHeight(), wide);
     }
 
     /** The height of the lowest floor ARCore has detected, or NaN. */
@@ -4116,10 +4324,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             break;
         }
         ArSurface.Look patch = patchLook;
-        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Aim %s: %s; %s; held %d looks%s; ARCore's own: %s", asset.id,
-            look == null ? "nothing there" : String.format(Locale.US, "%.2f m facing %.2f %.2f %.2f", distance(look.point, eye), look.normal[0], look.normal[1], look.normal[2]),
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Aim %s: %s; %s; %d points; held %d looks by %s; ARCore's own: %s", asset.id,
+            look == null ? "nothing there" : String.format(Locale.US, "%.2f m facing %.2f %.2f %.2f by %s", distance(look.point, eye), look.normal[0], look.normal[1], look.normal[2], KNOWN[look.known]),
             patch == null ? "no depth" : String.format(Locale.US, "%s (wall %.2f, level %.2f, tilted %.2f)", patch.kind, patch.wall, patch.level, patch.tilted),
-            aimSurface.looks(), aimSurface.sure() ? " on a detected plane" : "", own));
+            wallPointsUsed, aimSurface.looks(), KNOWN[aimSurface.trust()], own));
     }
 
     /** The last patch of depth in centimetres, a row after a row, for the log. */
@@ -4146,7 +4354,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Aim aim = flat ? steadyAim(frame, asset, placingScale, cameraPoint) : aim(frame, viewportWidth / 2f, viewportHeight / 2f, asset, cameraPoint);
         if (aim == null && flat) {
             FlatLook look = lookFlat(frame, x, y, cameraPoint, flatHalf(frame, asset, placingScale, 1.5f));
-            if (look != null) aim = new Aim(new Pose(look.point, ArPlacement.placedRotation(look.normal, look.point, cameraPoint, false)), look.plane, look.plane != null);
+            if (look != null) aim = new Aim(new Pose(look.point, ArPlacement.placedRotation(look.normal, look.point, cameraPoint, false)), look.plane, look.plane != null, look.known);
         }
         if (aim == null && !flat) aim = aim(frame, x, y, asset, cameraPoint);
         Anchor anchor;
@@ -4186,9 +4394,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             thing.lineWay = normalize3(at[0] - cameraPoint[0], at[1] - cameraPoint[1], at[2] - cameraPoint[2]);
             thing.unsure = !aim.sure;
             thing.settled = aim.sure;
+            thing.known = aim.known;
             float[] up = aim.pose.getYAxis();
-            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Put %s %.2f m away, facing %.2f %.2f %.2f, on %s. %s", asset.id,
-                thing.measuredFrom, up[0], up[1], up[2], aim.sure ? "a detected plane" : "what the depth shows", patchLog()));
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Put %s %.2f m away, facing %.2f %.2f %.2f, %s. %s", asset.id,
+                thing.measuredFrom, up[0], up[1], up[2], KNOWN[aim.known], patchLog()));
         }
         if (asset.standsUp()) {
             // What stands on the ground is settled onto the floor as it is seen better
@@ -11764,7 +11973,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /**
      * A sticker or the seal, stuck on by what the depth showed, is looked at again while it is in
-     * view: once ARCore has detected the wall or floor under it, or the visitor is a fifth nearer
+     * view: once its wall's slant is known better (points measured on it, or ARCore has detected the
+     * wall or floor), or the visitor is a fifth nearer
      * than it was last measured from, and several looks agree, it turns flat onto the surface and
      * goes to where the line it was aimed along meets it. On a detected plane it is then left be.
      */
@@ -11783,9 +11993,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (look == null) return;
         float[] way = normalize3(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
         if (look.plane != null) thing.restingPlane = look.plane;
-        thing.resting.look(look.normal, look.point, look.plane != null, eye, way, now);
+        thing.resting.look(look.normal, look.point, look.known, eye, way, now);
         boolean plane = thing.resting.sure() && thing.restingPlane != null && thing.restingPlane.getTrackingState() == TrackingState.TRACKING;
-        if (thing.resting.looks() < FLAT_LOOKS || !(plane || away < thing.measuredFrom * SETTLE_CLOSER)) return;
+        int known = thing.resting.trust();
+        boolean better = plane || known > thing.known;
+        if (thing.resting.looks() < FLAT_LOOKS || !(better || known == thing.known && away < thing.measuredFrom * SETTLE_CLOSER)) return;
         float[] normal = thing.resting.normal();
         float[] on = thing.resting.meets(eye, way, now);
         if (on == null) return;
@@ -11797,6 +12009,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         float[] meets = onLine(thing, at);
         double off = Math.toDegrees(Math.acos(Math.max(-1f, Math.min(1f, dot3(normal, pose.getYAxis())))));
         thing.measuredFrom = away;
+        thing.known = known;
         if (off < FLAT_OFF_DEGREES && distance(meets, point) < SETTLE_TOUCHING_M + SETTLE_TOUCHING * away) {
             thing.settled = plane;
             thing.resting.clear();
@@ -11810,7 +12023,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "%s %s turned %.0f degrees and moved %.2f m flat onto %s, seen from %.1f m",
-            thing.asset.id, thing.id, off, distance(meets, point), plane ? "a detected plane" : "its surface", away));
+            thing.asset.id, thing.id, off, distance(meets, point), KNOWN[known], away));
         thing.slideFrom = point;
         thing.slideTurn = pose.getRotationQuaternion();
         thing.slideAt = placeSeconds();
