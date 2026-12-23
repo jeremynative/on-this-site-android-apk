@@ -418,6 +418,11 @@ final class ArPlace {
         long lookedAt;
         float[] slideFrom;
         float slideAt = -1f;
+        // A flat thing (a sticker, the seal): the surface under it as it is seen better, the plane
+        // ARCore has detected there, and the turn it slides from (ArActivity.settleFlat).
+        final ArSurface.Steady resting = new ArSurface.Steady();
+        com.google.ar.core.Plane restingPlane;
+        float[] slideTurn;
         // Taken away; its anchor is let go on the GL thread.
         boolean removed;
         // Breaking up out of the ground (ArEmerge; only the Shinnecock Monument): since when (uptime
