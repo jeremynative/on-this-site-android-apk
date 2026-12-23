@@ -1005,7 +1005,10 @@ final class NativeMapController {
         map.setMinZoomPreference(6.0);
         map.setMaxZoomPreference(18.0);
         stableCamera = map.getCameraPosition();
-        map.addOnCameraIdleListener(this::notifyCameraChanged);
+        map.addOnCameraIdleListener(() -> {
+            // (between two pieces of a glide the map also calls itself at rest)
+            if (!gliding) notifyCameraChanged();
+        });
         // Markers kept back while none was near the view go onto the map the moment the view starts to change.
         map.addOnCameraMoveStartedListener(reason -> {
             cameraMoving = true;
@@ -3345,8 +3348,6 @@ final class NativeMapController {
     }
 
     private void notifyCameraChanged() {
-        // (each frame of a glide counts as a view come to rest)
-        if (gliding) return;
         cameraMoving = false;
         if (map == null) return;
         // The view has come to rest: the fade stays for what is still arriving, then goes off.

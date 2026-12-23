@@ -16,5 +16,5 @@ assert(/nativeGestureInProgress\(\) \|\| glideRevision != cameraIntentRevision/.
 const viewport = between("    void updateViewport(", "\n    void updateBlockedTouchRegions(");
 assert(viewport.includes("if (boundsChanged && !gliding && cameraToPreserve != null) {") && viewport.includes("if (map == null || gliding"), "A layout change in a flight doesn't put the old view back.");
 assert(java.includes("JSONObject camera = !gliding && cameraRevision == cameraIntentRevision ?"), "The page's view, the one the flight left, doesn't end the flight.");
-assert(/private void notifyCameraChanged\(\) \{\s*(?:\/\/[^\n]*\n\s*)*if \(gliding\) return;/.test(java), "The page hears of a flight when it lands, not at every step.");
+assert(/addOnCameraIdleListener\(\(\) -> \{\s*(?:\/\/[^\n]*\n\s*)*if \(!gliding\) notifyCameraChanged\(\);/.test(java), "The page hears of a flight when it lands, not at every step.");
 console.log("Tour glide: soft and even, names still, and only a finger or a new view ends it.");
