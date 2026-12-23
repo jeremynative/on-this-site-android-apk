@@ -2306,8 +2306,10 @@ final class NativeMapController {
             pendingStateJson = stateJson;
             return;
         }
+        long startedAt = SystemClock.uptimeMillis();
         try {
             JSONObject payload = new JSONObject(stateJson);
+            long readAt = SystemClock.uptimeMillis();
             if (keptState) {
                 for (Iterator<String> keys = changedStateParts.keys(); keys.hasNext(); ) {
                     String key = keys.next();
@@ -2366,7 +2368,9 @@ final class NativeMapController {
                     + ", biographyPaths=" + featureCount(payload.optJSONObject("biographyPaths"))
                     + ", events=" + featureCount(payload.optJSONObject("events"))
                     + ", journey=" + featureCount(payload.optJSONObject("profilePath"))
-                    + ", profilePoints=" + featureCount(payload.optJSONObject("profilePoints")));
+                    + ", profilePoints=" + featureCount(payload.optJSONObject("profilePoints"))
+                    + ", readMs=" + (readAt - startedAt)
+                    + ", ms=" + (SystemClock.uptimeMillis() - startedAt));
                 lastBaseStateSignature = baseSignature;
             }
             setSource(style, USER_LOCATION_SOURCE_ID, payload.optJSONObject("userLocation"));
@@ -2772,9 +2776,9 @@ final class NativeMapController {
         GeoJsonSource source = style.getSourceAs(TERRITORY_SOURCE_ID);
         if (source == null) return;
         if (featureCount(collection) >= BUNDLED_TERRITORY_SLUGS.length) {
-            source.setGeoJson(FeatureCollection.fromJson(collection.toString()));
+            source.setGeoJson(collection.toString());
         } else {
-            source.setGeoJson(FeatureCollection.fromJson(bundledTerritoryGeoJson(false)));
+            source.setGeoJson(bundledTerritoryGeoJson(false));
         }
     }
 
@@ -2862,7 +2866,9 @@ final class NativeMapController {
                 }
             }
         }
-        source.setGeoJson(FeatureCollection.fromJson(collection == null ? EMPTY_FEATURE_COLLECTION : collection.toString()));
+        // MapLibre reads the text itself, off the main thread. Making Java objects of it first held the main thread up
+        // for seconds at a cold start (tablet B, 2026-12-22 and 23).
+        source.setGeoJson(collection == null ? EMPTY_FEATURE_COLLECTION : collection.toString());
     }
 
     private int featureCount(JSONObject collection) {
