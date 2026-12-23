@@ -63,6 +63,19 @@ public final class VerifyArSurface {
         return seen;
     }
 
+    static int steps = 0;
+    /** Each block of the picture at one distance (its middle's), softly joined: the wall's slant shows only over a wide part. */
+    static double[][] stepped(double[][] seen, int size) {
+        double[][] out = new double[H][W];
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            int cx = Math.min(W - 1, x / size * size + size / 2), cy = Math.min(H - 1, y / size * size + size / 2);
+            double sum = 0; int n = 0;
+            for (int j = Math.max(0, cy - 2); j <= Math.min(H - 1, cy + 2); j++) for (int i = Math.max(0, cx - 2); i <= Math.min(W - 1, cx + 2); i++) if (!Double.isNaN(seen[j][i])) { sum += seen[j][i]; n++; }
+            out[y][x] = n == 0 ? Double.NaN : sum / n;
+        }
+        return out;
+    }
+
     /** The tilt read as before: from the readings right beside the crosshair. */
     static double[] oldNormal(double[][] seen, Camera camera) {
         int x = W / 2, y = H / 2;
@@ -90,8 +103,18 @@ public final class VerifyArSurface {
             double value = seen[(int) ((v + 1) / 2 * H)][(int) ((u + 1) / 2 * W)];
             aways[i] = (float) (1 / value);
         }
-        return ArSurface.read(f(taken.eye), ways, aways, way, floor);
+        return ArSurface.read(f(taken.eye), ways, aways, way, floor, patch > .8);
     }
+
+    static int known(ArSurface.Look look) { return look.kind == ArSurface.Kind.FACING ? ArSurface.GUESSED : ArSurface.SHOWN; }
+
+    /** Both looks at a depth picture, close and wide, as AR takes them. */
+    static ArSurface.Look both(double[][] seen, Camera taken, float[] way, float floor) {
+        return ArSurface.join(read(seen, taken, way, .45, floor), read(seen, taken, way, .92, floor), f(taken.eye));
+    }
+
+    // Points measured on the scene (x, y, z, trust), if any, some of them on other things.
+    static float[] solid;
 
     static final class Walk {
         double worst, meanOff, oldJump, newJump, oldWorst, slip; int shown, late, n;
@@ -119,9 +142,12 @@ public final class VerifyArSurface {
                     double[][] wrong = new double[H][W];
                     boolean close = random.nextBoolean();
                     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) wrong[y][x] = close ? 3.5 : Math.max(.06, .1 + .9 * y / H);
-                    look = read(wrong, taken, way, .45, floor);
-                } else look = read(seen, taken, way, .45, floor);
-                if (look != null) steady.look(look.normal, look.point, false, eye, way, now);
+                    look = both(wrong, taken, way, floor);
+                } else look = both(seen, taken, way, floor);
+                float[] wall = solid == null || look == null || look.kind == ArSurface.Kind.LEVEL ? null
+                    : ArSurface.wall(solid, Math.min(solid.length / 4, 6 + k), eye, way, (float) dot(look.point, eye, way));
+                if (wall != null) steady.look(new float[] {wall[0], wall[1], wall[2]}, new float[] {wall[3], wall[4], wall[5]}, ArSurface.MEASURED, eye, way, now);
+                else if (look != null) steady.look(look.normal, look.point, known(look), eye, way, now);
                 double[] old = oldNormal(seen, taken);
                 if (!Double.isNaN(old[0])) {
                     if (oldLast != null && k > skip) walk.oldJump = Math.max(walk.oldJump, angle(oldLast, f(old)));
@@ -129,7 +155,7 @@ public final class VerifyArSurface {
                     oldLast = old;
                 }
             }
-            seen = depth(scene, camera, waver, amount, holes); taken = camera;
+            seen = depth(scene, camera, waver, amount, holes); if (steps > 0) seen = stepped(seen, steps); taken = camera;
             float[] at = steady.meets(eye, way, now);
             if (at == null) { if (k > skip) walk.late++; continue; }
             float[] turn = steady.turn(ArPlacement.placedRotation(steady.normal(), at, eye, false), now);
@@ -144,6 +170,7 @@ public final class VerifyArSurface {
         walk.meanOff /= Math.max(1, walk.n);
         return walk;
     }
+    static double dot(float[] point, float[] eye, float[] way) { return (point[0] - eye[0]) * way[0] + (point[1] - eye[1]) * way[1] + (point[2] - eye[2]) * way[2]; }
     static double scene(Scene scene, Camera camera) { return 1 / scene.away(camera.eye, camera.way(0, 0)); }
     static float[] yAxis(float[] q) {
         return new float[] {2 * (q[0] * q[1] - q[3] * q[2]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]), 2 * (q[1] * q[2] + q[3] * q[0])};
@@ -165,6 +192,17 @@ public final class VerifyArSurface {
             }
             return best;
         };
+    }
+
+    /** Points on a wall through (0, 1.5, 0), a couple of centimetres true, in no order with some on bushes and things before it. */
+    static float[] solid(double[] side, int on, int off) {
+        float[] points = new float[(on + off) * 4];
+        for (int i = 0; i < on + off; i++) {
+            double along = random.nextGaussian() * .7, out = random.nextGaussian() * .015; boolean stray = random.nextInt(on + off) < off;
+            if (stray) out = .1 + random.nextDouble() * .9;
+            points[4 * i] = (float) (side[2] * along + side[0] * out); points[4 * i + 1] = (float) (random.nextDouble() * 2.4); points[4 * i + 2] = (float) (-side[0] * along + side[2] * out); points[4 * i + 3] = .3f + random.nextFloat() * .7f;
+        }
+        return points;
     }
 
     static String say(Walk w) {
@@ -209,6 +247,35 @@ public final class VerifyArSurface {
         w = walk(scene(new double[] {0, 1.3, 0}, wall, 4, 1.3, true), wall, new Camera(0, 1.5, 2, 0, -.05), new Camera(.3, 1.5, 1.6, .1, -.05), 90, .02, .1, .04, 0f, 12);
         System.out.println("      " + say(w)); check(w.meanOff < 8 && w.worst < 18 && w.late == 0, "on a wall seen aslant it lies along the wall");
 
+        // A wall with little to see on it: the depth comes in patches square to the camera, so close up it seems to face
+        // the visitor (Jeremy, 2026-12-23). First from the depth alone, then with a few points measured on the wall.
+        for (int turned : new int[] {0, 20, 40, 60}) for (int size : new int[] {18, 30}) for (boolean points : new boolean[] {false, true}) {
+            double b = Math.toRadians(turned); double[] side = {Math.sin(b), 0, Math.cos(b)};
+            steps = size; double mean = 0, worst = 0, jump = 0; int late = 0;
+            for (int run = 0; run < 3; run++) {
+                solid = points ? solid(side, 40, 16) : null;
+                w = walk(scene(new double[] {0, 1.5, 0}, side, 6, 1.5, true), side, new Camera(0, 1.5, 2.6, 0, -.05), new Camera(.3, 1.5, 1.6, .1, -.05), 120, .015, .1, .03, 0f, points ? 30 : 20);
+                mean += w.meanOff / 3; worst = Math.max(worst, w.worst); jump = Math.max(jump, w.newJump); late += w.late;
+            }
+            steps = 0; solid = null;
+            check(late == 0 && jump < 8 && (points ? mean < 5 && worst < 12 : mean < 24), String.format("a bare wall turned %d° (depth in patches of %d%s): %.0f° off on average, %.0f° at worst", turned, size, points ? ", some points measured" : "", mean, worst));
+        }
+
+        // A sign with a building's wall not far behind it, facing another way: it lies on the sign, not along the building.
+        for (double gap : new double[] {.45, .8}) for (int turned : new int[] {0, 30}) for (boolean points : new boolean[] {false, true}) {
+            double b = Math.toRadians(turned); double[] side = {Math.sin(b), 0, Math.cos(b)};
+            Scene front = scene(new double[] {0, 1.3, 0}, side, .6, .4, true), back = scene(new double[] {0, 1.5, -gap}, new double[] {0, 0, 1}, 8, 1.5, true);
+            if (points) {
+                float[] on = solid(side, 14, 0), behind = solid(new double[] {0, 0, 1}, 40, 0); solid = new float[on.length + behind.length];
+                for (int i = 0; i < 14; i++) { on[4 * i] *= .55f; on[4 * i + 2] *= .55f; }
+                for (int i = 0; i < 40; i++) behind[4 * i + 2] -= gap;
+                for (int i = 0; i < 54; i++) System.arraycopy(i % 4 == 0 && i / 4 < 14 ? on : behind, 4 * (i % 4 == 0 && i / 4 < 14 ? i / 4 : Math.min(39, i - i / 4 - 1)), solid, 4 * i, 4);
+            }
+            w = walk((eye, way) -> Math.min(front.away(eye, way), back.away(eye, way)), side, new Camera(0, 1.5, 2.6, 0, -.08), new Camera(.1, 1.5, 1.4, 0, -.14), 120, .015, .1, .03, 0f, points ? 30 : 20);
+            solid = null;
+            check(w.late == 0 && w.meanOff < 14 && w.slip < .1, String.format("a sign turned %d°, a wall %.0f cm behind it%s: %.0f° off on average, %.0f° at worst, distance off %.0f%%", turned, gap * 100, points ? ", points on both" : "", w.meanOff, w.worst, w.slip * 100));
+        }
+
         // The aim moves from the sign down to the grass: it lies down there within a third of a second, and stays.
         Scene sign = scene(new double[] {0, 1.05, 0}, new double[] {0, 0, 1}, .6, .375, true);
         ArSurface.Steady steady = new ArSurface.Steady(); Waver waver = new Waver(5, .75); int after = -1, flips = 0; boolean wasLevel = false;
@@ -216,7 +283,7 @@ public final class VerifyArSurface {
             double tilt = k < 40 ? -Math.atan2(.45, 1.6) : k < 46 ? -Math.atan2(.45, 1.6) - (k - 40) / 6. * .55 : -Math.atan2(.45, 1.6) - .55;
             Camera camera = new Camera(0, 1.5, 1.6, 0, tilt); waver.next(); long now = 1000 + k * 33L;
             ArSurface.Look look = read(depth(sign, camera, waver, .02, .1), camera, f(camera.way(0, 0)), .45, 0f);
-            if (look != null) steady.look(look.normal, look.point, false, f(camera.eye), f(camera.way(0, 0)), now);
+            if (look != null) steady.look(look.normal, look.point, known(look), f(camera.eye), f(camera.way(0, 0)), now);
             boolean level = steady.normal() != null && steady.normal()[1] > .9f;
             if (level != wasLevel) { flips++; wasLevel = level; }
             if (level && after < 0) after = k;
@@ -225,10 +292,10 @@ public final class VerifyArSurface {
 
         // A plane ARCore detects takes over at once from a guess, and depth doesn't take it back.
         steady = new ArSurface.Steady(); float[] eye = {0, 1.5f, 2}, way = {0, 0, -1}; long now = 1000;
-        for (int k = 0; k < 10; k++) steady.look(new float[] {0, .5f, .866f}, new float[] {0, 1.5f, .1f}, false, eye, way, now += 33);
-        for (int k = 0; k < 4; k++) steady.look(new float[] {0, 0, 1}, new float[] {0, 1.5f, 0}, true, eye, way, now += 33);
+        for (int k = 0; k < 10; k++) steady.look(new float[] {0, .5f, .866f}, new float[] {0, 1.5f, .1f}, ArSurface.SHOWN, eye, way, now += 33);
+        for (int k = 0; k < 4; k++) steady.look(new float[] {0, 0, 1}, new float[] {0, 1.5f, 0}, ArSurface.DETECTED, eye, way, now += 33);
         boolean took = steady.normal()[2] > .999f;
-        for (int k = 0; k < 15; k++) steady.look(new float[] {0, .5f, .866f}, new float[] {0, 1.5f, .1f}, false, eye, way, now += 33);
+        for (int k = 0; k < 15; k++) steady.look(new float[] {0, .5f, .866f}, new float[] {0, 1.5f, .1f}, ArSurface.SHOWN, eye, way, now += 33);
         check(took && steady.normal()[2] > .999f, "a wall ARCore has detected wins over a guess and keeps its place");
 
         long began = System.nanoTime(); Camera camera = new Camera(0, 1.5, 1.6, 0, pitch); double[][] seen = depth(sign, camera, waver, .02, .1);

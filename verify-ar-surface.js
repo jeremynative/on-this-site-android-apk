@@ -10,6 +10,10 @@ assert(/Aim aim = flat \? steadyAim\(/.test(method("    private void placeChosen
 const preview = method("    private void collectPlaced(");
 assert(/Aim aim = flat \? steadyAim\(/.test(preview) && preview.includes("if (flat) easedAim("), "The preview shows the surface held steady, eased.");
 assert(method("    private void settleArrows(").includes("settleFlat(frame, viewProjection, eye, lying)"), "A sticker put on is turned flat once its surface is seen better.");
+// A wall with little to see on it seems to face the visitor in the smoothed depth (0.1.938, "it just stays pointed too directly back at the user").
+const look = method("    private FlatLook lookFlat(");
+assert(look.indexOf("planeUnder(") > 0 && look.indexOf("ArSurface.MEASURED") > look.indexOf("planeUnder(") && look.indexOf("ArSurface.SHOWN") > look.indexOf("ArSurface.MEASURED"), "A wall's slant comes from a detected plane first, then measured points, then the smoothed depth.");
+assert(look.includes("ArSurface.join("), "The smoothed depth is looked at over most of the view too.");
 
 const local = [process.env.JAVA_HOME, "../.tools/jdk-17"].filter(Boolean).map(home => path.join(home, "bin")).find(bin => fs.existsSync(path.join(bin, process.platform === "win32" ? "javac.exe" : "javac")));
 const tool = name => local ? path.join(local, name) : name, out = fs.mkdtempSync(path.join(os.tmpdir(), "ar-surface-"));

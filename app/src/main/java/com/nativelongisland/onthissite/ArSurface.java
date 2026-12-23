@@ -19,6 +19,8 @@ final class ArSurface {
     static final int COUNT = SIDE * SIDE;
     // A reading is on a plane within this (1/m): 3 cm at 1 m, 12 cm at 2 m, 27 cm at 3 m.
     private static final float ON = 0.03f;
+    // In a look over most of the view, where patches of the depth stand off the wall by more.
+    private static final float ON_WIDE = 0.07f;
     // Too little of the patch agrees on anything below this share.
     private static final float LEAST_SHARE = 0.3f;
 
@@ -44,6 +46,13 @@ final class ArSurface {
      * ground, if known (else NaN). Null with too few readings.
      */
     static Look read(float[] from, float[] ways, float[] aways, float[] way, float floor) {
+        return read(from, ways, aways, way, floor, false);
+    }
+
+    /** The same, or over most of the view (wide), where every part counts more alike. */
+    static Look read(float[] from, float[] ways, float[] aways, float[] way, float floor, boolean wide) {
+        float on = wide ? ON_WIDE : ON;
+        float falls = wide ? 0.8f : 0.5f;
         float[] inverse = new float[COUNT];
         float[] weight = new float[COUNT];
         float all = 0f;
@@ -51,7 +60,7 @@ final class ArSurface {
         for (int i = 0; i < COUNT; i++) {
             float u = (i % SIDE) * 2f / (SIDE - 1) - 1f;
             float v = (i / SIDE) * 2f / (SIDE - 1) - 1f;
-            float w = (float) Math.exp(-(u * u + v * v) / (2f * 0.5f * 0.5f));
+            float w = (float) Math.exp(-(u * u + v * v) / (2f * falls * falls));
             all += w;
             if (Float.isNaN(aways[i]) || aways[i] < 0.25f) continue;
             inverse[i] = 1f / aways[i];
@@ -61,9 +70,9 @@ final class ArSurface {
         if (seen < 0.25f * all) return null;
         float centre = middle(inverse, weight);
         if (Float.isNaN(centre)) return null;
-        float[] wall = best(ways, inverse, weight, seen, way, centre, Kind.WALL);
-        float[] level = best(ways, inverse, weight, seen, way, centre, Kind.LEVEL);
-        float[] tilted = best(ways, inverse, weight, seen, way, centre, Kind.TILTED);
+        float[] wall = best(ways, inverse, weight, seen, way, centre, Kind.WALL, on);
+        float[] level = best(ways, inverse, weight, seen, way, centre, Kind.LEVEL, on);
+        float[] tilted = best(ways, inverse, weight, seen, way, centre, Kind.TILTED, on);
         Look look = new Look();
         look.wall = wall[3];
         look.level = level[3];
@@ -104,6 +113,182 @@ final class ArSurface {
         return look;
     }
 
+    // How well a surface's tilt is known: it is taken to face the visitor; the smoothed depth shows
+    // it; solid points measured on it show it; ARCore has detected it as a plane.
+    static final int GUESSED = 0;
+    static final int SHOWN = 1;
+    static final int MEASURED = 2;
+    static final int DETECTED = 3;
+
+    /**
+     * A wall's own slant, from a close look and one over most of the view. On a wall with little to
+     * see on it ARCore's smoothed depth comes in patches square to the camera, so close up every
+     * wall seems to face the visitor (Jeremy, 2026-12-23: "on some surface it just stays pointed too
+     * directly back at the user ... instead of following the surface of wall"); over a wide part the
+     * slant shows. Where the surface is, and what it is when it is no wall, is the close look's to say.
+     */
+    static Look join(Look close, Look wide, float[] eye) {
+        if (close == null) return wide != null && wide.kind == Kind.WALL && wide.wall >= 0.5f ? wide : null;
+        if (wide == null || wide.kind != Kind.WALL || wide.wall < 0.45f || close.kind != Kind.WALL && close.kind != Kind.FACING) return close;
+        if (Math.abs(1f / away(close, eye) - 1f / away(wide, eye)) > 0.06f) return close;
+        Look look = new Look();
+        look.kind = Kind.WALL;
+        look.normal = wide.normal;
+        look.point = close.point;
+        look.wall = wide.wall;
+        look.level = close.level;
+        look.tilted = close.tilted;
+        return look;
+    }
+
+    private static float away(Look look, float[] eye) {
+        return Math.max(0.1f, (float) Math.sqrt((look.point[0] - eye[0]) * (look.point[0] - eye[0])
+            + (look.point[1] - eye[1]) * (look.point[1] - eye[1]) + (look.point[2] - eye[2]) * (look.point[2] - eye[2])));
+    }
+
+    /**
+     * The upright plane that points measured in the world lie on, near where the depth says the
+     * crosshair meets something: ARCore's feature points and its confident depth readings, a few
+     * centimetres true, unlike the smoothed depth. points: x, y, z and how far each is to be
+     * trusted (0 to 1). Gives the wall's normal (toward the visitor) and a point where the line
+     * from eye along way meets it, six floats, or null unless enough points, spread along it,
+     * agree well enough to tell its slant.
+     */
+    static float[] wall(float[] points, int count, float[] eye, float[] way, float away) {
+        float flat = (float) Math.hypot(way[0], way[2]);
+        if (flat < 0.3f || Float.isNaN(away)) return null;
+        float atX = eye[0] + way[0] * away;
+        float atZ = eye[2] + way[2] * away;
+        float near = 0.02f + 0.01f * away * away;
+        float slack = 0.06f + 0.03f * away * away;
+        float reach = Math.max(0.5f, 0.45f * away);
+        float[] weight = new float[count];
+        int[] kept = new int[count];
+        int some = 0;
+        float all = 0f;
+        for (int i = 0; i < count; i++) {
+            float dx = points[4 * i] - atX;
+            float dz = points[4 * i + 2] - atZ;
+            float off = (dx * dx + dz * dz) / (2f * reach * reach);
+            if (off > 4f || points[4 * i + 3] <= 0f) continue;
+            weight[i] = points[4 * i + 3] * (float) Math.exp(-off);
+            all += weight[i];
+            kept[some++] = i;
+        }
+        if (some < 8) return null;
+        float bestScore = 0f;
+        float[] best = null;
+        int seed = 20261223;
+        for (int t = 0; t < 160; t++) {
+            seed = seed * 1103515245 + 12345;
+            int a = kept[((seed >>> 8) & 0x7fffff) % some];
+            seed = seed * 1103515245 + 12345;
+            int b = kept[((seed >>> 8) & 0x7fffff) % some];
+            float dx = points[4 * b] - points[4 * a];
+            float dz = points[4 * b + 2] - points[4 * a + 2];
+            float apart = (float) Math.hypot(dx, dz);
+            if (apart < 0.12f) continue;
+            float[] line = {dz / apart, -dx / apart, 0f};
+            line[2] = line[0] * points[4 * a] + line[1] * points[4 * a + 2];
+            float score = agree(line, points, weight, kept, some, near, eye, way, away, slack);
+            if (score > bestScore) {
+                bestScore = score;
+                best = line;
+            }
+        }
+        for (int round = 0; round < 3 && best != null; round++) {
+            float[] line = straighten(best, points, weight, kept, some, near);
+            if (line == null) break;
+            float score = agree(line, points, weight, kept, some, near, eye, way, away, slack);
+            if (score < bestScore) break;
+            bestScore = score;
+            best = line;
+        }
+        if (best == null || bestScore < 0.35f * all) return null;
+        // How well the points tell the slant: how many lie on it, how far along it they reach.
+        float on = 0f;
+        float middle = 0f;
+        float square = 0f;
+        float stray = 0f;
+        int lie = 0;
+        for (int k = 0; k < some; k++) {
+            int i = kept[k];
+            float off = best[0] * points[4 * i] + best[1] * points[4 * i + 2] - best[2];
+            if (Math.abs(off) > near) continue;
+            float along = -best[1] * points[4 * i] + best[0] * points[4 * i + 2];
+            on += weight[i];
+            middle += weight[i] * along;
+            square += weight[i] * along * along;
+            stray += weight[i] * off * off;
+            lie++;
+        }
+        middle /= on;
+        float spread = (float) Math.sqrt(Math.max(0f, square / on - middle * middle));
+        float unsure = (float) Math.sqrt(stray / on + 1e-5f) / (Math.max(1e-3f, spread) * (float) Math.sqrt(Math.min(lie, 25)));
+        if (lie < 8 || spread < 0.1f || unsure > 0.09f) return null;
+        float lean = best[0] * way[0] + best[1] * way[2];
+        float meets = (best[2] - best[0] * eye[0] - best[1] * eye[2]) / lean;
+        float sign = lean > 0f ? -1f : 1f;
+        return new float[] {sign * best[0], 0f, sign * best[1], eye[0] + way[0] * meets, eye[1] + way[1] * meets, eye[2] + way[2] * meets};
+    }
+
+    private static float agree(float[] line, float[] points, float[] weight, int[] kept, int some, float near, float[] eye, float[] way, float away, float slack) {
+        float lean = line[0] * way[0] + line[1] * way[2];
+        if (Math.abs(lean) < 0.17f) return 0f;
+        float meets = (line[2] - line[0] * eye[0] - line[1] * eye[2]) / lean;
+        if (Math.abs(meets - away) > slack) return 0f;
+        // The nearer to where the depth says it is, the better: not the wall behind a sign.
+        float far = (meets - away) / slack;
+        float score = 0f;
+        for (int k = 0; k < some; k++) {
+            int i = kept[k];
+            float off = (line[0] * points[4 * i] + line[1] * points[4 * i + 2] - line[2]) / near;
+            if (off < 1f && off > -1f) score += weight[i] * (1f - off * off);
+        }
+        return score * (1f - 0.7f * far * far);
+    }
+
+    /** The line (seen from above) best through the points near this one. */
+    private static float[] straighten(float[] line, float[] points, float[] weight, int[] kept, int some, float near) {
+        double all = 0;
+        double mx = 0;
+        double mz = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            double xx = 0;
+            double xz = 0;
+            double zz = 0;
+            for (int k = 0; k < some; k++) {
+                int i = kept[k];
+                double off = (line[0] * points[4 * i] + line[1] * points[4 * i + 2] - line[2]) / (1.5 * near);
+                if (off >= 1 || off <= -1) continue;
+                double w = weight[i] * (1 - off * off);
+                if (pass == 0) {
+                    all += w;
+                    mx += w * points[4 * i];
+                    mz += w * points[4 * i + 2];
+                } else {
+                    double x = points[4 * i] - mx;
+                    double z = points[4 * i + 2] - mz;
+                    xx += w * x * x;
+                    xz += w * x * z;
+                    zz += w * z * z;
+                }
+            }
+            if (all < 1e-6) return null;
+            if (pass == 0) {
+                mx /= all;
+                mz /= all;
+                continue;
+            }
+            // Across the way they spread most.
+            double turn = 0.5 * Math.atan2(2 * xz, xx - zz);
+            float[] better = {(float) -Math.sin(turn), (float) Math.cos(turn), 0f};
+            better[2] = (float) (better[0] * mx + better[1] * mz);
+            return better;
+        }
+        return null;
+    }
+
     /** With nothing to tell the tilt by: upright facing the visitor, or level when looking well down. */
     static float[] facing(float[] way) {
         if (way[1] < -0.72f) return new float[] {0f, 1f, 0f};
@@ -131,7 +316,7 @@ final class ArSurface {
     }
 
     /** The plane of this kind the most readings agree on: m and its share (0 with none through the crosshair). */
-    private static float[] best(float[] ways, float[] inverse, float[] weight, float seen, float[] way, float centre, Kind kind) {
+    private static float[] best(float[] ways, float[] inverse, float[] weight, float seen, float[] way, float centre, Kind kind, float on) {
         float[] best = {0f, 0f, 0f, 0f};
         int tries = kind == Kind.LEVEL ? 24 : kind == Kind.WALL ? 40 : 90;
         // The same tries every time, so the same depth always gives the same answer.
@@ -143,27 +328,27 @@ final class ArSurface {
                 at[k] = ((seed >>> 8) & 0x7fffff) % COUNT;
             }
             float[] m = through(ways, inverse, weight, at, kind);
-            if (m != null) keep(best, m, ways, inverse, weight, seen, way, centre);
+            if (m != null) keep(best, m, ways, inverse, weight, seen, way, centre, on);
         }
         float[] m = {best[0], best[1], best[2]};
         for (int round = 0; round < 4 && best[3] > 0f; round++) {
-            m = settle(m, ways, inverse, weight, kind, way);
+            m = settle(m, ways, inverse, weight, kind, way, on);
             if (m == null) break;
-            keep(best, m, ways, inverse, weight, seen, way, centre);
+            keep(best, m, ways, inverse, weight, seen, way, centre, on);
         }
         return best;
     }
 
-    private static void keep(float[] best, float[] m, float[] ways, float[] inverse, float[] weight, float seen, float[] way, float centre) {
+    private static void keep(float[] best, float[] m, float[] ways, float[] inverse, float[] weight, float seen, float[] way, float centre, float on) {
         float ahead = m[0] * way[0] + m[1] * way[1] + m[2] * way[2];
-        if (ahead < 0.05f || Math.abs(ahead - centre) > 2f * ON) return;
+        if (ahead < 0.05f || Math.abs(ahead - centre) > 2f * on) return;
         // Never one seen almost edge on.
         float size = (float) Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
         if (ahead < 0.1f * size) return;
         float agree = 0f;
         for (int i = 0; i < COUNT; i++) {
             if (weight[i] == 0f) continue;
-            float off = (m[0] * ways[i * 3] + m[1] * ways[i * 3 + 1] + m[2] * ways[i * 3 + 2] - inverse[i]) / ON;
+            float off = (m[0] * ways[i * 3] + m[1] * ways[i * 3 + 1] + m[2] * ways[i * 3 + 2] - inverse[i]) / on;
             if (off < 1f && off > -1f) agree += weight[i] * (1f - off * off);
         }
         agree /= seen;
@@ -202,7 +387,7 @@ final class ArSurface {
     private static final double FACES = 0.0006;
 
     /** The plane best through all the readings near m, those nearest it counting most. */
-    private static float[] settle(float[] m, float[] ways, float[] inverse, float[] weight, Kind kind, float[] way) {
+    private static float[] settle(float[] m, float[] ways, float[] inverse, float[] weight, Kind kind, float[] way, float on) {
         double[][] sums = new double[3][4];
         double counted = 0;
         for (int i = 0; i < COUNT; i++) {
@@ -210,7 +395,7 @@ final class ArSurface {
             float x = ways[i * 3];
             float y = ways[i * 3 + 1];
             float z = ways[i * 3 + 2];
-            float off = (m[0] * x + m[1] * y + m[2] * z - inverse[i]) / (1.5f * ON);
+            float off = (m[0] * x + m[1] * y + m[2] * z - inverse[i]) / (1.5f * on);
             if (off >= 1f || off <= -1f) continue;
             double w = weight[i] * (1f - off * off);
             counted += w;
@@ -290,8 +475,12 @@ final class ArSurface {
         private static final float SAME_WAY = 0.906f;
         // Two uprights at one place this near each other (50 degrees) are one wall, seen poorly.
         private static final float SAME_WALL = 0.64f;
+        // A wall known better than a look that turns it by less than this (80 degrees) keeps its slant.
+        private static final float SAME_UPRIGHT = 0.17f;
         // How much one look counts at least, once there have been many.
         private static final float LEAST = 0.03f;
+        // A slant measured is trusted over what the smoothed depth shows for this long after it was last measured.
+        private static final long TRUSTED_MS = 2500;
         // With no look at all for this long, or for this long nothing where the crosshair points.
         private static final long HELD_MS = 900;
         // How soon the drawn sticker eases onto a changed surface.
@@ -302,12 +491,13 @@ final class ArSurface {
         private float[] normal;
         private float offset;
         private int looks;
-        private boolean sure;
+        private int trust;
+        private long trustedAt;
         private long seenAt;
         private float[] otherNormal;
         private float otherOffset;
         private int otherLooks;
-        private boolean otherSure;
+        private int otherTrust;
         private long otherSince;
         // What is drawn: its turn, and how far (a ratio, as a logarithm) it still is from where it belongs.
         private float[] turn;
@@ -337,7 +527,12 @@ final class ArSurface {
 
         /** Whether the surface held is a plane ARCore has detected. */
         boolean sure() {
-            return normal != null && sure;
+            return normal != null && trust == DETECTED;
+        }
+
+        /** How well its tilt is known (GUESSED to DETECTED). */
+        int trust() {
+            return normal == null ? GUESSED : trust;
         }
 
         /** How far away it was last drawn (metres), or a usual arm's reach and a half. */
@@ -347,9 +542,10 @@ final class ArSurface {
 
         /**
          * One look at what is under the crosshair (the line from eye along way): the surface's
-         * normal, a point on it, and whether it is a plane ARCore has detected (sure).
+         * normal, a point on it, and how well its tilt is known (GUESSED to DETECTED). What is known
+         * better decides a wall's slant; poorer looks only say that it is still there.
          */
-        void look(float[] found, float[] point, boolean surely, float[] eye, float[] way, long now) {
+        void look(float[] found, float[] point, int known, float[] eye, float[] way, long now) {
             float[] facing = dot(found, way) > 0f ? new float[] {-found[0], -found[1], -found[2]} : found;
             float at = dot(facing, point);
             float away = along(facing, at, eye, way);
@@ -358,23 +554,36 @@ final class ArSurface {
                 normal = facing.clone();
                 offset = at;
                 looks = 1;
-                sure = surely;
+                trust = known;
+                trustedAt = now;
                 seenAt = now;
                 return;
             }
             float held = along(normal, offset, eye, way);
             boolean near = !Float.isNaN(held) && Math.abs(1f / away - 1f / held) < SAME_AWAY;
+            float same = dot(facing, normal);
             boolean upright = Math.abs(facing[1]) < 0.02f && Math.abs(normal[1]) < 0.02f;
-            if (near && dot(facing, normal) > (upright && !surely ? SAME_WALL : SAME_WAY)) {
+            int believed = trust == MEASURED && now - trustedAt > TRUSTED_MS ? SHOWN : trust;
+            if (near && upright && known < believed && same > SAME_UPRIGHT) {
                 looks++;
                 seenAt = now;
-                // A detected plane outweighs any number of depth readings.
-                if (surely && !sure) {
-                    sure = true;
-                    looks = Math.max(looks, 4);
-                    move(facing, at, eye, way, 1f);
-                } else if (surely || !sure) {
-                    move(facing, at, eye, way, surely ? 0.3f : Math.max(LEAST, 1f / looks));
+                if (otherNormal != null && --otherLooks <= 0) otherNormal = null;
+                return;
+            }
+            boolean merges = upright && known <= SHOWN && believed <= SHOWN && known >= believed;
+            if (near && same > (merges ? SAME_WALL : SAME_WAY)) {
+                looks++;
+                seenAt = now;
+                if (known > believed) {
+                    // Better known now: what was guessed before counts for little.
+                    trust = known;
+                    trustedAt = now;
+                    looks = known == DETECTED ? Math.max(looks, 4) : 2;
+                    move(facing, at, eye, way, known == DETECTED ? 1f : 0.5f);
+                } else if (known == believed) {
+                    trust = known;
+                    trustedAt = now;
+                    move(facing, at, eye, way, known == DETECTED ? 0.3f : Math.max(LEAST, 1f / looks));
                 }
                 if (otherNormal != null && --otherLooks <= 0) otherNormal = null;
                 return;
@@ -384,14 +593,14 @@ final class ArSurface {
                 float other = along(otherNormal, otherOffset, eye, way);
                 if (!Float.isNaN(other) && Math.abs(1f / away - 1f / other) < SAME_AWAY && dot(facing, otherNormal) > SAME_WAY) {
                     otherLooks++;
-                    otherSure |= surely;
+                    otherTrust = Math.max(otherTrust, known);
                     float share = 1f / Math.min(otherLooks, 8);
                     float[] mixed = unit(otherNormal[0] + (facing[0] - otherNormal[0]) * share,
                         otherNormal[1] + (facing[1] - otherNormal[1]) * share, otherNormal[2] + (facing[2] - otherNormal[2]) * share);
                     float mixedAway = 1f / (1f / other + (1f / away - 1f / other) * share);
                     otherNormal = mixed;
                     otherOffset = dot(mixed, reach(eye, way, mixedAway));
-                } else if ((otherLooks -= 2) <= 0) {
+                } else if (known > otherTrust || (otherLooks -= 2) <= 0) {
                     otherNormal = null;
                 }
             }
@@ -399,14 +608,17 @@ final class ArSurface {
                 otherNormal = facing.clone();
                 otherOffset = at;
                 otherLooks = 1;
-                otherSure = surely;
+                otherTrust = known;
                 otherSince = now;
             }
             // The same place seen at another tilt needs more looks than another place; a surface
-            // seen only once or twice gives way sooner, and one ARCore has detected later.
-            int needed = otherSure ? 2 : Math.min(near ? 14 : 5, 2 + looks);
-            long wait = otherSure ? 50 : Math.min(near ? 450 : 130, 40L * looks);
-            if (sure && !otherSure && near) {
+            // seen only once or twice gives way sooner, one better known sooner, a detected one later.
+            int needed = otherTrust == DETECTED ? 2 : Math.min(near ? 14 : 5, 2 + looks);
+            long wait = otherTrust == DETECTED ? 50 : Math.min(near ? 450 : 130, 40L * looks);
+            if (near && otherTrust > believed && otherTrust == MEASURED) {
+                needed = Math.min(needed, 4);
+                wait = Math.min(wait, 130);
+            } else if (near && believed == DETECTED && otherTrust < DETECTED) {
                 needed = 20;
                 wait = 700;
             }
@@ -414,7 +626,8 @@ final class ArSurface {
             normal = otherNormal;
             offset = otherOffset;
             looks = otherLooks;
-            sure = otherSure;
+            trust = otherTrust;
+            trustedAt = now;
             seenAt = now;
             otherNormal = null;
             otherLooks = 0;
