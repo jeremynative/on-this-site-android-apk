@@ -205,6 +205,13 @@ class AppBridge {
         activity.runOnUiThread(() -> activity.syncNativeMapCamera(longitude, latitude, zoom, bearing, tilt));
     }
 
+    /** What plays on the page (shared-listen.js); see MainActivity.setListening. */
+    @JavascriptInterface
+    public void setListening(String token, String stateJson) {
+        if (!activity.validBridgeToken(token)) return;
+        activity.runOnUiThread(() -> activity.setListening(stateJson));
+    }
+
     // The page's 3D map (web PR "app 3D toggle"): while active, the page's own MapLibre map is the map, so the native
     // map is hidden and every touch goes to the page. The page checks for this method before offering 3D.
     /** The account card's 10 AM On This Date notification; see MainActivity.setOnThisDateNotifications. */

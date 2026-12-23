@@ -49,6 +49,7 @@ jobs:
           node verify-bird-wings-native.js
           node verify-roaming-markers-set.js
           node verify-wigwam-house.js
+          node verify-listening.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js
