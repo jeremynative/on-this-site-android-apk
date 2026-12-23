@@ -654,7 +654,7 @@ final class NativeMapController {
         viewportInteractiveBottom = viewportBottom - viewportBottomOcclusion;
         if (map != null && occlusionChanged) {
             map.setPadding(0, 0, viewportRightOcclusion, viewportBottomOcclusion);
-            if (cameraToPreserve != null && !sameCamera(map.getCameraPosition(), cameraToPreserve)) {
+            if (!gliding && cameraToPreserve != null && !sameCamera(map.getCameraPosition(), cameraToPreserve)) {
                 suppressNextCameraCallback = true;
                 map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraToPreserve));
             }
@@ -685,13 +685,14 @@ final class NativeMapController {
         // A panel that closes uncovers the map without changing its size: the credit goes back down with it.
         if (boundsChanged || occlusionChanged) setMapCreditExpanded(mapCreditExpanded);
         setVisible(nextVisibility == View.VISIBLE);
-        if (boundsChanged && cameraToPreserve != null) {
+        // (A flight lands where it was sent; put back here, the map jumped to the end of it.)
+        if (boundsChanged && !gliding && cameraToPreserve != null) {
             Log.d(LOG_TAG, "Preserving camera through viewport change: "
                 + cameraToPreserve.target.getLongitude() + ","
                 + cameraToPreserve.target.getLatitude() + " z" + cameraToPreserve.zoom
                 + " bounds=" + safeLeft + "," + safeTop + " " + safeWidth + "x" + safeHeight);
             container.post(() -> {
-                if (map == null
+                if (map == null || gliding
                     || restoreRevision != viewportRestoreRevision
                     || expectedCameraRevision != cameraIntentRevision) return;
                 CameraPosition currentCamera = map.getCameraPosition();
@@ -1004,7 +1005,10 @@ final class NativeMapController {
         map.setMinZoomPreference(6.0);
         map.setMaxZoomPreference(18.0);
         stableCamera = map.getCameraPosition();
-        map.addOnCameraIdleListener(this::notifyCameraChanged);
+        map.addOnCameraIdleListener(() -> {
+            // (between two pieces of a glide the map also calls itself at rest)
+            if (!gliding) notifyCameraChanged();
+        });
         // Markers kept back while none was near the view go onto the map the moment the view starts to change.
         map.addOnCameraMoveStartedListener(reason -> {
             cameraMoving = true;
@@ -2388,8 +2392,9 @@ final class NativeMapController {
         long startedAt = SystemClock.uptimeMillis();
         try {
             JSONObject payload = read.payload;
-            // The page's camera, unless a finger or a flight has moved the map since the page sent this state.
-            JSONObject camera = cameraRevision == cameraIntentRevision ? payload.optJSONObject("camera") : null;
+            // The page's camera, unless a finger or a flight has moved the map since the page sent this state, or one is
+            // under way (the page has the view it left).
+            JSONObject camera = !gliding && cameraRevision == cameraIntentRevision ? payload.optJSONObject("camera") : null;
             stateSitePoints = payload.optJSONObject("sitePoints");
             stateLabels = payload.optJSONObject("labels");
             stateRead = true;
@@ -3134,6 +3139,7 @@ final class NativeMapController {
         if (sameCamera(current, desired)) return;
         markStartupVisualChange();
         cameraIntentRevision += 1;
+        if (gliding) endGlide();
         cameraGestureAwaitingIdle = false;
         suppressNextCameraCallback = true;
         map.moveCamera(CameraUpdateFactory.newCameraPosition(desired));
@@ -3170,12 +3176,140 @@ final class NativeMapController {
         cameraGestureAwaitingIdle = false;
         int duration = Math.max(0, Math.min(60000, durationMs));
         if (duration == 0) map.moveCamera(CameraUpdateFactory.newCameraPosition(desired));
-        else if (fly) map.animateCamera(CameraUpdateFactory.newCameraPosition(desired), duration);
+        else if (fly) startGlide(desired, duration);
         else map.easeCamera(CameraUpdateFactory.newCameraPosition(desired), duration);
     }
 
     void stopCamera() {
+        if (gliding) {
+            endGlide();
+            suppressNextCameraCallback = false;
+            notifyCameraChanged();
+        }
         if (map != null) map.cancelTransitions();
+    }
+
+    // The tour's flight. MapLibre's own (animateCamera) can't be told how to pace itself: it made
+    // nine tenths of the way in the first half and crept for the rest, so on the tablet the tour rushed and then
+    // seemed stuck (Jeremy, 2026-12-23: "very slow"). Same path (out, across and in again: van Wijk's, as MapLibre's
+    // and the website's), at an even speed with a soft start and landing. A walker is followed in short glides, one
+    // after the other, at one speed throughout.
+    // It is handed to MapLibre as straight pieces, each replaced before it ends, so the map is always in a movement of
+    // its own. (Set frame by frame, MapLibre took the map to be standing still each time and drew every name on whole
+    // pixels: the names shook over the gliding land. Jeremy, 2026-12-23.)
+    private static final long GLIDE_PIECE_MS = 100;
+    private static final long GLIDE_AHEAD_MS = 200;
+    private static final double GLIDE_CURVE = 1.42;
+    private boolean gliding;
+    private boolean glideLanding;
+    private long glideRevision;
+    private long glideStartedAt;
+    private int glideMs;
+    private CameraPosition glideFrom;
+    private CameraPosition glideTo;
+    private final Runnable glideStep = this::stepGlide;
+
+    private void startGlide(CameraPosition target, int durationMs) {
+        CameraPosition from = map.getCameraPosition();
+        if (from == null || from.target == null) {
+            map.moveCamera(CameraUpdateFactory.newCameraPosition(target));
+            return;
+        }
+        map.cancelTransitions();
+        glideFrom = from;
+        glideTo = target;
+        glideMs = durationMs;
+        glideStartedAt = SystemClock.uptimeMillis();
+        glideRevision = cameraIntentRevision;
+        gliding = true;
+        glideLanding = false;
+        mapView.removeCallbacks(glideStep);
+        stepGlide();
+    }
+
+    private void endGlide() {
+        gliding = false;
+        mapView.removeCallbacks(glideStep);
+    }
+
+    private void stepGlide() {
+        if (!gliding) return;
+        // Someone took hold of the map, or it was sent elsewhere.
+        if (map == null || nativeGestureInProgress() || glideRevision != cameraIntentRevision) {
+            endGlide();
+            return;
+        }
+        long spent = SystemClock.uptimeMillis() - glideStartedAt;
+        if (glideLanding) {
+            // The landing is the one stop the page hears of, always (a notice closing meanwhile asks for silence).
+            endGlide();
+            suppressNextCameraCallback = false;
+            if (!sameCamera(map.getCameraPosition(), glideTo)) map.moveCamera(CameraUpdateFactory.newCameraPosition(glideTo));
+            else notifyCameraChanged();
+            return;
+        }
+        long ahead = Math.min(glideMs, spent + GLIDE_AHEAD_MS);
+        glideLanding = ahead >= glideMs;
+        double t = ahead / (double) glideMs;
+        int piece = (int) Math.max(1, ahead - spent);
+        map.easeCamera(CameraUpdateFactory.newCameraPosition(glideLanding ? glideTo : glideAt(glideMs <= 3000 ? t : glidePace(t))), piece, false);
+        mapView.postDelayed(glideStep, glideLanding ? piece + 50 : GLIDE_PIECE_MS);
+    }
+
+    /** How far along at each moment: up to speed over the first fifth, slowing over the last two fifths. */
+    static double glidePace(double t) {
+        double up = 0.2;
+        double down = 0.4;
+        double speed = 1 / (1 - up / 2 - down / 2);
+        if (t < up) return speed * t * t / (2 * up);
+        if (t < 1 - down) return speed * (t - up / 2);
+        double left = 1 - t;
+        return 1 - speed * left * left / (2 * down);
+    }
+
+    private CameraPosition glideAt(double progress) {
+        double world = 512 * Math.pow(2, glideFrom.zoom);
+        double[] a = mercatorPoint(glideFrom.target, world);
+        double[] b = mercatorPoint(glideTo.target, world);
+        double across = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        float density = activity.getResources().getDisplayMetrics().density;
+        double w0 = Math.max(1, Math.max(mapView.getWidth(), mapView.getHeight()) / density);
+        double w1 = w0 / Math.pow(2, glideTo.zoom - glideFrom.zoom);
+        double along = progress;
+        double zoom = glideFrom.zoom + (glideTo.zoom - glideFrom.zoom) * progress;
+        if (across > 1) {
+            double rho2 = GLIDE_CURVE * GLIDE_CURVE;
+            double b0 = (w1 * w1 - w0 * w0 + rho2 * rho2 * across * across) / (2 * w0 * rho2 * across);
+            double b1 = (w1 * w1 - w0 * w0 - rho2 * rho2 * across * across) / (2 * w1 * rho2 * across);
+            double r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0);
+            double r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+            double r = r0 + (r1 - r0) * progress;
+            if (Double.isFinite(r) && Math.abs(r1 - r0) > 1e-6) {
+                along = w0 * (Math.cosh(r0) * Math.tanh(r) - Math.sinh(r0)) / rho2 / across;
+                zoom = glideFrom.zoom + Math.log(Math.cosh(r) / Math.cosh(r0)) / Math.log(2);
+            }
+        }
+        double x = a[0] + (b[0] - a[0]) * along;
+        double y = a[1] + (b[1] - a[1]) * along;
+        double[] from = glideFrom.padding == null ? new double[4] : glideFrom.padding;
+        double[] padding = new double[4];
+        for (int side = 0; side < 4; side += 1) padding[side] = from[side] + (glideTo.padding[side] - from[side]) * progress;
+        double turn = glideFrom.bearing > 180 ? glideFrom.bearing - 360 : glideFrom.bearing;
+        return new CameraPosition.Builder()
+            .target(new LatLng(Math.toDegrees(2 * Math.atan(Math.exp((0.5 - y / world) * 2 * Math.PI)) - Math.PI / 2), x / world * 360 - 180))
+            .padding(padding)
+            .zoom(Math.max(6.0, Math.min(18.0, zoom)))
+            .bearing(turn * (1 - progress))
+            .tilt(glideFrom.tilt * (1 - progress))
+            .build();
+    }
+
+    private static double[] mercatorPoint(LatLng point, double world) {
+        double sine = Math.sin(Math.toRadians(point.getLatitude()));
+        return new double[] {
+            (point.getLongitude() + 180) / 360 * world,
+            (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) * world
+        };
     }
 
     void focusSearchResult(double longitude, double latitude, double zoom, int durationMs) {
