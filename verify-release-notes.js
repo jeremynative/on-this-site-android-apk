@@ -1,0 +1,16 @@
+const assert = require("node:assert/strict"), fs = require("node:fs");
+const { releaseNotes } = require("./scripts/release-notes.js");
+const list = "# T\r\n\r\nWords.\r\n\r\n- c\r\n- b\r\n- a\r\n", fresh = words => words.split("**Also new lately**")[0].match(/^- .*/gm);
+const one = releaseNotes({ version: "0.1.1", list: "- a" });
+assert.deepEqual(fresh(one), ["- a"]);
+const three = releaseNotes({ version: "0.1.2", list, before: one });
+assert.deepEqual(fresh(three), ["- c", "- b"], "only what the last release didn't list is new");
+assert(three.startsWith("**New in 0.1.2**") && /lately\*\*\n\n- a\n/.test(three));
+assert.deepEqual(fresh(releaseNotes({ version: "0.1.3", list, before: three.replace(/\n/g, "\r\n"), title: "A fix" })), ["- A fix"], "a change without a line gives its title");
+assert.deepEqual(fresh(releaseNotes({ version: "0.1.4", list, before: "APK for testing" })), ["- c"], "unknown last words: the newest line only");
+const lines = fs.readFileSync("WHATS_NEW.md", "utf8").match(/^- .*/gm);
+assert(lines.length > 5 && new Set(lines).size === lines.length);
+for (const line of lines) assert(line.trim().length < 230 && !/\bPR\b|#\d|WebView|MapLibre|\.java/.test(line), `not for the people who use the app: ${line}`);
+const workflow = fs.readFileSync(".github/workflows/build-release-apk.yml", "utf8");
+assert(workflow.includes("node scripts/release-notes.js") && workflow.includes("bodyFile: release-notes.md"));
+console.log("Release notes verified: each release lists what the last one didn't, in plain words.");

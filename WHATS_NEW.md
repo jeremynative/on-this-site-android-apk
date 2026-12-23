@@ -1,0 +1,15 @@
+# What's new in the app
+
+Obtainium and GitHub show these lines with each release. Every change to the app adds its own line at the top, in plain
+words for the people who use it. The release works out by itself which lines are new (`scripts/release-notes.js`).
+
+- In AR, nine things made by hand to set on a table or the ground, among them a Shinnecock basket, herb mortar and ladle, David Fowler's bowl and an oak paddle from Canoe Place. Tap a name to read about it.
+- In AR, a plain search box finds the stickers.
+- In AR, stickers follow the angle of the wall you put them on.
+- In AR, stickers lie flat and hold still while you aim.
+- When you leave the map alone, its slow tour moves at one gentle pace and the place names hold still.
+- Story photos on the map are smaller, without the ring around them.
+- The app waits less when it opens and when you change what the map shows.
+- A recorded story keeps playing with the screen off, and a film goes on in a small window.
+- In AR, the Shinnecock seal, modeled on David Bunn Martine's painting.
+- A small purple wampum bead is hidden somewhere on the map. Find it for a reward.
