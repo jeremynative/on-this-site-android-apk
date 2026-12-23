@@ -663,8 +663,9 @@ final class NativeMapController {
             params.leftMargin = safeLeft;
             params.topMargin = safeTop;
             container.setLayoutParams(params);
-            setMapCreditExpanded(mapCreditExpanded);
         }
+        // A panel that closes uncovers the map without changing its size: the credit goes back down with it.
+        if (boundsChanged || occlusionChanged) setMapCreditExpanded(mapCreditExpanded);
         setVisible(nextVisibility == View.VISIBLE);
         if (boundsChanged && cameraToPreserve != null) {
             Log.d(LOG_TAG, "Preserving camera through viewport change: "
