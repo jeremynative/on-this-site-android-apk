@@ -88,7 +88,7 @@ final class ArHandwork {
         new Thing("ladle", MADE, "Ladle", "ladle", true, 0.17f, 0.032f, 0.29f, "shinnecock spoon wood"),
         new Thing("scrub", MADE, "Scrub", "scrub", true, 0.095f, 0.03f, 0.429f, "shinnecock brush broom mary brewer oak pot"),
         new Thing("bowl", MADE, "David Fowler's bowl", "bowl", false, 0.368f, 0.102f, 0.356f, "montaukett brothertown wood"),
-        new Thing("pocketbook", MADE, "Beaded pocketbook", "pocketbook", true, 0.13f, 0.01f, 0.121f, "montaukett fowler beads purse bag brothertown red"),
+        new Thing("pocketbook", MADE, "Beaded pocketbook", "pocketbook", true, 0.136f, 0.01f, 0.122f, "montaukett fowler beads purse bag brothertown red"),
         new Thing("paddle", MADE, "Canoe paddle", "paddle", true, 0.876f, 0.032f, 0.126f, "shinnecock canoe place niamuck oak"),
         new Thing("wampum", WAMPUM, "Shell to wampum", "shells", false, 0.422f, 0.102f, 0.138f, "whelk quahog beads making corchaug massapeag"),
         new Thing("beads", WAMPUM, "Beads, close up", "beads", false, 0.215f, 0.1f, 0.112f, "wampum whelk quahog purple white bead large"),
