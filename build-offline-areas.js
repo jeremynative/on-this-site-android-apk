@@ -13,8 +13,10 @@ const read = file => fs.readFileSync(path.join(assets, file), "utf8");
 const round = value => Array.isArray(value) ? value.map(round) : Math.round(value * 1e5) / 1e5;
 
 function build() {
-  const overlays = read("assets/data/place-name-area-overlays.js");
-  const areas = JSON.parse(overlays.slice(overlays.indexOf("{"), overlays.lastIndexOf("}") + 1)).features || [];
+  // Run as the page runs it: since 2026-12-24 the file writes its shapes as steps and puts them back itself (web PR 1587).
+  const page = { window: {} };
+  require("vm").runInNewContext(read("assets/data/place-name-area-overlays.js"), page);
+  const areas = JSON.parse(JSON.stringify(page.window.NLI_PLACE_NAME_AREAS)).features || [];
   const territoryIds = new Set(JSON.parse(read("map/ancestral-territory-fallback.json")).territories.features.map(f => f.properties.id));
   const sites = new Map(JSON.parse(read("assets/data/mobile-site-index.json")).rows.map(row => [row.id, row]));
   const centers = new Map(JSON.parse(read("assets/data/mobile-site-centers.json")).rows.map(row => [row.id, row.center]));
