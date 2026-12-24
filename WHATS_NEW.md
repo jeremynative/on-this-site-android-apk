@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The Shinnecock Arms in Quogue, once the home of a Shinnecock family, is on the map with a picture of the house as its icon.
+  Test: Search for "Shinnecock Arms" and choose it. The map goes to Jessup Avenue in Quogue, a small house stands there, and its page opens.
 - A place you search for is marked with a red thumbtack and a small bubble with its name.
   Test: Search for Manorville and choose it from the list. The thumbtack's point stands on the town and the bubble names it. Press the 3D button: the thumbtack is there too. Clear the search: it goes away.
 - The daily bead for sharing has more ways to share: Threads, Bluesky, X, WhatsApp, Email, and every app on your phone.
