@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict"), fs = require("node:fs");
-const { releaseNotes } = require("./scripts/release-notes.js");
+const { releaseNotes } = require("./scripts/release-notes.js"), { pictureHtml } = require("./scripts/release-picture.js");
 const list = "# T\r\n\r\nWords.\r\n\r\n- c\r\n- b\r\n- a\r\n", fresh = words => words.split("**Also new lately**")[0].match(/^- .*/gm);
 const one = releaseNotes({ version: "0.1.1", list: "- a" });
 assert.deepEqual(fresh(one), ["- a"]);
@@ -9,9 +9,15 @@ assert(three.startsWith("**New in 0.1.2**") && /lately\*\*\n\n- a\n/.test(three)
 assert.deepEqual(fresh(releaseNotes({ version: "0.1.3", list, before: three.replace(/\n/g, "\r\n"), title: "A fix" })), ["- A fix"], "a change without a line gives its title");
 assert.deepEqual(fresh(releaseNotes({ version: "0.1.4", list, before: "APK for testing" })), ["- c"], "unknown last words: the newest line only");
 assert.deepEqual(fresh(releaseNotes({ version: "0.1.5", list: "- b\n- new\n- a", before: "- b\n- a", title: "T" })), ["- new"], "a new line put under the top one still counts");
+const tested = releaseNotes({ version: "0.1.6", list: "- new\n  Test: Press it.\n- old\n  Test: Not this.", before: "- old" });
+assert(tested.includes("- new\n\n**What to test**\n\n1. Press it.\n\n**Also new lately**") && !tested.includes("Not this"), "the new lines' steps, and only theirs");
+const picture = pictureHtml(tested);
+assert(/<h2>What to test<\/h2><p><b>1\.<\/b><span>Press it\.<\/span>/.test(picture) && !picture.includes("old"), "the picture: what is new and what to test");
+assert(/^- .*\r?\n  Test: \S/m.test(fs.readFileSync("WHATS_NEW.md", "utf8").slice(fs.readFileSync("WHATS_NEW.md", "utf8").search(/^- /m)).split(/\r?\n/).slice(0, 2).join("\n")), "the newest line in WHATS_NEW.md says what to test (an indented Test: line under it)");
 const lines = fs.readFileSync("WHATS_NEW.md", "utf8").match(/^- .*/gm);
 assert(lines.length > 5 && new Set(lines).size === lines.length);
 for (const line of lines) assert(line.trim().length < 230 && !/\bPR\b|#\d|WebView|MapLibre|\.java/.test(line), `not for the people who use the app: ${line}`);
 const workflow = fs.readFileSync(".github/workflows/build-release-apk.yml", "utf8");
 assert(workflow.includes("node scripts/release-notes.js") && workflow.includes("bodyFile: release-notes.md"));
+assert(workflow.includes("node scripts/release-picture.js release-notes.md release/whats-new.png") && workflow.includes("on-this-site-latest.apk,release/whats-new.png"));
 console.log("Release notes verified: each release lists what the last one didn't, in plain words.");

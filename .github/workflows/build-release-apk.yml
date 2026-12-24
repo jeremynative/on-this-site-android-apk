@@ -192,6 +192,12 @@ jobs:
           node scripts/release-notes.js "$VERSION_NAME" last-release.md "$title" > release-notes.md
           cat release-notes.md
 
+      # The same words as a picture, for Obtainium's page of the app (see scripts/release-picture.js).
+      - name: Draw what is new
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        continue-on-error: true
+        run: node scripts/release-picture.js release-notes.md release/whats-new.png
+
       - name: Publish Obtainium testing release APK
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: ncipollo/release-action@v1
@@ -199,7 +205,7 @@ jobs:
           tag: ${{ steps.apk_version.outputs.release_tag }}
           name: On This Site Android ${{ steps.apk_version.outputs.version_name }}
           bodyFile: release-notes.md
-          artifacts: "release/on-this-site-latest.apk"
+          artifacts: "release/on-this-site-latest.apk,release/whats-new.png"
           allowUpdates: true
           removeArtifacts: true
           replacesArtifacts: true
