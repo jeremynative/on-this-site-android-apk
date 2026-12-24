@@ -6,11 +6,12 @@ const fs = require("fs"), path = require("path");
 function releaseNotes({ version, list, before = "", title = "" }) {
   const lines = list.split(/\r?\n/).filter(line => line.startsWith("- ")).map(line => line.trim());
   const known = before.split(/\r?\n/).map(line => line.trim());
-  const first = lines.findIndex(line => known.includes(line));
-  // The last release's words are unknown: only the newest line is surely new.
-  const count = first < 0 ? 1 : first;
-  const fresh = count ? lines.slice(0, count) : [`- ${title.trim() || "Fixes and small improvements."}`];
-  const lately = lines.slice(count, count + 5);
+  // A new line counts wherever it stands among the ones the last release showed: two were put under the top line, and
+  // the release showed its title instead (0.1.943). The last release's words unknown: only the newest line is surely new.
+  const last = lines.findLastIndex(line => known.includes(line));
+  const added = last < 0 ? lines.slice(0, 1) : lines.slice(0, last).filter(line => !known.includes(line));
+  const fresh = added.length ? added : [`- ${title.trim() || "Fixes and small improvements."}`];
+  const lately = lines.filter(line => !added.includes(line)).slice(0, 5);
   return [`**New in ${version}**`, "", ...fresh, "", ...(lately.length ? ["**Also new lately**", "", ...lately, ""] : []),
     "Places, stories and pictures on the map update by themselves. A new version is only needed when the app itself changes.", ""].join("\n");
 }
