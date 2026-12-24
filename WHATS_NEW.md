@@ -1,15 +1,23 @@
 # What's new in the app
 
 Obtainium and GitHub show these lines with each release. Every change to the app adds its own line at the top, in plain
-words for the people who use it. The release works out by itself which lines are new (`scripts/release-notes.js`).
+words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
+works out by itself which lines are new (`scripts/release-notes.js`).
 
 - A place you search for is marked with a red thumbtack and a small bubble with its name.
+  Test: Search for Manorville and choose it from the list. The thumbtack's point stands on the town and the bubble names it. Press the 3D button: the thumbtack is there too. Clear the search: it goes away.
 - The daily bead for sharing has more ways to share: Threads, Bluesky, X, WhatsApp, Email, and every app on your phone.
+  Test: In your profile, find today's three beads and press "More apps" beside sharing. Your phone's own share list opens.
 - In AR, the Fowler family's beaded pocketbook is redrawn: its flap now follows the edge of the real one.
+  Test: In AR, search the stickers for "pocketbook" and set it on a table. Look at the edge of its flap.
 - In AR, nine things made by hand to set on a table or the ground, among them a Shinnecock basket, herb mortar and ladle, David Fowler's bowl and an oak paddle from Canoe Place. Tap a name to read about it.
+  Test: In AR, search the stickers for "basket", set it on a table and walk around it. It stands on the table and does not slide.
 - In AR, a plain search box finds the stickers.
+  Test: In AR, open the stickers and type "basket". The Shinnecock basket is shown.
 - In AR, stickers follow the angle of the wall you put them on.
+  Test: In AR, put a sticker on a wall while you stand to one side of it. It lies along the wall and does not turn to face you.
 - In AR, stickers lie flat and hold still while you aim.
+  Test: In AR, aim a sticker at a table, then at a wall. It lies flat and does not shake.
 - When you leave the map alone, its slow tour moves at one gentle pace and the place names hold still.
 - Story photos on the map are smaller, without the ring around them.
 - The app waits less when it opens and when you change what the map shows.
