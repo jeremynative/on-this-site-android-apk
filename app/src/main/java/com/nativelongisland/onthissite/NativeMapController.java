@@ -194,6 +194,8 @@ final class NativeMapController {
     private static final Float[] STORY_PHOTO_SIDE_BADGE_OFFSET = { 32.5f, 15.5f };
     private static final String TEMPORARY_SOURCE_ID = "nli-temporary-markers";
     private static final String SEARCH_FOCUS_SOURCE_ID = "nli-search-focus";
+    private static final String SEARCH_PIN_IMAGE = "nli-search-pin";
+    private static final String SEARCH_WORDS_IMAGE_PREFIX = "nli-search-words-";
     private static final String PROFILE_PATH_SOURCE_ID = "nli-profile-path";
     private static final String PROFILE_POINT_SOURCE_ID = "nli-profile-points";
     private static final String MOVING_FEATURE_SOURCE_ID = "nli-moving-features";
@@ -1581,11 +1583,22 @@ final class NativeMapController {
                     textSize(13f), textColor("#ffffff"),
                     textAllowOverlap(true), textIgnorePlacement(true)
                 ));
-            style.addLayer(new CircleLayer("nli-search-result-marker", TEMPORARY_SOURCE_ID)
+            // A searched place: a red thumbtack with its point on the spot, and a bubble over its head that names it
+            // (Jeremy, 2026-12-23: "instead of having this ugly random red dot with a white circle").
+            style.addLayer(new SymbolLayer("nli-search-result-marker", TEMPORARY_SOURCE_ID)
                 .withFilter(Expression.eq(Expression.get("temporary_kind"), Expression.literal("search")))
                 .withProperties(
-                    circleRadius(9f), circleColor("#c96c2e"), circleOpacity(1f),
-                    circleStrokeColor("#ffffff"), circleStrokeWidth(3f)
+                    iconImage(SEARCH_PIN_IMAGE), iconAnchor(Property.ICON_ANCHOR_BOTTOM_LEFT),
+                    org.maplibre.android.style.layers.PropertyFactory.iconOffset(new Float[] { -2.2f, 2.2f }),
+                    iconAllowOverlap(true), iconIgnorePlacement(true)
+                ));
+            style.addLayer(new SymbolLayer("nli-search-result-words", TEMPORARY_SOURCE_ID)
+                .withFilter(Expression.eq(Expression.get("temporary_kind"), Expression.literal("search")))
+                .withProperties(
+                    iconImage(Expression.concat(Expression.literal(SEARCH_WORDS_IMAGE_PREFIX), Expression.get("title"))),
+                    iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    org.maplibre.android.style.layers.PropertyFactory.iconOffset(new Float[] { 22f, -34f }),
+                    iconAllowOverlap(true), iconIgnorePlacement(true)
                 ));
             style.addLayer(new CircleLayer("nli-suggestion-draft-marker", TEMPORARY_SOURCE_ID)
                 .withFilter(Expression.eq(Expression.get("temporary_kind"), Expression.literal("suggestion-draft")))
@@ -2169,6 +2182,10 @@ final class NativeMapController {
             footprint.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT);
             style.addImage(SITE_POINT_FOOTPRINT_IMAGE, footprint);
             style.addImage("nli-icon-story-bubble", createStoryBubbleBitmap());
+            // 44 dp square, drawn four times as large (SEARCH_PIN in the website's shared-search-utils.js).
+            Bitmap searchPin = BitmapFactory.decodeResource(activity.getResources(), R.drawable.search_pin);
+            searchPin.setDensity(4 * android.util.DisplayMetrics.DENSITY_DEFAULT);
+            style.addImage(SEARCH_PIN_IMAGE, searchPin);
             addCanoeImages(style);
             String[] assets = activity.getAssets().list("assets/map-icons");
             if (assets == null) return;
@@ -2208,6 +2225,40 @@ final class NativeMapController {
         paint.setTextAlign(Paint.Align.CENTER);
         Paint.FontMetrics metrics = paint.getFontMetrics();
         canvas.drawText(label, width / 2f, 36f - (metrics.ascent + metrics.descent) / 2f, paint);
+        return bitmap;
+    }
+
+    /** "Search result" over the place's name, in a white bubble whose tail points at the thumbtack's head. */
+    private Bitmap createSearchWordsBitmap(String name) {
+        float dp = activity.getResources().getDisplayMetrics().density;
+        android.text.TextPaint small = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG), large = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+        small.setTextSize(11f * dp);
+        small.setColor(Color.parseColor("#55665b"));
+        small.setTextAlign(Paint.Align.CENTER);
+        large.setTextSize(14f * dp);
+        large.setColor(Color.parseColor("#173528"));
+        large.setTextAlign(Paint.Align.CENTER);
+        large.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        String first = "Search result", second = android.text.TextUtils.ellipsize(name.split(",", 2)[0].trim(), large, 190f * dp, android.text.TextUtils.TruncateAt.END).toString();
+        // Room around the bubble for its shadow; the tail's tip is the picture's lower edge.
+        float edge = 6f * dp, tail = 6f * dp, high = 42f * dp, wide = Math.max(small.measureText(first), large.measureText(second)) + 22f * dp;
+        Bitmap bitmap = Bitmap.createBitmap((int) Math.ceil(wide + 2f * edge), (int) Math.ceil(high + edge + tail), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        float middle = bitmap.getWidth() / 2f, bottom = edge + high;
+        Path shape = new Path();
+        shape.addRoundRect(new RectF(edge, edge, bitmap.getWidth() - edge, bottom), 9f * dp, 9f * dp, Path.Direction.CW);
+        Path point = new Path();
+        point.moveTo(middle - 6f * dp, bottom - 1f);
+        point.lineTo(middle + 6f * dp, bottom - 1f);
+        point.lineTo(middle, bottom + tail);
+        point.close();
+        shape.op(point, Path.Op.UNION);
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(Color.WHITE);
+        fill.setShadowLayer(3.5f * dp, 0f, 1.5f * dp, Color.argb(70, 20, 33, 24));
+        canvas.drawPath(shape, fill);
+        canvas.drawText(first, middle, edge + 16f * dp, small);
+        canvas.drawText(second, middle, edge + 33f * dp, large);
         return bitmap;
     }
 
@@ -2861,15 +2912,19 @@ final class NativeMapController {
      * that site's ordinary label is hidden so the name doesn't show twice.
      */
     private void setTemporarySource(Style style, JSONObject collection) throws Exception {
-        setSource(style, TEMPORARY_SOURCE_ID, collection);
         String slug = "";
         JSONArray features = collection == null ? null : collection.optJSONArray("features");
         for (int i = 0; features != null && i < features.length(); i++) {
             JSONObject properties = features.optJSONObject(i) == null ? null : features.optJSONObject(i).optJSONObject("properties");
+            if (properties != null && "search".equals(properties.optString("temporary_kind"))) {
+                String name = properties.optString("title", ""), image = SEARCH_WORDS_IMAGE_PREFIX + name;
+                if (style.getImage(image) == null) style.addImage(image, createSearchWordsBitmap(name));
+            }
             if (properties != null && "selected-site".equals(properties.optString("temporary_kind"))) {
                 slug = properties.optString("native_key", "");
             }
         }
+        setSource(style, TEMPORARY_SOURCE_ID, collection);
         if (slug.equals(selectedLabelSlug)) return;
         selectedLabelSlug = slug;
         Expression notSelected = Expression.neq(Expression.coalesce(Expression.get("slug"), Expression.literal("")), Expression.literal(slug));
@@ -3066,6 +3121,7 @@ final class NativeMapController {
         setLayerVisibility(style, "nli-approved-suggestion-markers", !profileMode);
         setLayerVisibility(style, "nli-approved-suggestion-labels", !profileMode);
         setLayerVisibility(style, "nli-search-result-marker", !profileMode);
+        setLayerVisibility(style, "nli-search-result-words", !profileMode);
         setLayerVisibility(style, "nli-suggestion-draft-marker", !profileMode);
         setLayerVisibility(style, "nli-suggestion-draft-label", !profileMode);
         setLayerVisibility(style, "nli-search-selected-site-glow-outer", !profileMode);

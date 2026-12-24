@@ -2841,6 +2841,17 @@ public class MainActivity extends Activity {
         requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATION_REQUEST);
     }
 
+    /** Only pages of the site go out with the app's share list. */
+    void shareLink(String words, String url) {
+        if (url == null || !"nativelongisland.com".equalsIgnoreCase(Uri.parse(url).getHost()) || !isTrustedAppOrigin(Uri.parse(url))) return;
+        String title = words == null ? "" : words.trim();
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, title);
+        send.putExtra(Intent.EXTRA_TEXT, title.isEmpty() ? url : title + "\n" + url);
+        startActivity(Intent.createChooser(send, "Share On This Site"));
+    }
+
     /** Opens the browser to sign in with Google or Facebook; see sso-app-return.html. */
     void openSignIn(String provider) {
         if (!"google".equals(provider) && !"facebook".equals(provider)) return;

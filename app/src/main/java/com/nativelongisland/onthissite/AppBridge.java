@@ -57,6 +57,13 @@ class AppBridge {
         }
     }
 
+    /** The phone's own share list for a page of the site, with Messages and Instagram: a web view can't open it. */
+    @JavascriptInterface
+    public void shareLink(String token, String words, String url) {
+        if (!activity.validBridgeToken(token)) return;
+        activity.runOnUiThread(() -> activity.shareLink(words, url));
+    }
+
     /**
      * Google or Facebook sign-in, in the browser: both refuse app web views.
      * The browser hands the result back through SignInReturnActivity.
