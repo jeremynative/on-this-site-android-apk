@@ -3,9 +3,9 @@
 Obtainium and GitHub show these lines with each release. Every change to the app adds its own line at the top, in plain
 words for the people who use it. The release works out by itself which lines are new (`scripts/release-notes.js`).
 
-- In AR, the Fowler family's beaded pocketbook is redrawn: its flap now follows the edge of the real one.
 - A place you search for is marked with a red thumbtack and a small bubble with its name.
 - The daily bead for sharing has more ways to share: Threads, Bluesky, X, WhatsApp, Email, and every app on your phone.
+- In AR, the Fowler family's beaded pocketbook is redrawn: its flap now follows the edge of the real one.
 - In AR, nine things made by hand to set on a table or the ground, among them a Shinnecock basket, herb mortar and ladle, David Fowler's bowl and an oak paddle from Canoe Place. Tap a name to read about it.
 - In AR, a plain search box finds the stickers.
 - In AR, stickers follow the angle of the wall you put them on.

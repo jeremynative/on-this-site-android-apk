@@ -8,6 +8,7 @@ assert.deepEqual(fresh(three), ["- c", "- b"], "only what the last release didn'
 assert(three.startsWith("**New in 0.1.2**") && /lately\*\*\n\n- a\n/.test(three));
 assert.deepEqual(fresh(releaseNotes({ version: "0.1.3", list, before: three.replace(/\n/g, "\r\n"), title: "A fix" })), ["- A fix"], "a change without a line gives its title");
 assert.deepEqual(fresh(releaseNotes({ version: "0.1.4", list, before: "APK for testing" })), ["- c"], "unknown last words: the newest line only");
+assert.deepEqual(fresh(releaseNotes({ version: "0.1.5", list: "- b\n- new\n- a", before: "- b\n- a", title: "T" })), ["- new"], "a new line put under the top one still counts");
 const lines = fs.readFileSync("WHATS_NEW.md", "utf8").match(/^- .*/gm);
 assert(lines.length > 5 && new Set(lines).size === lines.length);
 for (const line of lines) assert(line.trim().length < 230 && !/\bPR\b|#\d|WebView|MapLibre|\.java/.test(line), `not for the people who use the app: ${line}`);
