@@ -59,9 +59,13 @@ final class ArModelPreview {
             GLES20.glViewport(0, 0, WIDTH, HEIGHT);
             for (ArPlace.Asset asset : assets) {
                 if (!asset.model()) continue;
+                // A plant's looks share one sheet: each look's own shape is read here.
+                if (asset.kind == ArPlace.Kind.PLANT) ArPlants.texture(asset, asset.texture(), resources.getAssets());
                 for (String key : asset.textures()) {
                     if (!gl.hasTexture(key)) {
-                        gl.queueTexture(key, ArPlace.texture(asset, key, resources), ArActivity.repeats(asset, key));
+                        Bitmap art = ArPlace.texture(asset, key, resources);
+                        if (key.startsWith(ArPlants.SHEET)) gl.queueTexture(key, ArPlants.sheetLevels(art), true);
+                        else gl.queueTexture(key, art, ArActivity.repeats(asset, key));
                     }
                 }
                 gl.processUploads();
@@ -286,6 +290,89 @@ final class ArModelPreview {
         float[] card = {aside, lift, 0f};
         gl.drawQuad(viewProjection, ArMonument.facing(card, eye, ArPlants.CARD_WIDTH, ArPlants.CARD_WIDTH * ArPlants.CARD_ASPECT),
             gl.texture(ArPlants.faceTexture(species, look)), 0.97f, true, 0f, false, null);
+        gl.endQuads();
+        return readBack();
+    }
+
+    /**
+     * QA: the animals (ArAnimals) off screen with AR's own shaders, as a phone held at eye height sees them, on their way in and
+     * once there (animals-<key>-1.png and -2.png), and from close by (-near.png).
+     */
+    static int renderAnimals(File out, android.content.res.AssetManager assets) throws java.io.IOException {
+        EGLDisplay display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+        int[] version = new int[2];
+        if (!EGL14.eglInitialize(display, version, 0, version, 1)) throw new IllegalStateException("EGL unavailable");
+        EGLConfig[] configs = new EGLConfig[1];
+        int[] count = new int[1];
+        EGL14.eglChooseConfig(display, new int[] {
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_NONE}, 0, configs, 0, 1, count, 0);
+        if (count[0] == 0) throw new IllegalStateException("No EGL config");
+        EGLContext context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
+            new int[] {EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+        EGLSurface surface = EGL14.eglCreatePbufferSurface(display, configs[0],
+            new int[] {EGL14.EGL_WIDTH, WIDTH, EGL14.EGL_HEIGHT, HEIGHT, EGL14.EGL_NONE}, 0);
+        EGL14.eglMakeCurrent(display, surface, surface, context);
+        int saved = 0;
+        try {
+            ArGl gl = new ArGl();
+            gl.init();
+            GLES20.glViewport(0, 0, WIDTH, HEIGHT);
+            gl.setRealLight(null, null, null);
+            gl.queueTexture(ArPlants.SHADE, ArPlants.texture(assets, ArPlants.SHADE));
+            for (ArAnimals.Kind kind : ArAnimals.KINDS) gl.queueTexture(ArAnimals.labelTexture(kind), ArAnimals.label(kind));
+            gl.processUploads();
+            for (ArAnimals.Kind kind : ArAnimals.KINDS) {
+                long start = android.os.SystemClock.uptimeMillis();
+                ArAnimalShape shape = ArAnimals.read(kind, assets);
+                long read = android.os.SystemClock.uptimeMillis() - start;
+                float away = kind.sky() ? kind.ways.ahead : kind.ahead();
+                float[] eye = {0f, 1.45f, away};
+                float[] home = {0f, kind.sky() ? eye[1] + kind.ways.height : 0f, 0f};
+                ArAnimalVisit visit = new ArAnimalVisit(kind.ways, shape, 0f, away, 1f, 5L);
+                ArAnimals.Body body = new ArAnimals.Body(shape, kind.ways.flock);
+                float[] moments = kind.sky() ? new float[] {3f, 6f} : new float[] {3.5f, 17f};
+                for (int i = 0; i < moments.length; i++) {
+                    while (visit.seconds() < moments[i]) visit.step(1f / 60f, 0f, away);
+                    float[] target = kind.sky() ? new float[] {0f, eye[1] + away * 0.3f, 0f} : new float[] {0f, eye[1] - away * 0.2f, 0f};
+                    saved += savePicture(animalView(gl, kind, visit, body, home, eye, target, 62f), new File(out, "animals-" + kind.key + "-" + (i + 1) + ".png"));
+                }
+                float close = kind.ways.length * (kind.sky() ? 3f : 2.4f);
+                float[] middle = {home[0] + visit.x, home[1] + visit.y + (kind.sky() ? 0f : shape.high * kind.ways.length * 0.5f), home[2] + visit.z};
+                float side = visit.heading + 0.9f;
+                float[] by = {middle[0] + close * (float) Math.sin(side + 0.6f), middle[1] + (kind.sky() ? -close * 0.4f : close * 0.35f), middle[2] + close * (float) Math.cos(side + 0.6f)};
+                saved += savePicture(animalView(gl, kind, visit, body, home, by, middle, 50f), new File(out, "animals-" + kind.key + "-near.png"));
+                long posed = System.nanoTime();
+                for (int i = 0; i < 50; i++) body.add(kind, visit, home, 1f, new ArrayList<>());
+                android.util.Log.i("OnThisSiteAR", String.format(java.util.Locale.US, "QA animal %s: %d points, read in %d ms, moved in %.2f ms a picture",
+                    kind.key, shape.points, read, (System.nanoTime() - posed) / 50e6));
+            }
+        } finally {
+            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+            EGL14.eglDestroySurface(display, surface);
+            EGL14.eglDestroyContext(display, context);
+            EGL14.eglTerminate(display);
+        }
+        return saved;
+    }
+
+    private static Bitmap animalView(ArGl gl, ArAnimals.Kind kind, ArAnimalVisit visit, ArAnimals.Body body, float[] home, float[] eye, float[] target, float fov) {
+        float[] viewProjection = viewProjection(eye, target, fov);
+        clearRoom();
+        List<ArGl.MeshDraw> meshes = new ArrayList<>();
+        body.add(kind, visit, home, 1f, meshes);
+        gl.beginMeshes();
+        // The floor the shadow falls on is the room's own colour: only the shadow shows.
+        for (ArGl.MeshDraw mesh : meshes) gl.drawShadow(viewProjection, mesh, 0, 0f);
+        for (ArGl.MeshDraw mesh : meshes) gl.drawMesh(viewProjection, mesh, 0, 0f, eye);
+        gl.endMeshes();
+        gl.beginQuads();
+        float[] over = {home[0] + visit.x, home[1] + visit.y + (kind.sky() ? kind.ways.length * 0.8f : visit.shape.high * kind.ways.length + 0.13f), home[2] + visit.z};
+        float away = (float) Math.sqrt((over[0] - eye[0]) * (over[0] - eye[0]) + (over[1] - eye[1]) * (over[1] - eye[1]) + (over[2] - eye[2]) * (over[2] - eye[2]));
+        float high = ArAnimals.labelHeight(away);
+        over[1] += high * 0.5f;
+        gl.drawQuad(viewProjection, ArMonument.facing(over, eye, high / gl.aspect(ArAnimals.labelTexture(kind)), high), gl.texture(ArAnimals.labelTexture(kind)), 0.94f, true, 0f, false, null);
         gl.endQuads();
         return readBack();
     }
@@ -918,6 +1005,13 @@ final class ArModelPreview {
             views.add(new View("side", new float[] {far, thing.tall * 0.5f + far * 0.5f, 0.35f * far}, middle, up, false, 0f));
             views.add(new View("above", new float[] {0f, far * 1.3f, 0.12f * far}, middle, up, false, 0f));
             views.add(new View("close", new float[] {0.25f * far, thing.tall * 0.6f + far * 0.4f, 0.5f * far}, middle, up, false, 0f));
+            return views;
+        }
+        if (asset.kind == ArPlace.Kind.PLANT) {
+            float tall = ArPlants.height(asset.plant());
+            float far = Math.max(tall, asset.plant().spread) * 1.7f + 0.2f;
+            float[] middle = {0f, tall * 0.5f, 0f};
+            views.add(new View("front", new float[] {0.2f * far, tall * 0.6f + far * 0.35f, far}, middle, up, false, 0f));
             return views;
         }
         if (asset.kind == ArPlace.Kind.MONUMENT) {

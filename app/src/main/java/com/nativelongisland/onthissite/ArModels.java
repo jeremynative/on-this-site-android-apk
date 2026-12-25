@@ -61,6 +61,10 @@ final class ArModels {
             ArHandwork.addMeshes(asset.handwork(), base, scale, ready, meshes);
             return;
         }
+        if (asset.kind == ArPlace.Kind.PLANT) {
+            ArPlants.addMesh(asset.plant(), asset.plantLook(), ArPlants.placedModel(base, scale, time), 1f, ready, meshes);
+            return;
+        }
         if (asset.kind == ArPlace.Kind.WIGWAM) {
             ArWigwam.addMeshes(base, scale, null, asset == ArPlace.REWARD ? ArRewardWigwam.glow(-1f) : null, ready, meshes);
             return;
