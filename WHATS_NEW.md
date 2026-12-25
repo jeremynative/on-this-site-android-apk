@@ -4,6 +4,16 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- AR's camera runs faster: 60 pictures a second where the phone offers it, and the .6 lens works only while you use it.
+  Test: Open AR outdoors and move the phone side to side: the picture is smoother than before. Press .6, then 1×: the picture holds still a moment, with no black.
+- AR starts with the place's welcome orb. Nothing else comes until you open it, and the place's basics come before its people and old moments.
+  Test: Open AR at a place: only the Start here orb shows. Walk up to it or tap it: the next card comes some seconds later, and not straight away.
+- New things in AR come at least 15 seconds apart, and the arrows at the sides of the screen fade in slowly.
+  Test: In AR, turn away from every orb: the arrow fades in after about 6 seconds. A plant, an animal and a card never appear together.
+- After the basics, AR can lay a place's timeline on the ground as a path, from its earliest year. Each moment's card rises as you reach it.
+  Test: At a place, open the Walk from … card and press Lay it on the ground: stops appear one by one with their years. Walk to the first: its card rises.
+- The Story of this place is now a book icon right of Selfie, and AR's hints sit above the lens buttons in up to two lines.
+  Test: Open AR at a place with a story: the book icon is right of Selfie. The hint above .6 and 1× shows whole, never cut off.
 - AR asks for the camera only once each time it opens. If you say no, a card explains why it needs the camera and has an Allow camera button.
   Test: In Android's settings for On This Site, turn the camera off. Open AR and press Back on the camera question: it does not come back, and the card shows. Press Allow camera and allow it: AR starts.
 - Outdoors, AR now notices the open sky and lets animals come by: deer, turkeys, rabbits and others walk on the land, eagles, ospreys and geese fly in the sky.

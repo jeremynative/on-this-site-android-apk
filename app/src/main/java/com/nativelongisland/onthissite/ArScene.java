@@ -73,6 +73,11 @@ final class ArScene {
         String figure = "";
         // What the opened card offers besides Done: "place" opens the Place drawer.
         String action = "";
+        // One of the place's basic understandings (its welcome, its readings, its Nation's
+        // essentials): the place's other moments wait until ten of these have been opened.
+        boolean basic;
+        // Waits until those basics have been opened (the people and dated moments).
+        boolean later;
         String[] choices = new String[0];
         // Set once the visitor answers a language question correctly.
         boolean answered;
@@ -178,6 +183,23 @@ final class ArScene {
 
     // Far from Long Island: places whose photos the portal shows, one at a time (empty: no portal).
     final List<Highlight> portal = new ArrayList<>();
+
+    /** The place's dated moments, earliest first, to lay on the ground (ArTimelinePath). */
+    static final class Timeline {
+        String title = "";
+        final List<TimelineStop> stops = new ArrayList<>();
+    }
+
+    static final class TimelineStop {
+        String id = "";
+        String year = "";
+        String date = "";
+        String title = "";
+        String caption = "";
+        String credit = "";
+    }
+
+    Timeline timeline = null;
     // Set only for an admin: the photos they can place, and the place they belong to.
     List<AdminPhoto> adminPhotos = null;
     String adminSite = "";
@@ -267,6 +289,8 @@ final class ArScene {
             item.brief = o.optString("brief", "");
             item.land = o.optString("land", "");
             item.action = o.optString("action", "");
+            item.basic = o.optBoolean("basic", false);
+            item.later = o.optBoolean("later", false);
             JSONArray nearby = o.optJSONArray("nearby");
             item.nearby = new String[nearby == null ? 0 : nearby.length()];
             for (int n = 0; n < item.nearby.length; n++) item.nearby[n] = nearby.getString(n);
@@ -332,6 +356,50 @@ final class ArScene {
                 photo.width = o.optInt("w", 0);
                 photo.height = o.optInt("h", 0);
                 scene.adminPhotos.add(photo);
+            }
+        }
+        JSONObject line = root.optJSONObject("timeline");
+        JSONArray stops = line == null ? null : line.optJSONArray("stops");
+        if (stops != null && stops.length() >= 3) {
+            Timeline timeline = new Timeline();
+            timeline.title = line.optString("title", "");
+            for (int i = 0; i < stops.length(); i++) {
+                JSONObject o = stops.optJSONObject(i);
+                if (o == null || o.optString("year", "").isEmpty() || o.optString("title", "").isEmpty()) continue;
+                TimelineStop stop = new TimelineStop();
+                stop.id = o.optString("id", "stop-" + i);
+                stop.year = o.optString("year", "");
+                stop.date = o.optString("date", "");
+                stop.title = o.optString("title", "");
+                stop.caption = o.optString("caption", "");
+                stop.credit = o.optString("credit", "");
+                timeline.stops.add(stop);
+            }
+            if (timeline.stops.size() >= 3) {
+                scene.timeline = timeline;
+                // Its invitation comes after the basics, first of what waits for them.
+                int at = scene.items.size();
+                for (int i = 0; i < scene.items.size(); i++) {
+                    if (scene.items.get(i).later) {
+                        at = i;
+                        break;
+                    }
+                }
+                Item walk = new Item();
+                walk.id = ArTimelinePath.ITEM_ID;
+                walk.layer = LAYER_ARCHIVAL;
+                walk.kind = KIND_NOTE;
+                walk.kicker = "THROUGH TIME";
+                String first = timeline.stops.get(0).year;
+                String last = timeline.stops.get(timeline.stops.size() - 1).year;
+                walk.title = "Walk from " + first + " to " + last + " here";
+                walk.caption = timeline.stops.size() + " moments of " + scene.title + ", laid on the ground in order of their years. "
+                    + "With open ground or a big room around you, tap this card and press Lay it on the ground, then walk the path from "
+                    + first + ". Each moment's card rises as you reach it.";
+                walk.credit = "On This Site";
+                walk.action = "timeline";
+                walk.later = true;
+                scene.items.add(at, walk);
             }
         }
         return scene;

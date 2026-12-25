@@ -75,7 +75,8 @@ final class ArCameraField extends FrameLayout implements SensorEventListener {
     // looks and nothing is waiting, at least this long apart however far the visitor
     // walks; an unopened one left out of view after a walk (or a long while) makes
     // way for new ones, so the next room gets its own.
-    private static final long REVEAL_GAP_MS = 7000;
+    // 12 s since 2026-12-25 (Jeremy: give the user more time to look around and discover things).
+    private static final long REVEAL_GAP_MS = 12000;
     // The first bubble follows the "You are here" pin quickly.
     private static final long REVEAL_FIRST_MS = 3000;
     private static final int LEFT_BEHIND_STEPS = 10;

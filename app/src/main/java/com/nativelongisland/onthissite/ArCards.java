@@ -317,7 +317,8 @@ final class ArCards {
         youPaint.setShadowLayer(9f, 0f, 2f, Color.argb(230, 0, 0, 0));
         TextPaint wherePaint = textPaint(33, Color.rgb(236, 240, 238), true);
         wherePaint.setShadowLayer(8f, 0f, 2f, Color.argb(230, 0, 0, 0));
-        StaticLayout you = centred("You are here", youPaint, textWidth, 1);
+        // The place's introduction, opened first (2026-12-25).
+        StaticLayout you = centred("Start here", youPaint, textWidth, 1);
         StaticLayout where = centred(land, wherePaint, textWidth, 2);
         float textTop = 2 * HERE_GLOW + 4f;
         Bitmap bitmap = Bitmap.createBitmap(width, Math.round(textTop + you.getHeight() + 4f + where.getHeight() + 16f), Bitmap.Config.ARGB_8888);

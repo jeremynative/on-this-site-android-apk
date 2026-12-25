@@ -72,6 +72,25 @@ final class ArSharedCamera {
     private int retries;
     private long openedAt;
     private boolean resultLogged;
+    /**
+     * Speed (Jeremy, 2026-12-25: the camera "really slow" on the S25; its log had ARCore's
+     * pictures at 30 a second, drawn twice each, and the ultrawide streaming all the while at 1x).
+     * fast: the 60-a-second range of the camera setting ARCore was given (ArActivity
+     * chooseCameraConfig), or null. With it the main lens streams alone at 1x, and the ultrawide's
+     * stream is set up only while .6 is chosen (a camera streaming two lenses may not reach 60);
+     * without it the ultrawide stays set up but sends pictures only at .6.
+     */
+    private volatile android.util.Range<Integer> fast;
+    private volatile boolean fastRefused;
+    private volatile boolean wideWanted;
+    // Camera thread: whether the capture session has the ultrawide's stream, and whether the
+    // repeating request asks for it; ARCore's own surfaces; a rebuild under way.
+    private boolean sessionHasWide;
+    private boolean wideStreaming;
+    private List<Surface> arTargets;
+    private volatile boolean rebuilding;
+    /** Captures the camera couldn't make (counted for the 60-a-second fallback). */
+    final java.util.concurrent.atomic.AtomicInteger failures = new java.util.concurrent.atomic.AtomicInteger();
 
     /** The ultrawide's picture, made detached here; the GL thread attaches it to its texture and takes every picture as it comes. Null without one. */
     volatile SurfaceTexture feed;
@@ -139,6 +158,133 @@ final class ArSharedCamera {
         return wide != null && !wideRefused;
     }
 
+    /** Before open: the 60-a-second range to ask for at 1x, or null for the camera's own. */
+    void useFps(android.util.Range<Integer> range) {
+        fast = range;
+    }
+
+    /** Whether 1x is asked for at 60 pictures a second. */
+    boolean fast() {
+        return fast != null && !fastRefused;
+    }
+
+    /**
+     * UI thread: .6 chosen or let go. The ultrawide's pictures are asked for only while it is
+     * shown; at 60 a second its stream is added to (or taken out of) the capture session, with
+     * ARCore paused meanwhile (the screen keeps its last picture: onRebuild).
+     */
+    void wantWide(boolean on) {
+        wideWanted = on;
+        if (closed || handler == null || wide == null || wideRefused) return;
+        if (fast() && running) {
+            handler.post(() -> {
+                if (closed || camera == null || capture == null || sessionHasWide == wideWanted || rebuilding) return;
+                rebuilding = true;
+                ui.post(this::pauseForRebuild);
+            });
+        } else {
+            handler.post(this::reissue);
+        }
+    }
+
+    /** Told on the UI thread while the capture session is rebuilt (true) and once ARCore runs again (false). */
+    interface Rebuild {
+        void rebuilding(boolean underWay);
+
+        /** Runs a task on the drawing thread, between its frames (ARCore's pause there, never beside an update). */
+        void onDrawingThread(Runnable task);
+    }
+
+    private Rebuild onRebuild;
+
+    void onRebuild(Rebuild told) {
+        onRebuild = told;
+    }
+
+    /** UI thread: ARCore paused, then the camera thread makes the session with or without the ultrawide. */
+    private void pauseForRebuild() {
+        if (closed || !rebuilding) return;
+        Rebuild told = onRebuild;
+        if (told == null) {
+            rebuilding = false;
+            return;
+        }
+        told.rebuilding(true);
+        int opening = generation;
+        told.onDrawingThread(() -> {
+            if (closed || opening != generation || !rebuilding) return;
+            if (running) {
+                try {
+                    session.pause();
+                } catch (RuntimeException error) {
+                    android.util.Log.w(TAG, "AR camera: ARCore didn't pause for the lens: " + error);
+                }
+            }
+            running = false;
+            handler.post(() -> rebuildSession(opening));
+        });
+    }
+
+    /** Camera thread: the capture session again, with the ultrawide's stream or without it. */
+    private void rebuildSession(int opening) {
+        CameraDevice device = camera;
+        if (closed || opening != generation || device == null) {
+            rebuilding = false;
+            return;
+        }
+        CameraCaptureSession old = capture;
+        capture = null;
+        try {
+            if (old != null) old.close();
+        } catch (RuntimeException ignored) {
+            // Closed with the camera.
+        }
+        boolean on = wideWanted;
+        if (on) prepareWide();
+        else dropWide();
+        android.util.Log.i(TAG, "AR camera: " + (on ? "adding the ultrawide's stream" : "the main lens alone again, at 60 a second"));
+        makeSession(device, opening, on && wideSurface != null);
+    }
+
+    /** Camera thread: the repeating request again, asking for the ultrawide's pictures only while they are shown. */
+    private void reissue() {
+        CameraCaptureSession session = capture;
+        CameraDevice device = camera;
+        if (closed || session == null || device == null || arTargets == null) return;
+        boolean streaming = sessionHasWide && wideWanted;
+        if (streaming == wideStreaming) return;
+        try {
+            session.setRepeatingRequest(request(device, targetsFor(streaming), streaming), null, handler);
+            wideStreaming = streaming;
+            android.util.Log.i(TAG, "AR camera: the ultrawide's pictures " + (streaming ? "asked for" : "no longer asked for"));
+        } catch (Exception error) {
+            android.util.Log.w(TAG, "AR camera: the request couldn't change: " + error);
+        }
+    }
+
+    private List<Surface> targetsFor(boolean streaming) {
+        List<Surface> targets = new ArrayList<>(arTargets);
+        if (streaming && wideSurface != null) targets.add(wideSurface);
+        return targets;
+    }
+
+    /** GL thread, from the rates line: 60 a second asked for but the camera fails its captures: back to its own rate. */
+    void refuseFast(String why) {
+        if (!fast() || handler == null) return;
+        fastRefused = true;
+        android.util.Log.w(TAG, "AR camera: 60 a second given up (" + why + ")");
+        handler.post(() -> {
+            CameraCaptureSession session = capture;
+            CameraDevice device = camera;
+            if (closed || session == null || device == null || arTargets == null) return;
+            try {
+                session.setRepeatingRequest(request(device, targetsFor(wideStreaming), wideStreaming), null, handler);
+            } catch (Exception error) {
+                android.util.Log.w(TAG, "AR camera: the request couldn't change: " + error);
+            }
+        });
+    }
+
     private void ensureThread() {
         if (thread != null) return;
         thread = new HandlerThread("ar-shared-camera");
@@ -158,7 +304,8 @@ final class ArSharedCamera {
         openedAt = SystemClock.uptimeMillis();
         ensureThread();
         handler.post(() -> {
-            prepareWide();
+            // At 60 a second the main lens starts alone; the ultrawide joins when .6 is chosen.
+            if (!fast() || wideWanted) prepareWide();
             openCamera(opening);
         });
     }
@@ -228,6 +375,7 @@ final class ArSharedCamera {
     private void makeSession(CameraDevice device, int opening, boolean withWide) {
         try {
             List<Surface> targets = new ArrayList<>(shared.getArCoreSurfaces());
+            arTargets = new ArrayList<>(targets);
             List<OutputConfiguration> outputs = new ArrayList<>();
             for (Surface surface : targets) outputs.add(new OutputConfiguration(surface));
             if (withWide) {
@@ -241,10 +389,12 @@ final class ArSharedCamera {
                     withWide = false;
                 } else {
                     outputs = both;
-                    targets.add(wideSurface);
                 }
             }
             boolean wideIn = withWide;
+            // The ultrawide's pictures only while .6 shows them.
+            boolean streaming = withWide && wideWanted;
+            if (streaming) targets.add(wideSurface);
             CameraCaptureSession.StateCallback callback = shared.createARSessionStateCallback(new CameraCaptureSession.StateCallback() {
                 @Override public void onConfigured(CameraCaptureSession session) {
                     if (closed || opening != generation) {
@@ -252,10 +402,23 @@ final class ArSharedCamera {
                         return;
                     }
                     capture = session;
+                    sessionHasWide = wideIn;
+                    wideStreaming = streaming;
                     try {
                         // ARCore makes no requests of its own: this one feeds it all along.
-                        session.setRepeatingRequest(request(device, targets, wideIn), null, handler);
+                        session.setRepeatingRequest(request(device, targets, streaming), null, handler);
                     } catch (Exception error) {
+                        if (fast() && !streaming) {
+                            // The camera won't take 60 a second here: its own rate.
+                            fastRefused = true;
+                            android.util.Log.w(TAG, "AR camera: 60 a second refused (" + error + ")");
+                            try {
+                                session.setRepeatingRequest(request(device, targets, false), null, handler);
+                                return;
+                            } catch (Exception again) {
+                                error = again;
+                            }
+                        }
                         retryOrFail(opening, error.getClass().getSimpleName());
                     }
                 }
@@ -264,6 +427,10 @@ final class ArSharedCamera {
                     if (closed || opening != generation || running) return;
                     running = true;
                     ui.post(() -> resumeAr(opening, wideIn));
+                }
+
+                @Override public void onClosed(CameraCaptureSession session) {
+                    // A rebuild's old session: nothing to do.
                 }
 
                 @Override public void onConfigureFailed(CameraCaptureSession session) {
@@ -295,6 +462,9 @@ final class ArSharedCamera {
             ? device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD, Collections.singleton(wide.physicalId))
             : device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
         for (Surface surface : targets) request.addTarget(surface);
+        // 1x alone at 60 a second where the camera setting allows it.
+        android.util.Range<Integer> range = fast;
+        if (!withWide && range != null && !fastRefused) request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range);
         request.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
         request.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF);
         if (physical) {
@@ -336,17 +506,30 @@ final class ArSharedCamera {
     /** UI thread: the session is going, so ARCore runs. */
     private void resumeAr(int opening, boolean withWide) {
         if (closed || opening != generation) return;
+        boolean rebuilt = rebuilding;
         try {
             session.resume();
         } catch (Exception error) {
             running = false;
+            rebuilding = false;
+            Rebuild drawing = onRebuild;
+            if (rebuilt && drawing != null) drawing.rebuilding(false);
             android.util.Log.w(TAG, "AR camera: ARCore didn't start: " + error);
             Listener told = listener;
             if (told != null) told.failed(error.getClass().getSimpleName());
             return;
         }
-        android.util.Log.i(TAG, "AR start: camera opened in " + (SystemClock.uptimeMillis() - openedAt) + " ms (shared"
-            + (withWide ? ", with the ultrawide" : "") + ")");
+        rebuilding = false;
+        if (rebuilt) {
+            android.util.Log.i(TAG, "AR camera: running again " + (withWide ? "with the ultrawide" : "with the main lens alone"));
+            Rebuild done = onRebuild;
+            if (done != null) done.rebuilding(false);
+            // .6 chosen or let go again while the session was being made: once more.
+            wantWide(wideWanted);
+        } else {
+            android.util.Log.i(TAG, "AR start: camera opened in " + (SystemClock.uptimeMillis() - openedAt) + " ms (shared"
+                + (withWide ? ", with the ultrawide" : "") + (fast() ? ", 60 a second at 1x" : "") + ")");
+        }
         shared.setCaptureCallback(new CameraCaptureSession.CaptureCallback() {
             private int seen;
 
@@ -361,7 +544,12 @@ final class ArSharedCamera {
             @Override public void onCaptureBufferLost(CameraCaptureSession session, CaptureRequest request, Surface target, long frameNumber) {
                 if (target != null && target == wideSurface) widesLost.incrementAndGet();
             }
+
+            @Override public void onCaptureFailed(CameraCaptureSession session, CaptureRequest request, android.hardware.camera2.CaptureFailure failure) {
+                failures.incrementAndGet();
+            }
         }, handler);
+        if (rebuilt) return;
         Listener told = listener;
         if (told != null) told.running();
     }
@@ -452,6 +640,7 @@ final class ArSharedCamera {
         if (retries++ < 6) {
             closeDevice();
             running = false;
+            rebuilding = false;
             handler.postDelayed(() -> openCamera(opening), 300);
             return;
         }

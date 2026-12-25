@@ -8,7 +8,10 @@ const activity = read("ArActivity.java"), animals = read("ArAnimals.java"), mode
 const method = from => { const at = activity.indexOf(from), end = activity.indexOf("\n    }\n", at); assert(at > 0 && end > at, `Not found: ${from}`); return activity.slice(at, end); };
 
 // The scene labels ran only while the archer was out until 2026-12-25, so nothing that waits for the outdoors ever came.
-assert(/boolean wanted = masked \|\| lookingForSky\(\);/.test(method("    private void updateSkyMask(")), "The camera looks for the sky by itself, not only while something flies.");
+// Since 2026-12-25 they stay on 90 s after the last need (each change configures ARCore again, which held a frame).
+const skyMask = method("    private void updateSkyMask(");
+assert(/boolean wantedNow = masked \|\| lookingForSky\(\);/.test(skyMask) && /boolean wanted = wantedNow \|\| \(skyLabelsWanted && /.test(skyMask),
+  "The camera looks for the sky by itself, not only while something flies, and keeps looking a while.");
 assert(method("    private void lookForSky(").includes("skyLabelsRefused") && method("    private void startLight(").includes("TYPE_LIGHT"), "A phone without scene labels knows the outdoors by the daylight.");
 assert(/!outdoors\(\) && !quick/.test(method("    private void collectAnimals(")) && /!outdoors\(\) && !quick/.test(method("    private boolean animalsWelcome(")), "Animals come only outdoors.");
 assert(animals.includes("draw.skyOnly = true;"), "Birds keep to the sky, behind trees and roofs.");

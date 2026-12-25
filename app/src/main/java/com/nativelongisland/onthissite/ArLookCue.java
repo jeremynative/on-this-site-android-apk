@@ -30,7 +30,9 @@ final class ArLookCue extends View {
     private static final int CORE = 0xD6EEFF;
     private static final int DEEP = 0x1E5A8C;
     private static final long DRIFT_MS = 1300;
-    private static final float FADE_S = 0.3f;
+    // Slow in, quicker out (Jeremy, 2026-12-25: the arrows came "a little bit too sudden").
+    private static final float FADE_IN_S = 1.4f;
+    private static final float FADE_OUT_S = 0.5f;
 
     private final float density;
     private final float scaledDensity;
@@ -132,7 +134,7 @@ final class ArLookCue extends View {
         float seconds = lastFrame == 0 ? 0f : Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
         float wanted = side != 0 ? 1f : 0f;
-        shown += Math.signum(wanted - shown) * Math.min(Math.abs(wanted - shown), seconds / FADE_S);
+        shown += Math.signum(wanted - shown) * Math.min(Math.abs(wanted - shown), seconds / (wanted > shown ? FADE_IN_S : FADE_OUT_S));
         if (shown <= 0.001f && side == 0) {
             lastFrame = 0;
             return;
