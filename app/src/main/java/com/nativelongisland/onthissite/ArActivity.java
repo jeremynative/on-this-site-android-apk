@@ -1023,6 +1023,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 int saved = assets.isEmpty() ? 0 : ArModelPreview.render(assets, getResources(), out);
                 if (ids.isEmpty() || ("," + ids + ",").contains(",points,")) saved += ArModelPreview.renderPoints(out);
                 if (("," + ids + ",").contains(",plants,")) saved += ArModelPreview.renderPlants(out, getAssets());
+                // "tiles": the drawer's pictures, for the page that offers them (assets/images/ar-stickers.webp).
+                for (ArPlace.Asset asset : ("," + ids + ",").contains(",tiles,") ? ArPlace.ASSETS : new ArPlace.Asset[0]) {
+                    Bitmap tile = ArPlace.tile(asset, getResources());
+                    try (java.io.FileOutputStream stream = new java.io.FileOutputStream(new java.io.File(out, "tile-" + asset.id.replace(':', '-') + ".png"))) {
+                        tile.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                        saved++;
+                    }
+                }
                 ArExport.stop();
                 android.util.Log.i("OnThisSiteAR", "QA models saved: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms");
             } catch (Exception error) {
