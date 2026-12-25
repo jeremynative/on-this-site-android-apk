@@ -323,7 +323,7 @@ final class ArPlace {
                 case LANDBACK:
                     return look.startsWith("golf") ? "Shinnecock" : "";
                 case HANDWORK:
-                    return "bowl".equals(look) || "pocketbook".equals(look) ? "Montauk" : ArHandwork.MADE.equals(group) ? "Shinnecock" : "";
+                    return "bowl".equals(look) || "pocketbook".equals(look) || "fowler-basket".equals(look) ? "Montauk" : ArHandwork.MADE.equals(group) ? "Shinnecock" : "";
                 case STICKER:
                     return community ? phrase.title : id.startsWith(FLAG_STICKER + ":") || id.startsWith(SHINNECOCK_LAND + ":") ? "Shinnecock" : "";
                 default:

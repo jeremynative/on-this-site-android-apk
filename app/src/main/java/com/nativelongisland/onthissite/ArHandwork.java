@@ -84,11 +84,16 @@ final class ArHandwork {
 
     static final Thing[] THINGS = {
         new Thing("basket", MADE, "Basket", "basket", false, 0.27f, 0.278f, 0.272f, "shinnecock splint oak maple woven kellis"),
+        new Thing("tall-basket", MADE, "Tall basket", "basket", false, 0.408f, 0.373f, 0.402f, "shinnecock splint oak maple woven tall round harrington"),
+        new Thing("low-basket", MADE, "Shallow basket", "basket", false, 0.476f, 0.098f, 0.476f, "shinnecock splint oak maple woven winnowing corn wide flat round"),
+        new Thing("openwork-basket", MADE, "Openwork basket", "basket", false, 0.244f, 0.16f, 0.244f, "shinnecock splint fancy openwork sweetgrass holes woven"),
         new Thing("mortar", MADE, "Herb mortar", "mortar", false, 0.288f, 0.284f, 0.15f, "shinnecock pestle stone thompson herbs medicine wood"),
         new Thing("ladle", MADE, "Ladle", "ladle", true, 0.17f, 0.032f, 0.29f, "shinnecock spoon wood"),
         new Thing("scrub", MADE, "Scrub", "scrub", true, 0.095f, 0.03f, 0.429f, "shinnecock brush broom mary brewer oak pot"),
         new Thing("bowl", MADE, "David Fowler's bowl", "bowl", false, 0.368f, 0.102f, 0.356f, "montaukett brothertown wood"),
+        new Thing("fowler-basket", MADE, "Fowler family basket", "basket", false, 0.24f, 0.168f, 0.232f, "montaukett fowler splint woven painted yellow brothertown"),
         new Thing("pocketbook", MADE, "Beaded pocketbook", "pocketbook", true, 0.136f, 0.01f, 0.122f, "montaukett fowler beads purse bag brothertown red"),
+        new Thing("purse", MADE, "Beaded purse", "purse", true, 0.172f, 0.014f, 0.255f, "shinnecock beads beaded velvet bag pocketbook caroline brewer wedding ribbon"),
         new Thing("paddle", MADE, "Canoe paddle", "paddle", true, 0.876f, 0.032f, 0.126f, "shinnecock canoe place niamuck oak"),
         new Thing("wampum", WAMPUM, "Shell to wampum", "shells", false, 0.422f, 0.102f, 0.138f, "whelk quahog beads making corchaug massapeag"),
         new Thing("beads", WAMPUM, "Beads, close up", "beads", false, 0.215f, 0.1f, 0.112f, "wampum whelk quahog purple white bead large"),
