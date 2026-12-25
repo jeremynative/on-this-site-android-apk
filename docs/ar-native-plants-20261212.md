@@ -47,6 +47,16 @@ Left out: plants that aren't native (apples, peaches, dandelion, Japanese honeys
 - Wiki 66's caution is kept on every card: not a foraging guide. Pokeweed's card says it is poisonous; milkweed's notes the catalogue's caution about butterfly weed.
 - No places are named on the cards.
 
+## Names and medicine (2026-12-24)
+
+Jeremy asked for the plants' medicine and Native names in the app too ("Yes, add them"). Each `Species` can have `.unkechaug(name, words, page)`
+and `.medicine(words, page)`: the same words and pages as the website's `scripts/quest/own_words.py`, so change both together.
+- Names, from the Unkechaug dictionary: strawberry, blueberry, cranberry, grape, white pine, sassafras. The small card shows the dictionary's name; the word
+  Jefferson wrote down in 1791 stays in the full card, and on the small card of the beach plum, which has no dictionary name.
+- Medicine, from the elders' catalogue of 2014: cattail, pokeweed, chokecherry, white pine, cranberry, blackberry, elderberry, sassafras, mint, milkweed.
+  Each says "This is what elders remember, not advice." None is recorded for the others: don't fill them from other books.
+- The website's `scripts/quest/build-pieces.py` reads `SPECIES`: keep `.word`, `.page`, `.says`, `.caution`, `.marks` and `new Stage(` as they are.
+
 ## Code
 
 - `ArPlants`: the species and their looks, the card faces and full cards. Since 2026-12-17 (see below) each look's shape and each plant's sheet are files in `assets/ar/plants`, read off the GL thread when first needed (`ArPlantShapes`) and freed in `releaseMemory`; the drawn atlas and the meshes built in code are gone.

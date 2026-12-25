@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The native plants in AR now show their Unkechaug names, and tell the medicine Shinnecock elders remember.
+  Test: Open AR outdoors and walk up to a plant, a cranberry in winter for example. Its card shows pôcum under "Cranberry". Press the card: it tells how cranberries were used as medicine, with the page of the elders' catalogue and of the dictionary at the end.
 - The Shinnecock Arms in Quogue, once the home of a Shinnecock family, is on the map with a picture of the house as its icon.
   Test: Search for "Shinnecock Arms" and choose it. The map goes to Jessup Avenue in Quogue, a small house stands there, and its page opens.
 - A place you search for is marked with a red thumbtack and a small bubble with its name.
