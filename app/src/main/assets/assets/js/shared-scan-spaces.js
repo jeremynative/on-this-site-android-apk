@@ -12,14 +12,7 @@
     // The AR button shows in any version of the app; one too old for AR
     // bubbles is asked to update.
     function arAppAvailable() {
-      return Boolean(window.AndroidApp?.openArNearby || window.AndroidApp?.openScanSpace || iosAr());
-    }
-
-    // The iOS app's native AR screen (ARKit): it offers OnThisSiteIOSAR the way the
-    // Android app offers AndroidApp.openArNearby. Stickers, the flag and placed photos
-    // come later on iOS (canPlace).
-    function iosAr() {
-      return window.OnThisSiteIOSAR || null;
+      return Boolean(window.AndroidApp?.openArNearby || window.AndroidApp?.openScanSpace);
     }
 
     function arUserLocation() {
@@ -75,8 +68,8 @@
           { id: "living-nation", title: "The Shinnecock have lived in Southampton since time immemorial", text: "Long before Southampton was founded in 1640, Shinnecock families fished, farmed and gathered around Shinnecock Bay and the Hills. Today the Shinnecock Indian Nation governs its own reservation on Shinnecock Neck.", more: "The Nation describes its people as belonging here since time immemorial and identifies community both on and off the reservation, with continuing ties to Westwoods. Shinnecock Bay, the Hills and Canoe Place connect that ancestral life with a living nation.", source: "Shinnecock Indian Nation, official website; On This Site, Shinnecock Ancestral Land" },
           { id: "recognition", title: "The Shinnecock Nation won federal recognition in 2010, 32 years after applying", text: "The Shinnecock first asked the U.S. government to formally acknowledge them as a tribe in 1978. After 32 years of review and a lawsuit, the Interior Department agreed in June 2010; it took effect on October 1, 2010.", more: "Federal recognition is the United States’ formal acknowledgment of a tribe as a sovereign nation, in a government-to-government relationship. The Nation had to prove seven criteria, among them that it had been identified as an Indian community since 1900, kept a distinct community and political leadership, and that members descend from the historical tribe. Recognition was a U.S. legal decision, not the beginning of a nation that was already here.", source: "Final Determination for Federal Acknowledgment of the Shinnecock Indian Nation, 75 Fed. Reg. 34760 (June 18, 2010); Bureau of Indian Affairs; Native American Rights Fund" },
           { id: "hills-1859", title: "An 1859 New York law took the Shinnecock Hills from the Nation", text: "Under a 1703 agreement, Southampton leased the Shinnecock Hills to the Nation for 1,000 years. In 1859 New York approved trading those rights, about 3,500 acres, for Shinnecock Neck; tribal members said the petition was forged.", more: "The Hills later became home to the Shinnecock Hills Golf Club, a college campus and summer houses. They remain a sacred burial landscape for the Nation. In 2005 the Nation sued to reclaim the land; the courts dismissed the claim as brought too late (a doctrine called laches), not because the history was disproven.", source: "Shinnecock Land Claim Historical and Legal Timeline; New York State law of March 16, 1859; On This Site, Shinnecock Hills" },
-          { id: "wider-homeland", title: "The Shinnecock homeland is much bigger than today’s reservation", text: "The reservation is one living community within a wider homeland that includes Shinnecock Bay, Shinnecock Hills, Canoe Place and much of Southampton. Land loss shrank what the Nation holds, not where it belongs.", more: "Southampton’s older place names, coastal routes and gathering places preserve these relationships. Colonial land loss and later development reduced access to the homeland; they did not end Shinnecock belonging, which runs through leadership by Sachems and sunksquaws, maritime work, cultural life and modern sovereignty.", source: "On This Site, Shinnecock Ancestral Land" },
-          { id: "circassian", title: "In 1876 ten men from Shinnecock died salvaging the wrecked ship Circassian", text: "The Circassian ran aground off Bridgehampton in December 1876. Shinnecock men hired to salvage its cargo stayed aboard, and when a second storm broke the ship apart on December 29, all ten of them died.", more: "Twenty-eight men died in all. The loss left nine widows and twenty-five fatherless children in the Shinnecock community. Shinnecock men had long worked the sea as whalers, fishermen and salvage crews, so the disaster reached nearly every family.", source: "Southampton History Museum, “Shipwreck: The Tragic Loss of the Circassian”; Bridgehampton Museum" },
+          { id: "wider-homeland", title: "The Shinnecock homeland is much bigger than today’s reservation", text: "The reservation is one living community within a wider homeland that includes Shinnecock Bay, Shinnecock Hills, Canoe Place and much of Southampton. Land loss shrank what the Nation holds, not where it belongs.", more: "Southampton’s older place names, coastal routes and gathering places preserve these relationships. Colonial land loss and later development reduced access to the homeland; they did not end Shinnecock belonging, which runs through leadership by sachems and sunksquaws, maritime work, cultural life and modern sovereignty.", source: "On This Site, Shinnecock Ancestral Land" },
+          { id: "circassian", title: "In 1876 ten Shinnecock men died salvaging the wrecked ship Circassian", text: "The Circassian ran aground off Bridgehampton in December 1876. Shinnecock men hired to salvage its cargo stayed aboard, and when a second storm broke the ship apart on December 29, all ten of them died.", more: "Twenty-eight men died in all. The loss left nine widows and twenty-five fatherless children in the Shinnecock community. Shinnecock men had long worked the sea as whalers, fishermen and salvage crews, so the disaster reached nearly every family.", source: "Southampton History Museum, “Shipwreck: The Tragic Loss of the Circassian”; Bridgehampton Museum" },
           { id: "name", title: "“Shinnecock” has been read as “at the level land” or “at the big neck”", text: "A 1911 place-name study read Shinnecock as “at the level land or country”; linguist Ives Goddard later read it as “at the big neck.” Southampton’s 1640 records already speak of the “Shinecock plaine.”", more: "Recorded spellings include Shunnecock, Shinecock and Shinnacock. English use of the name spread from the plain across the hills, bay, canal and reservation. Both readings are attributed interpretations, not a settled translation, and colonial records document spelling and use; they do not define Shinnecock identity.", source: "William Wallace Tooker, Indian Place-Names on Long Island (1911), pp. 81–82; Ives Goddard, “A Note on Shinnecock in Munsee” (2017); Southampton Town Records, December 13, 1640" },
           { id: "bluefish", title: "Shinnecock elders recorded when the bluefish come into the bays", text: "A 2014 catalogue of Shinnecock elders’ knowledge follows bluefish from spring into late fall, when the bays become their feeding and breeding waters: knowledge built over generations of fishing.", more: "The same catalogue remembers blowfish caught in Shinnecock Bay, the Atlantic and around Mecox Bay, and smooth dogfish moving north in spring and south in autumn. Its attention to season and water conditions records knowledge built through repeated fishing.", source: "Shinnecock Environmental Department, Natural Resources Identified by Shinnecock Elders (2014), p. 2" },
           { id: "mussels", title: "Shinnecock elders left some mussels in place to hold the shore together", text: "Elders distinguished gathering from caring: blue mussels were preferred for eating, while ribbed “bank” mussels were often left alone because their beds held the shoreline together.", more: "Shells from both kinds of mussel were worn as jewelry. Crabbing is remembered as long-standing work along the water’s edge: blue-claw crabs, including their soft-shell stage, were food, while lady crabs usually were not eaten.", source: "Shinnecock Environmental Department, Natural Resources Identified by Shinnecock Elders (2014), p. 4" },
@@ -85,7 +78,7 @@
           { id: "language", title: "Shinnecock, Unkechaug and Montaukett people are bringing their language back", text: "Through the Algonquian Language Revitalization Project at Stony Brook University, Shinnecock people are relearning and teaching their Algonquian language with Unkechaug and Montaukett collaborators.", more: "The project works from historical word lists and community knowledge, and members of the nations as well as Stony Brook students are learning the languages. The shared work shows how distinct nations keep relationships across the lines on a map.", source: "Stony Brook University Department of Linguistics, Algonquian Language Revitalization Project" }
         ],
         "unkechaug-ancestral-land": [
-          { id: "poospatuck", title: "The Unkechaug Nation still lives at Poospatuck in Mastic", text: "Unkechaug families live on the Poospatuck Reservation in Mastic, where Poospatuck Creek runs to the Forge River and Moriches Bay, the waters their ancestors fished for generations.", more: "The Unkechaug Indian Nation is recognized by New York State and governs its reservation community, with its own government, language work and relationships with land and water. The name connects Unkechaug people with Yaphank and Weeks Pond, Mastic-area places and South Shore waterways.", source: "National Park Service, Native American Heritage at Fire Island National Seashore; On This Site, Poospatuck Reservation (Unkechaug Nation)" },
+          { id: "poospatuck", title: "The Unkechaug Nation still lives at Poospatuck in Mastic", text: "Unkechaug families live on the Poospatuck Reservation in Mastic, where Poospatuck Creek runs to the Forge River and Moriches Bay, the waters their ancestors fished for generations.", more: "The Unkechaug Indian Nation is recognized by New York State and governs its reservation community, with its own government, language work and relationships with land and water. The name connects Unkechaug people with Yaphank and Weeks Pond, Mastic-area places and South Shore waterways.", source: "National Park Service, Native American Heritage at Fire Island National Seashore; On This Site, Unkechaug Indian Reservation" },
           { id: "reservation-1700", title: "The Poospatuck Reservation began with a 1700 deed for 175 acres", text: "In 1700, William “Tangier” Smith, who held a vast estate on the South Shore, signed a deed setting aside 175 acres for the Unkechaug at Poospatuck. Over the centuries the reservation shrank to about 55 acres.", more: "The small area kept as a reservation is not the full extent of Unkechaug belonging, which reaches across Mastic, Moriches and Brookhaven’s waters. The wider homeland and the reservation are distinct but deeply connected parts of Unkechaug continuity.", source: "William Smith deed, July 2, 1700, as quoted on the Poospatuck Reservation historic marker (William G. Pomeroy Foundation); Mastic Peninsula Historical Society" },
           { id: "jefferson-1791", title: "Thomas Jefferson wrote down Unkechaug words at Poospatuck in 1791", text: "On a June 1791 trip to Long Island, Thomas Jefferson visited Poospatuck and recorded about 200 Unkechaug words, from animals and plants to numbers. His list survives at the Smithsonian and the American Philosophical Society.", more: "Jefferson believed the language was disappearing and took the Unkechaug women he met to be among its last speakers. More than two centuries later, his list is one of the sources Unkechaug people use to bring the language back.", source: "“Vocabulary of the Unquachog or Puspatuck” (1791), National Anthropological Archives, Smithsonian Institution; American Philosophical Society" },
           { id: "language", title: "Unkechaug people are teaching their language again", text: "Through the Algonquian Language Revitalization Project at Stony Brook University, Unkechaug people work with Shinnecock and Montaukett collaborators to relearn their language and teach it to the next generation.", more: "Continuance is visible in work led by Native people. Historical records such as Jefferson’s word list join community knowledge, and members of the nations as well as Stony Brook students are learning the languages.", source: "Stony Brook University Department of Linguistics, Algonquian Language Revitalization Project" },
@@ -97,10 +90,10 @@
           { id: "hither-woods-1662", title: "After sheltering in East Hampton, the Montaukett kept rights in Hither Woods", text: "Narragansett raids in the 1650s drove many Montauketts to take refuge with East Hampton’s English settlers. Returning in 1661–62, they let the town claim Hither Woods but kept their houses, firewood and planted corn.", more: "The agreement, recorded February 11, 1661 (1662 by today’s calendar), shows how control of land changed hands without ending Native relationships to it, a pattern that runs through Montauk’s history until the 1879 sale.", source: "East Hampton Town Records, Copy Deed of 1661, pp. 206–208; John A. Strong, The Montaukett Indians of Eastern Long Island; East Hampton Town Trustees, History; On This Site, Hither Woods" },
           { id: "auction-1879", title: "In 1879 Montauk was auctioned off and Montaukett families were pushed out", text: "A court-ordered auction in 1879 sold more than 10,000 acres of Montauk to Brooklyn businessman Arthur Benson for $151,000. The sale was supposed to respect Montaukett rights, but Benson paid families to leave Indian Fields.", more: "Families were offered plots in Freetown, north of East Hampton, and their empty houses were torn down. When the Montauketts went to court to get their land back, the judge sided with Benson, leading to the 1910 ruling.", source: "Montauk Library Historic Archives; East Hampton Star, “Righting Centuries’ Wrongs” (November 21, 2024); On This Site, Montauk Auction Landscape (1879)" },
           { id: "1910", title: "In 1910 a New York judge wrongly declared the Montaukett “extinct”", text: "When Chief Wyandank Pharaoh sued to recover Montauk, Justice Abel Blackmar ruled in 1910 that the tribe no longer existed, pointing to intermarriage and stereotypes, while living Montauketts stood in his court.", more: "The ruling stripped away state recognition and helped make the loss of Montauk look legal, but it did not end Montaukett identity, kinship or political advocacy. Historians describe it as a racially motivated decision.", source: "Pharaoh v. Benson (N.Y. Sup. Ct. 1910); John A. Strong, The Montaukett Indians of Eastern Long Island" },
-          { id: "recognition", title: "Montauketts are still fighting to restore their New York recognition", text: "Bills to restore Montaukett state recognition have passed New York’s legislature again and again, but governors have vetoed all eight since 2013. The latest veto was Governor Hochul’s, on December 18, 2026.", more: "The last bill, A10129, passed the Assembly on March 9, 2026 and the Senate 60–0 on May 12, 2026. It would take a new bill to try again. Recognition is a legal status, not proof that a people exists: Montaukett families and organizations have kept up community life, cultural education and advocacy the whole time.", source: "East Hampton Star, “Montaukett Recognition Vetoed Again” (December 25, 2025); East Hampton Press, “Eighth Montaukett Recognition Bill Vetoed by Governor” (December 19, 2026); New York State Senate, A10129 (2025–2026 session)" },
+          { id: "recognition", title: "Montauketts are still fighting to restore their New York recognition", text: "Bills to restore Montaukett state recognition have passed New York’s legislature again and again, but governors vetoed them seven times, most recently in December 2025. The next bill passed both houses in 2026.", more: "That bill, A10129, passed the Assembly on March 9, 2026 and the Senate 60–0 on May 12, 2026; as of November 2026 it had not yet gone to the governor. Recognition is a legal status, not proof that a people exists: Montaukett families and organizations have kept up community life, cultural education and advocacy the whole time.", source: "East Hampton Star, “Montaukett Recognition Vetoed Again” (December 25, 2025); New York State Senate, A10129 (2025–2026 session)" },
           { id: "brothertown", title: "Montaukett ancestors helped found the Brothertown Indian Nation", text: "In the late 1700s, Christian Montaukett, Pequot, Niantic and other coastal Native families united as Brothertown, settled among the Oneida in New York in 1784, and moved to Wisconsin in the 1830s.", more: "Mohegan minister Samson Occom was one of its founders. The Brothertown Indian Nation continues in Wisconsin today, so Montauk’s history reaches all the way to the Great Lakes.", source: "Wisconsin Historical Society; Brothertown Indian Nation" },
           { id: "pharoah-brothers", title: "Two Montaukett boys were indentured at Sylvester Manor in 1829", text: "In 1829 Montaukett brothers William and Isaac Pharoah, ages eight and five, were bound to work at Sylvester Manor on Shelter Island until age 21. William escaped in 1840 and sailed on a whaling voyage.", more: "Isaac completed his indenture and stayed at the Manor. Their story connects Montaukett families with Manhansett land on Shelter Island and with the whaling work that drew many Native men to sea.", source: "On This Site, Sylvester Manor; Sylvester Manor" },
-          { id: "pharoah-1798", title: "In 1798 Sachem George Pharoah shared Montaukett words to be written down", text: "In 1798 George Pharoah, the 66-year-old Montaukett Sachem, repeated words of his language for John Lyon Gardiner, who wrote them down. That word list is one of the few records of the Montaukett language.", more: "Gardiner wrote that only about seven people could then speak the language, which was spoken with little difference across the East End. The Montaukett dialect was understood by Shinnecock, Unkechaug and New England peoples, and the list has since been published.", source: "Gaynell Stone, ed., Languages and Lore of the Long Island Indians, vol. IV" },
+          { id: "pharoah-1798", title: "In 1798 Sachem George Pharoah shared Montaukett words to be written down", text: "In 1798 George Pharoah, the 66-year-old Montaukett sachem, repeated words of his language for John Lyon Gardiner, who wrote them down. That word list is one of the few records of the Montaukett language.", more: "Gardiner wrote that only about seven people could then speak the language, which was spoken with little difference across the East End. The Montaukett dialect was understood by Shinnecock, Unkechaug and New England peoples, and the list has since been published.", source: "Gaynell Stone, ed., Languages and Lore of the Long Island Indians, vol. IV" },
           { id: "2024", title: "In 2024 East Hampton honored the Montaukett Indian Nation", text: "In November 2024, for Native American History Month, East Hampton Town gave Chief Robert Pharaoh and Sandi Brewster-Walker a proclamation recognizing the Montaukett Indian Nation.", more: "The proclamation, read by Town Supervisor Kathee Burke-Gonzalez, recalled the 1910 ruling that had declared the tribe extinct. That year the Montauk Indian Museum stayed closed while the Montauk Historical Society reconsidered its exhibits under new federal NAGPRA rules on consulting tribes and returning ancestors.", source: "Christopher Walsh, “Town Recognizes the Montaukett Indian Nation,” East Hampton Star, November 14, 2024; Denis Hartnett, “Montauk Indian Museum Is in Flux,” East Hampton Star, August 1, 2024" }
         ],
         "corchaug-ancestral-land": [
@@ -118,7 +111,7 @@
           { id: "montauk", title: "The Manhansett had close political and cultural ties with the Montaukett", text: "Researchers at the University of Massachusetts Boston describe the Manhansett as affiliated with the Montaukett, linked by political and cultural relationships across the East End.", more: "Historical affiliation does not by itself establish the descent of every present-day family, but it challenges the idea that each named community was isolated or vanished when its land passed into colonial hands.", source: "Fiske Center for Archaeological Research, University of Massachusetts Boston" },
           { id: "plantation", title: "In 1651 an English plantation took over Shelter Island", text: "In 1651 a provisioning plantation was established on Shelter Island, Manhansett land. Sylvester Manor’s own history says it was tied to Barbados sugar trade and depended on slavery and forced labor.", more: "The plantation transformed an inhabited homeland; it did not replace an empty landscape. Later, in 1829, two Montaukett boys were indentured there.", source: "Sylvester Manor; On This Site, Sylvester Manor" },
           { id: "wampum", title: "Manhansett workers made wampum at Sylvester Manor", text: "Archaeologists from the Fiske Center at UMass Boston found evidence of Native labor and wampum-making at Sylvester Manor: Manhansett people working on the plantation built on their own land.", more: "Wampum, diplomacy and labor appear together in the early records of Shelter Island, alongside the land negotiations that turned an Indigenous homeland into written boundaries.", source: "Fiske Center for Archaeological Research, University of Massachusetts Boston" },
-          { id: "checkanoe", title: "Checkanoe said Shelter Island’s people never agreed to give up their homes", text: "After four Barbados sugar merchants bought a claim to all of Shelter Island in 1651, Checkanoe told colonial commissioners that the first English claimant had received only an area marked by trees, and that his people had never agreed to lose their homes.", more: "That first claimant was James Farrett, agent of the Earl of Stirling. A later declaration, dated March 1653 in today’s calendar, describes the Sachem Yokee handing over turf and a twig in an English possession ceremony and claims the Native inhabitants left. It records a colonial claim, not proof that everyone departed. Manhansett burial places are still kept off public maps so they stay protected.", source: "Jacob E. Mallmann, Historical Papers on Shelter Island and Its Presbyterian Church (1899); On This Site, Shelter Island Plantation Claim (1651–1652) and Manhansett Ancestral Land" }
+          { id: "checkanoe", title: "Checkanoe said Shelter Island’s people never agreed to give up their homes", text: "After four Barbados sugar merchants bought a claim to all of Shelter Island in 1651, Checkanoe told colonial commissioners that the first English claimant had received only an area marked by trees, and that his people had never agreed to lose their homes.", more: "That first claimant was James Farrett, agent of the Earl of Stirling. A later declaration, dated March 1653 in today’s calendar, describes the sachem Yokee handing over turf and a twig in an English possession ceremony and claims the Native inhabitants left. It records a colonial claim, not proof that everyone departed. Manhansett burial places are still kept off public maps so they stay protected.", source: "Jacob E. Mallmann, Historical Papers on Shelter Island and Its Presbyterian Church (1899); On This Site, Shelter Island Plantation Claim (1651–1652) and Manhansett Ancestral Land" }
         ],
         "setauket-ancestral-land": [
           { id: "nation", title: "Setauket is the homeland of the Setalcott Nation", text: "The town of Setauket carries the name of the Setalcott Nation, whose homeland around Setauket, Stony Brook and Port Jefferson reaches back thousands of years and continues through descendant families.", more: "Setauket and Setalcott homelands are remembered along North Shore necks, harbors, streams and inland routes as far as Wading River.", source: "Three Village Historical Society, Land Acknowledgment (October 2025), written in collaboration with the Setalcott Nation; William Stieglitz, “Conscience Bay watershed site opens with Setalcott Nation as stewards,” TBR News Media, May 2, 2025" },
@@ -126,7 +119,7 @@
           { id: "last-member", title: "The Setalcott reject old stories that their nation died out", text: "Writers long declared Long Island’s Native peoples gone, labeling someone “the last” of a nation. The Three Village Historical Society’s 2025 land acknowledgment, written with the Setalcott Nation, rejects those extinction stories.", more: "The acknowledgment supports Setalcott sovereignty and commits the society to sharing stewardship of Native archaeological collections and to caring for and protecting cemeteries with the Nation.", source: "Three Village Historical Society, Land Acknowledgment (October 2025), written in collaboration with the Setalcott Nation" },
           { id: "waters", title: "The Setalcott Nation now cares for a restored wetland at Conscience Bay", text: "In April 2025 New York reopened the Conscience Bay–Little Bay tidal wetland with the Setalcott Nation as its stewards. Volunteers planted black oak, red maple and white cedar, and the Nation plans kelp farming near Poquott.", more: "Kelp farming in Setauket Harbor helps reduce nitrogen pollution. At the opening, co-chair Helen “Hart of the Morning Star” Sells said she was happy the land had been returned home, and youth committee chair A’riel Hart spoke about preserving the land together.", source: "William Stieglitz, “Conscience Bay watershed site opens with Setalcott Nation as stewards,” TBR News Media, May 2, 2025" },
           { id: "council", title: "Helen Sells and Robert Thompson co-chair the Setalcott Native American Council", text: "Helen “Hart of the Morning Star” Sells and Robert “Silver Wolf” Thompson are co-chairs of the Setalcott Native American Council, honored in the 2025 land acknowledgment the Nation wrote with the Three Village Historical Society.", more: "The acknowledgment also honors Setalcott elders and leaders across generations, among them Gail “Chief Running Water” Revis and Chief Theodore “Blue Medicine” Green (1927–2007), a historian and former trustee of the society.", source: "Three Village Historical Society, Land Acknowledgment (October 2025), written in collaboration with the Setalcott Nation" },
-          { id: "warawakmy", title: "In 1655 the Setauket Sachem Warawakmy signed the Setauket deed", text: "On April 14, 1655, a deed for Setauket land was signed by Warawakmy, named as a Setauket Sachem. Deeds like it recorded colonial claims but left out much of Native law, kinship and understanding of land.", more: "Wyandanch is not named in that deed. Records around Warawakmy point to people negotiating, surviving and keeping a presence in a changing Brookhaven landscape.", source: "Brookhaven Town Records" },
+          { id: "warawakmy", title: "In 1655 the Setauket sachem Warawakmy signed the Setauket deed", text: "On April 14, 1655, a deed for Setauket land was signed by Warawakmy, named as a Setauket sachem. Deeds like it recorded colonial claims but left out much of Native law, kinship and understanding of land.", more: "Wyandanch is not named in that deed. Records around Warawakmy point to people negotiating, surviving and keeping a presence in a changing Brookhaven landscape.", source: "Brookhaven Town Records" },
           { id: "name", title: "“Setauket” is read as “land at the mouth of a river”", text: "Setauket has been interpreted as “land at the mouth of a river or creek,” an early twentieth-century reading rather than a final community translation. Records spell it Setalcott, Seatauke, Setokett and more.", more: "Recorded forms also include Sichteyhacky, Setawke and Selasacott. At Stony Brook, members of the nations as well as students are learning the languages.", source: "William Wallace Tooker, Indian Place-Names on Long Island (1911); Stony Brook University Department of Linguistics" }
         ],
         "nissaquogues": [
@@ -145,7 +138,7 @@
         ],
         "massapequa-ancestral-lands": [
           { id: "fort-massapeag", title: "Fort Massapeag in Massapequa is a National Historic Landmark", text: "At Fort Neck on South Oyster Bay, a deed of July 13, 1696 already referred to an old fort. Archaeologists later read Fort Massapeag as a place of Native–Dutch trade, possibly of wampum-making, and in 1993 it became a National Historic Landmark.", more: "An older story ties the fort to a 1653 attack led by John Underhill, but the Town of Oyster Bay notes that this tradition is disputed. In April 2026 the town unveiled a new interpretive sign on Fairfax Road. The Massapequa name belongs to both this South Shore place and its people.", source: "Atlas of Mutual Heritage, Massapeage, fort (Oyster Bay); Town of Oyster Bay, A Guide to Historic Places (2025); On This Site, Fort Massapeag" },
-          { id: "tackapousha", title: "In 1656 Sachem Tackapousha made peace with the Dutch for the Massapequa", text: "In March 1656 Tackapousha, Sachem of the Massapequa, represented his people in a peace agreement with Peter Stuyvesant, director-general of New Netherland, as Dutch and English settlers pressed into South Shore fields, meadows and waterways.", more: "Massapequa history includes agreements, deeds, diplomacy, fortification and disputed colonial authority around South Oyster Bay and Fort Neck. These records show land loss as a contested process involving Native leadership.", source: "Atlas of Mutual Heritage, Massapeage, fort (Oyster Bay); John A. Strong, The Algonquian Peoples of Long Island from Earliest Times to 1700" },
+          { id: "tackapousha", title: "In 1656 Sachem Tackapousha made peace with the Dutch for the Massapequa", text: "In March 1656 Tackapousha, sachem of the Massapequa, represented his people in a peace agreement with Peter Stuyvesant, director-general of New Netherland, as Dutch and English settlers pressed into South Shore fields, meadows and waterways.", more: "Massapequa history includes agreements, deeds, diplomacy, fortification and disputed colonial authority around South Oyster Bay and Fort Neck. These records show land loss as a contested process involving Native leadership.", source: "Atlas of Mutual Heritage, Massapeage, fort (Oyster Bay); John A. Strong, The Algonquian Peoples of Long Island from Earliest Times to 1700" },
           { id: "1639", title: "A 1639 deed preserves the names of Massapequa people", text: "The 1639 Marossepinck deed names Mechowodt, Piscamoc and others, and a 1656 treaty names Tackapousha with allied western Long Island leaders: real people behind the place names.", more: "The 1639 deed also names Wattewochkeouw, Kachpoher and Ketchquawars, and the 1658 Massapeoque Meadows record preserves Massapequa, Rockaway and Secatogue names together.", source: "Documents Relative to the Colonial History of the State of New York, vol. XIV; John A. Strong" },
           { id: "name", title: "“Massapequa” is read as “great water land”", text: "Massapeague is interpreted as “great water land” or “land on the great cove,” fitting a homeland centered on South Oyster Bay. Colonial records spell it dozens of ways.", more: "Related forms include Marsapeague, Masepeage, Marossepinck and Massepinc. Necochawodt is a personal name rather than a confirmed place name.", source: "William Wallace Tooker, Indian Place-Names on Long Island (1911)" },
           { id: "meadows", title: "Massapequa’s tidal meadows were both a home and a contested resource", text: "The salt meadows and tidal waters of South Oyster Bay fed Native life around Massapequa. Colonists later claimed those same meadows, and the records of their disputes preserve the names of the Native people involved.", more: "The 1658 Massapeoque Meadows record names Massapequa, Rockaway and Secatogue people together, a sign of how wetlands could be both a home landscape and a resource fought over.", source: "On This Site, Massapeoque Meadows / South Oyster Bay; An Illustrated History of Massapequa" },
@@ -162,7 +155,7 @@
         ],
         "merrick-ancestral-land": [
           { id: "homeland", title: "Merrick is named for the Merikoke people of the South Shore plains", text: "Today’s Merrick recalls the Merikoke homeland of open plains, creeks and South Shore bays in what is now Nassau County. Native people still gather and assert belonging on this coast.", more: "Merrick/Merikoke history overlaps with Massapequa, Rockaway, Canarsie, Secatogue and Matinecock histories. The name keeps people visible where modern maps often remember only roads and property lines.", source: "On This Site, Merrick Ancestral Land" },
-          { id: "1675", title: "In 1675 Sachem Tackapousha said Hempstead never paid for Merrick land", text: "At a hearing on August 5, 1675, Tackapousha and other Native speakers told colonial officials that Hempstead had never paid for Mercock (Merrick) land, challenging the town’s evidence.", more: "They also challenged another Sachem’s authority to give the land away. A 1657 Hempstead confirmation already bore the marks of Takaposha, Wantagh, Chegonoe and others.", source: "On This Site, 1675 Mercock Land Dispute; John A. Strong, The Algonquian Peoples of Long Island from Earliest Times to 1700" },
+          { id: "1675", title: "In 1675 Sachem Tackapousha said Hempstead never paid for Merrick land", text: "At a hearing on August 5, 1675, Tackapousha and other Native speakers told colonial officials that Hempstead had never paid for Mercock (Merrick) land, challenging the town’s evidence.", more: "They also challenged another sachem’s authority to give the land away. A 1657 Hempstead confirmation already bore the marks of Takaposha, Wantagh, Chegonoe and others.", source: "On This Site, 1675 Mercock Land Dispute; John A. Strong, The Algonquian Peoples of Long Island from Earliest Times to 1700" },
           { id: "contested", title: "Hempstead’s 1643 land deal was disputed, not a simple sale", text: "In 1643 Native representatives of Massapequa, Merrick and Rockaway communities made a land transaction with English purchasers Robert Fordham and John Carman, but its meaning was argued over for decades.", more: "Such papers record diplomacy, translation, boundary disputes and Native legal resistance, not just sales, during the years colonial governments turned Native homelands into English town land.", source: "On This Site, Merrick Ancestral Land" },
           { id: "name", title: "“Merrick” is read as “bare land,” the open Hempstead Plains", text: "Merrick is connected with an Algonquian meaning of bare land or plain, fitting the Hempstead Plains, once a vast open grassland.", more: "Recorded forms include Merriack, Meracock, Moroke, Mericoke, Mercock and Meroke. Written down by English and Dutch record keepers, they are historical evidence rather than one final spelling.", source: "William Wallace Tooker, Indian Place-Names on Long Island (1911)" },
           { id: "2023", title: "In 2023 Native paddlers gathered by canoe at Jones Beach", text: "A 2023 Native canoe gathering at Jones Beach connected this South Shore with Native people who continue to travel its waters and assert their belonging here.", more: "The Wantagh High School mascot debate and the canoe gathering connect this region with present-day questions of Indigenous representation and sovereignty. The Montaukett Nation’s 2022 Hempstead Lake invitation documents public outreach too.", source: "The Long Island Advocate (2023)" },
@@ -173,7 +166,7 @@
           { id: "continue", title: "Lenape people live on, in New York and far beyond", text: "Displacement did not end Lenape life: Lenape communities continue in their homeland and in nations beyond New York, many of them far from the coast their ancestors knew.", more: "Lenape Center describes a people whose present-day nations and cultural work extend across a diaspora as well as the ancestral homeland. Being forced from land can separate a community from it without ending its relationship to it.", source: "Lenape Center" },
           { id: "1655", title: "A 1655 deed preserves the names of Rockaway leaders", text: "The 1655 Rockaway Neck deed names Ruckquaheag, Ronnessoke and Adam, also called Achitteronose, among others: people of Rockaway recorded in the colonial paperwork.", more: "Earlier records include a 1639 western Long Island deed boundary reaching from Rockaway and the 1643 Hempstead deed linking Rockaway with Massapequa and Merrick communities.", source: "Documents Relative to the Colonial History of the State of New York, vol. XIV; John A. Strong" },
           { id: "palmer-1685", title: "In 1685 an English patent claimed Rockaway’s Native coastal homeland", text: "In 1685 John Palmer took a deed for Rockaway and English Governor Thomas Dongan granted him a patent. The town of Hempstead disputed it, and Palmer later passed the land to Richard Cornell.", more: "Following the named parties shows how colonial title passed between settlers. Colonial title is not the same as Native disappearance: Rockaway was a Native homeland before the patent and its people’s relationships continued after it.", source: "On This Site, Rockaway: Native Homeland, English Patent and Private Transfers" },
-          { id: "1657", title: "In 1657 Rockaway’s Sachem met other Long Island leaders at Hempstead", text: "At a 1657 conference in Hempstead, Mangwobe of Rockaway met with Tackapousha of Massapequa, Wyandanch of Montauk, the interpreter Cockenoe and Merrick representatives.", more: "Meetings like this show Long Island’s Native leaders acting together in diplomacy. Village and archaeological references are kept broad so sensitive places are not mapped for visitation.", source: "Documents Relative to the Colonial History of the State of New York, vol. XIV" }
+          { id: "1657", title: "In 1657 Rockaway’s sachem met other Long Island leaders at Hempstead", text: "At a 1657 conference in Hempstead, Mangwobe of Rockaway met with Tackapousha of Massapequa, Wyandanch of Montauk, the interpreter Cockenoe and Merrick representatives.", more: "Meetings like this show Long Island’s Native leaders acting together in diplomacy. Village and archaeological references are kept broad so sensitive places are not mapped for visitation.", source: "Documents Relative to the Colonial History of the State of New York, vol. XIV" }
         ],
         "canarsie-traditional-land": [
           { id: "homeland", title: "Canarsie was a Native community in what is now Brooklyn", text: "Canarsie, also written Canarsee, carries the name of a Native community whose homeland included parts of present-day Brooklyn and Jamaica Bay. Generations lived from and cared for these shores.", more: "The name connects the modern neighborhood to the older Native geography of Brooklyn and Jamaica Bay, before Dutch and English settlement brought dispossession.", source: "National Park Service; On This Site, Canarsie Traditional Land" },
@@ -184,42 +177,6 @@
           { id: "mohawk-story", title: "Historians doubt the old story that the Mohawk destroyed the Canarsie", text: "Later writers repeated a dramatic story that the Canarsie of Flatlands, in Brooklyn, were conquered or wiped out by the Mohawk. Modern scholarship treats it as a tradition that slipped into popular history, not proof that Canarsie community life ended.", more: "Seventeenth-century Dutch and English grants, petitions and patents still name Canarsie people on the land as it became colonial property. Displacement and changed community names do not amount to disappearance; Lenape people continue in their homeland and beyond it.", source: "John A. Strong, Long Island Historical Journal 14, nos. 1–2 (2001); On This Site, Canarsie" }
         ]
       }
-    };
-
-    // New York City: inside the five boroughs these three essentials replace the Long Island ones, and
-    // the city's own "Did you know?" teachings follow, places within AR_NYC_NEAR_KM first. Off a mapped
-    // ancestral land (Manhattan, the Bronx, Staten Island) the pin says Lenapehoking. Drafts and sources:
-    // research-workflow/manhattan-nyc-20261128/.
-    const AR_NYC_NEAR_KM = 2;
-    const AR_NYC = {
-      // The city's boundary, simplified (OpenStreetMap relation 175905).
-      boundary: { type: "MultiPolygon", coordinates: [[[[-74.2581,40.5087],[-74.253,40.4867],[-74.2253,40.4766],[-73.9779,40.5191],[-73.9021,40.4921],[-73.8935,40.505],[-73.8126,40.53],[-73.7836,40.5364],[-73.7572,40.5312],[-73.7565,40.5862],[-73.7376,40.5935],[-73.7381,40.6026],[-73.7455,40.6119],[-73.7665,40.6149],[-73.7671,40.624],[-73.7394,40.6353],[-73.7411,40.6473],[-73.7248,40.6523],[-73.7303,40.7222],[-73.708,40.7278],[-73.7002,40.7393],[-73.7016,40.7525],[-73.7503,40.7825],[-73.7797,40.8121],[-73.7804,40.8264],[-73.7584,40.8453],[-73.7484,40.8718],[-73.8243,40.8891],[-73.8511,40.9101],[-73.8593,40.9005],[-73.9183,40.9176],[-73.9636,40.8266],[-74.014,40.7576],[-74.0264,40.7001],[-74.0558,40.6515],[-74.087,40.6515],[-74.126,40.6422],[-74.1817,40.6465],[-74.1914,40.642],[-74.2024,40.6316],[-74.2048,40.6061],[-74.1996,40.5978],[-74.2146,40.5605],[-74.2314,40.5592],[-74.2475,40.5494],[-74.246,40.521],[-74.2581,40.5087]]],[[[-74.0439,40.6902],[-74.0463,40.6893],[-74.0436,40.6888],[-74.0439,40.6902]]],[[[-74.0389,40.6997],[-74.0399,40.6986],[-74.0384,40.6987],[-74.0389,40.6997]]]] },
-      here: {
-        title: "You are in Lenapehoking, the Lenape homeland",
-        land: "New York City · Lenapehoking",
-        caption: "New York City lies in Lenapehoking, the homeland of the Lenape. Lenape people lived around the harbor, its islands and its rivers when European ships arrived.",
-        more: "Settlers, and later the United States, pushed Lenape people west onto reservations in Oklahoma, Wisconsin and Ontario. Lenape nations live there today, and Lenape people come back to New York to teach their own history.",
-        credit: "Native News Online (2022); On This Site, Manhattan"
-      },
-      essentials: [
-        { id: "lenapehoking", title: "New York City stands in Lenapehoking, the Lenape homeland", text: "Lenape communities lived around the harbor, its islands and its rivers long before the Dutch arrived. Manhattan’s own name comes from Munsee, the Lenape language.", more: "Settlers, and later the United States, pushed Lenape people west onto reservations in Oklahoma, Wisconsin and Ontario, where Lenape nations live today. Lenape people come back to New York to teach their own history: the Lenape Center, founded in 2008, works to continue Lenapehoking in the city.", source: "Jenna Kunze, Native News Online (2022); Joe Baker and Hadrien Coumans, Urban Omnibus (2020); Robert Juet’s journal (1609); On This Site, Manhattan" },
-        { id: "urban-native", title: "New York has one of the largest urban Native communities in the country", text: "The 2020 Census counted 180,866 New Yorkers who are American Indian or Alaska Native, alone or with another race: about 2 percent of the city. Queens has the most, then Brooklyn, the Bronx, Manhattan and Staten Island.", more: "Sutton King (Menominee and Oneida), president of the Urban Indigenous Collective, puts the city’s Indigenous community at more than 181,000, including Taíno people and Indigenous peoples of Mexico and the global south. She says people are often surprised to hear it.", source: "U.S. Census Bureau, 2020 Census (table P6); Lynn Brown, BBC Travel (2024)" },
-        { id: "every-day", title: "You are on Native land every day of the year, not only in November", text: "Liana Shewey (Mvskoke), co-owner of Relative Arts in the East Village, asks New Yorkers to support Native people and keep them visible all year round.", more: "Learn whose land you stand on, listen to Lenape and other Native New Yorkers, and visit Native-run places such as the American Indian Community House and Relative Arts.", source: "Lynn Brown, BBC Travel (2024)" }
-      ],
-      // at: [lng, lat] for teachings tied to one spot; nearer ones come first.
-      didYouKnow: [
-        { id: "verrazzano-1524", title: "Did you know? About 30 boats crossed the harbor to see Verrazzano in 1524", text: "Giovanni da Verrazzano found the land at the harbor densely populated. People dressed in birds’ feathers of many colors came toward his boat with shouts of wonder, and about 30 small boats crossed the bay to see the strangers.", more: "He described the meeting in a letter to the King of France dated July 8, 1524.", source: "Giovanni da Verrazzano, letter to Francis I (1524), translated by Susan Tarrow in Lawrence C. Wroth (1970)" },
-        { id: "wickquasgeck-trail", title: "Did you know? Broadway began as the Wickquasgeck Trail, a Native path", text: "Native people’s main trail ran the length of Manhattan, winding around swamps and rocky outcrops. The Dutch widened its southern end into their main street, and under the English it became Broadway.", more: "Around 1642 David de Vries wrote of a road “over which the Indians from Wickquasgeck passed daily.” The old trail follows Broadway up to about 23rd Street and again in Washington Heights, by way of St. Nicholas Avenue.", source: "New Netherland Institute, A Tour of New Netherland: Broadway; Michael Alexander King, SAH Archipedia; David de Vries (1853)", at: [-74.01339, 40.7053] },
-        { id: "manna-hata-1609", title: "Did you know? Hudson’s mate wrote “Manna-hata” in 1609", text: "On October 2, 1609, Robert Juet of the Half Moon wrote of “that side of the river that is called Manna-hata,” one of the earliest written forms of Manhattan’s name.", more: "The voyage was violent. On September 6 an arrow from a canoe killed the sailor John Colman, and on October 2 the crew’s muskets and cannon killed about ten Native people.", source: "Robert Juet, journal of the Half Moon (1609)" },
-        { id: "purchase-1626", title: "Did you know? The $24 legend comes from a 1626 letter about 60 guilders", text: "On November 5, 1626, Pieter Schaghen wrote from Amsterdam that the colonists had bought the island Manhattes from its Native people “for the value of 60 guilders.”", more: "Playwright Mary Kathryn Nagle (Cherokee Nation) explains that the Lenape did not see land as something to own and sell, and that in Lenapehoking women made the big decisions. Joe Baker (Delaware Tribe of Indians) of the Lenape Center calls the sale a “tenacious myth.”", source: "Pieter Schaghen’s letter (1626), New York State Library translation; Jenna Kunze, Native News Online (2022)" },
-        { id: "corlears-1643", title: "Did you know? In 1643 soldiers killed about 40 sleeping people at Corlear’s Hook", text: "On the night of February 25–26, 1643, Governor Willem Kieft’s soldiers attacked Native families sheltering at Corlear’s Hook on the East River, killing about 40, and at Pavonia across the Hudson, killing about 80.", more: "The colonist David de Vries, who had argued against the attack, called it “a disgrace to our nation.”", source: "David de Vries, Voyages from Holland to America (1853), pp. 166–170", at: [-73.9789, 40.7117] },
-        { id: "heye-1922", title: "Did you know? A museum of Native American art opened at Broadway and 155th Street in 1922", text: "George Gustav Heye founded the Museum of the American Indian in 1916, and it opened to the public at Audubon Terrace in Upper Manhattan in 1922.", more: "In 1989 a federal law made the museum part of the Smithsonian, as the National Museum of the American Indian.", source: "Smithsonian Institution Archives", at: [-73.94667, 40.83361] },
-        { id: "heye-center-1994", title: "Did you know? The Smithsonian’s Native museum in New York opened at Bowling Green in 1994", text: "The National Museum of the American Indian opened its George Gustav Heye Center in the Alexander Hamilton U.S. Custom House on October 30, 1994, ten years before its museum in Washington, DC.", more: "Its exhibition Native New York tells stories such as that of the Mohawk ironworkers who helped build the city’s skyline.", source: "Smithsonian Institution Archives; Lynn Brown, BBC Travel (2024)", at: [-74.01375, 40.70406] },
-        { id: "aich-1969", title: "Did you know? Native volunteers founded the American Indian Community House in 1969", text: "They set out to improve the lives of Native people in New York and to build understanding between cultures. Its members come from 72 different tribes.", more: "It is the oldest nonprofit in the city serving Native Americans, and it opens many of its talks and film screenings to the public.", source: "American Indian Community House; Lynn Brown, BBC Travel (2024)" },
-        { id: "mohawk-ironworkers", title: "Did you know? Mohawk ironworkers helped build New York’s skyline", text: "Mohawk ironworkers from Kahnawake, near Montreal, worked high steel in New York, and their families made a Brooklyn neighborhood known as Little Caughnawaga.", more: "By the late 1950s an estimated 500 to 700 Mohawk people lived in Brooklyn, around Pacific and Nevins Streets in Boerum Hill.", source: "Lynn Brown, BBC Travel (2024); Brooklyn Public Library, Brooklynology (2009); On This Site, Little Caughnawaga", at: [-73.98309, 40.68545] },
-        { id: "relative-arts-2022", title: "Did you know? Two Native designers run Relative Arts in the East Village", text: "Korina Emmerich (Puyallup) and Liana Shewey (Mvskoke) opened Relative Arts at 367 East 10th Street in 2022, a shop, open studio and community space for Native artists.", more: "It hosts classes, poetry readings and music. Shewey says the shop mainly keeps the doors open so the space can serve the community.", source: "FABnyc; Lynn Brown, BBC Travel (2024)", at: [-73.97876, 40.72657] },
-        { id: "powwows", title: "Did you know? New York holds a powwow in Queens every summer", text: "The Thunderbird American Indian Powwow comes to the Queens County Farm Museum each summer, and every October an Indigenous Peoples’ Day festival gathers on Randall’s Island.", more: "Native events happen all year: talks, film screenings, walks and festivals across the five boroughs.", source: "Lynn Brown, BBC Travel (2024)" }
-      ]
     };
 
     function arDistanceKm(a, b) {
@@ -307,20 +264,9 @@
 
     // Plain text for the AR cards (summaries are stored with HTML entities).
     function arText(value) {
-      const entities = { amp: "&", quot: "\"", "#39": "'", "#x27": "'", apos: "'", lt: "<", gt: ">", nbsp: " ", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", mdash: "—", ndash: "–", hellip: "…" };
-      return String(value || "").replace(/<[^>]*>/g, " ").replace(/&(amp|quot|#39|#x27|apos|lt|gt|nbsp|[lr][ds]quo|[mn]dash|hellip);/g, (match, name) => entities[name])
+      const entities = { amp: "&", quot: "\"", "#39": "'", apos: "'", lt: "<", gt: ">", nbsp: " " };
+      return String(value || "").replace(/<[^>]*>/g, " ").replace(/&(amp|quot|#39|apos|lt|gt|nbsp);/g, (match, name) => entities[name])
         .replace(/\s+/g, " ").trim();
-    }
-
-    // "_____ nutap" names a place as the people's own name: never with an English plural
-    // "s" (Jeremy, 2026-12-12: "Should just say secatogue nutap. Make sure no others add
-    // a s"). Some older site titles carry one ("Secatogues", "Merricks", "Massapequas"). What a title
-    // explains in brackets is not part of the name: "Poospatuck Reservation (Unkechaug Nation)".
-    const AR_PEOPLES = new Set(["canarsie", "rockaway", "matinecock", "merrick", "massapequa", "secatogue", "nissequogue",
-      "setauket", "unkechaug", "unquachog", "patchogue", "poospatuck", "shinnecock", "corchaug", "cutchogue", "manhansett",
-      "montaukett", "montauk", "lenape", "munsee"]);
-    function arNutapName(title) {
-      return String(title || "").replace(/\s*\([^()]*\)\s*$/, "").replace(/[A-Za-z]+s\b/g, word => AR_PEOPLES.has(word.slice(0, -1).toLowerCase()) ? word.slice(0, -1) : word);
     }
 
     function arInsideRing(point, ring) {
@@ -802,12 +748,12 @@
     }
 
     // There AR floats one orb, an invitation to open AR on Long Island, and keeps
-    // the visitor's stickers and flags to place wherever you are. far drops the app's
+    // the stickers and the flag to place wherever you are. far drops the app's
     // "found" count; place_invite has it point out its Place button, which the
     // orb's card also opens (action). Phones without full AR (camera only) have
     // no Place button.
     function arFarScene(here) {
-      const canPlace = Boolean(window.AndroidApp?.isArSupported?.() || iosAr()?.canPlace);
+      const canPlace = Boolean(window.AndroidApp?.isArSupported?.());
       const nearest = (state.sites || [])
         .filter(site => Array.isArray(site.center) && site.summary && !arSensitiveSite(site))
         .map(site => ({ site, km: arDistanceKm(here, { lng: Number(site.center[0]), lat: Number(site.center[1]) }) }))
@@ -818,7 +764,7 @@
         title: "Visit Long Island for the full AR experience",
         caption: [
           "On Long Island (Paumanok), AR fills the space around you with the stories of the land you stand on. Open it there to see them.",
-          canPlace ? "Here, you can still place the stickers and flags you have earned: tap Place, left of the shutter." : ""
+          canPlace ? "Here, you can still place the stickers and the Shinnecock flag: tap Place, left of the shutter." : ""
         ].filter(Boolean).join("\n\n"),
         more: [
           "There, AR opens on a pin naming the ancestral land you are on, then its teachings, Native place names, neighbouring homelands, people and words, with the nearby sites rising as signs in their real directions.",
@@ -827,215 +773,10 @@
         credit: "On This Site", image: island ? arSiteImage(island.id) || undefined : undefined,
         action: canPlace ? "place" : undefined
       };
-      const siteBySlug = slug => (state.sites || []).find(site => site.slug === slug && !arSensitiveSite(site));
-      const imageOf = slug => {
-        const site = siteBySlug(slug);
-        return site ? arSiteImage(site.id) || undefined : undefined;
-      };
-      // Planning a trip before arriving (Jeremy, 2026-12-11: "native tourism tips and shops, how to
-      // support native peeps and plan trip before arrival on Long Island"). Facts from the places' own
-      // entries; Ma's House's days are those on the Shinnecock Monument's Visit Ma's House slide.
-      const visit = [
-        {
-          id: "far-plan-visit", layer: "archival", kind: "note", placement: "discover",
-          title: "Plan your visit around the Shinnecock Powwow, every Labor Day weekend",
-          caption: [
-            "The Shinnecock Powwow, formally organized in 1946, is held on the Shinnecock Indian Reservation in Southampton every Labor Day weekend and is open to the public. Over its four days it draws more than 15,000 people each day.",
-            `The next Labor Day is Monday, ${arNextLaborDay()}.`
-          ].join(" "),
-          more: [
-            "Before you travel, check the days and hours of the places you want to see, and look for other public gatherings, such as the Setalcott Corn Festival Pow-Wow in Setauket, whose dates vary by year.",
-            "The Shinnecock and Unkechaug reservations are home communities with their own governments: visit during public events and open hours, and leave sacred places and burial grounds undisturbed.",
-            "Once you arrive, open AR at the places on the map: each one tells its own story where it stands."
-          ].join("\n\n"),
-          credit: "On This Site", image: imageOf("shinnecock-powwow-grounds")
-        },
-        {
-          id: "far-native-places", layer: "archival", kind: "note", placement: "discover",
-          title: "Native-led places to visit on Long Island",
-          caption: "The Shinnecock Nation Cultural Center and Museum in Southampton is Shinnecock-owned and operated, dedicated to Shinnecock and Eastern Woodland history, culture and art. Ma's House & BIPOC Art Studio, a Native-led arts organization on the Shinnecock Indian Reservation, is open Thursdays and Sundays, 10 AM to 5 PM.",
-          more: "Ma's House holds artist residencies, exhibitions, a shared studio and library, and art and history programs, at 159 Old Point Road, Southampton.",
-          credit: "On This Site", image: imageOf("shinnecock-nation-cultural-center-and-museum")
-        },
-        // Jeremy, 2026-12-12: "Montauk lighthouse Montauk exhibit ... Other long term native art exhibits".
-        // The lighthouse museum's exhibits include the Montaukett (travel guides; the Montauk Historical
-        // Society's own site was behind a check); the rest from the places' entries on the map.
-        {
-          id: "far-long-term", layer: "archival", kind: "note", placement: "discover",
-          title: "Long-standing Native exhibits on Long Island",
-          caption: "At Wamponamon, Long Island's eastern end, the Montauk Point Lighthouse Museum includes the Montaukett people among its exhibits. In Montauk too, the Montaukett Indian Museum at Second House keeps Native collections; David Bunn Martine's appointment as its director was reported in October 2026.",
-          more: [
-            "The Shinnecock Nation Cultural Center and Museum in Southampton is Shinnecock-owned and operated, and the Southold Indian Museum opened its museum building in 1962.",
-            "Several of these museums keep seasonal hours: check before you travel."
-          ].join("\n\n"),
-          credit: "On This Site"
-        },
-        ...arCollectionCards(here),
-        ...arOnViewCards(),
-        {
-          id: "far-shop-native", layer: "archival", kind: "note", placement: "discover",
-          title: "Shop Native before you arrive",
-          caption: "Ma's House sells art, books and goods at mashouse.studio/store, among them the Shinnecock Speaks exhibit catalog, Ma's House Honey and the Ma's House hat.",
-          more: [
-            "Buying directly from Native artists and Native-led organizations puts the money where the work is made.",
-            "The stories on this map are in print in On This Site: Native Long Island (Edition 2), sold on Amazon."
-          ].join("\n\n"),
-          credit: "On This Site", image: imageOf("mas-house")
-        },
-        {
-          id: "far-support", layer: "archival", kind: "note", placement: "discover",
-          title: "How to support Native Long Island from wherever you are",
-          caption: "Buy from and give to Native artists and Native-led organizations, come to public events like the Shinnecock Powwow, which is also a fundraiser for the Nation, and learn whose homeland each place is before you visit.",
-          more: [
-            "Shinnecock Hills is sacred Shinnecock land and a burial landscape, at the center of land-loss history, preservation fights and disputes over development. Standing with Shinnecock land rights there is part of LandBack.",
-            "Ma's House is a New York nonprofit, and On This Site is kept going by its visitors: see Support on nativelongisland.com."
-          ].join("\n\n"),
-          credit: "On This Site", image: imageOf("shinnecock-indian-reservation")
-        }
-      ];
-      const scene = arScene("Away from Long Island", [invite, ...visit], Math.random, here, true);
+      const scene = arScene("Away from Long Island", [invite], Math.random, here, true);
       scene.far = true;
       if (canPlace) scene.place_invite = true;
-      scene.portal = arPortalPlaces();
       return scene;
-    }
-
-    // Monday, the first in September: this year's Labor Day, or next year's once it has passed.
-    function arNextLaborDay(now = new Date()) {
-      const laborDay = year => {
-        const first = new Date(year, 8, 1);
-        return new Date(year, 8, 1 + ((8 - first.getDay()) % 7));
-      };
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      let day = laborDay(now.getFullYear());
-      if (day < today) day = laborDay(now.getFullYear() + 1);
-      return day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-    }
-
-    function arDayKey(date) {
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    }
-
-    function arDateLabel(key) {
-      const [year, month, day] = String(key).split("-").map(Number);
-      return new Date(year, month - 1, day).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-    }
-
-    function arAssetUrl(value) {
-      const id = value && typeof value === "object" ? value.id : value;
-      return id ? `${DIRECTUS}/assets/${id}?width=1200&quality=82&format=jpg&withoutEnlargement=true` : "";
-    }
-
-    // On This Site in public collections, far from Long Island (Jeremy, 2026-12-12: "places where the on
-    // this site artworks are part of permanent collection of public spaces, no individual buyers ... feature
-    // the artwork"). They are the calendar's permanent_collection entries, nearest first; each card shows the
-    // collection's own print (its photograph on our site; the Heckscher's from the museum's guide), or the
-    // entry's cover picture once it has one. MSK Bergen is left out: a cancer treatment center, not a gallery.
-    const AR_COLLECTION_ART = {
-      "on-this-site-collection-south-street-seaport-museum": ["https://nativelongisland.com/wp-content/uploads/2017/01/circassian-site5I5A4697-Edit-WEB.jpg", "Circassian Site (2017)"],
-      "on-this-site-collection-stephen-talkhouse": ["https://nativelongisland.com/wp-content/uploads/2017/03/5I5A8259.jpg", "Stephen Talkhouse Path (2016)"],
-      "on-this-site-collection-heckscher-museum-of-art": ["https://assets.bloombergconnects.org/s3/docent/23cf8b9b-1f35-4640-b3c8-e914ab87ce74.jpeg", "Weeckatuck"],
-      "on-this-site-collection-mead-art-museum": ["https://nativelongisland.com/wp-content/uploads/2016/12/5I5A6568-Edit.jpg", "Ayeuonganit Wampum Ayimꝏup – Here, Wampum Was Made (2016)"],
-      "on-this-site-collection-wright-museum-of-art": ["https://nativelongisland.com/wp-content/uploads/2016/12/5I5A6568-Edit.jpg", "Ayeuonganit Wampum Ayimꝏup – Here, Wampum Was Made (2016)"],
-      "on-this-site-collection-canoe-place-inn": ["https://nativelongisland.com/wp-content/uploads/2017/01/circassian-site5I5A4697-Edit-WEB.jpg", "Circassian Site (2017)"]
-    };
-    const AR_COLLECTION_SKIP = new Set(["on-this-site-collection-memorial-sloan-kettering-bergen"]);
-
-    function arExhibitPoint(entry) {
-      const center = Array.isArray(entry?.center) ? entry.center
-        : entry?.geojson?.type === "Point" ? entry.geojson.coordinates : null;
-      const lng = Number(center?.[0]);
-      const lat = Number(center?.[1]);
-      return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
-    }
-
-    function arCollectionCards(here) {
-      return (state.exhibits || [])
-        .filter(entry => entry.event_type === "permanent_collection" && entry.summary && !AR_COLLECTION_SKIP.has(entry.slug))
-        .map(entry => {
-          const point = arExhibitPoint(entry);
-          const km = point && here ? arDistanceKm(here, point) : NaN;
-          const [art, work] = AR_COLLECTION_ART[entry.slug] || [];
-          const venue = arText(entry.venue);
-          const venueParts = venue.split(", ");
-          const address = arText(entry.address_label).split(", ").filter(part => !venueParts.includes(part)).join(", ");
-          const away = !Number.isFinite(km) ? ""
-            : km < 1 ? "Less than a kilometre from you."
-            : km < 10 ? `About ${km.toFixed(1)} km (${(km / 1.609).toFixed(1)} miles) from you.`
-            : `About ${Math.round(km)} km (${Math.round(km / 1.609)} miles) from you.`;
-          return {
-            km,
-            item: {
-              id: `far-collection-${entry.slug || entry.id}`, layer: "archival", kind: "note", placement: "discover",
-              title: arText(entry.title),
-              caption: arText(entry.summary),
-              more: [
-                [venue, address].filter(Boolean).join(", "),
-                away
-              ].filter(Boolean).join("\n\n"),
-              credit: work ? `Jeremy Dennis, ${work}, On This Site` : "On This Site",
-              image: arAssetUrl(entry.cover_image) || art || undefined
-            }
-          };
-        })
-        .sort((a, b) => (Number.isFinite(a.km) ? a.km : Infinity) - (Number.isFinite(b.km) ? b.km : Infinity))
-        .map(entry => entry.item);
-    }
-
-    // The calendar's dated exhibitions still on view or coming up, longest-running first, in one card.
-    function arOnViewCards(now = new Date()) {
-      const today = arDayKey(now);
-      const shows = (state.exhibits || [])
-        .filter(entry => entry.event_type === "exhibit" && !(entry.is_permanent || entry.on_view_status === "permanent"))
-        .map(entry => ({
-          entry,
-          start: String(entry.start_datetime || entry.start_date || "").slice(0, 10),
-          end: String(entry.end_datetime || entry.end_date || "").slice(0, 10)
-        }))
-        .filter(show => /^\d{4}-\d{2}-\d{2}$/.test(show.end) && show.end >= today)
-        .sort((a, b) => b.end.localeCompare(a.end))
-        .slice(0, 6);
-      if (!shows.length) return [];
-      const line = show => {
-        const when = show.start && show.start > today
-          ? `${arDateLabel(show.start)} to ${arDateLabel(show.end)}`
-          : `until ${arDateLabel(show.end)}`;
-        return `${arText(show.entry.title)}, at ${arText(show.entry.venue || show.entry.address_label)}, ${when}.`;
-      };
-      const pictured = shows.find(show => show.entry.cover_image);
-      return [{
-        id: "far-on-view", layer: "archival", kind: "note", placement: "discover",
-        title: "Native art exhibitions to see",
-        caption: shows.slice(0, 3).map(line).join("\n\n"),
-        more: [...shows.slice(3).map(line), "Check the venue's days and hours before you go."].join("\n\n"),
-        credit: pictured ? arText(pictured.entry.title) : "On This Site",
-        image: pictured ? arAssetUrl(pictured.entry.cover_image) : undefined
-      }];
-    }
-
-    // The portal far from Long Island (the app's doorway): places whose photographs it wraps
-    // round the visitor, each with one line from its own entry. Whale's Fin's photo is a panorama.
-    const AR_PORTAL_PLACES = [
-      ["whales-fin", "A Shinnecock sacred and cultural place near Shinnecock Inlet, remembered through whaling and whales coming ashore."],
-      ["shinnecock-indian-reservation", "A continuing Shinnecock homeland: government, culture, family life, worship, art and the annual powwow."],
-      ["conscience-point", "Shinnecock homeland harbor and marsh, long before English settlers landed here in 1640."],
-      ["shinnecock-powwow-grounds", "Every Labor Day weekend the Shinnecock Powwow opens here to the public."],
-      ["shinnecock-nation-cultural-center-and-museum", "A Shinnecock-owned and operated museum of Shinnecock and Eastern Woodland history, culture and art."],
-      ["mas-house", "A Native-led arts organization and community space on the Shinnecock Indian Reservation."],
-      ["shinnecock-oyster-project", "Shinnecock maritime knowledge and shellfish restoration in Shinnecock Bay."],
-      ["messemennuck", "Peconic Bay, tied to alewife fishing and the western bounds of Shinnecock territory."],
-      ["unkechaug-indian-reservation", "The Poospatuck Reservation in Mastic, a continuing Unkechaug homeland."],
-      ["squassux-landing", "The Carmans River mouth, tied to Unkechaug history, clay beds and pottery."],
-      ["pattersquash-island", "An island in Narrow Bay, between Mastic Beach and Fire Island, within Unkechaug homelands."],
-      ["raconkamuck", "Lake Ronkonkoma: its name is interpreted as a boundary or fence fishing-place."]
-    ];
-
-    function arPortalPlaces() {
-      return AR_PORTAL_PLACES.map(([slug, text]) => {
-        const site = (state.sites || []).find(item => item.slug === slug);
-        const image = site && !arSensitiveSite(site) ? site.listing_image_url || "" : "";
-        return image ? { title: arText(site.title), text, image } : null;
-      }).filter(Boolean);
     }
 
     // Anywhere, in this order: the "You are here" pin with the ancestral land you
@@ -1050,9 +791,7 @@
     // preferLand: the slug of the ancestral land chosen to lead the scene, when several overlap.
     function regionArScene(here, random = Math.random, landPages = {}, sitePages = {}, preferLand = "") {
       const entries = arLandEntries();
-      const nyc = Boolean(here) && arInsideGeometry(here, AR_NYC.boundary);
-      const essentials = nyc ? AR_NYC.essentials.map(learning => arLearning(learning, "nyc"))
-        : AR_LEARNINGS.essentials.map(learning => arLearning(learning, "all"));
+      const essentials = AR_LEARNINGS.essentials.map(learning => arLearning(learning, "all"));
       if (!here) {
         // Without a location: the essentials, then a few ancestral lands to learn about.
         const lands = arShuffled(entries.filter(entry => entry.isAncestralLand && AR_LEARNINGS.lands[entry.slug]), random).slice(0, 3);
@@ -1060,11 +799,9 @@
           .map(learning => arLearning(learning, entry.slug)));
         return arScene("Around you", [...essentials, ...learned, ...arPickWords(AR_WORDS, random).map(word => arWordCard(word, random))], random, null, true);
       }
-      if (!nyc && arFarFromMap(here, entries)) return arFarScene(here);
+      if (arFarFromMap(here, entries)) return arFarScene(here);
       const homelands = arHomelands(here, entries)
         .sort((a, b) => (b.entry.slug === preferLand) - (a.entry.slug === preferLand));
-      // In the city but on no mapped land (Manhattan, the Bronx, Staten Island): Lenapehoking leads.
-      const cityHere = nyc && (!homelands[0] || Boolean(homelands[0].near));
       const own = [];
       const around = [];
       homelands.forEach(({ entry, near }, index) => {
@@ -1087,7 +824,7 @@
       const nearby = arNearbySites(here, homelandSites);
       const island = (state.sites || []).find(site => site.slug === AR_ISLAND_SLUG && site.summary);
       around.push(...landHere, ...arPlaceNames(here, new Set(nearby.map(({ site }) => site.slug)), sitePages), ...arNeighbours(here, homelands, entries));
-      if (island && !cityHere) {
+      if (island) {
         // The page's plain opening reads better on the card than the summary's list of spellings.
         const plain = arSiteMore(sitePages[island.slug]).split("\n\n")[0];
         const caption = plain || arText(island.summary);
@@ -1127,13 +864,7 @@
       // No land within 10 km: off the island (the Connecticut shore, Westchester, the water).
       const landLine = !first ? "Near Long Island (Paumanok)"
         : first.near ? `Near ${landTitle} · ${arKm(first.near.km)}` : `On ${landTitle}`;
-      const hereItem = cityHere ? {
-        id: "here", layer: "archival", kind: "here", placement: "discover",
-        title: AR_NYC.here.title, land: AR_NYC.here.land, nearby: nearest,
-        caption: AR_NYC.here.caption,
-        more: [AR_NYC.here.more, nearest.length ? `Nearby:\n${nearest.join("\n")}` : ""].filter(Boolean).join("\n\n"),
-        credit: AR_NYC.here.credit
-      } : {
+      const hereItem = {
         id: "here", layer: "archival", kind: "here", placement: "discover",
         title: !first ? "You are near Long Island (Paumanok)" : first.near ? `Near ${landTitle}` : `You are on ${landTitle}`,
         land: landLine, nearby: nearest,
@@ -1148,28 +879,11 @@
       const joinSite = first ? { slug: first.entry.slug, title: landTitle } : nearby[0] && { slug: nearby[0].site.slug, title: arText(nearby[0].site.title) };
       const visitors = joinSite ? [arVisitors(joinSite.slug, joinSite.title,
         [joinSite.slug, ...nearby.slice(0, AR_HERE_NEARBY).map(({ site }) => site.slug)])] : [];
-      // The city's "Did you know?" teachings: those within AR_NYC_NEAR_KM first, nearest first, then
-      // the land you stand on (Brooklyn and Queens lands keep their own), then the rest in order.
-      const cityNear = [];
-      const cityRest = [];
-      if (nyc) {
-        AR_NYC.didYouKnow
-          .map(learning => ({ learning, km: learning.at ? arDistanceKm(here, { lng: learning.at[0], lat: learning.at[1] }) : Infinity }))
-          .forEach(item => (item.km <= AR_NYC_NEAR_KM ? cityNear : cityRest).push(item));
-        cityNear.sort((a, b) => a.km - b.km);
-      }
-      const city = list => list.map(({ learning }) => arLearning(learning, "nyc"));
-      const ordered = [...essentials, ...city(cityNear), ...(cityHere ? city(cityRest) : []), ...own, ...(cityHere ? [] : city(cityRest)),
-        ...arInterleave(arShuffled(around, random), arShuffled(others, random))]
+      const ordered = [...essentials, ...own, ...arInterleave(arShuffled(around, random), arShuffled(others, random))]
         .slice(0, AR_MAX_ITEMS - 1 - visitors.length - signs.length);
       const scene = arScene("Around you", [hereItem, ...ordered, ...visitors, ...signs], random, here, true);
       // The signs rise once this many bubbles (those that float up anywhere) are open.
       scene.sky_after = ordered.filter(item => !Number.isFinite(item.bearing_deg) && !item.spot).length;
-      // AR's Story on the land you stand on: its own page's story ("I am on <land>.", then the
-      // overview), as a site's AR tells the site's. None off a land (near one, or in the city).
-      const landPage = first && !first.near && !cityHere ? landPages[first.entry.slug] : null;
-      const landStory = landPage ? ctx.storyNarrative?.({ ...landPage, title: landPage.title || first.entry.title }) : null;
-      if (landStory?.text) scene.story = { title: landTitle, slug: first.entry.slug, lead: landStory.lead || "", text: landStory.text };
       return scene;
     }
 
@@ -1183,8 +897,7 @@
     function siteArScene(site, detail = null, random = Math.random) {
       const page = { ...site, ...(detail || {}) };
       const slug = site.slug;
-      // A people's name in AR without an older title's plural "s" ("Welcome to Secatogue").
-      const title = arNutapName(arText(page.title));
+      const title = arText(page.title);
       const centre = Array.isArray(site.center) ? { lng: Number(site.center[0]), lat: Number(site.center[1]) } : null;
       const featured = page.listing_image_url || page.listing_image_thumb_url || "";
       // First of all, the place's welcome: the red pin just ahead, like the land's
@@ -1234,15 +947,8 @@
       // In order: the welcome, the people tied to the place, the page's photos and
       // readings with one of the rest after every two, words to learn, and last
       // what visitors have shared here, with an invitation to add yours.
-      const scene = arScene(title, [welcome, ...people, ...arInterleave(items, arShuffled(extras, random)),
+      return arScene(title, [welcome, ...people, ...arInterleave(items, arShuffled(extras, random)),
         ...words.map(word => arWordCard(word, random)), arVisitors(slug, title)], random, here, true);
-      // The selfie's place tag starts on this place ("Ma's House nutap").
-      scene.nutap_first = title;
-      // AR's Story mode: the place's story to read aloud or show in the video, the same words
-      // as the page's AR story (built from the live page by the app page; none offline).
-      const story = ctx.storyNarrative?.(page);
-      if (story?.text) scene.story = { title, slug, lead: story.lead || "", text: story.text };
-      return scene;
     }
 
     // "Visitor experiences": the notes and photos people left on a place's page
@@ -1281,13 +987,9 @@
 
     // Phones that can't run full AR get the camera with the bubbles over it,
     // in apps that have that mode.
-    // In the Android app the question goes to Google's AR service and holds the page meanwhile, and the site
-    // AR button asks at every look. A phone that can run AR goes on being able to: a yes is asked for once.
-    let androidArSupported = false;
     function arSupported() {
-      if (iosAr()) return Boolean(iosAr().supported);
       const app = window.AndroidApp;
-      return androidArSupported ||= Boolean(app?.openArNearby) && (!app.isArSupported || app.isArSupported() || Boolean(app.hasArCameraMode?.()));
+      return Boolean(app?.openArNearby) && (!app.isArSupported || app.isArSupported() || Boolean(app.hasArCameraMode?.()));
     }
 
     // ---- Photos placed in AR (ar_photo_anchors) ----
@@ -1412,24 +1114,7 @@
     };
 
     async function openArBubbles(scene) {
-      // Shooting arrows with a bow is for visitors who are logged in. The selfie's place
-      // tag ("Ma's House nutap") offers the places here, the first shown (arNutapPlaces).
-      // story_video_map: this page can take an AR story video for the map (NLI_AR_STORY.video).
-      // monument_events: the events page's events, for the Shinnecock monument's screens.
-      let monumentEvents = [];
-      try { monumentEvents = ctx.monumentEvents?.() || []; } catch (error) { monumentEvents = []; }
-      if (iosAr()) {
-        // Placed photos need ARCore Cloud Anchors, which the iOS app doesn't resolve yet.
-        const ios = { ...scene, signed_in: Boolean(ctx.state?.profile), nutap: arNutapPlaces(scene),
-          story_video_map: Boolean(window.NLI_AR_STORY?.video), monument_events: monumentEvents };
-        return iosAr().open(JSON.stringify(ios)).catch(error => ctx.showBanner?.(String(error?.message || "AR could not open.")));
-      }
-      // pieces: the stickers, flags and models this visitor has ("all", or their ids; everyone starts with none).
-      // reward_wigwam: the little wigwam they found on the map, theirs to set down until they have been inside ({shells,
-      // purple}). An app from before 2026-12-24 shows every piece.
-      const full = { ...(await withPlacedPhotos(scene).catch(() => scene)), signed_in: Boolean(ctx.state?.profile),
-        pieces: ctx.arPieces?.() || [], reward_wigwam: ctx.arWigwam?.() || undefined,
-        nutap: arNutapPlaces(scene), story_video_map: Boolean(window.NLI_AR_STORY?.video), monument_events: monumentEvents };
+      const full = await withPlacedPhotos(scene).catch(() => scene);
       window.AndroidApp.openArNearby(androidBridgeToken(), JSON.stringify(full));
     }
 
@@ -1480,7 +1165,8 @@
       return /sensitive|burial|grave|cemetery/i.test(site?.site_type || "") || /cemetery|burial/i.test(site?.title || "");
     }
 
-    function nearSite(site, here = arUserLocation()) {
+    function nearSite(site) {
+      const here = arUserLocation();
       if (!here || !Array.isArray(site?.center)) return false;
       if (arDistanceKm(here, { lng: Number(site.center[0]), lat: Number(site.center[1]) }) <= SITE_AR_KM) return true;
       const land = arLandEntries().find(entry => entry.slug === site.slug);
@@ -1523,17 +1209,14 @@
       if (navigate) close.before(navigate);
       const site = state.selectedSite;
       const open = document.getElementById("detail")?.classList.contains("open");
-      // One look at where the visitor is serves both questions below: in the Android app each look asks the
-      // phone's location service and holds the page meanwhile.
-      const here = open && site?.slug ? arUserLocation() : null;
       // Without a recent location the button can't tell you're here: ask
       // quietly, only when location is already allowed, at most once a minute.
-      if (open && site?.slug && !here && window.AndroidApp?.hasLocationPermission?.()
+      if (open && site?.slug && !arUserLocation() && window.AndroidApp?.hasLocationPermission?.()
         && Date.now() - siteArLocatedAt > 60000) {
         siteArLocatedAt = Date.now();
         requestUserLocation({ silent: true }).then(found => found && syncSiteArButton()).catch(() => {});
       }
-      siteArButton.hidden = !(open && site?.slug && !arSensitiveSite(site) && nearSite(site, here));
+      siteArButton.hidden = !(open && site?.slug && !arSensitiveSite(site) && nearSite(site));
     }
 
     // Near a site (within a mile, or inside its shape) its own AR is offered beside
@@ -1571,10 +1254,10 @@
       const nearby = sites.filter(choice => !choice.inside).slice(0, AR_CHOICE_SITES);
       const areas = sites.filter(choice => choice.inside);
       const rightHere = choice => choice.km <= AR_CHOICE_RIGHT_HERE_KM;
-      const offer = ({ site, inside, km }) => ({ kind: "site", site, title: arNutapName(arText(site.title)),
+      const offer = ({ site, inside, km }) => ({ kind: "site", site, title: arText(site.title),
         note: inside ? "You are inside this place · its own stories" : `${arKm(km)} away · the stories of this place` });
       const homes = lands.length
-        ? lands.map(entry => ({ kind: "land", land: entry.slug, title: arNutapName(arText(entry.title)), note: "The ancestral land you are on · its history around you" }))
+        ? lands.map(entry => ({ kind: "land", land: entry.slug, title: arText(entry.title), note: "The ancestral land you are on · its history around you" }))
         : [{ kind: "land", land: "", title: "Around you", note: "The ancestral land, people and places near you" }];
       return [
         ...[...nearby, ...areas].filter(rightHere).sort((a, b) => a.km - b.km).map(offer),
@@ -1592,40 +1275,15 @@
       return openRegionAr(choice.land);
     }
 
-    // The places for the selfie's "_____ nutap" tag, the one to show first: the place
-    // AR opened on, then where you stand as AR's place question lists it (a site
-    // within 100 m, an area you are inside, the ancestral land you are on, then sites
-    // within a mile). Off the map, or without a location, there are none and the tag
-    // doesn't show.
-    function arNutapPlaces(scene) {
-      const here = arUserLocation();
-      const names = scene.nutap_first ? [scene.nutap_first] : [];
-      if (here && !scene.far) {
-        arPlaceChoices(here).forEach(choice => {
-          if (choice.kind === "site" || choice.land) names.push(choice.title);
-        });
-      }
-      return [...new Set(names.filter(Boolean))].slice(0, 6);
-    }
-
     // At Ma's House, say, AR asks whether to show Ma's House or Shinnecock
     // Ancestral Land; with only one place to show, it opens straight away.
-    // The question teaches a word first: "_____ nutap" (said nuh-dap) is your
-    // current location, so each place is offered as "Ma's House nutap",
-    // "Shinnecock Ancestral Land nutap". ("Around you", offered off any
-    // ancestral land, is not a place name and keeps its plain title.)
     function askArPlace(choices) {
       openSheet(sheetEl);
       if (!listEl) return openArChoice(choices.find(choice => choice.kind === "land"));
       const escape = value => String(value).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
-      const named = choice => choice.kind === "site" || Boolean(choice.land);
-      listEl.innerHTML = `<div class="ar-nutap" role="note" aria-label="nutap, said nuh-dap: your current location">
-          <div class="ar-nutap-term" aria-hidden="true"><span class="ar-nutap-blank"></span><span class="ar-nutap-word">nutap</span>
-            <span class="ar-nutap-say">(nuh-dap)</span></div>
-          <div class="ar-nutap-means" aria-hidden="true">your current location</div>
-        </div>
+      listEl.innerHTML = `<p class="summary">You are near more than one place. Which should AR show?</p>
         <div class="ar-choices">${choices.map((choice, index) => `<button class="ar-choice" type="button" data-ar-choice="${index}">
-          <strong>${escape(choice.title)}${named(choice) ? ` <span class="ar-nutap-word">nutap</span>` : ""}</strong><span>${escape(choice.note)}</span></button>`).join("")}</div>`;
+          <strong>${escape(choice.title)}</strong><span>${escape(choice.note)}</span></button>`).join("")}</div>`;
       listEl.querySelectorAll("[data-ar-choice]").forEach(button => button.addEventListener("click", () => {
         sheetEl?.querySelector("[data-close-sheet]")?.click();
         openArChoice(choices[Number(button.dataset.arChoice)]);
@@ -1634,14 +1292,13 @@
 
     // The AR button opens the camera with stories around you, first asking which
     // place when you are near more than one. An app too old for AR bubbles (or a
-    // phone without AR) gets a short explanation instead. `straight`: without the
-    // question, to set down the little wigwam that was found on the map.
-    async function openAr({ straight } = {}) {
+    // phone without AR) gets a short explanation instead.
+    async function openAr() {
       if (arSupported()) {
         if (!arUserLocation()) await requestUserLocation({ silent: true }).catch(() => null);
         const here = arUserLocation();
         const choices = here ? arPlaceChoices(here) : [];
-        return choices.length > 1 && straight !== true ? askArPlace(choices) : openRegionAr();
+        return choices.length > 1 ? askArPlace(choices) : openRegionAr();
       }
       openSheet(sheetEl);
       const tooOld = window.AndroidApp && !window.AndroidApp.openArNearby;
