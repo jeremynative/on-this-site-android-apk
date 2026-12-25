@@ -85,6 +85,13 @@ final class ArPlants {
         final String name;
         String word = "";
         String wordMeaning = "";
+        // Its name in the Unkechaug dictionary, and the medicine Shinnecock elders told for their catalogue: the same words and pages as the
+        // website's (scripts/quest/own_words.py there). A plant with none recorded has none.
+        String unkechaug = "";
+        String unkechaugSays = "";
+        int unkechaugPage;
+        String medicine = "";
+        String medicinePage = "";
         int page;
         String caption = "";
         String more = "";
@@ -103,6 +110,19 @@ final class ArPlants {
         Species word(String recorded, String meaning) {
             word = recorded;
             wordMeaning = meaning;
+            return this;
+        }
+
+        Species unkechaug(String name, String words, int dictionaryPage) {
+            unkechaug = name;
+            unkechaugSays = words;
+            unkechaugPage = dictionaryPage;
+            return this;
+        }
+
+        Species medicine(String words, String pdfPage) {
+            medicine = words;
+            medicinePage = pdfPage;
             return this;
         }
 
@@ -152,6 +172,8 @@ final class ArPlants {
             .stages(new Stage("In flower", months(4)),
                 new Stage("In fruit", months(6))),
         new Species("strawberry", "Wild strawberry").word("wótahomon", "strawberry").page(20)
+            .unkechaug("wutáhim", "The Unkechaug word for strawberry is wutáhim, \u201cheart-berry.\u201d Its moon is "
+                    + "Wutáhim Wiyon.", 206)
             .says("Small wild strawberries are remembered through gathering close to the ground at the time of the Strawberry Moon.",
                 "The elders' catalogue connects the fruit with the heart and with a Shinnecock story of Strawberry Woman.")
             .marks("Leaves in threes, toothed", "White five-petalled flowers", "Runners creeping along the ground")
@@ -169,6 +191,7 @@ final class ArPlants {
             .stages(new Stage("In flower", months(5, 6)),
                 new Stage("In fruit", months(8, 9))),
         new Species("blueberry", "Blueberry").page(19)
+            .unkechaug("sôht", "The Unkechaug word for blueberry is sôht.", 173)
             .says("Elders recalled berry picking in the woods and the Pine Barrens.",
                 "The elders' catalogue describes blueberries dried for later use, used with meat, and added to samp with corn. "
                     + "Gathering and keeping the berries made a short season last.")
@@ -185,6 +208,8 @@ final class ArPlants {
             .stages(new Stage("In fruit", months(7, 8)),
                 new Stage("Fall colour", months(10))),
         new Species("blackberry", "Wild blackberry").page(19)
+            .medicine("Women drank a tea of raspberry for the pains of giving birth, and blackberry was used the same "
+                    + "way.", "19")
             .says("Bramble fruits went into jams, pies, flavorings and dried foods, and fed wildlife as well as people.",
                 "The elders' catalogue lists blackberries and raspberries together. By 2014 the elders were concerned that wild "
                     + "blackberries had become harder to find.")
@@ -193,6 +218,7 @@ final class ArPlants {
             .stages(new Stage("In flower", months(6)),
                 new Stage("In fruit", months(7, 8))),
         new Species("elderberry", "Elderberry").page(20)
+            .medicine("Elderberry tea is remembered for keeping off colds and the flu.", "20")
             .says("Elderberry blossoms, fruit drinks, pies and flavorings are remembered in the elders' catalogue.",
                 "The catalogue also notes historical medicinal uses.")
             .marks("Flat clusters of tiny white flowers", "Leaves of five to nine leaflets", "Drooping clusters of dark purple berries")
@@ -200,6 +226,8 @@ final class ArPlants {
             .stages(new Stage("In flower", months(6, 7)),
                 new Stage("In fruit", months(8, 9))),
         new Species("chokecherry", "Chokecherry").page(15)
+            .medicine("The bark was used for teas, and the berries for teas and syrups. The leaves, the pits and "
+                    + "other parts of the tree can be poisonous.", "15")
             .says("Chokecherries appear in memories of jams, sauces, seasonings and meals with meat.",
                 "The elders' catalogue describes drying and storing the fruit as part of a wider food tradition, and records caution "
                     + "about different parts of the plant.")
@@ -208,6 +236,7 @@ final class ArPlants {
             .stages(new Stage("In flower", months(5)),
                 new Stage("In fruit", months(8))),
         new Species("grape", "Wild grape").word("catémenón", "grape vine").page(17)
+            .unkechaug("winom", "The Unkechaug word for grape is winom.", 195)
             .says("Elders described gathering grapes together and making preserves in one another's kitchens.",
                 "In the elders' account, shared work and passing knowledge on are at the heart of the fruit's story. The vines were also "
                     + "used in basket weaving.")
@@ -216,6 +245,8 @@ final class ArPlants {
             .stages(new Stage("In fruit", months(9)),
                 new Stage("Fall colour", months(10))),
         new Species("cranberry", "Cranberry").page(18)
+            .unkechaug("pôcum", "The Unkechaug word for cranberry is pôcum.", 150)
+            .medicine("Cranberries were laid on open wounds to help them heal, and taken for pains of the belly.", "18")
             .says("Elders remembered cranberry places that changed after the 1938 hurricane.",
                 "The elders' catalogue connects cranberries with keeping food and with dyes for woven materials, and records concern "
                     + "about changes to the places the berries grow.")
@@ -223,6 +254,7 @@ final class ArPlants {
             .size(0.11f, 0.52f)
             .stages(new Stage("In fruit", months(9, 10, 11, 12, 1))),
         new Species("milkweed", "Milkweed").page(23)
+            .medicine("The sticky white juice was put on cuts, and used for infections of the ear.", "23")
             .says("Shinnecock elders recorded milkweed as a food and medicine plant and as a home for butterflies.",
                 "They also noticed that a familiar milkweed patch was growing smaller.")
             .caution("Butterfly weed, on the same page of the catalogue, can be toxic when taken improperly.")
@@ -232,6 +264,7 @@ final class ArPlants {
                 new Stage("Seed pods", months(9, 10)),
                 new Stage("Winter", months(11, 12, 1, 2)).open()),
         new Species("cattail", "Cattail").page(7)
+            .medicine("The roots were ground into a flour that helped wounds heal, or drunk as a tea.", "7")
             .says("Cattails were sewn into dwelling coverings and woven into baskets and carrying bags.",
                 "The elders' catalogue also records food, medicinal and personal-care uses: a wetland plant that supported many parts "
                     + "of household life.")
@@ -241,6 +274,9 @@ final class ArPlants {
                 new Stage("Seed heads", months(6, 7, 8, 9)),
                 new Stage("Winter", months(10, 11, 12, 1, 2, 3, 4)).open()),
         new Species("white-pine", "Eastern white pine").page(16)
+            .unkechaug("kow", "The Unkechaug word for pine is kow. Among the pines is kowák.", 99)
+            .medicine("Tea from the pine is rich in vitamin C. The inner bark was mixed with other medicines and laid "
+                    + "on wounds.", "16")
             .says("Pine pitch sealed containers and structures, and pine supplied building material.",
                 "The elders' catalogue also records food and medicinal traditions, placing the tree within the work of making and "
                     + "keeping a home.")
@@ -248,6 +284,9 @@ final class ArPlants {
             .size(1.82f, 1.2f)
             .stages(new Stage("Evergreen", months(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12))),
         new Species("sassafras", "Sassafras").page(21)
+            .unkechaug("sasôkapámuk", "The Unkechaug name of the sassafras tree is sasôkapámuk.", 164)
+            .medicine("The roots were boiled for a tea that people came to call \u201cthe cure all.\u201d The inner "
+                    + "bark was chewed to clean the teeth. The tree's oils can be harmful in the fall.", "21")
             .says("A culturally important tree. Elders remembered sharing sassafras tea with newcomers during sickness.",
                 "The elders' catalogue describes sassafras used for flavoring, aromatic products and historical remedies.")
             .marks("Leaves in three shapes: oval, mitten and three-lobed", "Green twigs", "Bright orange and red in fall")
@@ -263,6 +302,8 @@ final class ArPlants {
             .stages(new Stage("In flower", months(3, 4)),
                 new Stage("In fruit", months(9, 10))),
         new Species("mint", "Wild mint").page(22)
+            .medicine("Mint went into medicine teas, and was burned or steeped. With tree oils and other plants it "
+                    + "made a lotion that kept insects away.", "22-23")
             .says("Mint gathering was remembered as shared work, guided by its scent and flowers.",
                 "The elders' catalogue records flavoring, aromatic and ceremonial uses, and concern that building or spraying may have "
                     + "reduced familiar patches.")
@@ -271,6 +312,8 @@ final class ArPlants {
             .stages(new Stage("In leaf", months(6)),
                 new Stage("In flower", months(7, 8, 9))),
         new Species("pokeweed", "Pokeweed").page(14)
+            .medicine("The dried berries, mixed with other medicine plants and gum from the stem, cleaned wounds. It "
+                    + "took careful preparation by people who knew the plant.", "14")
             .says("Pokeweed appears in food, medicine and dye traditions, and knowing it mattered because it is poisonous.",
                 "The elders' catalogue repeatedly warns that pokeweed can be poisonous and that careful preparation was essential. The "
                     + "berries' colour was used for marking and dyeing.")
@@ -283,6 +326,9 @@ final class ArPlants {
     static final String NOT_A_GUIDE = "This is not a foraging guide: look, don't pick, and never eat or use a plant because of this app.";
     private static final String CATALOGUE = "Shinnecock Environmental Department, Natural Resources Identified by Shinnecock Elders, "
         + "April 4, 2014, PDF p. ";
+    static final String REMEMBERED = "This is what elders remember, not advice.";
+    private static final String DICTIONARY = "Stephanie Fielding with Chief Harry Wallace, Modern Unkechaug Grammar and Dictionary "
+        + "(2021 edition), p. ";
     private static final String JEFFERSON = "Thomas Jefferson, Unquachog vocabulary collected at Brookhaven, June 13, 1791, in Bonvillain "
         + "and Stone, Languages and Lore of the Long Island Indians, pp. 17-18";
 
@@ -328,10 +374,12 @@ final class ArPlants {
         item.title = species.name;
         item.caption = species.caption;
         StringBuilder more = new StringBuilder(species.more);
+        if (!species.unkechaug.isEmpty()) more.append("\n\n").append(species.unkechaugSays);
         if (!species.word.isEmpty()) {
             more.append("\n\nThomas Jefferson wrote down ").append(species.word).append(", \u201c").append(species.wordMeaning)
                 .append("\u201d, among the Unquachog (Poospatuck) words he recorded at Brookhaven in 1791. The spelling is his.");
         }
+        if (!species.medicine.isEmpty()) more.append("\n\nAs medicine: ").append(species.medicine).append(' ').append(REMEMBERED);
         StringBuilder marks = new StringBuilder();
         for (String mark : species.marks) {
             if (marks.length() > 0) marks.append("; ");
@@ -341,7 +389,9 @@ final class ArPlants {
         if (!species.caution.isEmpty()) more.append("\n\n").append(species.caution);
         more.append("\n\n").append(NOT_A_GUIDE);
         item.more = more.toString();
-        item.credit = CATALOGUE + species.page + (species.word.isEmpty() ? "" : "; " + JEFFERSON) + ".";
+        item.credit = CATALOGUE + (species.medicinePage.isEmpty() ? species.page : species.medicinePage)
+            + (species.unkechaug.isEmpty() ? "" : "; " + DICTIONARY + species.unkechaugPage)
+            + (species.word.isEmpty() ? "" : "; " + JEFFERSON) + ".";
         ITEMS.put(cacheKey, item);
         return item;
     }
@@ -554,12 +604,14 @@ final class ArPlants {
         title.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         canvas.drawText(species.name, 24, 86, title);
         float top = 104f;
-        if (!species.word.isEmpty()) {
+        String named = !species.unkechaug.isEmpty() ? species.unkechaug + " · its Unkechaug name"
+            : species.word.isEmpty() ? "" : species.word + " · " + species.wordMeaning + " (Unquachog, 1791)";
+        if (!named.isEmpty()) {
             TextPaint word = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             word.setColor(Color.rgb(242, 206, 120));
             word.setTextSize(20f);
             word.setTypeface(Typeface.create(Typeface.SERIF, Typeface.ITALIC));
-            canvas.drawText(species.word + " · " + species.wordMeaning + " (Unquachog, 1791)", 24, 116, word);
+            canvas.drawText(named, 24, 116, word);
             top = 132f;
         }
         // The plant itself in this look, as it stands in AR (rendered from the same shape by the website's
@@ -598,7 +650,7 @@ final class ArPlants {
         TextPaint more = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         more.setColor(Color.rgb(170, 178, 172));
         more.setTextSize(16f);
-        String hint = "Tap to read more";
+        String hint = species.medicine.isEmpty() ? "Tap to read more" : "Tap to read about its medicine";
         canvas.drawText(hint, width - 22 - more.measureText(hint), height - 20, more);
         TextPaint note = new TextPaint(more);
         note.setColor(Color.rgb(150, 160, 150));
