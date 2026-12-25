@@ -68,6 +68,9 @@ jobs:
       - name: Check AR's things made by hand
         run: node verify-ar-handwork.js
 
+      - name: Check AR's animals and plants
+        run: node verify-ar-animals.js && node verify-ar-plants.js
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:

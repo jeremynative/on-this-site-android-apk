@@ -267,6 +267,7 @@ final class ArGl {
             + "    v_Fade.x = 1.0 - clamp(distance(world.xyz, u_Foot) / u_FadeLength, 0.0, 1.0);\n"
             + "    gl_Position = u_ViewProjection * world;\n"
             + "    gl_Position.z = 0.9999 * gl_Position.w;\n"
+            + "    if (u_Flatten > 1.5 && gl_Position.w > 0.1) gl_Position = vec4(gl_Position.xy / gl_Position.w, 0.9999, 1.0);\n"
             + "  } else {\n"
             + "    gl_Position = u_Mvp * vec4(p, 1.0);\n"
             + "  }\n"
@@ -315,6 +316,7 @@ final class ArGl {
             + "uniform vec4 u_DepthMapY;\n"
             + "uniform vec3 u_FireLight;\n"
             + "uniform float u_UseTexture;\n"
+            + "uniform float u_Paint;\n"
             + "uniform float u_TwoSided;\n"
             + "uniform vec3 u_Mirror;\n"
             + "uniform float u_Gloss;\n"
@@ -349,6 +351,7 @@ final class ArGl {
             + "  float behind = hidden();\n"
             + "  if (behind > 0.98) discard;\n"
             + "  vec4 cloth = u_UseTexture > 0.5 ? texture2D(u_Texture, v_TexCoord) : vec4(1.0);\n"
+            + "  if (u_Paint > 0.5) cloth = vec4(v_TexCoord, 1.0 - v_TexCoord.x - v_TexCoord.y, 1.0);\n"
             + "  if (u_SoftShadow > 0.5) {\n"
             + "    float d = v_TexCoord.y * u_Strip.x;\n"
             + "    float across = abs(v_TexCoord.x - 0.5) * 2.0 * u_Strip.y;\n"
@@ -370,7 +373,7 @@ final class ArGl {
             + "  if (u_Solid > 0.5) cloth = vec4(cloth.rgb / cloth.a, 1.0);\n"
             + "  vec3 normal = normalize(v_Normal);\n"
             + "  vec3 sun = u_LightOn > 0.5 ? u_LightDir : normalize(vec3(0.35, 0.9, 0.25));\n"
-            + "  vec4 base = u_UseTexture > 0.5 ? cloth * u_Color : u_Color;\n"
+            + "  vec4 base = u_UseTexture > 0.5 || u_Paint > 0.5 ? cloth * u_Color : u_Color;\n"
             + "  base.rgb *= abs(v_Light);\n"
             + "  if (u_TwoSided > 0.5 && !gl_FrontFacing) {\n"
             + "    vec4 flipped = texture2D(u_Texture, vec2(2.0 * u_Mirror.x - v_TexCoord.x, v_TexCoord.y));\n"
@@ -900,6 +903,10 @@ final class ArGl {
         // A native plant's mesh (ArPlantShapes): how light each part is, the length of its normal; its
         // sheet's colours are taken back out of their multiplying by alpha (GLUtils uploads them so).
         boolean lightInNormal;
+        // An animal's mesh (ArAnimalShape): no picture, each point carries its own colour. How much of it is red and green
+        // stands where a picture's coordinates do (the rest is blue), and how bright it is in the length of its normal
+        // (so lightInNormal too).
+        boolean painted;
         // Cut off below this world plane (normal x, y, z, offset; kept where dot(p, n) >= offset):
         // a piece rising out of the ground (ArEmerge) shows only above it. Null: never cut.
         float[] clip;
@@ -1000,6 +1007,7 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_ShadowAlpha"), 0f);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Clip"), 1, draw.clip != null ? draw.clip : NO_CLIP, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_NormalLight"), draw.lightInNormal ? 1f : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Paint"), draw.painted ? 1f : 0f);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(meshProgram, "u_Texture"), 0);
@@ -1028,9 +1036,13 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Wave"), draw.wave);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Calm"), draw.calm ? 1f : 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Time"), time);
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), 1f);
+        // An animal's body lies over itself many times in its shadow: the same depth everywhere, to the last digit (small, and
+        // always in front of the eye, so it may be worked out at its corners), or a GPU that keeps its depth in full precision
+        // draws the shadow speckled.
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Flatten"), draw.painted ? 2f : 1f);
         GLES20.glUniform4fv(GLES20.glGetUniformLocation(meshProgram, "u_Clip"), 1, draw.clip != null ? draw.clip : NO_CLIP, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_NormalLight"), 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Paint"), 0f);
         bindSky(meshProgram, false);
         bindDepth(meshProgram, true);
         // Lying on its surface like a sticker, and as easily cut up by that surface's own noise.

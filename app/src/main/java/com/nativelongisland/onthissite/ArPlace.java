@@ -173,7 +173,7 @@ final class ArPlace {
     static final float ARROW_SCALE = 0.8f / 1.25f;
 
     /** What a placeable thing is: a flat sticker, or a 3D flag, land banner, arrow, wigwam or monument. */
-    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD, ARCHER, LANDBACK, MIDDEN, SEAL, HANDWORK }
+    enum Kind { STICKER, FLAG, BANNER, ARROW, WIGWAM, MONUMENT, BILLBOARD, ARCHER, LANDBACK, MIDDEN, SEAL, HANDWORK, PLANT }
 
     /** One placeable thing in the drawer: a sticker in one look, the flag on one colour of pole, a land banner or an arrow. */
     static final class Asset {
@@ -215,7 +215,7 @@ final class ArPlace {
         float defaultScale() {
             if (kind == Kind.ARROW) return ARROW_SCALE;
             if (kind == Kind.MIDDEN) return ArMidden.DEFAULT_SCALE;
-            if (kind == Kind.SEAL || kind == Kind.HANDWORK) return 1f;
+            if (kind == Kind.SEAL || kind == Kind.HANDWORK || kind == Kind.PLANT) return 1f;
             return kind == Kind.WIGWAM ? 1f : kind == Kind.MONUMENT ? ArMonument.DEFAULT_SCALE : kind == Kind.ARCHER ? ArSkyArcher.DEFAULT_SCALE
                 : kind == Kind.BILLBOARD ? ArBillboard.DEFAULT_SCALE : model() ? 0.8f : 1f;
         }
@@ -229,7 +229,7 @@ final class ArPlace {
         /** Planted upright on the ground (the flag and the banners) rather than stuck to whatever was aimed at. */
         boolean standsUp() {
             return kind == Kind.FLAG || kind == Kind.BANNER || kind == Kind.WIGWAM || kind == Kind.MONUMENT || kind == Kind.BILLBOARD
-                || kind == Kind.ARCHER || kind == Kind.LANDBACK || kind == Kind.MIDDEN || kind == Kind.HANDWORK;
+                || kind == Kind.ARCHER || kind == Kind.LANDBACK || kind == Kind.MIDDEN || kind == Kind.HANDWORK || kind == Kind.PLANT;
         }
 
         /** What it is called in hints: "flag", "banner", "arrow", or "it". */
@@ -255,6 +255,8 @@ final class ArPlace {
                     return "seal";
                 case HANDWORK:
                     return handwork().noun;
+                case PLANT:
+                    return plant().name.toLowerCase(java.util.Locale.US);
                 default:
                     return "it";
             }
@@ -278,6 +280,8 @@ final class ArPlace {
                     return new String[] {ArSealRelief.TEXTURE};
                 case HANDWORK:
                     return handwork().textures();
+                case PLANT:
+                    return new String[] {ArPlants.sheetTexture(plant()), ArPlants.labelTexture(plant())};
                 case ARCHER:
                     return ArSkyArcher.textures();
                 case LANDBACK:
@@ -301,8 +305,12 @@ final class ArPlace {
             return id.startsWith(TATTERED_FLAG + ":");
         }
 
-        /** The sticker it is on the website, where stickers are earned: a flag on any pole is one, and so are all the arrows. */
+        /**
+         * The sticker it is on the website, where stickers are earned: a flag on any pole is one, and so
+         * are all the arrows, and a plant in each of its looks.
+         */
         String family() {
+            if (kind == Kind.PLANT) return id.substring(0, id.lastIndexOf(':'));
             return kind == Kind.FLAG || kind == Kind.ARROW ? id.substring(0, id.indexOf(':')) : id;
         }
 
@@ -333,6 +341,15 @@ final class ArPlace {
 
         ArArrow.Style arrow() {
             return ArArrow.style(look);
+        }
+
+        /** The native plant it is, and which of its looks (its place among the plant's stages). */
+        ArPlants.Species plant() {
+            return ArPlants.species(id.substring(id.indexOf(':') + 1, id.lastIndexOf(':')));
+        }
+
+        int plantLook() {
+            return Integer.parseInt(look);
         }
 
         ArHandwork.Thing handwork() {
@@ -387,6 +404,15 @@ final class ArPlace {
         // Found first: it shows in the drawer once a visitor has walked up to one that came up by itself.
         for (ArHandwork.Thing thing : ArHandwork.THINGS) {
             assets.add(new Asset("made:" + thing.key, thing.group, thing.label, Kind.HANDWORK, false, 0f, null, thing.key));
+        }
+        // The native plants that also come up by themselves outdoors, each in every look of its year (Jeremy, 2026-12-25:
+        // "the sticker draw doesn't have any of the plants as placeable stickers").
+        for (ArPlants.Species plant : ArPlants.SPECIES) {
+            for (int i = 0; i < plant.stages.length; i++) {
+                String season = plant.stages[i].label.toLowerCase(java.util.Locale.US);
+                assets.add(new Asset("plant:" + plant.key + ":" + plant.stages[i].file(), "Native plants (3D)", plant.name + (plant.stages.length > 1 ? ", " + season : ""),
+                    Kind.PLANT, false, 0f, null, String.valueOf(i)));
+            }
         }
         assets.add(new Asset(MIDDEN, "Shell midden (3D)", "Shell midden", Kind.MIDDEN, false, 0f, null, "shells"));
         return assets.toArray(new Asset[0]);
@@ -522,6 +548,8 @@ final class ArPlace {
                 return ArSealRelief.texture(resources);
             case HANDWORK:
                 return ArHandwork.texture(key, resources);
+            case PLANT:
+                return ArPlants.texture(asset, key, resources.getAssets());
             case ARCHER:
                 return ArSkyArcher.texture(key, resources);
             case LANDBACK:
@@ -1271,6 +1299,7 @@ final class ArPlace {
         if (asset.kind == Kind.MIDDEN) return ArMidden.tile();
         if (asset.kind == Kind.SEAL) return ArSealRelief.tile(resources);
         if (asset.kind == Kind.HANDWORK) return ArHandwork.tile(asset.handwork(), resources);
+        if (asset.kind == Kind.PLANT) return ArPlants.tile(asset.plant(), asset.plantLook(), resources.getAssets());
         if (asset.kind == Kind.ARCHER) return ArSkyArcher.tile(resources);
         if (asset.kind == Kind.LANDBACK) return ArLandback.tile(asset.landback(), resources);
         if (asset.kind == Kind.BILLBOARD) return ArBillboard.tile(resources);

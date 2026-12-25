@@ -41,6 +41,10 @@ final class ArPlants {
     static final String SHEET = "plants:sheet:";
     static final String FACE = "plants:face:";
     static final String ITEM_PREFIX = "plant-";
+    // The name over one set down from the Place drawer, and its card: the plant's key and the number of its look.
+    static final String PLACED_PREFIX = "placed-plant-";
+    private static final String LABEL = "plants:label:";
+    static final float LABEL_WIDTH = 0.24f;
     static final float CARD_WIDTH = 0.46f;
     static final float CARD_ASPECT = 460f / 512f;
     // How near the visitor comes before a plant's card stands up beside it (metres).
@@ -358,11 +362,26 @@ final class ArPlants {
     private static final Map<String, ArScene.Item> ITEMS = new HashMap<>();
 
     /** The AR card for a plant in this month's look, by item id (ITEM_PREFIX and its key), or null. */
-    static synchronized ArScene.Item item(String id, int month) {
+    static ArScene.Item item(String id, int month) {
         if (id == null || !id.startsWith(ITEM_PREFIX)) return null;
         Species species = species(id.substring(ITEM_PREFIX.length()));
         if (species == null) return null;
-        int look = Math.max(0, stage(species, month));
+        return card(id, species, Math.max(0, stage(species, month)));
+    }
+
+    /** The same card for a plant set down from the Place drawer, in the look it was set down in, by its name's id; or null. */
+    static ArScene.Item placedItem(String id) {
+        if (id == null || !id.startsWith(PLACED_PREFIX)) return null;
+        int colon = id.lastIndexOf(':');
+        Species species = species(id.substring(PLACED_PREFIX.length(), colon));
+        return species == null ? null : card(id, species, Integer.parseInt(id.substring(colon + 1)));
+    }
+
+    static String placedId(Species species, int look) {
+        return PLACED_PREFIX + species.key + ":" + look;
+    }
+
+    private static synchronized ArScene.Item card(String id, Species species, int look) {
         String cacheKey = id + ":" + look;
         ArScene.Item cached = ITEMS.get(cacheKey);
         if (cached != null) return cached;
@@ -402,6 +421,35 @@ final class ArPlants {
 
     static String sheetTexture(Species species) {
         return SHEET + species.key;
+    }
+
+    static String labelTexture(Species species) {
+        return LABEL + species.key;
+    }
+
+    /** What one from the Place drawer is drawn with (off the GL thread): its shape is read with its sheet, so the two are ready together. */
+    static Bitmap texture(ArPlace.Asset asset, String key, AssetManager assets) {
+        try {
+            if (key.startsWith(LABEL)) return ArMidden.face("NATIVE PLANT", asset.plant().name);
+            mesh(assets, asset.plant(), asset.plantLook());
+            return texture(assets, key);
+        } catch (IOException error) {
+            throw new IllegalStateException(asset.id + " unreadable", error);
+        }
+    }
+
+    /** Its picture in the drawer: the plant in this look, as its card shows it. */
+    static Bitmap tile(Species species, int look, AssetManager assets) {
+        Bitmap tile = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
+        Bitmap picture = cardPicture(assets, species, look);
+        if (picture == null) return tile;
+        float fit = 236f / Math.max(picture.getWidth(), picture.getHeight());
+        float wide = picture.getWidth() * fit;
+        float tall = picture.getHeight() * fit;
+        new Canvas(tile).drawBitmap(picture, null, new RectF((256 - wide) / 2, (256 - tall) / 2, (256 + wide) / 2, (256 + tall) / 2),
+            new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
+        picture.recycle();
+        return tile;
     }
 
     /** Every texture the plants use: the shade and motes, each plant's sheet and each look's card face. */
@@ -508,6 +556,14 @@ final class ArPlants {
         draw.shine = 18f;
         draw.color = new float[] {1f, 1f, 1f, alpha};
         meshes.add(draw);
+    }
+
+    /** Its matrix where it was set down (base is its anchor, with the visitor's turn), swaying a little in the air. */
+    static float[] placedModel(float[] base, float scale, float time) {
+        float[] model = new float[16];
+        Matrix.multiplyMM(model, 0, base, 0, model(new float[] {0f, 0f, 0f}, 0f, 1f, time, 1f), 0);
+        Matrix.scaleM(model, 0, scale, scale, scale);
+        return model;
     }
 
     /** How tall a plant stands (metres), for its card and tap box: its tallest look. */

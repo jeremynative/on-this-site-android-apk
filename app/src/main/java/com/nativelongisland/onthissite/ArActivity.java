@@ -1034,6 +1034,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 int saved = assets.isEmpty() ? 0 : ArModelPreview.render(assets, getResources(), out);
                 if (ids.isEmpty() || ("," + ids + ",").contains(",points,")) saved += ArModelPreview.renderPoints(out);
                 if (("," + ids + ",").contains(",plants,")) saved += ArModelPreview.renderPlants(out, getAssets());
+                if (("," + ids + ",").contains(",animals,")) saved += ArModelPreview.renderAnimals(out, getAssets());
                 // "tiles": the drawer's pictures, for the page that offers them (assets/images/ar-stickers.webp).
                 for (ArPlace.Asset asset : ("," + ids + ",").contains(",tiles,") ? ArPlace.ASSETS : new ArPlace.Asset[0]) {
                     Bitmap tile = ArPlace.tile(asset, getResources());
@@ -1150,8 +1151,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (madeCard != null) infoPanel.postDelayed(() -> showItem(madeCard), 1500);
         ArScene.Item pointCard = ArPoints.item(openId);
         if (pointCard != null) infoPanel.postDelayed(() -> showItem(pointCard), 1500);
-        ArScene.Item plantCard = ArPlants.item(openId, plantMonth());
+        ArScene.Item plantCard = openId.startsWith(ArPlants.PLACED_PREFIX) ? ArPlants.placedItem(openId) : ArPlants.item(openId, plantMonth());
         if (plantCard != null) infoPanel.postDelayed(() -> showItem(plantCard), 1500);
+        ArScene.Item animalCard = ArAnimals.item(openId);
+        if (animalCard != null) infoPanel.postDelayed(() -> showItem(animalCard), 1500);
         for (ArScene.Item item : scene.items) {
             if (item.id.equals(openId)) {
                 infoPanel.postDelayed(() -> showItem(item), 1500);
@@ -1220,6 +1223,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         super.onResume();
         resumed = true;
         compass.start(sensors);
+        startLight();
         startFixes();
         // After the screen's first drawing (the starting card on it): opening the camera and
         // ARCore's session takes a moment, and the screen shouldn't sit blank while it does.
@@ -1385,6 +1389,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         stopArVideo();
         resumed = false;
         compass.stop(sensors);
+        if (sensors != null) sensors.unregisterListener(lightListener);
         if (locations != null) locations.removeUpdates(fixListener);
         if (cameraField != null) cameraField.stop();
         if (selfie != null) selfie.stop();
@@ -1457,13 +1462,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     /**
-     * Each frame: turns the scene labels on or off as an archer comes and goes, and, while they
-     * are on, reads which of the camera's pixels are sky into the sky mask (alpha 255 for sky),
-     * mapped onto the screen. Outdoors only: until the camera has seen a good deal of sky (over 3%
-     * of the picture) in the last minute, the ships and clouds show everywhere.
+     * Each frame: turns the scene labels on or off (while an archer or a bird is out, and while the
+     * visitor may be outdoors: lookingForSky) and, while something flies, reads which of the
+     * camera's pixels are sky into the sky mask (alpha 255 for sky), mapped onto the screen. Outdoors
+     * only: until the camera has seen a good deal of sky (over 3% of the picture) in the last minute,
+     * the ships, clouds and birds show everywhere.
      */
     private void updateSkyMask(Frame frame) {
-        boolean wanted = archerOut();
+        // Which pixels are sky is read only while something flies there; else just how much of the picture is.
+        boolean masked = archerOut() || skyAnimal != null;
+        boolean wanted = masked || lookingForSky();
         if (wanted != skyLabelsWanted) {
             skyLabelsWanted = wanted;
             runOnUiThread(() -> {
@@ -1475,8 +1483,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
             });
         }
-        if (!skyLabelsOn) {
+        if (!skyLabelsOn || !masked) {
             gl.setSkyMask(false, skyMap, null, 0f, viewportWidth, viewportHeight);
+            if (wanted) lookForSky(frame);
             return;
         }
         try (android.media.Image labels = frame.acquireSemanticImage()) {
@@ -1502,7 +1511,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 skyBrightnessIn = 15;
                 skyBrightness = skyBrightness(frame, source, stride, width, height);
             }
-            if (frame.getSemanticLabelFraction(com.google.ar.core.SemanticLabel.SKY) > 0.03f) skySeenAt = SystemClock.uptimeMillis();
+            float sky = frame.getSemanticLabelFraction(com.google.ar.core.SemanticLabel.SKY);
+            if (sky > SKY_ENOUGH) seeSky(String.format(Locale.US, "%.0f%% of the picture is sky", sky * 100f));
         } catch (Exception error) {
             // No new labels this frame: the last ones stand.
         }
@@ -1569,9 +1579,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             // detected as planes yet.
             config.setDepthMode(Config.DepthMode.AUTOMATIC);
         }
-        // The camera's scene labels (sky, trees, buildings...), while an archer is out: his ships
-        // and clouds keep to the sky (updateSkyMask), where the phone supports them.
+        // The camera's scene labels (sky, trees, buildings...), where the phone supports them: they tell
+        // whether the visitor is outdoors, and the archer's ships and the birds keep to the sky (updateSkyMask).
         skyLabelsOn = skyLabelsWanted && session.isSemanticModeSupported(Config.SemanticMode.ENABLED);
+        skyLabelsRefused = skyLabelsWanted && !skyLabelsOn;
         if (skyLabelsOn) config.setSemanticMode(Config.SemanticMode.ENABLED);
         if (skyLabelsWanted) android.util.Log.i("OnThisSiteAR", "Scene labels for the sky: " + (skyLabelsOn ? "on" : "not supported"));
         // Photos placed for everyone are found (and, for an admin, saved) as Cloud Anchors.
@@ -1966,6 +1977,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 revealMidden(viewProjection, cameraPose, cameraPoint);
                 collectPoints(viewProjection, cameraPose, cameraPoint, draws, meshes);
                 collectPlants(viewProjection, cameraPose, cameraPoint, draws, meshes);
+                collectAnimals(viewProjection, cameraPose, cameraPoint, draws, meshes);
             }
             updateFireSound(cameraPose);
             if (!rewardVisit) {
@@ -2976,9 +2988,84 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private long reachHintUntil;
     private int reachHintsShown;
 
-    /** Whether the camera has seen sky lately (ARCore's scene labels, while they are on). */
+    /** Whether the camera has seen sky lately (updateSkyMask). */
     private boolean outdoors() {
         return skySeenAt != 0 && SystemClock.uptimeMillis() - skySeenAt < SKY_REMEMBERED_MS;
+    }
+
+    // Until 2026-12-25 the scene labels ran only while the archer was out, so AR never knew it was outdoors without him: no
+    // plant, Monument or shell midden came up by itself. Now they also run while the light on the phone may be daylight (a room
+    // is rarely over 250 lux at the screen, a cloudy day over 1,000), and rest in a room, where they would only use power. On a
+    // phone whose ARCore has no scene labels, strong daylight for a few seconds counts as being outdoors.
+    private static final float LIGHT_MAYBE_OUT = 250f;
+    private static final float LIGHT_IN = 110f;
+    private static final float LIGHT_SURELY_OUT = 2_500f;
+    private static final long LIGHT_REST_MS = 20_000;
+    private static final float SKY_ENOUGH = 0.03f;
+    private volatile float light = Float.NaN;
+    private volatile boolean skyLabelsRefused;
+    private boolean lookingForSky;
+    private long lightLastOut;
+    private long lightOutSince;
+    private long skyLookedAt;
+    private boolean outdoorsLogged;
+
+    private final android.hardware.SensorEventListener lightListener = new android.hardware.SensorEventListener() {
+        @Override
+        public void onSensorChanged(android.hardware.SensorEvent event) {
+            light = event.values[0];
+        }
+
+        @Override
+        public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) {
+        }
+    };
+
+    private void startLight() {
+        if (cameraOnly || sensors == null) return;
+        android.hardware.Sensor sensor = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT);
+        if (sensor != null) sensors.registerListener(lightListener, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+    }
+
+    /** GL thread: whether to look for the sky: full AR on Long Island, and the light doesn't say the phone is in a room. */
+    private boolean lookingForSky() {
+        if (cameraOnly || session == null || scene == null || scene.far || rewardVisit) return false;
+        float now = light;
+        long time = SystemClock.uptimeMillis();
+        if (Float.isNaN(now)) return true;
+        if (now >= LIGHT_MAYBE_OUT) {
+            lightLastOut = time;
+            lookingForSky = true;
+        } else if (lookingForSky && now < LIGHT_IN && time - lightLastOut > LIGHT_REST_MS) {
+            lookingForSky = false;
+        }
+        return lookingForSky;
+    }
+
+    /** GL thread, a few times a second while nothing flies: how much of the camera's picture is sky, or without scene labels how light it is. */
+    private void lookForSky(Frame frame) {
+        long now = SystemClock.uptimeMillis();
+        if (now - skyLookedAt < 400) return;
+        skyLookedAt = now;
+        if (skyLabelsOn) {
+            try {
+                float sky = frame.getSemanticLabelFraction(com.google.ar.core.SemanticLabel.SKY);
+                if (sky > SKY_ENOUGH) seeSky(String.format(Locale.US, "%.0f%% of the picture is sky", sky * 100f));
+            } catch (Exception notYet) {
+                // No labels for this picture.
+            }
+        } else if (skyLabelsRefused) {
+            if (!(light >= LIGHT_SURELY_OUT)) lightOutSince = 0;
+            else if (lightOutSince == 0) lightOutSince = now;
+            else if (now - lightOutSince > 3_000) seeSky("daylight, without scene labels");
+        }
+    }
+
+    private void seeSky(String how) {
+        skySeenAt = SystemClock.uptimeMillis();
+        if (outdoorsLogged) return;
+        outdoorsLogged = true;
+        android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Outdoors: %s, light %.0f lux", how, light));
     }
 
     /** GL thread: the walkable space grows where the visitor goes, and from ARCore's planes once a second. */
@@ -5388,17 +5475,37 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return month;
     }
 
+    private void ensurePlantShade() {
+        if (gl.hasTexture(ArPlants.SHADE) || !loading.add(ArPlants.SHADE)) return;
+        loader.execute(() -> {
+            try {
+                for (String key : new String[] {ArPlants.SHADE, ArPlants.MOTE}) gl.queueTexture(key, ArPlants.texture(getAssets(), key));
+            } catch (Exception | OutOfMemoryError error) {
+                android.util.Log.w("OnThisSiteAR", "Plant art failed: " + error);
+            }
+        });
+    }
+
+    /** A plant's shape again if memory was let go while AR was out of sight (releaseSharedMemory), or another of its looks was read. */
+    private void ensurePlantShape(ArPlants.Species species, int look) {
+        String meshKey = "plants:mesh:" + species.key + ":" + look;
+        if (ArPlants.built(species, look) != null) {
+            loading.remove(meshKey);
+            return;
+        }
+        if (!loading.add(meshKey)) return;
+        loader.execute(() -> {
+            try {
+                ArPlants.mesh(getAssets(), species, look);
+            } catch (Exception | OutOfMemoryError error) {
+                android.util.Log.w("OnThisSiteAR", "Plant " + species.key + " failed: " + error);
+            }
+        });
+    }
+
     /** The shade and specks (once), and this plant's sheet, shape and card face, read off the GL thread. */
     private void ensurePlantArt(int index, int look) {
-        if (!gl.hasTexture(ArPlants.SHADE) && loading.add(ArPlants.SHADE)) {
-            loader.execute(() -> {
-                try {
-                    for (String key : new String[] {ArPlants.SHADE, ArPlants.MOTE}) gl.queueTexture(key, ArPlants.texture(getAssets(), key));
-                } catch (Exception | OutOfMemoryError error) {
-                    android.util.Log.w("OnThisSiteAR", "Plant art failed: " + error);
-                }
-            });
-        }
+        ensurePlantShade();
         ArPlants.Species species = ArPlants.SPECIES[index];
         String sheet = ArPlants.sheetTexture(species);
         String face = ArPlants.faceTexture(species, look);
@@ -5454,22 +5561,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             shown.foot = new float[] {pose.tx(), pose.ty(), pose.tz()};
         }
         ArPlants.Species species = ArPlants.SPECIES[shown.species];
-        // Its mesh again if memory was let go while AR was out of sight (releaseSharedMemory).
-        String meshKey = "plants:mesh:" + species.key + ":" + shown.look;
-        if (ArPlants.built(species, shown.look) == null) {
-            if (loading.add(meshKey)) {
-                int look = shown.look;
-                loader.execute(() -> {
-                    try {
-                        ArPlants.mesh(getAssets(), species, look);
-                    } catch (Exception | OutOfMemoryError error) {
-                        android.util.Log.w("OnThisSiteAR", "Plant " + species.key + " failed: " + error);
-                    }
-                });
-            }
-        } else {
-            loading.remove(meshKey);
-        }
+        ensurePlantShape(species, shown.look);
         float across = (float) Math.hypot(shown.foot[0] - cameraPoint[0], shown.foot[2] - cameraPoint[2]);
         if (shown.leavingAt == 0) {
             boolean reached = shown.wokenAt != 0;
@@ -5703,6 +5795,307 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 android.util.Log.w("OnThisSiteAR", "No rustle: " + error);
             }
         }, "ar-rustle").start();
+    }
+
+    // ---- Animals, on the land and in the sky ----
+
+    // Jeremy, 2026-12-25: "when you're walking around outside, somehow the AR on the app detects that and it can start allowing
+    // the different animals that belong on land to appear on land, the animals that appear in the sky to appear in the sky".
+    // Outdoors on Long Island (outdoors(): the camera sees sky), one land animal at a time comes in from the side and walks about
+    // ahead, and now and then a bird circles or a flock crosses the sky (ArAnimals). Ones not yet met come first.
+    private static final long ANIMAL_FIRST_MS = 12_000;
+    private static final int ANIMAL_FIRST_SPREAD_MS = 10_000;
+    private static final long ANIMAL_NEXT_MS = 40_000;
+    private static final int ANIMAL_NEXT_SPREAD_MS = 35_000;
+    private static final long BIRD_FIRST_MS = 38_000;
+    private static final int BIRD_FIRST_SPREAD_MS = 20_000;
+    private static final int ANIMALS_A_VISIT = 5;
+    private static final String ANIMALS_FOUND = "ar_animals_found";
+
+    /** An animal here now (GL thread). */
+    private static final class Animal {
+        ArAnimals.Kind kind;
+        ArAnimalVisit visit;
+        ArAnimals.Body body;
+        // The spot on the ground it comes to (a bird has none: `home` is a point of the sky).
+        Anchor anchor;
+        float[] home;
+        // The ground under it, from its spot's, as the camera's depth sees it.
+        float ground;
+        // How long it has been looked at (seconds), and how far its name shows.
+        float seen;
+        float named;
+    }
+
+    private Animal landAnimal;
+    private volatile Animal skyAnimal;
+    private long landDueAt;
+    private long skyDueAt;
+    private int landShown;
+    private int skyShown;
+    private ArAnimals.Kind landNext;
+    private ArAnimals.Kind skyNext;
+    private long animalsAt;
+    private final Set<String> animalsThisVisit = new HashSet<>();
+    private String qaAnimalsList;
+
+    /** QA builds with files/qa-ar-animals: animals come quickly, indoors too; its text may name which (deer,eagle). Null without it. */
+    private String qaAnimals() {
+        if (qaAnimalsList == null) {
+            qaAnimalsList = "";
+            java.io.File flag = new java.io.File(getFilesDir(), "qa-ar-animals");
+            if (BuildConfig.DEBUG && flag.exists()) {
+                try {
+                    qaAnimalsList = "," + new String(java.nio.file.Files.readAllBytes(flag.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim() + ",";
+                } catch (Exception unread) {
+                    qaAnimalsList = ",,";
+                }
+            }
+        }
+        return qaAnimalsList.isEmpty() ? null : qaAnimalsList;
+    }
+
+    /** Its model and its name's plate, read off the GL thread; true once both are here. */
+    private boolean animalReady(ArAnimals.Kind kind) {
+        String label = ArAnimals.labelTexture(kind);
+        if (ArAnimals.read(kind) != null && gl.hasTexture(label)) return true;
+        String key = "animals:read:" + kind.key;
+        if (loading.add(key)) {
+            loader.execute(() -> {
+                try {
+                    ArAnimals.read(kind, getAssets());
+                    if (!gl.hasTexture(label)) gl.queueTexture(label, ArAnimals.label(kind));
+                } catch (Exception | OutOfMemoryError error) {
+                    android.util.Log.w("OnThisSiteAR", "Animal " + kind.key + " failed: " + error);
+                }
+                loading.remove(key);
+            });
+        }
+        return false;
+    }
+
+    /** The next to come: one about at this time of year and not yet here this visit, a kind not yet met first; null when none is left. */
+    private ArAnimals.Kind pickAnimal(boolean sky) {
+        List<ArAnimals.Kind> left = ArAnimals.about(plantMonth(), sky);
+        String wanted = qaAnimals();
+        if (wanted != null && wanted.length() > 2) {
+            left = new ArrayList<>();
+            for (ArAnimals.Kind kind : ArAnimals.KINDS) if (kind.sky() == sky && wanted.contains("," + kind.key + ",")) left.add(kind);
+        }
+        left.removeIf(kind -> animalsThisVisit.contains(kind.key));
+        if (left.isEmpty()) return null;
+        Set<String> met = getPreferences(MODE_PRIVATE).getStringSet(ANIMALS_FOUND, Collections.emptySet());
+        List<ArAnimals.Kind> fresh = new ArrayList<>();
+        for (ArAnimals.Kind kind : left) if (!met.contains(kind.key)) fresh.add(kind);
+        List<ArAnimals.Kind> from = fresh.isEmpty() ? left : fresh;
+        return from.get(random.nextInt(from.size()));
+    }
+
+    /** GL thread: brings the next animal when one is due and lets those here go on with what they do. */
+    private void collectAnimals(float[] viewProjection, Pose cameraPose, float[] cameraPoint, List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        if (cameraOnly || session == null || scene == null || scene.far) return;
+        long now = SystemClock.uptimeMillis();
+        float seconds = animalsAt == 0 ? 0f : Math.min(0.1f, (now - animalsAt) / 1000f);
+        animalsAt = now;
+        boolean quick = qaAnimals() != null;
+        if (landDueAt == 0) {
+            // The wait begins with the first sight of the sky.
+            if (!outdoors() && !quick) return;
+            landDueAt = now + (quick ? 4_000 : ANIMAL_FIRST_MS + random.nextInt(ANIMAL_FIRST_SPREAD_MS));
+            skyDueAt = now + (quick ? 12_000 : BIRD_FIRST_MS + random.nextInt(BIRD_FIRST_SPREAD_MS));
+        }
+        if (landAnimal == null) bringLandAnimal(viewProjection, cameraPose, cameraPoint, now, quick);
+        else if (!goOn(landAnimal, seconds, cameraPose, cameraPoint, draws, meshes)) {
+            if (landAnimal.anchor != null) landAnimal.anchor.detach();
+            landAnimal = null;
+            landDueAt = now + (quick ? 6_000 : ANIMAL_NEXT_MS + random.nextInt(ANIMAL_NEXT_SPREAD_MS));
+        }
+        Animal bird = skyAnimal;
+        if (bird == null) bringBird(cameraPose, cameraPoint, now, quick);
+        else if (!goOn(bird, seconds, cameraPose, cameraPoint, draws, meshes)) {
+            skyAnimal = null;
+            skyDueAt = now + (quick ? 6_000 : ANIMAL_NEXT_MS + random.nextInt(ANIMAL_NEXT_SPREAD_MS));
+        }
+    }
+
+    /** Whether the visitor is free to notice an animal: outdoors, and nothing else going on or just come. */
+    private boolean animalsWelcome(float[] cameraPoint, long now, boolean quick) {
+        if (!outdoors() && !quick) return false;
+        return !(portalInside || bubblesOff() || shootingAsset != null || placing() || sealPlaying() || selfieMode || celebration != null
+            || inWigwam(cameraPoint, 0f) || now < noticeUntil
+            || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
+            || (glowPoint != null && glowPoint.wokenAt == 0)
+            || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 20_000)
+            || (plantRoseAt != 0 && now - plantRoseAt < 15_000));
+    }
+
+    private void bringLandAnimal(float[] viewProjection, Pose cameraPose, float[] cameraPoint, long now, boolean quick) {
+        if (landShown >= ANIMALS_A_VISIT || now < landDueAt) return;
+        if (landNext == null) landNext = pickAnimal(false);
+        if (landNext == null) {
+            landShown = ANIMALS_A_VISIT;
+            return;
+        }
+        ArAnimals.Kind kind = landNext;
+        if (!animalReady(kind)) return;
+        landDueAt = now + 1_000;
+        if (!animalsWelcome(cameraPoint, now, quick)) return;
+        float floor = reach.floorLevel(cameraPoint);
+        if (Float.isNaN(floor) || cameraPoint[1] - floor < 0.6f || cameraPoint[1] - floor > 2.4f) return;
+        float[] back = cameraPose.getZAxis();
+        double facing = Math.atan2(-back[0], back[2]);
+        for (float turn : new float[] {0f, 12f, -12f}) {
+            double heading = facing + Math.toRadians(turn);
+            float dx = (float) Math.sin(heading);
+            float dz = (float) -Math.cos(heading);
+            float away = freeDistance(viewProjection, cameraPoint, dx, dz, kind.ahead(), kind.nearest());
+            if (away < 0) continue;
+            float[] home = {cameraPoint[0] + dx * away, floor, cameraPoint[2] + dz * away};
+            if (inWigwam(home, WIGWAM_CLEAR_M) || nearPlaced(home, 0.8f + kind.ways.length)) continue;
+            // From the side with more room before a wall.
+            float right = reach.wallAhead(home[0], home[2], -dz, dx);
+            float left = reach.wallAhead(home[0], home[2], dz, -dx);
+            float side = right == left ? (random.nextBoolean() ? 1f : -1f) : right > left ? 1f : -1f;
+            Animal here = new Animal();
+            try {
+                here.anchor = session.createAnchor(new Pose(home, new float[] {0f, 0f, 0f, 1f}));
+            } catch (RuntimeException error) {
+                return;
+            }
+            come(here, kind, home, cameraPoint, side, away, now);
+            landAnimal = here;
+            landNext = null;
+            landShown++;
+            return;
+        }
+    }
+
+    private void bringBird(Pose cameraPose, float[] cameraPoint, long now, boolean quick) {
+        if (skyShown >= ANIMALS_A_VISIT || now < skyDueAt) return;
+        if (skyNext == null) skyNext = pickAnimal(true);
+        if (skyNext == null) {
+            skyShown = ANIMALS_A_VISIT;
+            return;
+        }
+        ArAnimals.Kind kind = skyNext;
+        if (!animalReady(kind)) return;
+        skyDueAt = now + 1_000;
+        if (!animalsWelcome(cameraPoint, now, quick)) return;
+        float[] back = cameraPose.getZAxis();
+        float level = (float) Math.hypot(back[0], back[2]);
+        // Held flat, the phone doesn't say which way is ahead.
+        if (level < 0.3f) return;
+        float dx = -back[0] / level;
+        float dz = -back[2] / level;
+        float[] home = {cameraPoint[0] + dx * kind.ways.ahead, cameraPoint[1] + kind.ways.height, cameraPoint[2] + dz * kind.ways.ahead};
+        Animal here = new Animal();
+        come(here, kind, home, cameraPoint, random.nextBoolean() ? 1f : -1f, kind.ways.ahead, now);
+        skyAnimal = here;
+        skyNext = null;
+        skyShown++;
+    }
+
+    private void come(Animal here, ArAnimals.Kind kind, float[] home, float[] cameraPoint, float side, float away, long now) {
+        here.kind = kind;
+        here.home = home;
+        here.visit = new ArAnimalVisit(kind.ways, ArAnimals.read(kind), cameraPoint[0] - home[0], cameraPoint[2] - home[2], side, random.nextLong());
+        here.body = new ArAnimals.Body(here.visit.shape, kind.ways.flock);
+        animalsThisVisit.add(kind.key);
+        noticeText = kind.notice;
+        noticeUntil = now + 7_000;
+        android.util.Log.i("OnThisSiteAR", ArAnimals.describe(kind, away));
+    }
+
+    /**
+     * GL thread: an animal here goes on for a moment and is drawn, with its name over it while it is looked at; false once it has
+     * gone. On the ground it keeps to the ground the camera's depth sees under it, so on a slope it neither sinks in nor floats.
+     */
+    private boolean goOn(Animal here, float seconds, Pose cameraPose, float[] cameraPoint, List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        ArAnimals.Kind kind = here.kind;
+        if (here.anchor != null && here.anchor.getTrackingState() == TrackingState.TRACKING) here.home = here.anchor.getPose().getTranslation();
+        float[] home = here.home;
+        here.visit.step(seconds, cameraPoint[0] - home[0], cameraPoint[2] - home[2]);
+        if (here.visit.gone) return false;
+        if (!kind.sky()) {
+            float[] foot = {home[0] + here.visit.x, home[1] + here.ground, home[2] + here.visit.z};
+            float seen = groundSeen(foot, cameraPoint);
+            if (!Float.isNaN(seen)) {
+                float aim = Math.max(-GROUND_GIVE_M, Math.min(GROUND_GIVE_M, seen - home[1]));
+                here.ground += (aim - here.ground) * (1f - (float) Math.exp(-1.6f * seconds));
+            }
+            here.visit.y = here.ground;
+        }
+        // Put away with the bubbles (Hide all), while the bow is out, and inside the portal.
+        if (bubblesOff() || shootingAsset != null || portalInside) return true;
+        if (!here.body.add(kind, here.visit, home, 1f, meshes)) return true;
+        float length = kind.ways.length;
+        float tall = kind.sky() ? length * 0.5f : here.visit.shape.high * length;
+        float[] middle = {home[0] + here.visit.x, home[1] + here.visit.y + (kind.sky() ? 0f : tall * 0.5f), home[2] + here.visit.z};
+        float away = distance(middle, cameraPoint);
+        String id = ArAnimals.ITEM_PREFIX + kind.key;
+        if (!kind.sky()) {
+            ensurePlantShade();
+            if (gl.hasTexture(ArPlants.SHADE)) {
+                float[] pool = new float[16];
+                Matrix.setIdentityM(pool, 0);
+                Matrix.translateM(pool, 0, middle[0], home[1] + here.visit.y + 0.003f, middle[2]);
+                Matrix.rotateM(pool, 0, (float) Math.toDegrees(here.visit.heading), 0f, 1f, 0f);
+                Matrix.rotateM(pool, 0, -90f, 1f, 0f, 0f);
+                Matrix.scaleM(pool, 0, length * 1.35f, length * 0.7f, 1f);
+                Draw shade = Draw.of(null, pool, ArPlants.SHADE, 0.6f * here.visit.alpha, away + 0.05f);
+                shade.occlude = ArGl.STICKER_SLACK;
+                draws.add(shade);
+            }
+        }
+        // Its tap box, a finger's width at least however far it is.
+        float finger = away * 0.09f;
+        draws.add(Draw.billboard(id, middle, cameraPose, null, Math.max(finger, length * (kind.ways.flock > 1 ? 5f : 1.5f)),
+            Math.max(finger, tall * (kind.ways.flock > 1 ? 3f : 1f)), 0f, away));
+        // Looked at for a moment, it is met: it joins the found list, and its name floats over it as long as it is looked at.
+        float[] back = cameraPose.getZAxis();
+        float towards = -(back[0] * (middle[0] - cameraPoint[0]) + back[1] * (middle[1] - cameraPoint[1]) + back[2] * (middle[2] - cameraPoint[2])) / away;
+        boolean lookedAt = towards > LOOKED_AT && here.visit.alpha > 0.6f;
+        here.named += ((lookedAt ? 1f : 0f) - here.named) * (1f - (float) Math.exp(-3f * seconds));
+        if (lookedAt) here.seen += seconds;
+        if (here.seen > 1.2f && !discovered.contains(id)) animalMet(ArAnimals.item(id));
+        String label = ArAnimals.labelTexture(kind);
+        if (here.named > 0.03f && gl.hasTexture(label)) {
+            float high = ArAnimals.labelHeight(away);
+            float[] over = {middle[0], middle[1] + tall * 0.5f + high * 0.5f + (kind.sky() ? length * 0.7f : 0.06f), middle[2]};
+            draws.add(Draw.of(id, ArMonument.facing(over, cameraPoint, high / gl.aspect(label), high), label,
+                0.94f * here.named * here.visit.alpha, distance(over, cameraPoint)));
+        }
+        return true;
+    }
+
+    // How far the ground under an animal may lie above or below the visitor's own (metres), and how near the middle of the view
+    // counts as looked at (the cosine of 13 degrees).
+    private static final float GROUND_GIVE_M = 0.45f;
+    private static final float LOOKED_AT = 0.974f;
+
+    /** The height (world) of the real ground the camera's depth sees where an animal stands; NaN when it can't tell or something stands in front. */
+    private float groundSeen(float[] foot, float[] cameraPoint) {
+        float along = depthAlong(foot);
+        if (along < 0.8f || along > 9f) return Float.NaN;
+        float real = depthAt(foot, 0.08f);
+        if (Float.isNaN(real) || real < along * 0.8f || real > along * 1.3f) return Float.NaN;
+        return cameraPoint[1] + (foot[1] - cameraPoint[1]) * real / along;
+    }
+
+    /** An animal was looked at or tapped: the first time, it joins the found list and a pill says how many have been met. */
+    private void animalMet(ArScene.Item item) {
+        if (item == null || !discovered.add(item.id)) return;
+        android.content.SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        Set<String> met = new HashSet<>(preferences.getStringSet(ANIMALS_FOUND, Collections.emptySet()));
+        met.add(item.id.substring(ArAnimals.ITEM_PREFIX.length()));
+        preferences.edit().putStringSet(ANIMALS_FOUND, met).apply();
+        android.util.Log.i("OnThisSiteAR", item.id + " met: " + met.size() + " of " + ArAnimals.KINDS.length);
+        runOnUiThread(() -> {
+            if (uiRoot == null || isFinishing()) return;
+            rememberFound(item);
+            showFound(item.title + " \u00b7 " + met.size() + " of " + ArAnimals.KINDS.length + " animals");
+            vibrateConfirm();
+        });
     }
 
     // ---- The portal (far from Long Island) ----
@@ -6225,6 +6618,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (asset.kind == ArPlace.Kind.HANDWORK) {
             addHandworkDraws(id, asset.handwork(), base, scale, distance, selected, cameraPoint, draws, meshes);
+            return;
+        }
+        if (asset.kind == ArPlace.Kind.PLANT) {
+            addPlacedPlantDraws(id, asset, base, scale, distance, selected, cameraPoint, draws, meshes);
             return;
         }
         if (asset.kind == ArPlace.Kind.BILLBOARD) {
@@ -6863,6 +7260,45 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Math.max(0.12f, thing.tall * scale), 0f, distance(point, cameraPoint)));
     }
 
+    /**
+     * A native plant from the Place drawer (ArPlants), in the look it was chosen in: it sways a little
+     * over a soft shade, its name floats over it (hidden by Hide all; a tap on it opens its card), and
+     * a tap on the plant chooses it. While aiming, a ring round where it will stand.
+     */
+    private void addPlacedPlantDraws(String id, ArPlace.Asset asset, float[] base, float scale, float distance, boolean selected,
+                                     float[] cameraPoint, List<Draw> draws, List<ArGl.MeshDraw> meshes) {
+        ArPlants.Species species = asset.plant();
+        int look = asset.plantLook();
+        ensurePlantShape(species, look);
+        ArPlantShapes.Shape shape = ArPlants.built(species, look);
+        ArModels.add(asset, base, scale, false, placeSeconds(), gl::hasTexture, meshes);
+        if (shape == null) return;
+        float across = Math.max(0.12f, shape.wide * 2f * scale);
+        float[] flat = base.clone();
+        Matrix.rotateM(flat, 0, -90f, 1f, 0f, 0f);
+        Matrix.translateM(flat, 0, 0f, 0f, 0.003f);
+        Matrix.scaleM(flat, 0, across * 1.2f, across * 1.2f, 1f);
+        ensurePlantShade();
+        if (gl.hasTexture(ArPlants.SHADE)) {
+            Draw shade = Draw.of(null, flat, ArPlants.SHADE, 0.6f, distance + 0.05f);
+            shade.occlude = ArGl.STICKER_SLACK;
+            draws.add(shade);
+        }
+        if (id == null) {
+            if (selected) draws.add(Draw.of(null, flat, "place:ring", 0.9f, distance + 0.01f));
+            return;
+        }
+        float tall = shape.tall * scale;
+        if (!bubblesOff() && gl.hasTexture(ArPlants.labelTexture(species))) {
+            float[] at = {base[12] + base[4] * (tall + 0.13f), base[13] + base[5] * (tall + 0.13f), base[14] + base[6] * (tall + 0.13f)};
+            draws.add(Draw.of(ArPlants.placedId(species, look), ArMonument.facing(at, cameraPoint, ArPlants.LABEL_WIDTH, ArPlants.LABEL_WIDTH * ArMidden.LABEL_ASPECT),
+                ArPlants.labelTexture(species), 0.96f, distance(at, cameraPoint)));
+        }
+        float[] middle = {base[12] + base[4] * tall / 2f, base[13] + base[5] * tall / 2f, base[14] + base[6] * tall / 2f};
+        float yaw = ArPlacement.yawTowards(middle[0], middle[2], cameraPoint[0], cameraPoint[2]);
+        draws.add(Draw.posed(id, new Pose(middle, ArPlacement.yawQuaternion(yaw)), null, across * 0.8f, Math.max(0.12f, tall), 0f, distance(middle, cameraPoint)));
+    }
+
     /** The midden's cards, as Princess Nowedonah's: a title until the visitor walks up to one, then the opened card with its ✕. */
     private void addMiddenCards(float[] base, float scale, float[] cameraPoint, List<Draw> draws) {
         float time = placeSeconds();
@@ -7071,7 +7507,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (gl.hasTexture(key) || !loading.add(key)) continue;
             (ArBillboard.isFetched(key) ? fetchLoader : loader).execute(() -> {
                 try {
-                    gl.queueTexture(key, ArPlace.texture(asset, key, getResources()), repeats(asset, key));
+                    Bitmap art = ArPlace.texture(asset, key, getResources());
+                    if (key.startsWith(ArPlants.SHEET)) gl.queueTexture(key, ArPlants.sheetLevels(art), true);
+                    else gl.queueTexture(key, art, repeats(asset, key));
                 } catch (RuntimeException error) {
                     android.util.Log.w("OnThisSiteAR", "Artwork " + key + " failed: " + error);
                 }
@@ -7331,6 +7769,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArHandwork.releaseMemory();
         ArPoints.releaseMemory();
         ArPlants.releaseMemory();
+        ArAnimals.releaseMemory();
         ArSkyArcher.releaseMemory();
         ArWigwam.releaseMemory();
         ArRewardWigwam.releaseMemory();
@@ -7754,6 +8193,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return;
             }
         }
+        if (picked != null && picked.itemId.startsWith(ArAnimals.ITEM_PREFIX)) {
+            // An animal on the ground or in the sky: a tap opens its card.
+            ArScene.Item card = ArAnimals.item(picked.itemId);
+            if (card != null) {
+                animalMet(card);
+                runOnUiThread(() -> showItem(card));
+                return;
+            }
+        }
         if (picked != null && picked.itemId.startsWith(ArPoints.ITEM_PREFIX)) {
             // A glowing point: a tap wakes one still lying on the floor; once it is up, a tap on it or its card opens the card in full.
             GlowPoint point = glowPoint;
@@ -7768,8 +8216,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
         }
         ArScene.Item made = picked == null ? null : ArHandwork.item(picked.itemId, getResources());
-        if (made != null) {
-            runOnUiThread(() -> showItem(made));
+        ArScene.Item grown = picked == null ? null : ArPlants.placedItem(picked.itemId);
+        if (made != null || grown != null) {
+            runOnUiThread(() -> showItem(made != null ? made : grown));
             return;
         }
         if (picked != null && (picked.itemId.startsWith(ArMonument.ITEM_PREFIX) || picked.itemId.startsWith(ArMidden.ITEM_PREFIX))) {
@@ -8063,6 +8512,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return aimFound ? "Tap to set the " + placingAsset.noun() + " down here \u00b7 pinch to size it"
                     : "Aim at a table or the ground, moving the phone slowly";
             }
+            if (placingAsset.kind == ArPlace.Kind.PLANT && aimFound) return "Tap to set the " + placingAsset.noun() + " here \u00b7 pinch to size it";
             if (!aimFound) {
                 return placingAsset.standsUp() ? "Aim at the ground nearby, moving the phone slowly"
                     : arrow ? "Aim at a wall, a tree or the ground, moving the phone slowly"
@@ -8074,7 +8524,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         String notice = noticeText;
         if (notice != null && SystemClock.uptimeMillis() < noticeUntil) return notice;
         ArPlace.Placed chosen = selectedPlace;
-        if (chosen != null && chosen.asset.kind == ArPlace.Kind.HANDWORK && !bubblesHidden) return "Tap its name to read about it \u00b7 pinch to size it";
+        if (chosen != null && (chosen.asset.kind == ArPlace.Kind.HANDWORK || chosen.asset.kind == ArPlace.Kind.PLANT) && !bubblesHidden) return "Tap its name to read about it \u00b7 pinch to size it";
         if (chosen != null) return "Pinch to make it bigger or smaller";
         if (bubblesHidden) return "";
         String id = reachHintId;
@@ -11182,6 +11632,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             case SEAL:
                 return "the Shinnecock seal";
             case HANDWORK:
+            case PLANT:
                 return "the " + asset.noun();
             case FLAG:
                 return asset.tattered() ? "the tattered Shinnecock flag" : "the Shinnecock flag";
@@ -11210,6 +11661,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return asset.tattered() ? "Tattered flag" : "Shinnecock flag";
             case LANDBACK:
                 return "LANDBACK flag";
+            case PLANT:
+                return asset.plant().name;
             case STICKER:
                 if (asset.id.startsWith(ArPlace.FLAG_STICKER + ":")) return "Flag sticker";
                 return asset.group + (asset.community ? " name" : "");
@@ -11538,6 +11991,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 break;
             case HANDWORK:
                 words.append(" object made by hand archaeology museum ").append(asset.handwork().words).append(" 3d");
+                break;
+            case PLANT:
+                ArPlants.Species plant = asset.plant();
+                words.append(" native plant nature flower berry fruit tree bush medicine ").append(plant.unkechaug).append(' ').append(plant.word).append(" 3d");
                 break;
             case ARCHER:
                 words.append(" archer statue bow arrow ships bronze monument 3d");

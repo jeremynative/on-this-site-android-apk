@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Outdoors, AR now notices the open sky and lets animals come by: deer, turkeys, rabbits and others walk on the land, eagles, ospreys and geese fly in the sky.
+  Test: Go outside on Long Island, open AR and point the phone at the open sky for a moment, then hold it level. Within half a minute an animal walks in ahead of you, and a little later a bird flies over. Look at one: its name appears over it. Tap it: its card opens. Walk up to a deer: it goes off. Indoors nothing comes.
+- Seventeen native plants are now stickers for AR, from strawberry to white pine, to set down anywhere on the ground.
+  Test: Open AR, press Place and open "Native plants (3D)". Choose the strawberry in fruit, tap the ground: it grows there with its name beside it. Walk around it: it stays put. In your profile, the plants are among the stickers your beads bring.
 - Five more things made by hand in AR: three more Shinnecock baskets, the Fowler family's splint basket and Caroline Brewer's beaded purse of 1845.
   Test: Open AR, press Place and open "Made by hand (3D)". The five are there beside the first basket, the Fowler bowl and the pocketbook, each with its picture. Set the tall basket down: it stands on the floor at its real size, and its card tells its story. The Fowler basket is among the Montauk stickers.
 - In the little wigwam, the message about your beads now shows every one of them, hanging on strings, and a purple light glows from the door.
