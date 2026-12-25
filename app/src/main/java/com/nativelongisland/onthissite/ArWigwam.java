@@ -116,17 +116,33 @@ final class ArWigwam {
     }
 
     private static List<Part> parts;
+    // Only the house, for what its finder is given in it (ArRewardWigwam).
+    private static List<Part> bareParts;
 
     /** Lets go of the meshes kept between AR visits; the next visit builds them again (ArActivity.releaseSharedMemory). */
     static synchronized void releaseMemory() {
         parts = null;
+        bareParts = null;
         flap = null;
     }
 
-    /** The wigwam's meshes, built once. */
-    static synchronized List<Part> parts() {
-        if (parts != null) return parts;
+    /**
+     * The house and nothing else, built once: its grass, door frame, lining and floor, its poles with the
+     * bench, the shelves and the wood stacked under them, and its mats. No fire, and nothing round it.
+     */
+    static synchronized List<Part> bareParts() {
+        if (bareParts != null) return bareParts;
         List<Part> list = new ArrayList<>();
+        if (parts != null) list.addAll(parts.subList(0, 4));
+        else addHouse(list);
+        list.add(frame(true));
+        list.add(matting());
+        bareParts = list;
+        return bareParts;
+    }
+
+    /** The grass, the door frame, the lining and the floor. */
+    private static void addHouse(List<Part> list) {
         Builder thatch = new Builder();
         ArThatch.rows(thatch);
         list.add(new Part("wig:thatch", thatch.build(), false, 0.03f, 6f));
@@ -139,11 +155,30 @@ final class ArWigwam {
         Builder floor = new Builder();
         disc(floor, translate(0f, 0.006f, -RZ), RX - 0.06f, RZ - 0.06f, 40, 0.6f);
         list.add(new Part("wig:floor", floor.build(), true, 0f, 4f));
+    }
+
+    /** All that is of bark-covered poles inside. */
+    private static Part frame(boolean bare) {
         Builder frame = new Builder();
         innerFrame(frame);
-        furnitureWood(frame);
+        furnitureWood(frame, bare);
         firewood(frame);
-        list.add(new Part("wig:pole", frame.build(), true, 0.06f, 12f));
+        return new Part("wig:pole", frame.build(), true, 0.06f, 12f);
+    }
+
+    private static Part matting() {
+        Builder mats = new Builder();
+        mats(mats);
+        return new Part("wig:mat", mats.build(), true, 0.02f, 6f);
+    }
+
+    /** The wigwam's meshes, built once. */
+    static synchronized List<Part> parts() {
+        if (parts != null) return parts;
+        List<Part> list = new ArrayList<>();
+        if (bareParts != null) list.addAll(bareParts.subList(0, 4));
+        else addHouse(list);
+        list.add(frame(false));
         Builder stones = new Builder();
         hearthStones(stones);
         list.add(new Part("wig:stone", stones.build(), true, 0.12f, 24f));
@@ -156,9 +191,7 @@ final class ArWigwam {
         Builder grain = new Builder();
         disc(grain, translate(STUMP[0], 0.42f, STUMP[2]), 0.17f, 0.17f, 18, 0f);
         list.add(new Part("wig:endgrain", grain.build(), true, 0.04f, 10f));
-        Builder mats = new Builder();
-        mats(mats);
-        list.add(new Part("wig:mat", mats.build(), true, 0.02f, 6f));
+        list.add(matting());
         Builder furs = new Builder();
         furs(furs);
         list.add(new Part("wig:fur", furs.build(), true, 0.05f, 8f));
@@ -235,15 +268,14 @@ final class ArWigwam {
      * daylight; inside, its lining, floor and everything in it lit dimly by day
      * and by the fire; and the hide door, its flaps swung as door says (the
      * door's state, null for hanging closed). Parts show as their textures are ready. bare: only
-     * the house, its hearth and its bench and shelves, for the shells (ArRewardWigwam).
+     * the house with its bench and shelves, lit by the orb in it instead of a fire (ArRewardWigwam).
      */
     static void addMeshes(float[] base, float scale, float[] door, boolean bare, ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
         float[] model = model(base, scale);
-        float[] fire = firelight(base, scale);
+        float[] fire = bare ? ArRewardWigwam.light(base, scale) : firelight(base, scale);
+        float glow = bare ? ArRewardWigwam.GLOW : 0f;
         float[] house = house(base, scale);
-        int at = 0;
-        for (Part part : parts()) {
-            if (bare && !ArRewardWigwam.keeps(at++)) continue;
+        for (Part part : bare ? bareParts() : parts()) {
             if (!ready.has(part.texture)) continue;
             ArGl.MeshDraw draw = ArGl.MeshDraw.textured(part.mesh, model, part.texture);
             draw.gloss = part.gloss;
@@ -252,6 +284,7 @@ final class ArWigwam {
             if (part.inside) {
                 draw.sun = INSIDE_SUN;
                 draw.fire = fire;
+                draw.glow = glow;
             }
             meshes.add(draw);
         }
@@ -273,6 +306,7 @@ final class ArWigwam {
             draw.shine = 8f;
             draw.sun = 0.8f;
             draw.fire = fire;
+            draw.glow = glow;
             draw.house = house;
             meshes.add(draw);
         }
@@ -679,7 +713,7 @@ final class ArWigwam {
      * ash round the hearth, smoke rising from the fire and a plume out of the
      * smoke hole, and (when labels shows) the words. base is the wigwam's
      * anchor, eye the camera, right and up its axes (world); indoors: under a
-     * real ceiling. bare: no kettle hangs over the fire, so nothing steams.
+     * real ceiling. bare: no fire burns in it, and the doorway glows steadily (ArRewardWigwam).
      */
     static void addQuads(float[] base, float scale, float time, float[] eye, float[] right, float[] up, boolean labels,
                          boolean bare, boolean indoors, ArModels.Ready ready, List<Quad> quads) {
@@ -702,6 +736,10 @@ final class ArWigwam {
         Matrix.rotateM(foot, 0, -90f, 1f, 0f, 0f);
         Matrix.scaleM(foot, 0, 2f * (RX + CONTACT_REACH), 2f * (RZ + CONTACT_REACH), 1f);
         quads.add(new Quad(foot, local(model, 0f, 0f, -RZ), "wig:contact", 0.85f, 0f).housed(ArGl.STICKER_SLACK));
+        if (bare) {
+            if (!in) doorLight(model, 0.95f + 0.05f * (float) Math.sin(time * 1.9f), eye, quads);
+            return;
+        }
         // Ash and the embers' glow, lying on the floor.
         quads.add(flat(model, FIRE[0], 0.009f, FIRE[2], 0.66f, "wig:ash", 0.85f, 0f).housed(ArGl.STICKER_SLACK));
         float pulse = 0.82f + 0.12f * (float) Math.sin(time * 2.3f) + 0.06f * (float) Math.sin(time * 5.7f + 1f);
@@ -726,7 +764,7 @@ final class ArWigwam {
             quads.add(new Quad(facing(point, right, up, size, size, i * 1.3f + time * 0.1f), point, "wig:smoke",
                 (in ? 0.07f : 0.11f) * (float) Math.sin(Math.PI * age), 0f).housed(1f));
         }
-        if (!bare) stew(model, time, right, up, scale, quads);
+        stew(model, time, right, up, scale, quads);
         // The plume: out of the hole, bending downwind and spreading as it rises,
         // thinning as it goes; seen from far off.
         int puffs = in ? 20 : 34;
@@ -745,7 +783,7 @@ final class ArWigwam {
             puff.occlude = ArGl.STICKER_SLACK;
             quads.add(puff);
         }
-        if (!in) doorLight(model, time, pulse, eye, quads);
+        if (!in) doorLight(model, 0.8f + 0.2f * pulse + 0.05f * (float) Math.sin(time * 7.7f), eye, quads);
         if (!labels) return;
         for (Label label : LABELS) {
             String key = "wig:label:" + label.key;
@@ -764,8 +802,7 @@ final class ArWigwam {
      * front, widening and fading over two metres. Both flicker with the fire, a little more
      * than real firelight would, to invite the visitor in.
      */
-    private static void doorLight(float[] model, float time, float pulse, float[] eye, List<Quad> quads) {
-        float flicker = 0.8f + 0.2f * pulse + 0.05f * (float) Math.sin(time * 7.7f);
+    private static void doorLight(float[] model, float flicker, float[] eye, List<Quad> quads) {
         float plane = doorPlane();
         // Seen from in front only: it fades as the visitor goes round to the side, and is gone
         // behind (it is drawn over the wigwam, so it must not show through its walls).
@@ -852,7 +889,7 @@ final class ArWigwam {
     }
 
     /** A picture lying flat on the floor (the wigwam's frame), radius metres from its middle. */
-    private static Quad flat(float[] model, float x, float y, float z, float radius, String texture, float alpha, float additive) {
+    static Quad flat(float[] model, float x, float y, float z, float radius, String texture, float alpha, float additive) {
         float[] m = model.clone();
         Matrix.translateM(m, 0, x, y, z);
         Matrix.rotateM(m, 0, -90f, 1f, 0f, 0f);
@@ -872,7 +909,7 @@ final class ArWigwam {
     }
 
     /** A picture at point facing the camera squarely (right and up are its axes), turned spin radians in its plane. */
-    private static float[] facing(float[] point, float[] right, float[] up, float wide, float high, float spin) {
+    static float[] facing(float[] point, float[] right, float[] up, float wide, float high, float spin) {
         float c = (float) Math.cos(spin);
         float s = (float) Math.sin(spin);
         float[] across = {right[0] * c + up[0] * s, right[1] * c + up[1] * s, right[2] * c + up[2] * s};
@@ -1251,9 +1288,9 @@ final class ArWigwam {
      * The bench's posts, rails and slats along the left wall; the rack's posts
      * and shelves against the back wall with firewood stacked under it; the
      * stump's side; the corn's pole; the kettle's crane; cords for things hung up: all
-     * bark-covered poles.
+     * bark-covered poles. bare: the bench and the rack only.
      */
-    private static void furnitureWood(Builder b) {
+    private static void furnitureWood(Builder b, boolean bare) {
         // The bench.
         for (float z : new float[] {BENCH_FROM + 0.05f, (BENCH_FROM + BENCH_TO) / 2f, BENCH_TO - 0.05f}) {
             for (float x : new float[] {BENCH_BACK + 0.04f, BENCH_FRONT - 0.04f}) log(b, new float[] {x, 0f, z}, new float[] {x, BENCH_TOP - 0.02f, z}, 0.035f, z);
@@ -1276,6 +1313,7 @@ final class ArWigwam {
                 log(b, new float[] {x, y + 0.03f, RACK_BACK - 0.02f}, new float[] {x, y + 0.03f, RACK_FRONT + 0.02f}, 0.018f, i * 0.2f);
             }
         }
+        if (bare) return;
         // The stump's bark.
         float[] stump = translate(STUMP[0], 0f, STUMP[2]);
         lathe(b, stump, new float[][] {{0f, 0f}, {0f, 0.195f}, {0.06f, 0.18f}, {0.42f, 0.17f}}, 16, 0f, 3f, 2f);

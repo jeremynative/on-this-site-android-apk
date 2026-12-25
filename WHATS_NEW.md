@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- In the little wigwam you found, a glowing orb now floats over a tree stump. Walk up to it, and your wampum beads pour out.
+  Test: Find the little wigwam on the map and press "Set it down in AR". Only the wigwam, its white ring and the X are on the screen. Tap the floor, walk in and go up to the stump. The orb opens, the beads fall onto the stump, and a note says how many you were given. Press "Look around": Photo, Video and Close stay at the bottom, and Close leaves AR.
 - A little wigwam is hidden on the map every week. Find it, set it down in AR and walk in: the shells inside become beads on your wampum belt.
   Test: Log in and look around the map for a wigwam smaller than the other pictures. Press it, then "Set it down in AR". Outdoors, tap open ground and walk in through the door. Shells come out one after another, then a card says how many, and your profile counts them.
 - Stickers for AR are now earned with your beads, and the ones offered belong to the Native land you are on.
