@@ -267,13 +267,14 @@ final class ArWigwam {
      * The meshes for a wigwam at base: its grass and door frame outside in
      * daylight; inside, its lining, floor and everything in it lit dimly by day
      * and by the fire; and the hide door, its flaps swung as door says (the
-     * door's state, null for hanging closed). Parts show as their textures are ready. bare: only
-     * the house with its bench and shelves, lit by the orb in it instead of a fire (ArRewardWigwam).
+     * door's state, null for hanging closed). Parts show as their textures are ready. glow: only
+     * the house with its bench and shelves, lit in this colour by the orb in it instead of a fire
+     * (ArRewardWigwam); null for the wigwam with its fire.
      */
-    static void addMeshes(float[] base, float scale, float[] door, boolean bare, ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
+    static void addMeshes(float[] base, float scale, float[] door, float[] glow, ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
+        boolean bare = glow != null;
         float[] model = model(base, scale);
         float[] fire = bare ? ArRewardWigwam.light(base, scale) : firelight(base, scale);
-        float glow = bare ? ArRewardWigwam.GLOW : 0f;
         float[] house = house(base, scale);
         for (Part part : bare ? bareParts() : parts()) {
             if (!ready.has(part.texture)) continue;
@@ -713,7 +714,7 @@ final class ArWigwam {
      * ash round the hearth, smoke rising from the fire and a plume out of the
      * smoke hole, and (when labels shows) the words. base is the wigwam's
      * anchor, eye the camera, right and up its axes (world); indoors: under a
-     * real ceiling. bare: no fire burns in it, and the doorway glows steadily (ArRewardWigwam).
+     * real ceiling. bare: no fire burns in it, and the doorway glows purple (ArRewardWigwam).
      */
     static void addQuads(float[] base, float scale, float time, float[] eye, float[] right, float[] up, boolean labels,
                          boolean bare, boolean indoors, ArModels.Ready ready, List<Quad> quads) {
@@ -737,7 +738,7 @@ final class ArWigwam {
         Matrix.scaleM(foot, 0, 2f * (RX + CONTACT_REACH), 2f * (RZ + CONTACT_REACH), 1f);
         quads.add(new Quad(foot, local(model, 0f, 0f, -RZ), "wig:contact", 0.85f, 0f).housed(ArGl.STICKER_SLACK));
         if (bare) {
-            if (!in) doorLight(model, 0.95f + 0.05f * (float) Math.sin(time * 1.9f), eye, quads);
+            if (!in) doorLight(model, 0.92f + 0.08f * (float) Math.sin(time * 1.9f), eye, true, quads);
             return;
         }
         // Ash and the embers' glow, lying on the floor.
@@ -783,7 +784,7 @@ final class ArWigwam {
             puff.occlude = ArGl.STICKER_SLACK;
             quads.add(puff);
         }
-        if (!in) doorLight(model, 0.8f + 0.2f * pulse + 0.05f * (float) Math.sin(time * 7.7f), eye, quads);
+        if (!in) doorLight(model, 0.8f + 0.2f * pulse + 0.05f * (float) Math.sin(time * 7.7f), eye, false, quads);
         if (!labels) return;
         for (Label label : LABELS) {
             String key = "wig:label:" + label.key;
@@ -800,9 +801,15 @@ final class ArWigwam {
      * The firelight coming out of the doorway, seen from outside: a warm glow over the door
      * (strongest low down, where the fire is seen), and light spilling out over the ground in
      * front, widening and fading over two metres. Both flicker with the fire, a little more
-     * than real firelight would, to invite the visitor in.
+     * than real firelight would, to invite the visitor in. bare: the light of the found wigwam's
+     * purple orb instead, wider, and strong enough to be seen on a pale floor or in the sun, which
+     * light added to them would not be (Jeremy, 2026-12-24: "they can see a purple glow coming out
+     * from the entryway of the wigwam").
      */
-    private static void doorLight(float[] model, float flicker, float[] eye, List<Quad> quads) {
+    private static void doorLight(float[] model, float flicker, float[] eye, boolean bare, List<Quad> quads) {
+        String over = bare ? ArRewardWigwam.DOOR_GLOW : "wig:doorglow";
+        String ground = bare ? ArRewardWigwam.DOOR_SPILL : "wig:doorspill";
+        float adds = bare ? 0.4f : 1f;
         float plane = doorPlane();
         // Seen from in front only: it fades as the visitor goes round to the side, and is gone
         // behind (it is drawn over the wigwam, so it must not show through its walls).
@@ -814,8 +821,8 @@ final class ArWigwam {
         if (seen > 0f) {
             float[] glow = model.clone();
             Matrix.translateM(glow, 0, 0f, DOOR_TOP * 0.5f, plane + 0.05f);
-            Matrix.scaleM(glow, 0, DOOR_HALF * 3.6f, DOOR_TOP * 1.3f, 1f);
-            Quad light = new Quad(glow, local(model, 0f, DOOR_TOP * 0.5f, plane + 0.05f), "wig:doorglow", 0.85f * flicker * seen, 1f).housed(1f);
+            Matrix.scaleM(glow, 0, DOOR_HALF * (bare ? 4.6f : 3.6f), DOOR_TOP * (bare ? 1.6f : 1.3f), 1f);
+            Quad light = new Quad(glow, local(model, 0f, DOOR_TOP * 0.5f, plane + 0.05f), over, (bare ? 0.95f : 0.85f) * flicker * seen, adds).housed(1f);
             light.over = true;
             quads.add(light);
         }
@@ -823,7 +830,7 @@ final class ArWigwam {
         Matrix.translateM(spill, 0, 0f, SINK + 0.012f, plane + 1.0f);
         Matrix.rotateM(spill, 0, -90f, 1f, 0f, 0f);
         Matrix.scaleM(spill, 0, 1.8f, 2.0f, 1f);
-        quads.add(new Quad(spill, local(model, 0f, SINK, plane + 1.0f), "wig:doorspill", 0.8f * flicker, 1f).housed(ArGl.STICKER_SLACK));
+        quads.add(new Quad(spill, local(model, 0f, SINK, plane + 1.0f), ground, 0.8f * flicker, adds).housed(ArGl.STICKER_SLACK));
     }
 
     /**
@@ -2424,7 +2431,7 @@ final class ArWigwam {
             case "wig:doorglow":
                 return doorGlow();
             case "wig:doorspill":
-                return doorSpill();
+                return doorSpill(255, 172, 84);
             default:
                 return smoke();
         }
@@ -3722,8 +3729,8 @@ final class ArWigwam {
         return bitmap;
     }
 
-    /** Firelight spilling out of the door onto the ground (128 x 256): from the door (top) widening and fading away. */
-    private static Bitmap doorSpill() {
+    /** Light spilling out of the door onto the ground (128 x 256), in this colour: from the door (top) widening and fading away. */
+    static Bitmap doorSpill(int red, int green, int blue) {
         int w = 128, h = 256;
         int[] pixels = new int[w * h];
         for (int y = 0; y < h; y++) {
@@ -3735,7 +3742,7 @@ final class ArWigwam {
                 float edge = Math.max(0f, Math.min(1f, (half - across) / 0.22f + 0.5f));
                 edge = edge * edge * (3f - 2f * edge);
                 int a = Math.round(215 * strength * edge);
-                pixels[y * w + x] = Color.argb(a, 255, 172, 84);
+                pixels[y * w + x] = Color.argb(a, red, green, blue);
             }
         }
         return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888);
