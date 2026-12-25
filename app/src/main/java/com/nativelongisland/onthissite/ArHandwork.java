@@ -158,7 +158,7 @@ final class ArHandwork {
         }
     }
 
-    private static Bitmap picture(Resources resources, String file) throws IOException {
+    static Bitmap picture(Resources resources, String file) throws IOException {
         try (InputStream in = resources.getAssets().open(FOLDER + file)) {
             Bitmap bitmap = ArPlace.decodeLikePng(in);
             if (bitmap == null) throw new IOException(file);
@@ -166,7 +166,7 @@ final class ArHandwork {
         }
     }
 
-    private static byte[] read(Resources resources, String file) throws IOException {
+    static byte[] read(Resources resources, String file) throws IOException {
         try (InputStream in = resources.getAssets().open(FOLDER + file)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(1024, in.available()));
             byte[] chunk = new byte[65536];

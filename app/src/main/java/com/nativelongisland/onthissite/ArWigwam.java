@@ -234,13 +234,16 @@ final class ArWigwam {
      * The meshes for a wigwam at base: its grass and door frame outside in
      * daylight; inside, its lining, floor and everything in it lit dimly by day
      * and by the fire; and the hide door, its flaps swung as door says (the
-     * door's state, null for hanging closed). Parts show as their textures are ready.
+     * door's state, null for hanging closed). Parts show as their textures are ready. bare: only
+     * the house, its hearth and its bench and shelves, for the shells (ArRewardWigwam).
      */
-    static void addMeshes(float[] base, float scale, float[] door, ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
+    static void addMeshes(float[] base, float scale, float[] door, boolean bare, ArModels.Ready ready, List<ArGl.MeshDraw> meshes) {
         float[] model = model(base, scale);
         float[] fire = firelight(base, scale);
         float[] house = house(base, scale);
+        int at = 0;
         for (Part part : parts()) {
+            if (bare && !ArRewardWigwam.keeps(at++)) continue;
             if (!ready.has(part.texture)) continue;
             ArGl.MeshDraw draw = ArGl.MeshDraw.textured(part.mesh, model, part.texture);
             draw.gloss = part.gloss;
@@ -676,10 +679,10 @@ final class ArWigwam {
      * ash round the hearth, smoke rising from the fire and a plume out of the
      * smoke hole, and (when labels shows) the words. base is the wigwam's
      * anchor, eye the camera, right and up its axes (world); indoors: under a
-     * real ceiling.
+     * real ceiling. bare: no kettle hangs over the fire, so nothing steams.
      */
     static void addQuads(float[] base, float scale, float time, float[] eye, float[] right, float[] up, boolean labels,
-                         boolean indoors, ArModels.Ready ready, List<Quad> quads) {
+                         boolean bare, boolean indoors, ArModels.Ready ready, List<Quad> quads) {
         float[] model = model(base, scale);
         // Inside, the smoke is faint (it is above you, going out of the hole); outside the plume
         // rising from the hole shows, and the doorway glows with the firelight, inviting you in.
@@ -723,7 +726,7 @@ final class ArWigwam {
             quads.add(new Quad(facing(point, right, up, size, size, i * 1.3f + time * 0.1f), point, "wig:smoke",
                 (in ? 0.07f : 0.11f) * (float) Math.sin(Math.PI * age), 0f).housed(1f));
         }
-        stew(model, time, right, up, scale, quads);
+        if (!bare) stew(model, time, right, up, scale, quads);
         // The plume: out of the hole, bending downwind and spreading as it rises,
         // thinning as it goes; seen from far off.
         int puffs = in ? 20 : 34;
@@ -842,7 +845,7 @@ final class ArWigwam {
         return local(model(base, scale), FIRE[0], 0.3f, FIRE[2]);
     }
 
-    private static float[] local(float[] model, float x, float y, float z) {
+    static float[] local(float[] model, float x, float y, float z) {
         float[] out = new float[4];
         Matrix.multiplyMV(out, 0, model, 0, new float[] {x, y, z, 1f}, 0);
         return new float[] {out[0], out[1], out[2]};
@@ -858,7 +861,7 @@ final class ArWigwam {
     }
 
     /** An upright picture at middle turned round to face the eye. */
-    private static float[] upright(float[] middle, float[] eye, float wide, float high) {
+    static float[] upright(float[] middle, float[] eye, float wide, float high) {
         float yaw = ArPlacement.yawTowards(middle[0], middle[2], eye[0], eye[2]);
         float[] m = new float[16];
         Matrix.setIdentityM(m, 0);

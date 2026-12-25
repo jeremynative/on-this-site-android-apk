@@ -62,7 +62,7 @@ final class ArModels {
             return;
         }
         if (asset.kind == ArPlace.Kind.WIGWAM) {
-            ArWigwam.addMeshes(base, scale, null, ready, meshes);
+            ArWigwam.addMeshes(base, scale, null, asset == ArPlace.REWARD, ready, meshes);
             return;
         }
         if (asset.kind == ArPlace.Kind.MONUMENT) {

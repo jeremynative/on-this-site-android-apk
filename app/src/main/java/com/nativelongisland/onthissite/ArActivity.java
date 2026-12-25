@@ -368,6 +368,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private android.animation.ObjectAnimator placePulse;
     private LinearLayout placeDrawer;
     private LinearLayout placeList;
+    private TextView placeHow;
+    private View placeSearch;
+    // Whether the drawer as filled offers the found wigwam.
+    private boolean drawerReward;
     private LinearLayout placeTools;
 
     // ---- Photos placed for everyone (ARCore Cloud Anchors; see ArPhotoAnchor) ----
@@ -503,6 +507,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private TextView modeSelfie;
     private View hideButton;
     private View statusCapsule;
+    private LinearLayout cameraControls;
     // What the visitor has opened this visit, in the order they found it: the top capsule
     // opens it as a list to read each card again (UI thread only).
     private final java.util.LinkedHashMap<String, ArScene.Item> foundItems = new java.util.LinkedHashMap<>();
@@ -556,6 +561,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         try {
             scene = ArScene.fromJson(nearby);
             ArBillboard.events = scene.monumentEvents;
+            rememberPieces();
+            if (scene.rewardShells > 0) ArRewardWigwam.fill(scene.rewardShells, scene.rewardQuahogs);
         } catch (Exception error) {
             Toast.makeText(this, "Nothing to show in AR here yet.", Toast.LENGTH_LONG).show();
             finish();
@@ -579,6 +586,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (!Double.isNaN(scene.hereLat)) compass.setLocation(scene.hereLat, scene.hereLng);
         locations = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
         buildUi();
+        if (scene.rewardNow && rewardWaits()) choosePlace(ArPlace.REWARD);
         android.util.Log.i("OnThisSiteAR", "AR start: screen built at " + sinceOpened() + " ms");
         if (BuildConfig.DEBUG) {
             runQaCardHooks();
@@ -1015,6 +1023,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 for (ArPlace.Asset asset : ArPlace.ASSETS) {
                     if (asset.model() && (ids.isEmpty() || ("," + ids + ",").contains("," + asset.id + ","))) assets.add(asset);
                 }
+                if (("," + ids + ",").contains("," + ArRewardWigwam.ID + ",")) assets.add(ArPlace.REWARD);
                 java.io.File out = new java.io.File(getFilesDir(), "qa-cards");
                 if (!out.isDirectory() && !out.mkdirs()) return;
                 ArModelPreview.archerCycle = ("," + ids + ",").contains(",archer-cycle,");
@@ -1023,6 +1032,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 int saved = assets.isEmpty() ? 0 : ArModelPreview.render(assets, getResources(), out);
                 if (ids.isEmpty() || ("," + ids + ",").contains(",points,")) saved += ArModelPreview.renderPoints(out);
                 if (("," + ids + ",").contains(",plants,")) saved += ArModelPreview.renderPlants(out, getAssets());
+                // "tiles": the drawer's pictures, for the page that offers them (assets/images/ar-stickers.webp).
+                for (ArPlace.Asset asset : ("," + ids + ",").contains(",tiles,") ? ArPlace.ASSETS : new ArPlace.Asset[0]) {
+                    Bitmap tile = ArPlace.tile(asset, getResources());
+                    try (java.io.FileOutputStream stream = new java.io.FileOutputStream(new java.io.File(out, "tile-" + asset.id.replace(':', '-') + ".png"))) {
+                        tile.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                        saved++;
+                    }
+                }
                 ArExport.stop();
                 android.util.Log.i("OnThisSiteAR", "QA models saved: " + saved + " in " + (SystemClock.uptimeMillis() - start) + " ms");
             } catch (Exception error) {
@@ -3217,6 +3234,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private volatile float lookCueTurn = Float.NaN;
     private volatile boolean lookCueFind;
     private volatile boolean lookCueWalk;
+    private volatile boolean lookCueReward;
     private volatile long lookCueAt;
 
     private static int lookSlice(double heading) {
@@ -3258,6 +3276,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * unopened in view; with every way looked at, the hint asks for a walk.
      */
     private void updateLookCue(float[] cameraPoint, double facing, long now) {
+        ArPlace.Placed found = rewardStanding();
+        lookCueReward = found != null && rewardEnteredAt < 0f;
+        if (lookCueReward) {
+            // The found wigwam first, until its finder is in it.
+            double turn = found.anchor.getTrackingState() == TrackingState.TRACKING
+                ? turnTo(found.anchor.getPose().getTranslation(), cameraPoint, facing) : Double.NaN;
+            lookCueWalk = false;
+            lookCueTurn = Double.isNaN(turn) || Math.abs(turn) <= FREE_VIEW_DEG + 5 ? Float.NaN : (float) turn;
+            lookCueAt = now;
+            return;
+        }
         double target = Double.NaN;
         double nearest = Double.MAX_VALUE;
         boolean inView = false;
@@ -6271,14 +6300,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             ArWigwam.stepDoor(thing.door, ArWigwam.toLocal(base, scale, cameraPoint), step, time);
             door = thing.door;
         }
-        ArWigwam.addMeshes(base, scale, door, gl::hasTexture, meshes);
+        boolean reward = thing != null ? thing.asset == ArPlace.REWARD : placingAsset == ArPlace.REWARD;
+        ArWigwam.addMeshes(base, scale, door, reward, gl::hasTexture, meshes);
+        if (reward && thing != null) stepReward(thing, base, scale, time, cameraPoint, meshes);
         if (id != null) {
             float[] fire = ArWigwam.firelight(base, scale);
             if (fireNear == null || distance(fire, cameraPoint) < distance(fireNear, cameraPoint)) fireNear = fire;
         }
         float[] house = ArWigwam.house(base, scale);
         List<ArWigwam.Quad> quads = new ArrayList<>();
-        ArWigwam.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, !bubblesOff(), !outdoors(), gl::hasTexture, quads);
+        ArWigwam.addQuads(base, scale, time, cameraPoint, cameraRight, cameraUp, !reward && !bubblesOff(), reward, !outdoors(), gl::hasTexture, quads);
+        if (reward && thing != null && rewardEnteredAt < 0f && gl.hasTexture(ArRewardWigwam.SIGN)) quads.add(ArRewardWigwam.sign(base, scale, cameraPoint));
         for (ArWigwam.Quad quad : quads) {
             // Its words open their cards like the other floating words (not while aiming it).
             Draw draw = Draw.of(id == null ? null : quad.id, quad.model, quad.texture, quad.alpha, distance(quad.point, cameraPoint));
@@ -6304,6 +6336,126 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             Matrix.scaleM(ring, 0, 0.9f, 0.9f, 1f);
             draws.add(Draw.of(null, ring, "place:ring", 0.9f, distance + 0.01f));
         }
+    }
+
+    // ---- The little wigwam found on the map (ArRewardWigwam) ----
+
+    // When its finder went in (placeSeconds; -1 until then), and whether the shells have been given.
+    private volatile float rewardEnteredAt = -1f;
+    private volatile boolean rewardClaimed;
+    private View rewardCard;
+
+    /** The found wigwam where it stands, or null. Any thread. */
+    private ArPlace.Placed rewardStanding() {
+        synchronized (lock) {
+            for (ArPlace.Placed thing : placed) if (thing.asset == ArPlace.REWARD && !thing.removed) return thing;
+        }
+        return null;
+    }
+
+    /** Whether it can be set down: one waits for this person, and it doesn't stand here already. */
+    private boolean rewardWaits() {
+        return scene.rewardShells > 0 && !rewardClaimed && canPlace() && rewardStanding() == null;
+    }
+
+    /** Whether pieces can be placed here: in full AR (and, to look at the drawer and its tools, in a QA build with files/qa-ar-drawer). */
+    private boolean canPlace() {
+        return !cameraOnly || (BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-drawer").exists());
+    }
+
+    /**
+     * GL thread: once its finder is inside, the shells come out one after another, and when all lie
+     * there they are theirs. The wigwam then stays until AR is closed.
+     */
+    private void stepReward(ArPlace.Placed thing, float[] base, float scale, float time, float[] cameraPoint, List<ArGl.MeshDraw> meshes) {
+        if (rewardEnteredAt < 0f && ArWigwam.inside(base, scale, cameraPoint, -0.3f)) {
+            rewardEnteredAt = time;
+            android.util.Log.i("OnThisSiteAR", "Inside the found wigwam: " + scene.rewardShells + " shells");
+            synchronized (lock) {
+                if (selectedPlace == thing) selectedPlace = null;
+            }
+            runOnUiThread(() -> {
+                vibrateConfirm();
+                showPlaceTools();
+            });
+        }
+        if (rewardEnteredAt < 0f) return;
+        float since = time - rewardEnteredAt - 0.6f;
+        ArRewardWigwam.addShells(base, scale, since, gl::hasTexture, meshes);
+        if (rewardClaimed || since < ArRewardWigwam.SHOWN + 0.5f) return;
+        rewardClaimed = true;
+        runOnUiThread(() -> {
+            MainActivity.sayWampum("wigwam");
+            showRewardCard();
+        });
+    }
+
+    /** "73 wampum shells", above the controls, with the shells still in view; it goes with its X. */
+    private void showRewardCard() {
+        if (isFinishing() || rewardCard != null) return;
+        vibrateConfirm();
+        int whelks = scene.rewardShells - scene.rewardQuahogs;
+        LinearLayout card = row();
+        card.setGravity(Gravity.TOP);
+        card.setBackground(rounded(Color.argb(240, 20, 26, 23), 22));
+        card.setPadding(dp(18), dp(4), dp(4), dp(16));
+        card.setClickable(true);
+        LinearLayout words = column();
+        TextView title = text(19, true, scene.rewardShells + " wampum shells");
+        title.setPadding(0, dp(10), 0, dp(4));
+        words.addView(title);
+        TextView told = text(14, false, scene.rewardQuahogs + " quahogs for purple beads and " + whelks + " whelks for white ones. Each is a bead for your belt.");
+        told.setTextColor(Color.rgb(200, 214, 205));
+        words.addView(told);
+        card.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        ImageView close = plainX(18, "Close");
+        close.setOnClickListener(v -> ((ViewGroup) card.getParent()).removeView(card));
+        card.addView(close, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(10);
+        LinearLayout bottom = (LinearLayout) bottomBar;
+        bottom.addView(card, bottom.indexOfChild(placeInvite), params);
+        card.setAlpha(0f);
+        card.animate().alpha(1f).setDuration(300).start();
+        rewardCard = card;
+    }
+
+    // ---- The stickers this person has ----
+
+    /** Keeps the page's list of them for a page that can't say (an older one, opened offline). */
+    private void rememberPieces() {
+        android.content.SharedPreferences kept = getPreferences(MODE_PRIVATE);
+        if (scene.pieces != null) {
+            kept.edit().putStringSet("pieces", scene.pieces).putBoolean("pieces_all", scene.allPieces).apply();
+            return;
+        }
+        scene.pieces = new java.util.HashSet<>(kept.getStringSet("pieces", Collections.emptySet()));
+        // A QA scene from a file that says nothing of them has them all.
+        scene.allPieces = kept.getBoolean("pieces_all", false)
+            || (BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-nearby.json").exists());
+    }
+
+    /**
+     * Whether this person can place it (Jeremy, 2026-12-24: "have the users start with 0 ar stickers
+     * and can earn them over time ... admin account keeps all stickers"). The midden is found in AR
+     * itself; arrows also need a sign-in.
+     */
+    private boolean owned(ArPlace.Asset asset) {
+        if (asset.kind == ArPlace.Kind.MIDDEN) return middenUnlocked();
+        if (asset.kind == ArPlace.Kind.ARROW && !scene.signedIn) return false;
+        return scene.allPieces || scene.pieces.contains(asset.family());
+    }
+
+    private List<ArPlace.Asset> ownedPieces() {
+        List<ArPlace.Asset> mine = new ArrayList<>();
+        for (ArPlace.Asset asset : ArPlace.ASSETS) if (owned(asset)) mine.add(asset);
+        return mine;
+    }
+
+    /** Leaves AR for the page's stickers, where beads bring them. */
+    private void openStickerSheet() {
+        MainActivity.sayWampum("stickers");
+        finish();
     }
 
     /**
@@ -6481,6 +6633,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     static boolean repeats(ArPlace.Asset asset, String key) {
         if (asset.kind == ArPlace.Kind.ARCHER) return ArSkyArcher.repeats(key);
         if (asset.kind == ArPlace.Kind.LANDBACK) return ArLandback.repeats(key);
+        if (ArRewardWigwam.SHELLS.equals(key) || ArRewardWigwam.SIGN.equals(key)) return false;
         return asset.kind == ArPlace.Kind.WIGWAM ? ArWigwam.repeats(key) : asset.kind == ArPlace.Kind.BILLBOARD && ArBillboard.repeats(key);
     }
 
@@ -6918,6 +7071,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArPlants.releaseMemory();
         ArSkyArcher.releaseMemory();
         ArWigwam.releaseMemory();
+        ArRewardWigwam.releaseMemory();
         ArLandback.releaseMemory();
         ArArrow.releaseMemory();
         ArBow.releaseMemory();
@@ -7596,7 +7750,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (shootingAsset != null) return "Bow and arrows · the bubbles wait until Done";
         if (bubblesHidden) return "Bubbles hidden · Show all brings them back";
         // Far from the map there is one orb to find, so no count.
-        if (scene.far) return scene.placeInvite ? "Tap Place for stickers and the flag" : "Open AR on Long Island for its stories";
+        if (scene.far) return placePulse != null ? "Tap Place for your stickers" : "Open AR on Long Island for its stories";
         // Only the scene's own bubbles count: Princess Nowedonah's cards and the wigwam's words
         // are kept as found too, and counted here they reached "all found" early.
         int found = 0;
@@ -7632,6 +7786,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (placingAsset != null) {
             boolean arrow = placingAsset.kind == ArPlace.Kind.ARROW;
+            if (placingAsset == ArPlace.REWARD) return aimFound ? "Tap to set the wigwam's door here \u00b7 pinch to size it" : "Aim at open ground nearby, moving the phone slowly";
             if (placingAsset.kind == ArPlace.Kind.WIGWAM) {
                 return aimFound ? "Tap to set the wigwam's door here (it is 4 m across) \u00b7 pinch to size it"
                     : "Aim at open ground nearby, moving the phone slowly";
@@ -7648,6 +7803,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return (placingAsset.standsUp() ? "Tap to plant the " + placingAsset.noun() + " here" : arrow ? "Tap to stick the arrow in here" : "Tap to place it here")
                 + " · pinch to size it";
         }
+        if (rewardStanding() != null && !rewardClaimed) return rewardEnteredAt >= 0f ? "Look around you" : "Walk to the door and go in";
         String notice = noticeText;
         if (notice != null && SystemClock.uptimeMillis() < noticeUntil) return notice;
         ArPlace.Placed chosen = selectedPlace;
@@ -7667,7 +7823,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         long now = SystemClock.uptimeMillis();
         int cueSide = lookCueSide();
         boolean cueFind = qaLook() ? (now / 8000) % 2 == 0 : lookCueFind;
-        String cueLine = cueFind ? "Something to find this way" : "Not explored yet";
+        String cueLine = lookCueReward ? "The wigwam is this way" : cueFind ? "Something to find this way" : "Not explored yet";
         String combined = text + "\n" + hintValue + "\n" + cueSide + cueLine;
         if (combined.equals(lastStatusText) || now - lastStatusPost < 250) return;
         lastStatusPost = now;
@@ -7849,7 +8005,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         LinearLayout.LayoutParams inviteParams = new LinearLayout.LayoutParams(-1, -2);
         inviteParams.topMargin = dp(10);
         bottom.addView(placeInvite, inviteParams);
-        if (scene.placeInvite && !cameraOnly) pointOutPlace();
+        if (rewardWaits() || (scene.placeInvite && !cameraOnly && !ownedPieces().isEmpty())) pointOutPlace();
 
         placeDrawer = column();
         placeDrawer.setVisibility(View.GONE);
@@ -7858,19 +8014,20 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         placeDrawer.setClickable(true);
         placeDrawer.addView(text(17, true, "Place in your space"));
         TextView how = text(13, false, "Choose one, aim at a wall or the ground, then tap. It stays put while AR is open.");
+        placeHow = how;
         how.setTextColor(Color.rgb(200, 214, 205));
         how.setPadding(0, dp(2), 0, dp(10));
         placeDrawer.addView(how);
         LinearLayout.LayoutParams drawerSearchParams = new LinearLayout.LayoutParams(-1, dp(44));
         drawerSearchParams.bottomMargin = dp(12);
-        placeDrawer.addView(searchButton(), drawerSearchParams);
+        placeSearch = searchButton();
+        placeDrawer.addView(placeSearch, drawerSearchParams);
         // The choices scroll up and down, grouped: each sticker's looks, then the flag's colours.
         placeList = column();
-        ScrollView scroller = new ScrollView(this);
+        ScrollView scroller = scrollerUpTo(Math.round(getResources().getDisplayMetrics().heightPixels * 0.42f));
         scroller.setVerticalScrollBarEnabled(true);
         scroller.addView(placeList, new FrameLayout.LayoutParams(-1, -2));
-        placeDrawer.addView(scroller, new LinearLayout.LayoutParams(-1,
-            Math.round(getResources().getDisplayMetrics().heightPixels * 0.42f)));
+        placeDrawer.addView(scroller, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams drawerParams = new LinearLayout.LayoutParams(-1, -2);
         drawerParams.topMargin = dp(10);
         bottom.addView(placeDrawer, drawerParams);
@@ -7882,6 +8039,16 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         toolsParams.topMargin = dp(10);
         bottom.addView(placeTools, toolsParams);
         buildPhotoPanel(bottom);
+    }
+
+    /** As tall as what is in it, up to a height; then it scrolls. */
+    private ScrollView scrollerUpTo(int tallest) {
+        return new ScrollView(this) {
+            @Override
+            protected void onMeasure(int width, int height) {
+                super.onMeasure(width, MeasureSpec.makeMeasureSpec(tallest, MeasureSpec.AT_MOST));
+            }
+        };
     }
 
     /**
@@ -8005,6 +8172,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             : selfieMode ? "Take a selfie" : "Take a photo");
         syncStoryUi();
         showLens();
+        syncClearView();
     }
 
     // ---- Story: the place's story in an AR or selfie video ----
@@ -8714,25 +8882,34 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * opening onto its looks, so their pictures are only drawn when wanted.
      */
     private void fillPlaceDrawer() {
-        if (placeList.getChildCount() > 0) return;
+        boolean waits = rewardWaits();
+        if (placeList.getChildCount() > 0 && drawerReward == waits) return;
+        placeList.removeAllViews();
+        drawerReward = waits;
+        List<ArPlace.Asset> mine = ownedPieces();
+        boolean none = mine.isEmpty() && !scene.isAdmin();
+        placeHow.setVisibility(none ? View.GONE : View.VISIBLE);
+        // Of a few there is nothing to look for or to pick out (a flag on its four poles is one).
+        java.util.Set<String> kinds = new java.util.HashSet<>();
+        for (ArPlace.Asset asset : mine) kinds.add(asset.family());
+        boolean many = kinds.size() > 6;
+        placeSearch.setVisibility(many ? View.VISIBLE : View.GONE);
+        if (waits) addRewardRow();
+        if (none) {
+            addStickerNote("You have no stickers yet. Learn, visit places and share here to earn beads, then choose stickers for the land you are on.", "Choose a sticker");
+            return;
+        }
         float tileDp = 100f;
         float widthDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
         int perRow = Math.max(3, (int) ((widthDp - 56f) / tileDp));
         ArPlace.Phrase land = landCommunity();
         List<ArPlace.Asset> suggested = placeSuggestions();
-        if (!suggested.isEmpty()) {
+        if (!suggested.isEmpty() && many) {
             addPlaceHeading(land == null ? "Suggested" : "Suggested for " + land.title + " land");
             addPlaceTiles(placeList, suggested, perRow, () -> true, true);
         }
         Map<String, List<ArPlace.Asset>> groups = new LinkedHashMap<>();
-        boolean arrowsHeld = false;
-        for (ArPlace.Asset asset : ArPlace.ASSETS) {
-            // Arrows are for visitors who are logged in.
-            if (asset.kind == ArPlace.Kind.ARROW && !scene.signedIn) {
-                arrowsHeld = true;
-                continue;
-            }
-            if (asset.kind == ArPlace.Kind.MIDDEN && !middenUnlocked()) continue;
+        for (ArPlace.Asset asset : mine) {
             if (!groups.containsKey(asset.group)) groups.put(asset.group, new ArrayList<>());
             groups.get(asset.group).add(asset);
         }
@@ -8741,8 +8918,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 // The land's banner and its name in every look (they stay in the full lists below too).
                 List<ArPlace.Asset> own = new ArrayList<>();
                 ArPlace.Asset banner = ArPlace.asset("banner:" + land.id);
-                if (banner != null) own.add(banner);
+                if (banner != null && owned(banner)) own.add(banner);
                 if (groups.get(land.title) != null) own.addAll(groups.get(land.title));
+                if (own.isEmpty()) continue;
                 addPlaceHeading(land.title + " banner and name");
                 addPlaceTiles(placeList, own, perRow);
                 continue;
@@ -8766,13 +8944,53 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             communitiesHeaded = true;
             addCommunityRow(group.getKey(), group.getValue(), perRow);
         }
-        if (arrowsHeld) {
-            addPlaceHeading("Arrows (3D)");
-            TextView note = text(13, false, "Log in to On This Site to shoot arrows with a bow.");
-            note.setTextColor(Color.rgb(200, 210, 204));
-            note.setPadding(dp(2), 0, 0, dp(6));
-            placeList.addView(note);
-        }
+        if (!scene.allPieces) addStickerNote("Your beads bring you more.", "Choose a sticker");
+    }
+
+    /** The found wigwam, first in the drawer while it waits: what it is, and setting it down. */
+    private void addRewardRow() {
+        LinearLayout found = row();
+        found.setGravity(Gravity.CENTER_VERTICAL);
+        found.setBackground(rounded(Color.argb(60, 255, 255, 255), 14));
+        found.setForeground(pressRipple(14));
+        found.setPadding(dp(10), dp(8), dp(14), dp(8));
+        ImageView picture = new ImageView(this);
+        picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        loader.execute(() -> {
+            Bitmap tile = ArWigwam.tile();
+            runOnUiThread(() -> picture.setImageBitmap(tile));
+        });
+        found.addView(picture, new LinearLayout.LayoutParams(dp(64), dp(64)));
+        LinearLayout words = column();
+        words.setPadding(dp(10), 0, 0, 0);
+        words.addView(text(15, true, "The wigwam you found"));
+        TextView what = text(13, false, "Set it down and walk in. The shells inside are yours.");
+        what.setTextColor(Color.rgb(200, 214, 205));
+        words.addView(what);
+        found.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        found.setContentDescription("Set down the wigwam you found. The shells inside are yours.");
+        found.setOnClickListener(v -> choosePlace(ArPlace.REWARD));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(12);
+        placeList.addView(found, params);
+    }
+
+    /** Words about earning stickers, and the way to them: it leaves AR. */
+    private void addStickerNote(String words, String button) {
+        TextView note = text(14, false, words);
+        note.setTextColor(Color.rgb(200, 214, 205));
+        note.setPadding(dp(2), dp(4), dp(2), dp(10));
+        placeList.addView(note);
+        TextView go = text(15, true, button);
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(rounded(Color.rgb(46, 125, 84), 18));
+        go.setForeground(pressRipple(18));
+        go.setPadding(dp(16), dp(12), dp(16), dp(12));
+        go.setContentDescription(button + ". Leaves AR.");
+        go.setOnClickListener(v -> openStickerSheet());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(6);
+        placeList.addView(go, params);
     }
 
     /**
@@ -8923,6 +9141,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         placeTools.setVisibility(placeTools.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         updatePlaceInvite();
+        syncClearView();
+    }
+
+    /**
+     * While a piece is aimed, sized or turned, only it, its tools and the hint are on the screen
+     * (Jeremy, 2026-12-24: "when placing an ar sticker, hide the story of this place, the camera lens
+     * zoom, photo video and selfie mode buttons and the top site window so user has a clear view of
+     * what they are placing"). A video being recorded keeps its Stop button and its time.
+     */
+    private void syncClearView() {
+        if (cameraControls == null || statusCapsule == null) return;
+        boolean placingNow = placeTools.getVisibility() == View.VISIBLE;
+        cameraControls.setVisibility(placingNow && video == null ? View.GONE : View.VISIBLE);
+        statusCapsule.setVisibility(placingNow || selfieMode ? View.INVISIBLE : View.VISIBLE);
+        topBar.getBackground().setAlpha(placingNow ? 0 : 255);
+        if (rewardCard != null) rewardCard.setVisibility(placingNow ? View.GONE : View.VISIBLE);
     }
 
     private TextView placeTool(String label, String action) {
@@ -9023,7 +9257,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (!new java.io.File(getFilesDir(), "qa-ar-drawer").exists()) return;
         placeDrawer.postDelayed(() -> {
             placeButton.setVisibility(View.VISIBLE);
-            if (scene.placeInvite || new java.io.File(getFilesDir(), "qa-ar-point").exists()) {
+            // files/qa-ar-drawer saying "shells": the found wigwam's last card.
+            if (new java.io.File(getFilesDir(), "qa-ar-drawer").length() > 4) {
+                showRewardCard();
+                return;
+            }
+            if (placingAsset != null) return;
+            if (placePulse != null || new java.io.File(getFilesDir(), "qa-ar-point").exists()) {
                 pointOutPlace();
                 return;
             }
@@ -9349,21 +9589,24 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             slot.addView(recordPill, pillParams);
             LinearLayout.LayoutParams slotParams = new LinearLayout.LayoutParams(-2, -2);
             slotParams.gravity = Gravity.CENTER_HORIZONTAL;
-            bottom.addView(slot, slotParams);
+            // All of the camera's own controls, put away together while a piece is being placed (syncClearView).
+            cameraControls = column();
+            bottom.addView(cameraControls, new LinearLayout.LayoutParams(-1, -2));
+            cameraControls.addView(slot, slotParams);
             // The ultrawide or the main lens, above the modes, as on a phone's camera.
             LinearLayout.LayoutParams lensParams = new LinearLayout.LayoutParams(-2, -2);
             lensParams.gravity = Gravity.CENTER_HORIZONTAL;
             lensParams.topMargin = dp(8);
-            bottom.addView(buildLensSwitch(), lensParams);
+            cameraControls.addView(buildLensSwitch(), lensParams);
             // Photo, Video or Selfie, above the shutter, as on a phone's camera.
             LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-2, -2);
             modeParams.gravity = Gravity.CENTER_HORIZONTAL;
             modeParams.topMargin = dp(10);
-            bottom.addView(buildModeSwitch(), modeParams);
+            cameraControls.addView(buildModeSwitch(), modeParams);
             LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(-2, -2);
             controlsParams.gravity = Gravity.CENTER_HORIZONTAL;
             controlsParams.topMargin = dp(10);
-            bottom.addView(controls, controlsParams);
+            cameraControls.addView(controls, controlsParams);
         }
 
         // The card a bubble opens into, centred over the dimmed camera view:
@@ -9468,7 +9711,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             java.io.File celebrateFile = new java.io.File(getFilesDir(), "qa-ar-celebrate");
             java.io.File searchFile = new java.io.File(getFilesDir(), "qa-ar-search");
             // files/qa-ar-drawer opens the Place drawer, also where nothing can be placed.
-            if (new java.io.File(getFilesDir(), "qa-ar-drawer").exists()) root.postDelayed(() -> togglePlaceDrawer(true), 4000);
+            java.io.File drawer = new java.io.File(getFilesDir(), "qa-ar-drawer");
+            if (drawer.exists() && drawer.length() <= 4) root.postDelayed(() -> {
+                if (!rewardWaits()) togglePlaceDrawer(true);
+            }, 4000);
             if (celebrateFile.exists()) root.postDelayed(() -> celebrate(12), 4000);
             // files/qa-ar-midden-found shows finding a shell midden (files/qa-ar-midden brings one up in full AR).
             if (new java.io.File(getFilesDir(), "qa-ar-midden-found").exists()) root.postDelayed(this::middenFound, 4000);
@@ -10528,8 +10774,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      */
     private List<ArPlace.Asset> pickSuggestions(java.util.Random random) {
         ArPlace.Phrase land = landCommunity();
+        if (!scene.allPieces) return pickOwned(random, land);
         String look = SUGGESTED_LOOKS[random.nextInt(SUGGESTED_LOOKS.length)];
-        String landback = ArLandback.DESIGNS[random.nextInt(ArLandback.DESIGNS.length)].id;
+        // (The golf flags are for the courses on Shinnecock land.)
+        String landback;
+        do landback = ArLandback.DESIGNS[random.nextInt(ArLandback.DESIGNS.length)].id;
+        while (landback.startsWith("golf"));
         List<String[]> always = new ArrayList<>();
         List<String[]> kinds = new ArrayList<>();
         if (land != null && "Shinnecock".equals(land.title)) {
@@ -10553,6 +10803,33 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (asset != null) assets.add(asset);
         }
         return assets;
+    }
+
+    /**
+     * Up to three of the visitor's own stickers, each of a different thing: two that belong to this land
+     * where there are two, then those that belong on all Native land, and never another Nation's here
+     * (Jeremy, 2026-12-24: "if in matinecock ancestral land, the stickers should just [be] those from
+     * that region (not a shinnecock sticker for example)"). Off every land, any of theirs.
+     */
+    private List<ArPlace.Asset> pickOwned(java.util.Random random, ArPlace.Phrase land) {
+        List<ArPlace.Asset> own = new ArrayList<>();
+        List<ArPlace.Asset> any = new ArrayList<>();
+        for (ArPlace.Asset asset : ownedPieces()) {
+            if (asset.kind == ArPlace.Kind.ARROW || asset.kind == ArPlace.Kind.MIDDEN) continue;
+            if (asset.land().isEmpty()) any.add(asset);
+            else if (land == null || asset.land().equals(land.title)) own.add(asset);
+        }
+        Collections.shuffle(own, random);
+        Collections.shuffle(any, random);
+        List<ArPlace.Asset> picked = new ArrayList<>();
+        java.util.Set<String> kinds = new java.util.HashSet<>();
+        for (int round = 0; round < 3; round++) {
+            for (ArPlace.Asset asset : round == 1 ? any : own) {
+                if (picked.size() >= (round == 0 ? 2 : 3)) break;
+                if (!picked.contains(asset) && kinds.add(suggestionTileName(asset))) picked.add(asset);
+            }
+        }
+        return picked;
     }
 
     /**
@@ -10653,6 +10930,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         qaSuggestion = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-suggest").exists();
         if ((cameraOnly && !qaSuggestion) || scene.placeInvite) return;
         List<ArPlace.Asset> assets = placeSuggestions();
+        // Nothing earned yet, or the found wigwam comes first: no invitation to place.
+        if (assets.isEmpty() || rewardWaits()) return;
         List<String> names = new ArrayList<>();
         for (ArPlace.Asset asset : assets) names.add(suggestionName(asset));
         String list = names.size() > 1
@@ -10666,7 +10945,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         item.kicker = "PLACE IN YOUR SPACE";
         item.title = land != null ? "For " + land.title + " land" : "Leave something here";
         item.caption = "Put " + list + " in the space around you.";
-        item.more = "Tap one to choose it, aim at a wall or the ground, then tap. Search all stickers for the rest. "
+        item.more = "Tap one to choose it, aim at a wall or the ground, then tap. Search your stickers for the rest. "
             + "Pinch it to make it bigger or smaller; you can also turn it or take it away.";
         item.action = "place";
         int at = 0;
@@ -10808,7 +11087,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         TextView words = text(16, false, SEARCH_HINT);
         words.setTextColor(SEARCH_GREY);
         box.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-        box.setContentDescription("Search all stickers, flags and 3D pieces");
+        box.setContentDescription("Search your stickers, flags and 3D pieces");
         box.setForeground(pressRipple(12));
         box.setOnClickListener(v -> {
             infoPanel.setVisibility(View.GONE);
@@ -10906,12 +11185,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         stickerResults = column();
         // About the top half at most, as the keyboard comes up under it; no taller than what was found.
         int tallest = Math.round(getResources().getDisplayMetrics().heightPixels * 0.4f);
-        ScrollView scroller = new ScrollView(this) {
-            @Override
-            protected void onMeasure(int width, int height) {
-                super.onMeasure(width, MeasureSpec.makeMeasureSpec(tallest, MeasureSpec.AT_MOST));
-            }
-        };
+        ScrollView scroller = scrollerUpTo(tallest);
         scroller.addView(stickerResults, new FrameLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams resultsParams = new LinearLayout.LayoutParams(-1, -2);
         resultsParams.topMargin = dp(12);
@@ -11010,15 +11284,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         Map<String, List<ArPlace.Asset>> groups = new LinkedHashMap<>();
         int found = 0;
         for (ArPlace.Asset asset : ArPlace.ASSETS) {
-            if (asset.kind == ArPlace.Kind.ARROW && !scene.signedIn) continue;
-            if (asset.kind == ArPlace.Kind.MIDDEN && !middenUnlocked()) continue;
+            if (!owned(asset)) continue;
             if (!searchMatches(searchText(asset), typed)) continue;
             found++;
             if (found > SEARCH_SHOWN_MAX) continue;
             if (!groups.containsKey(asset.group)) groups.put(asset.group, new ArrayList<>());
             groups.get(asset.group).add(asset);
         }
-        stickerCount.setText(found == 0 ? "Nothing by that name. Try Shinnecock, flag, monument or neon."
+        stickerCount.setText(found == 0 ? scene.allPieces ? "Nothing by that name. Try Shinnecock, flag, monument or neon." : "None of your stickers has that name."
             : found > SEARCH_SHOWN_MAX ? found + " found; the first " + SEARCH_SHOWN_MAX + " are shown. Add a word to narrow it."
             : found == 1 ? "1 found" : found + " found");
         for (Map.Entry<String, List<ArPlace.Asset>> group : groups.entrySet()) {
@@ -12471,13 +12744,19 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         card.setPadding(dp(8), dp(7), dp(8), dp(7));
         card.setVisibility(View.GONE);
         card.setClickable(true);
-        card.setOnClickListener(v -> togglePlaceDrawer(true));
-        card.setContentDescription("Place a sticker or a 3D piece here. Opens Place.");
+        // The found wigwam, while one waits, before any sticker.
+        boolean reward = rewardWaits();
+        View.OnClickListener open = v -> {
+            if (reward && rewardWaits()) choosePlace(ArPlace.REWARD);
+            else togglePlaceDrawer(true);
+        };
+        card.setOnClickListener(open);
+        card.setContentDescription(reward ? "Set down the wigwam you found." : "Place a sticker or a 3D piece here. Opens Place.");
 
         // The same three the suggestion bubble picked for this place.
         FrameLayout faces = new FrameLayout(this);
         int shown = 0;
-        for (ArPlace.Asset asset : placeSuggestions()) {
+        for (ArPlace.Asset asset : reward ? Collections.singletonList(ArPlace.REWARD) : placeSuggestions()) {
             ImageView face = new ImageView(this);
             face.setScaleType(ImageView.ScaleType.FIT_CENTER);
             GradientDrawable circle = oval(Color.rgb(52, 64, 57));
@@ -12511,22 +12790,22 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
         LinearLayout words = column();
         ArPlace.Phrase land = landCommunity();
-        TextView title = text(14, true, land != null ? "Picked for " + land.title + " land" : "Place something here");
+        TextView title = text(14, true, reward ? "The wigwam you found" : land != null ? "Picked for " + land.title + " land" : "Place something here");
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(title);
-        TextView what = text(12, false, "Stickers, flags and 3D pieces, or search them all");
+        TextView what = text(12, false, reward ? "Shells lie inside. Walk in, and they are yours" : scene.allPieces ? "Stickers, flags and 3D pieces, or search them all" : "From your own stickers");
         what.setTextColor(Color.rgb(200, 214, 205));
         what.setMaxLines(2);
         what.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(what);
         card.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView choose = text(13, true, "Choose");
+        TextView choose = text(13, true, reward ? "Set it down" : "Choose");
         choose.setTextColor(Color.rgb(32, 26, 10));
         choose.setBackground(rounded(Color.rgb(242, 196, 70), 16));
         choose.setPadding(dp(14), dp(7), dp(14), dp(7));
-        choose.setOnClickListener(v -> togglePlaceDrawer(true));
+        choose.setOnClickListener(open);
         LinearLayout.LayoutParams chooseParams = new LinearLayout.LayoutParams(-2, -2);
         chooseParams.leftMargin = dp(10);
         card.addView(choose, chooseParams);
@@ -12804,7 +13083,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             close.run();
             openFoundDrawer();
         }));
-        if (placeButton != null && placeButton.getVisibility() == View.VISIBLE) {
+        if (placeButton != null && placeButton.getVisibility() == View.VISIBLE && !ownedPieces().isEmpty()) {
             card.addView(choice("Place a sticker to mark it", false, v -> {
                 close.run();
                 togglePlaceDrawer(true);

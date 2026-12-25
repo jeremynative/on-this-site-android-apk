@@ -220,8 +220,9 @@ final class ArPlace {
                 : kind == Kind.BILLBOARD ? ArBillboard.DEFAULT_SCALE : model() ? 0.8f : 1f;
         }
 
-        /** How small it can be made: the Shinnecock Nation's monument is 61 ft tall, so it goes much smaller. */
+        /** How small it can be made: the Shinnecock Nation's monument is 61 ft tall, so it goes much smaller; the found wigwam stays one to walk into. */
         float minScale() {
+            if (this == REWARD) return 0.7f;
             return kind == Kind.BILLBOARD ? ArBillboard.MIN_SCALE : 0.2f;
         }
 
@@ -268,7 +269,7 @@ final class ArPlace {
                 case BANNER:
                     return new String[] {"place:banner:" + phrase.id, BANNER_POLE_TEXTURE};
                 case WIGWAM:
-                    return ArWigwam.textures();
+                    return this == REWARD ? ArRewardWigwam.textures() : ArWigwam.textures();
                 case MONUMENT:
                     return ArMonument.textures();
                 case MIDDEN:
@@ -300,6 +301,36 @@ final class ArPlace {
             return id.startsWith(TATTERED_FLAG + ":");
         }
 
+        /** The sticker it is on the website, where stickers are earned: a flag on any pole is one, and so are all the arrows. */
+        String family() {
+            return kind == Kind.FLAG || kind == Kind.ARROW ? id.substring(0, id.indexOf(':')) : id;
+        }
+
+        /**
+         * The community whose land it belongs to (a title from COMMUNITIES), or "" for one that belongs on
+         * all Native land, as the website sorts them (STICKERS in its shared-wampum.js): what someone made
+         * is of the land of who made it, and the golf flags are for the courses on Shinnecock land.
+         */
+        String land() {
+            switch (kind) {
+                case FLAG:
+                case SEAL:
+                case MONUMENT:
+                case BILLBOARD:
+                    return "Shinnecock";
+                case BANNER:
+                    return phrase.title;
+                case LANDBACK:
+                    return look.startsWith("golf") ? "Shinnecock" : "";
+                case HANDWORK:
+                    return "bowl".equals(look) || "pocketbook".equals(look) ? "Montauk" : ArHandwork.MADE.equals(group) ? "Shinnecock" : "";
+                case STICKER:
+                    return community ? phrase.title : id.startsWith(FLAG_STICKER + ":") || id.startsWith(SHINNECOCK_LAND + ":") ? "Shinnecock" : "";
+                default:
+                    return "";
+            }
+        }
+
         ArArrow.Style arrow() {
             return ArArrow.style(look);
         }
@@ -315,6 +346,8 @@ final class ArPlace {
 
     static final String MIDDEN = "midden";
     static final Asset[] ASSETS = catalog();
+    /** The little wigwam found on the map, lent until its finder has been inside (ArRewardWigwam). In no list of pieces. */
+    static final Asset REWARD = new Asset(ArRewardWigwam.ID, "Wigwam", "The wigwam you found", Kind.WIGWAM, false, 0f, null, "shells");
 
     private static Asset[] catalog() {
         List<Asset> assets = new ArrayList<>();
@@ -366,6 +399,7 @@ final class ArPlace {
     }
 
     static Asset asset(String id) {
+        if (REWARD.id.equals(id)) return REWARD;
         for (Asset asset : ASSETS) if (asset.id.equals(id)) return asset;
         return null;
     }
@@ -478,7 +512,8 @@ final class ArPlace {
             case BANNER:
                 return BANNER_POLE_TEXTURE.equals(key) ? ArBanner.pole() : ArBanner.cloth(asset.phrase, 2048);
             case WIGWAM:
-                return ArWigwam.texture(key);
+                Bitmap own = asset == REWARD ? ArRewardWigwam.texture(key, resources) : null;
+                return own != null ? own : ArWigwam.texture(key);
             case MONUMENT:
                 return ArMonument.texture(key, resources);
             case MIDDEN:
