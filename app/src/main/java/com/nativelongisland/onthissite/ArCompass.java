@@ -61,6 +61,13 @@ final class ArCompass implements SensorEventListener {
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 
+    /** How the phone is turned (its axes in a world of east, north and up, by rows), or null before the sensors have said. */
+    float[] rotation() {
+        synchronized (rotation) {
+            return haveRotation ? rotation.clone() : null;
+        }
+    }
+
     /** Adds one comparison; cameraForward is the camera's look direction in the AR world. */
     void sample(float[] cameraForward) {
         float[] last = lastForward;

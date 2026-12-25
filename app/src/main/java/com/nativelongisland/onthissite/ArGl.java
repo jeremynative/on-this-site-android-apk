@@ -867,6 +867,10 @@ final class ArGl {
         // the fire lighting it (world position; null for none).
         float sun = 1f;
         float[] fire;
+        // Above 0 that light is no fire but the found wigwam's orb (ArRewardWigwam): this bright, paler and without a flicker.
+        float glow;
+        // How many of the mesh's corners are drawn (0: all of them).
+        int corners;
         // Where its shadow falls: a point on the surface it stands on or is stuck
         // into (world x, y, z), that surface's normal, the direction the shadow
         // is cast along, and how far it fades out. A null foot casts none.
@@ -981,8 +985,9 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Ambient"), draw.ambient);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Sun"), draw.sun);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_FirePos"), 1, draw.fire != null ? draw.fire : NO_FIRE, 0);
-        float flame = draw.fire == null ? 0f : fireStrength(time);
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(meshProgram, "u_FireLight"), 1f * flame, 0.56f * flame, 0.24f * flame);
+        boolean orb = draw.glow > 0f;
+        float flame = draw.fire == null ? 0f : orb ? draw.glow * (1f + 0.07f * (float) Math.sin(time * 1.9f)) : fireStrength(time);
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(meshProgram, "u_FireLight"), flame, (orb ? 0.68f : 0.56f) * flame, (orb ? 0.38f : 0.24f) * flame);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Shine"), draw.shine);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Metal"), draw.metal);
         // Seen from inside its house, a cut-out's soft edges are drawn solid: they let the room's pale ceiling through, a bright
@@ -1000,7 +1005,7 @@ final class ArGl {
             GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL);
             GLES20.glPolygonOffset(-2f, -8f);
         }
-        drawElements(draw.mesh);
+        drawElements(draw.mesh, draw.corners > 0 ? draw.corners : draw.mesh.count);
         if (draw.decal) GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL);
     }
 
@@ -1094,6 +1099,10 @@ final class ArGl {
     }
 
     private void drawElements(Mesh mesh) {
+        drawElements(mesh, mesh.count);
+    }
+
+    private void drawElements(Mesh mesh, int corners) {
         int position = GLES20.glGetAttribLocation(meshProgram, "a_Position");
         int normal = GLES20.glGetAttribLocation(meshProgram, "a_Normal");
         int texCoord = GLES20.glGetAttribLocation(meshProgram, "a_TexCoord");
@@ -1107,7 +1116,7 @@ final class ArGl {
         GLES20.glEnableVertexAttribArray(normal);
         GLES20.glEnableVertexAttribArray(texCoord);
         mesh.indices.position(0);
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, mesh.count, GLES20.GL_UNSIGNED_SHORT, mesh.indices);
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, corners, GLES20.GL_UNSIGNED_SHORT, mesh.indices);
         GLES20.glDisableVertexAttribArray(position);
         GLES20.glDisableVertexAttribArray(normal);
         GLES20.glDisableVertexAttribArray(texCoord);
