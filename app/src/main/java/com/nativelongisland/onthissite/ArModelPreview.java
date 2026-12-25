@@ -693,6 +693,20 @@ final class ArModelPreview {
     private static List<View> views(ArPlace.Asset asset) {
         List<View> views = new ArrayList<>();
         float[] up = {0f, 1f, 0f};
+        if (asset == ArPlace.REWARD) {
+            // The found wigwam: from where it was set down, at its door, then inside as the shells come out
+            // (from 10 s on) and once they lie there.
+            views.add(new View("outside", new float[] {0.9f, 1.6f, 3.4f}, new float[] {0f, 1.0f, -1.2f}, up, false, 5f));
+            views.add(new View("outside-door", new float[] {0.35f, 1.3f, 1.6f}, new float[] {0f, 0.9f, -1.2f}, up, false, 5f));
+            for (int i = 0; i < 4; i++) {
+                views.add(new View("inside-" + i, new float[] {0.1f, 1.5f, -0.75f}, new float[] {0f, 0.45f, -2.6f}, up, false, 10.4f + i * 1.3f));
+            }
+            views.add(new View("inside-bench", new float[] {0.6f, 1.45f, -1.0f}, new float[] {-1.4f, 0.4f, -1.9f}, up, false, 20f));
+            views.add(new View("inside-shelves", new float[] {0.05f, 1.35f, -2.1f}, new float[] {0.05f, 0.75f, -3.2f}, up, false, 20f));
+            views.add(new View("inside-floor", new float[] {0.5f, 1.3f, -1.5f}, new float[] {0.9f, 0.05f, -2.7f}, up, false, 20f));
+            views.add(new View("inside-bench-close", new float[] {-0.75f, 0.95f, -1.5f}, new float[] {-1.4f, 0.4f, -1.75f}, up, false, 20f));
+            return views;
+        }
         if (asset.kind == ArPlace.Kind.WIGWAM) {
             // Outside: near, far off (the plume), at the door and pushing through it; then standing inside.
             float plane = ArWigwam.doorPlane();
@@ -1099,7 +1113,7 @@ final class ArModelPreview {
             float[] door = new float[8];
             float[] pusher = {view.eye[0], view.eye[1], view.eye[2] - 0.55f};
             for (int i = 0; i < 60; i++) ArWigwam.stepDoor(door, pusher, 1f / 60f, view.time + i / 60f);
-            ArWigwam.addMeshes(base, 1f, door, gl::hasTexture, meshes);
+            ArWigwam.addMeshes(base, 1f, door, asset == ArPlace.REWARD, gl::hasTexture, meshes);
         } else if (asset.kind == ArPlace.Kind.BILLBOARD) {
             ArBillboard.addMeshes(base, 1f, view.time, gl::hasTexture, meshes);
         } else if (asset.kind == ArPlace.Kind.ARCHER) {
@@ -1113,6 +1127,7 @@ final class ArModelPreview {
         } else {
             ArModels.add(asset, base, 1f, view.inAir, view.time, gl::hasTexture, meshes);
         }
+        if (asset == ArPlace.REWARD) ArRewardWigwam.addShells(base, 1f, view.time - 10f, gl::hasTexture, meshes);
         // "-masked" views stand a made-up tree line and a tree in front of the sky (ArSkyArcher's
         // ships and clouds should show only in the sky round them).
         if (view.name.endsWith("-masked")) {
@@ -1168,7 +1183,9 @@ final class ArModelPreview {
             float[] upward = {right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0]};
             List<ArWigwam.Quad> quads = new ArrayList<>();
             if (wigwam) {
-                ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, true, inRoom && !view.name.endsWith("-was"), gl::hasTexture, quads);
+                ArWigwam.addQuads(base, 1f, view.time, view.eye, right, upward, asset != ArPlace.REWARD, asset == ArPlace.REWARD,
+                    inRoom && !view.name.endsWith("-was"), gl::hasTexture, quads);
+                if (asset == ArPlace.REWARD && view.time < 10f) quads.add(ArRewardWigwam.sign(base, 1f, view.eye));
             } else if (asset.kind == ArPlace.Kind.ARCHER) {
                 ArSkyArcher.addQuads(base, ArSkyArcher.DEFAULT_SCALE, view.time, view.eye, right, upward, gl::hasTexture, quads);
                 // The shade round his rock's foot, as AR draws it.

@@ -182,6 +182,16 @@ final class ArScene {
     List<AdminPhoto> adminPhotos = null;
     String adminSite = "";
 
+    // The stickers this person has earned (Asset.family), chosen on the page; an admin has all of
+    // them. Null when an older page says nothing of them.
+    java.util.Set<String> pieces = null;
+    boolean allPieces = false;
+    // The little wigwam that waits for them: how many shells lie in it (0: none waits), how many of
+    // those are quahogs, and whether AR was opened to set it down.
+    int rewardShells = 0;
+    int rewardQuahogs = 0;
+    boolean rewardNow = false;
+
     boolean isAdmin() {
         return adminPhotos != null;
     }
@@ -194,6 +204,16 @@ final class ArScene {
         scene.far = root.optBoolean("far", false);
         scene.placeInvite = root.optBoolean("place_invite", false);
         scene.signedIn = root.optBoolean("signed_in", false);
+        scene.allPieces = "all".equals(root.optString("pieces", ""));
+        JSONArray pieces = root.optJSONArray("pieces");
+        if (pieces != null || scene.allPieces) scene.pieces = new java.util.HashSet<>();
+        for (int i = 0; pieces != null && i < pieces.length(); i++) scene.pieces.add(pieces.optString(i, ""));
+        JSONObject reward = root.optJSONObject("reward_wigwam");
+        if (reward != null) {
+            scene.rewardShells = Math.max(0, Math.min(100, reward.optInt("shells", 0)));
+            scene.rewardQuahogs = Math.max(0, Math.min(scene.rewardShells, reward.optInt("purple", 0)));
+            scene.rewardNow = reward.optBoolean("now", false);
+        }
         JSONArray nutap = root.optJSONArray("nutap");
         List<String> places = new ArrayList<>();
         for (int i = 0; nutap != null && i < nutap.length(); i++) {

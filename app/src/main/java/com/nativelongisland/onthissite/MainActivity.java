@@ -2409,6 +2409,7 @@ public class MainActivity extends Activity {
             scheduleNetworkStateEvaluation("resume");
             ArActivity.Join join = ArActivity.takePendingJoin();
             if (join != null) openArJoin(join);
+            for (String said; (said = wampumSaid.poll()) != null; ) tellWampum(said, 30);
         }
         if (billingManager != null) billingManager.restorePurchases();
     }
@@ -3307,6 +3308,31 @@ public class MainActivity extends Activity {
             if (!"true".equals(value)) ArActivity.deliverPhotoSaved("{\"ok\":false,\"error\":\"Update the app's page (pull to refresh) and try again.\"}");
         }));
         return true;
+    }
+
+    // What AR has to tell the page once this screen is back in front.
+    private static final java.util.concurrent.ConcurrentLinkedQueue<String> wampumSaid = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /**
+     * From AR to the page, which keeps a person's beads and stickers (NLI_AR_WAMPUM in its
+     * shared-profile-utils.js): "wigwam", the shells in the found wigwam were seen, at once;
+     * "stickers", they want to choose one, when the page is in front again.
+     */
+    static void sayWampum(String said) {
+        MainActivity activity = current.get();
+        if ("stickers".equals(said) || activity == null || activity.webView == null) wampumSaid.add(said);
+        else activity.tellWampum(said, 30);
+    }
+
+    /** Asks again every second while the page isn't ready to listen (it may be starting afresh). */
+    private void tellWampum(String said, int tries) {
+        if (webView == null) return;
+        webView.post(() -> {
+            if (webView == null) return;
+            webView.evaluateJavascript("window.NLI_AR_WAMPUM ? (window.NLI_AR_WAMPUM('" + said + "'), true) : false", value -> {
+                if (!"true".equals(value) && tries > 0) startupHandler.postDelayed(() -> tellWampum(said, tries - 1), 1000);
+            });
+        });
     }
 
     /**

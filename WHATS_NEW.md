@@ -4,6 +4,12 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- A little wigwam is hidden on the map every week. Find it, set it down in AR and walk in: the shells inside become beads on your wampum belt.
+  Test: Log in and look around the map for a wigwam smaller than the other pictures. Press it, then "Set it down in AR". Outdoors, tap open ground and walk in through the door. Shells come out one after another, then a card says how many, and your profile counts them.
+- Stickers for AR are now earned with your beads, and the ones offered belong to the Native land you are on.
+  Test: Open AR, press Place, then "Choose a sticker". Give points for one and open AR again: it is under Place.
+- While you place something in AR, only the piece and its tools stay on the screen.
+  Test: In AR, press Place and choose a sticker. The title, the story, the zoom and the photo buttons go away. Set it down and press Done: they come back.
 - The native plants in AR now show their Unkechaug names, and tell the medicine Shinnecock elders remember.
   Test: Open AR outdoors and walk up to a plant, a cranberry in winter for example. Its card shows pôcum under "Cranberry". Press the card: it tells how cranberries were used as medicine, with the page of the elders' catalogue and of the dictionary at the end.
 - The Shinnecock Arms in Quogue, once the home of a Shinnecock family, is on the map with a picture of the house as its icon.
