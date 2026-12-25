@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- AR asks for the camera only once each time it opens. If you say no, a card explains why it needs the camera and has an Allow camera button.
+  Test: In Android's settings for On This Site, turn the camera off. Open AR and press Back on the camera question: it does not come back, and the card shows. Press Allow camera and allow it: AR starts.
 - Outdoors, AR now notices the open sky and lets animals come by: deer, turkeys, rabbits and others walk on the land, eagles, ospreys and geese fly in the sky.
   Test: Go outside on Long Island, open AR and point the phone at the open sky for a moment, then hold it level. Within half a minute an animal walks in ahead of you, and a little later a bird flies over. Look at one: its name appears over it. Tap it: its card opens. Walk up to a deer: it goes off. Indoors nothing comes.
 - Seventeen native plants are now stickers for AR, from strawberry to white pine, to set down anywhere on the ground.
