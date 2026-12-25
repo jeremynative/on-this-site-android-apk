@@ -1238,19 +1238,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         if (cameraOnly) {
-            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[] {Manifest.permission.CAMERA}, REQUEST_CAMERA);
-                return;
-            }
+            if (!haveCamera()) return;
             cameraField.start();
             cameraField.postDelayed(this::cameraReady, 700);
             return;
         }
         if (session == null) {
-            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[] {Manifest.permission.CAMERA}, REQUEST_CAMERA);
-                return;
-            }
+            if (!haveCamera()) return;
             ArCoreApk.Availability availability = ArCoreApk.getInstance().checkAvailability(this);
             if (availability.isTransient()) {
                 // The first check on a device without ARCore asks Google
@@ -1316,6 +1310,64 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         resumeRetries = 0;
         surface.onResume();
         resolvePlacedPhotos();
+    }
+
+    // The camera is asked for once each time AR opens. Android pauses AR while its question is up
+    // and resumes it when the question goes, so asking from startAr every time turned a Back press
+    // into the same question again and again (the iPlay tablet, 2026-12-24).
+    private boolean cameraAsked;
+    private boolean pausedSinceAsk;
+    private boolean askedByPress;
+    private long askedAt;
+    private View cameraCard;
+
+    /** True when the camera may be used; otherwise asks once, or says how to allow it. */
+    private boolean haveCamera() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            if (cameraCard != null) cameraCard.setVisibility(View.GONE);
+            if (startingCard != null && !cameraShown) startingCard.setVisibility(View.VISIBLE);
+            if (cameraAsked && status != null) status.setText("Starting camera\u2026");
+            return true;
+        }
+        if (cameraAsked) showCameraNeeded();
+        else askForCamera(false);
+        return false;
+    }
+
+    private void askForCamera(boolean pressed) {
+        cameraAsked = true;
+        askedByPress = pressed;
+        pausedSinceAsk = false;
+        askedAt = SystemClock.uptimeMillis();
+        requestPermissions(new String[] {Manifest.permission.CAMERA}, REQUEST_CAMERA);
+    }
+
+    /** Without the camera: a card saying so, with a button to allow it. */
+    private void showCameraNeeded() {
+        showFatal("AR needs the camera.");
+        if (cameraCard == null && uiRoot != null) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(dp(22), dp(18), dp(22), dp(18));
+            card.setBackground(rounded(0xE6202124, 20));
+            TextView words = text(16, false, "AR shows things around you through the camera. Allow the camera to use it.");
+            words.setGravity(Gravity.CENTER);
+            card.addView(words);
+            Button allow = button("Allow camera", v -> {
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startAr();
+                else askForCamera(true);
+            });
+            allow.setBackground(rounded(Color.rgb(46, 125, 80), 22));
+            LinearLayout.LayoutParams allowParams = new LinearLayout.LayoutParams(-2, -2);
+            allowParams.topMargin = dp(14);
+            card.addView(allow, allowParams);
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+            params.setMargins(dp(28), 0, dp(28), 0);
+            uiRoot.addView(card, params);
+            cameraCard = card;
+        }
+        if (cameraCard != null) cameraCard.setVisibility(View.VISIBLE);
     }
 
     /** The screen's long side over its short side. */
@@ -1386,6 +1438,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     @Override
     protected void onPause() {
         super.onPause();
+        pausedSinceAsk = true;
         stopArVideo();
         resumed = false;
         compass.stop(sensors);
@@ -1424,8 +1477,17 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_CAMERA && (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED)) {
-            showFatal("AR needs the camera. You can allow it in Settings → Apps → On This Site.");
+        if (requestCode == REQUEST_CAMERA) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (!granted && askedByPress && SystemClock.uptimeMillis() - askedAt < 500) {
+                // Answered faster than anyone could read the question: Android refused by itself
+                // (refused twice before), and only its page for the app has the switch.
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", getPackageName(), null)));
+            }
+            if (!granted) showCameraNeeded();
+            // With a question on screen AR resumes by itself afterwards, and onResume starts it.
+            else if (!pausedSinceAsk && resumed && uiRoot != null) uiRoot.post(this::startAr);
         }
         if (requestCode == REQUEST_MICROPHONE) {
             boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
