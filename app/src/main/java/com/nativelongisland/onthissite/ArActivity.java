@@ -108,7 +108,26 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // The first bubble follows the "You are here" pin quickly.
     private static final long FREE_FIRST_MS = 3000;
     // Once one is opened, time to read it before the next comes.
-    private static final long FREE_AFTER_OPEN_MS = 5000;
+    private static final long FREE_AFTER_OPEN_MS = 8000;
+    // Anything new (a bubble, a plant, an animal, a point, the Monument, the shell midden, the
+    // signs of the sites nearby) waits this long after the last thing that came, so each is seen
+    // and there is time to look around (Jeremy, 2026-12-25: a bubble, a milkweed and the Place
+    // card "all appeared within 3 seconds of each other").
+    private static final long APPEAR_GAP_MS = 15000;
+    private long lastAppearAt;
+    // The place's other moments wait until this many of its basic understandings are opened
+    // (Jeremy, 2026-12-25: "maybe if someone looks at all, let's say, for example, 10 essential
+    // understandings, maybe these miscellaneous historic moments can start to appear").
+    private static final int BASICS_FIRST = 10;
+    private volatile boolean holdForBasics;
+    // Walking up opens a bubble only once the visitor has come this much nearer than where it
+    // first stood (a tap opens it any time): the welcome orb, set 0.9 m ahead in front of a wall,
+    // opened by itself before it was seen, and the count began at the second.
+    private static final float DISCOVER_APPROACH_M = 0.5f;
+    private final java.util.WeakHashMap<Anchor, Float> discoverFrom = new java.util.WeakHashMap<>();
+    // The welcome orb, unopened and out of view this long, comes back ahead.
+    private static final long WELCOME_BACK_MS = 25000;
+    private long welcomeAwaySince;
     private static final long FREE_FADE_MS = 1800;
     // Placing a piece (the Place drawer or the sticker search open, one being aimed, or one just
     // placed and chosen to size and turn): no orb comes, none opens by being walked up to or tapped,
@@ -294,6 +313,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private float storySelfieFoot = ArStoryTrack.CAPTION_FOOT;
     private float storyPrompterTop = -1f;
     private TextView storyButton;
+    // As wide as the Story icon, left of Photo · Video · Selfie, so the modes stay centred.
+    private View storySpacer;
     private LinearLayout storyChooser;
     private View topBar;
     private View bottomBar;
@@ -1278,6 +1299,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 }
                 session = made != null ? made : new Session(this);
                 textureBound = false;
+                fastRange = chooseCameraConfig(made != null);
                 configureSession();
                 android.util.Log.i("OnThisSiteAR", "AR start: session made in " + (SystemClock.uptimeMillis() - making) + " ms"
                     + (made != null ? " (shared camera)" : ""));
@@ -1376,9 +1398,113 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return (float) Math.max(metrics.widthPixels, metrics.heightPixels) / Math.max(1, Math.min(metrics.widthPixels, metrics.heightPixels));
     }
 
+    // The camera setting chosen for ARCore: 60 pictures a second where the phone offers it, at
+    // full HD at most (Jeremy, 2026-12-25: "the camera quality and frames per second is really
+    // slow, even on my really capable S25"; its log had ARCore's pictures at 30 a second, each
+    // drawn twice). fastRange: the camera's range to ask for at 1x through the shared camera
+    // (30-60 where it has one, so a dim room may still slow it for light), or null.
+    private android.util.Range<Integer> fastRange;
+    private String cameraConfigNote = "";
+
+    /**
+     * Before configureSession: the best of ARCore's camera settings for the back camera, the
+     * fastest first, then the largest picture up to 1920x1080 (more costs drawing and memory for
+     * no gain on a phone's screen), then the smallest CPU image (the describer and depth read it).
+     * A setting that would lose depth is not taken. Returns the range to ask the shared camera for.
+     */
+    private android.util.Range<Integer> chooseCameraConfig(boolean shared) {
+        Session current = session;
+        if (current == null) return null;
+        try {
+            CameraConfig usual = current.getCameraConfig();
+            boolean depthUsually = current.isDepthModeSupported(Config.DepthMode.AUTOMATIC);
+            com.google.ar.core.CameraConfigFilter filter = new com.google.ar.core.CameraConfigFilter(current);
+            filter.setFacingDirection(CameraConfig.FacingDirection.BACK);
+            List<CameraConfig> configs = current.getSupportedCameraConfigs(filter);
+            StringBuilder offered = new StringBuilder();
+            CameraConfig best = null;
+            for (CameraConfig config : configs) {
+                if (offered.length() > 0) offered.append("; ");
+                offered.append(describeConfig(config));
+                if (!config.getCameraId().equals(usual.getCameraId())) continue;
+                android.util.Size texture = config.getTextureSize();
+                if ((long) texture.getWidth() * texture.getHeight() > 1920L * 1080L) continue;
+                if (best == null || betterConfig(config, best)) best = config;
+            }
+            String chosen = "the usual " + describeConfig(usual);
+            if (best != null && betterConfig(best, usual)) {
+                current.setCameraConfig(best);
+                if (depthUsually && !current.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
+                    current.setCameraConfig(usual);
+                    chosen = "the usual " + describeConfig(usual) + " (" + describeConfig(best) + " has no depth)";
+                } else {
+                    chosen = describeConfig(best);
+                }
+            }
+            CameraConfig using = current.getCameraConfig();
+            android.util.Range<Integer> range = null;
+            if (shared && using.getFpsRange().getUpper() >= 60) range = cameraFastRange(using.getCameraId());
+            cameraConfigNote = "AR camera setting: " + chosen + (range != null ? ", asked at " + range + " a second at 1x" : "")
+                + "; offered: " + offered;
+            android.util.Log.i("OnThisSiteAR", cameraConfigNote);
+            return range;
+        } catch (RuntimeException error) {
+            android.util.Log.w("OnThisSiteAR", "AR camera setting: kept the usual (" + error + ")");
+            return null;
+        }
+    }
+
+    private static String describeConfig(CameraConfig config) {
+        android.util.Size texture = config.getTextureSize();
+        android.util.Size image = config.getImageSize();
+        return config.getFpsRange() + " a second, " + texture.getWidth() + "x" + texture.getHeight() + " picture, "
+            + image.getWidth() + "x" + image.getHeight() + " image" + (config.getDepthSensorUsage() == CameraConfig.DepthSensorUsage.REQUIRE_AND_USE ? ", depth sensor" : "");
+    }
+
+    /** Faster first, then the larger picture, then the smaller CPU image. */
+    private static boolean betterConfig(CameraConfig a, CameraConfig b) {
+        int fa = a.getFpsRange().getUpper(), fb = b.getFpsRange().getUpper();
+        if (fa != fb) return fa > fb;
+        long ta = (long) a.getTextureSize().getWidth() * a.getTextureSize().getHeight();
+        long tb = (long) b.getTextureSize().getWidth() * b.getTextureSize().getHeight();
+        if (ta != tb) return ta > tb;
+        long ia = (long) a.getImageSize().getWidth() * a.getImageSize().getHeight();
+        long ib = (long) b.getImageSize().getWidth() * b.getImageSize().getHeight();
+        return ia < ib;
+    }
+
+    /** The camera's own 60-a-second range with the lowest floor of 24 or more (a dim room may slow it for light), else 60-60; null without one. */
+    private android.util.Range<Integer> cameraFastRange(String cameraId) {
+        try {
+            android.hardware.camera2.CameraManager manager = (android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE);
+            android.util.Range<Integer>[] ranges = manager.getCameraCharacteristics(cameraId)
+                .get(android.hardware.camera2.CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+            if (ranges == null) return null;
+            android.util.Range<Integer> best = null;
+            for (android.util.Range<Integer> range : ranges) {
+                if (range.getUpper() != 60 || range.getLower() < 24) continue;
+                if (best == null || range.getLower() < best.getLower()) best = range;
+            }
+            return best;
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
     /** ARCore through its shared camera, with the ultrawide beside it where the camera allows. */
     private void startShared(ArWideLens.Lens lens) {
         sharedCamera = new ArSharedCamera(this, session, lens);
+        sharedCamera.useFps(fastRange);
+        sharedCamera.onRebuild(new ArSharedCamera.Rebuild() {
+            @Override public void rebuilding(boolean underWay) {
+                // While the lens's stream is added or taken out, the screen keeps its last picture.
+                if (surface != null) surface.setRenderMode(underWay ? GLSurfaceView.RENDERMODE_WHEN_DIRTY : GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+            }
+
+            @Override public void onDrawingThread(Runnable task) {
+                if (surface != null) surface.queueEvent(task);
+            }
+        });
         wideLens = sharedCamera.hasWide() ? lens : null;
         String config = "";
         try {
@@ -1533,7 +1659,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void updateSkyMask(Frame frame) {
         // Which pixels are sky is read only while something flies there; else just how much of the picture is.
         boolean masked = archerOut() || skyAnimal != null;
-        boolean wanted = masked || lookingForSky();
+        boolean wantedNow = masked || lookingForSky();
+        // Turning them on or off configures ARCore again, which held a frame for up to a tenth of
+        // a second on the S25 (each bird that came and went did it twice): once on, they stay on
+        // until 90 s pass without a need.
+        long labelsNow = SystemClock.uptimeMillis();
+        if (wantedNow) skyLabelsNeededAt = labelsNow;
+        boolean wanted = wantedNow || (skyLabelsWanted && labelsNow - skyLabelsNeededAt < SKY_LABELS_KEEP_MS);
         if (wanted != skyLabelsWanted) {
             skyLabelsWanted = wanted;
             runOnUiThread(() -> {
@@ -1893,8 +2025,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // slightly laggy"; apk-890's log had frames of 0.5-1 s after a reading's bubble was placed
     // and while arrows were shot, which the code alone didn't explain).
     private static final long SLOW_FRAME_NANOS = 100_000_000L;
-    private static final String[] STAGES = {"uploads", "ARCore update", "camera picture", "light and depth", "placing bubbles",
-        "bubbles and looks", "placed things", "taps", "drawing"};
+    // "uploads" also holds any wait for the screen's next buffer (the first drawing of a frame
+    // waits there when the last is still on its way). "light" and "depth" were one stage with the
+    // points and the walkable space until 2026-12-25 (4 ms a frame on the S25, split to see which).
+    private static final String[] STAGES = {"uploads", "ARCore update", "camera picture", "points and reach", "placing bubbles",
+        "bubbles and looks", "placed things", "taps", "drawing", "light", "depth"};
     private final long[] stageNanos = new long[STAGES.length];
     // For the rates line: each stage's time summed over its frames.
     private final long[] rateStageNanos = new long[STAGES.length];
@@ -2011,9 +2146,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             float[] shown = wide ? wideViewProjection(camera) : viewProjection;
             mainViewProjection = viewProjection;
             shownViewProjection = shown;
+            stage(3);
             updateLight(frame);
+            stage(9);
             // At .6 too: the main lens's depth, found by the main lens's view of each thing.
             updateOcclusion(frame, cameraPose, projection, viewProjection, pictureTime);
+            stage(10);
             keepSolidPoints(frame);
             updateReach(cameraPoint);
             stage(3);
@@ -2040,6 +2178,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 collectPoints(viewProjection, cameraPose, cameraPoint, draws, meshes);
                 collectPlants(viewProjection, cameraPose, cameraPoint, draws, meshes);
                 collectAnimals(viewProjection, cameraPose, cameraPoint, draws, meshes);
+                collectTimeline(cameraPose, cameraPoint, draws);
             }
             updateFireSound(cameraPose);
             if (!rewardVisit) {
@@ -2481,6 +2620,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             rateArFrames / seconds, rateUpdates / seconds, rateSamePictureMoved, camera.results.getAndSet(0) / seconds, rateWideFrames / seconds));
         int lost = camera.widesLost.getAndSet(0);
         if (lost > 0) line.append(" (").append(lost).append(" lost)");
+        int failed = camera.failures.getAndSet(0);
+        line.append(camera.fast() ? ", asked at 60/s" : ", the camera's own rate");
+        if (failed > 0) line.append(", ").append(failed).append(" captures failed");
+        // 60 a second that the camera can't keep: back to its own rate.
+        if (camera.fast() && failed > 20) camera.refuseFast(failed + " captures failed in " + Math.round(seconds) + " s");
         if (rateShown > 0) {
             line.append(String.format(Locale.US,
                 "; shown %.1f/s: %d from ARCore's capture, %d older, %d ahead; the ultrawide up to %.0f ms ahead of ARCore; poses %d blended, %d nearest (worst %.1f ms), %d none near",
@@ -2648,6 +2792,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (now - lastSpawnAttempt < 500) return;
         lastSpawnAttempt = now;
         if (freeStartedAt == 0) freeStartedAt = now;
+        holdForBasics = !basicsDone();
+        if (timelineWalking()) lastAppearAt = now;
         releaseUnreachable(cameraPoint);
         spawnMark("release");
         // Inside a wigwam the place's bubbles wait outside; any that were put
@@ -2686,6 +2832,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             discoverLift.put(here.id, 0f);
             discoverShownAt.put(here.id, now);
             lastFreeSpawnAt = now - FREE_GAP_MS + FREE_FIRST_MS;
+            lastAppearAt = now;
+            android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed the welcome orb %.1f m ahead, %.1f s in", Math.max(hereAhead, HERE_AHEAD_MIN_M), waited / 1000f));
+            return;
+        }
+        // The place's introduction first (Jeremy, 2026-12-25: "the first orb that is an
+        // introduction to the site is the one that's always encouraged to find first"):
+        // nothing else comes until it has been opened.
+        if (!welcomeOpen()) {
+            keepWelcomeNear(here, cameraPoint, facing, now);
             return;
         }
         // Without a compass after a while, places are placed like the rest.
@@ -2693,7 +2848,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean ignoreDirections = !compassReady && now - freeStartedAt > FREE_COMPASS_WAIT_MS;
         // The signs rise once the visitor looks out (not at the floor), so the rise is seen,
         // and only after the other bubbles: the nearby sites come last.
-        if ((compassReady || ignoreDirections) && forward[1] > -0.6f && skyReady()) placeSkySigns(cameraPoint, facing, !compassReady, now);
+        if ((compassReady || ignoreDirections) && forward[1] > -0.6f && roomForNew(now) && skyReady()) placeSkySigns(cameraPoint, facing, !compassReady, now);
         spawnMark("pin and signs");
         int waiting = 0;
         // Bubbles come in list order: one with a direction waits until those before it are up.
@@ -2707,6 +2862,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         for (ArScene.Item item : scene.items) {
             if (!visible(item)) continue;
             if (item.isHere() || item.isSky()) continue;
+            // The place's other moments wait for its basic understandings.
+            if (holdForBasics && item.later && !discoverAnchors.containsKey(item.id)) continue;
             if (item.hasSpot() && visitor != null) {
                 // Keeps the direction pill true as the visitor walks.
                 double[] offset = metresTo(visitor, item);
@@ -2741,7 +2898,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             }
         }
         // However fast the visitor walks or opens them, the next one waits its turn.
-        if (now - lastFreeSpawnAt < FREE_GAP_MS || now - lastFreeOpenAt < FREE_AFTER_OPEN_MS) return;
+        if (now - lastFreeSpawnAt < FREE_GAP_MS || now - lastFreeOpenAt < FREE_AFTER_OPEN_MS || now - lastAppearAt < APPEAR_GAP_MS) return;
         List<float[]> taken = new ArrayList<>();
         List<Double> waitingHeadings = new ArrayList<>();
         float[] pin = null;
@@ -2773,11 +2930,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 unveilNearSince.remove(spot.id);
                 discoverShownAt.put(spot.id, now);
                 lastFreeSpawnAt = now;
+                lastAppearAt = now;
                 return;
             }
             if (unveil(spot, viewProjection, cameraPoint, facing, taken, apart, pin, now)) {
                 discoverShownAt.put(spot.id, now);
                 lastFreeSpawnAt = now;
+                lastAppearAt = now;
                 return;
             }
         }
@@ -2817,6 +2976,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             discoverShownAt.put(next.id, now);
             android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Placed %s %.1f s after the last, at least %.1f m from the others", next.id, (now - lastFreeSpawnAt) / 1000f, apart));
             lastFreeSpawnAt = now;
+            lastAppearAt = now;
             return;
         }
     }
@@ -2877,6 +3037,240 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return null;
     }
 
+    /** The welcome orb (the place's introduction) has been opened, or there is none: everything else waits for it. */
+    private boolean welcomeOpen() {
+        ArScene.Item here = hereItem();
+        return here == null || !visible(here) || discovered.contains(here.id);
+    }
+
+    /** Whether something new may come now: the welcome opened, nothing else came in the last 15 s, and no timeline is being walked. */
+    private boolean roomForNew(long now) {
+        return welcomeOpen() && now - lastAppearAt >= APPEAR_GAP_MS && !timelineWalking();
+    }
+
+    // ---- The walk through time (ArTimelinePath) ----
+
+    private volatile ArTimelinePath timelinePath;
+    private volatile boolean timelineWanted;
+    private volatile boolean timelineAwayWanted;
+    private long timelineAskedAt;
+    private static final float TIMELINE_CARD_WIDTH_M = 0.55f;
+    private static final float TIMELINE_CARD_UP_M = 1.2f;
+    private static final float[] PATH_BLUE = {0.42f, 0.74f, 0.98f, 1f};
+    private static final float[] PATH_GOLD = {1f, 0.83f, 0.42f, 1f};
+
+    /** Laid and not yet walked to its end: nothing else comes meanwhile. */
+    private boolean timelineWalking() {
+        ArTimelinePath path = timelinePath;
+        return path != null && !path.done();
+    }
+
+    /**
+     * GL thread: lays the path when asked (on the floor ahead, once the floor's height is known),
+     * draws it (each stop growing in turn from the earliest, the dots between, the years beside
+     * them), raises the card of the stop the visitor is at, and counts the stops reached.
+     */
+    private Boolean qaTimelineFlag;
+
+    /** QA builds with files/qa-ar-timeline: the path is laid 4 s in, and the visitor stands at each stop in turn for 3 s (the emulator can't walk). */
+    private boolean qaTimeline() {
+        if (qaTimelineFlag == null) qaTimelineFlag = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-timeline").exists();
+        return qaTimelineFlag;
+    }
+
+    private long qaTimelineFrom;
+
+    private void collectTimeline(Pose cameraPose, float[] cameraPoint, List<Draw> draws) {
+        long now = SystemClock.uptimeMillis();
+        ArScene current = scene;
+        if (qaTimeline() && timelinePath == null && !timelineWanted && current != null && current.timeline != null) {
+            if (qaTimelineFrom == 0) qaTimelineFrom = now;
+            if (now - qaTimelineFrom > 4_000) {
+                timelineAskedAt = now;
+                timelineWanted = true;
+            }
+        }
+        if (timelineAwayWanted) {
+            timelineAwayWanted = false;
+            ArTimelinePath away = timelinePath;
+            timelinePath = null;
+            if (away != null) {
+                away.anchor.detach();
+                android.util.Log.i("OnThisSiteAR", "Timeline put away, " + away.seenCount + " of " + away.stops.size() + " reached");
+            }
+        }
+        if (timelineWanted && timelinePath == null && current != null && current.timeline != null && session != null) {
+            float[] back = cameraPose.getZAxis();
+            double facing = Math.atan2(-back[0], back[2]);
+            float floor = reach.floorLevel(cameraPoint);
+            float[] start = {cameraPoint[0] + (float) Math.sin(facing) * ArTimelinePath.START_M, floor,
+                cameraPoint[2] - (float) Math.cos(facing) * ArTimelinePath.START_M};
+            boolean height = !Float.isNaN(floor) && cameraPoint[1] - floor > 0.6f && cameraPoint[1] - floor < 2.4f;
+            if (height && !inWigwam(start, WIGWAM_CLEAR_M)) {
+                timelineWanted = false;
+                ArTimelinePath laid = ArTimelinePath.lay(current.timeline, session, reach, cameraPoint, facing, floor, now);
+                if (laid != null) {
+                    for (int i = 0; i < laid.years.length; i++) {
+                        if (!gl.hasTexture("path:year:" + i)) gl.queueTexture("path:year:" + i, ArTimelinePath.year(laid.years[i]));
+                    }
+                    timelinePath = laid;
+                    lastAppearAt = now;
+                    noticeText = "The path lays itself down from " + laid.firstYear() + ". Walk along it";
+                    noticeUntil = now + 8_000;
+                    android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "Timeline laid: %d stops from %s to %s, %d turns at walls, the floor %.2f m below",
+                        laid.stops.size(), laid.firstYear(), laid.lastYear(), laid.turns, cameraPoint[1] - floor));
+                }
+            } else if (now - timelineAskedAt > 10_000) {
+                timelineWanted = false;
+                noticeText = "Point the phone at open ground for a moment, then press Lay it on the ground again";
+                noticeUntil = now + 7_000;
+            }
+        }
+        ArTimelinePath path = timelinePath;
+        if (path == null || bubblesOff()) return;
+        if (!gl.hasTexture(ArTimelinePath.DISC)) gl.queueTexture(ArTimelinePath.DISC, ArTimelinePath.disc());
+        if (!gl.hasTexture(ArTimelinePath.DOT)) gl.queueTexture(ArTimelinePath.DOT, ArTimelinePath.dot());
+        int next = path.next();
+        int nearest = -1;
+        float nearestAway = Float.MAX_VALUE;
+        float[] previous = null;
+        for (int i = 0; i < path.stops.size(); i++) {
+            float[] point = path.point(i);
+            if (point == null) return;
+            float grown = path.grown(i, now);
+            if (grown <= 0f) break;
+            float away = distance(point, cameraPoint);
+            float level = (float) Math.hypot(point[0] - cameraPoint[0], point[2] - cameraPoint[2]);
+            // The dots from the last stop, laid as this one grows.
+            if (previous != null) {
+                for (int d = 1; d <= 4; d++) {
+                    float t = d / 5f;
+                    if (grown < t) break;
+                    float[] at = {previous[0] + (point[0] - previous[0]) * t, point[1] + 0.003f, previous[2] + (point[2] - previous[2]) * t};
+                    Draw dot = Draw.of(null, flatOnFloor(at, 0.0, 0.07f, 0.07f), ArTimelinePath.DOT, 0.5f, distance(at, cameraPoint) + 0.05f);
+                    dot.tint = path.seen[i] ? PATH_GOLD : PATH_BLUE;
+                    dot.occlude = ArGl.STICKER_SLACK;
+                    draws.add(dot);
+                }
+            }
+            previous = point;
+            // The stop: gold once reached; the next to reach a little brighter.
+            float size = 0.42f * grown;
+            float alpha = path.seen[i] ? 0.7f : i == next ? 0.62f + 0.12f * (float) Math.sin(now / 700.0) : 0.5f;
+            float[] on = {point[0], point[1] + 0.004f, point[2]};
+            Draw disc = Draw.of(null, flatOnFloor(on, 0.0, size, size), ArTimelinePath.DISC, alpha * grown, away + 0.04f);
+            disc.tint = path.seen[i] ? PATH_GOLD : PATH_BLUE;
+            disc.additive = 0.6f;
+            disc.occlude = ArGl.STICKER_SLACK;
+            draws.add(disc);
+            // Its year on the floor just before it, to be read walking along the path.
+            String yearKey = "path:year:" + i;
+            float aspect = gl.aspect(yearKey);
+            if (aspect > 0f) {
+                double heading = path.headings[i];
+                float[] at = {point[0] - (float) Math.sin(heading) * 0.42f, point[1] + 0.005f, point[2] + (float) Math.cos(heading) * 0.42f};
+                float wide = 0.36f;
+                Draw year = Draw.of(null, flatOnFloor(at, heading, wide, wide * aspect), yearKey, 0.85f * grown, away + 0.03f);
+                year.occlude = ArGl.STICKER_SLACK;
+                draws.add(year);
+            }
+            if (grown >= 1f && level < ArTimelinePath.NEAR_M && level < nearestAway) {
+                nearest = i;
+                nearestAway = level;
+            }
+        }
+        if (qaTimeline()) {
+            long walked = now - path.laidAt - 5_000;
+            nearest = walked < 0 ? -1 : (int) Math.min(path.stops.size() - 1, walked / 3_000);
+        }
+        if (nearest != path.near) {
+            path.near = nearest;
+            path.nearSince = now;
+        }
+        if (nearest < 0) return;
+        // Reached: its card rises over it, a little ahead along the path.
+        float[] point = path.point(nearest);
+        float rise = Math.min(1f, (now - path.nearSince) / (float) ArTimelinePath.RISE_MS);
+        float ease = 1f - (1f - rise) * (1f - rise);
+        double heading = path.headings[nearest];
+        float[] card = {point[0] + (float) Math.sin(heading) * 0.55f, point[1] + TIMELINE_CARD_UP_M - 0.35f * (1f - ease),
+            point[2] - (float) Math.cos(heading) * 0.55f};
+        int drawn = draws.size();
+        ArScene.Item item = path.stops.get(nearest);
+        addCard(draws, item, card, cameraPoint, TIMELINE_CARD_WIDTH_M);
+        for (int i = drawn; i < draws.size(); i++) draws.get(i).alpha *= ease;
+        if (!path.seen[nearest] && now - path.nearSince >= ArTimelinePath.SEEN_MS) {
+            path.seen[nearest] = true;
+            path.seenCount++;
+            android.util.Log.i("OnThisSiteAR", "Timeline: reached " + path.years[nearest] + " (" + path.seenCount + " of " + path.stops.size() + ")");
+            if (path.done() && !path.doneTold) {
+                path.doneTold = true;
+                lastAppearAt = now;
+                runOnUiThread(() -> {
+                    vibrateConfirm();
+                    showFound("\u2728 You walked from " + path.firstYear() + " to " + path.lastYear());
+                });
+            }
+        }
+    }
+
+    /** A quad lying flat on the floor at `at`, its top toward `heading` (radians, 0 = -z), width by depth in metres. */
+    private static float[] flatOnFloor(float[] at, double heading, float width, float depth) {
+        float[] model = new float[16];
+        Matrix.setIdentityM(model, 0);
+        Matrix.translateM(model, 0, at[0], at[1], at[2]);
+        Matrix.rotateM(model, 0, (float) -Math.toDegrees(heading), 0f, 1f, 0f);
+        Matrix.rotateM(model, 0, -90f, 1f, 0f, 0f);
+        Matrix.scaleM(model, 0, width, depth, 1f);
+        return model;
+    }
+
+    /** Whether the place's basic understandings (up to ten of them) have been opened, so its other moments may come. */
+    private boolean basicsDone() {
+        int total = 0;
+        int found = 0;
+        for (ArScene.Item item : scene.items) {
+            if (!item.basic || item.isHere() || !visible(item)) continue;
+            total++;
+            if (discovered.contains(item.id)) found++;
+        }
+        return found >= Math.min(BASICS_FIRST, total);
+    }
+
+    /** GL thread: walked near enough to open this bubble by itself, nearer than where it first stood. */
+    private boolean walkedUpTo(String id, float distance) {
+        Anchor anchor = discoverAnchors.get(id);
+        if (anchor == null) return distance < DISCOVER_DISTANCE;
+        Float from = discoverFrom.get(anchor);
+        if (from == null) {
+            from = distance;
+            discoverFrom.put(anchor, from);
+        }
+        return distance < Math.min(DISCOVER_DISTANCE, from - DISCOVER_APPROACH_M);
+    }
+
+    /**
+     * GL thread: the welcome orb placed but not opened. Out of view for a while (the visitor
+     * turned away), it comes back just ahead; the look cue points to it meanwhile.
+     */
+    private void keepWelcomeNear(ArScene.Item here, float[] cameraPoint, double facing, long now) {
+        Anchor anchor = here == null ? null : discoverAnchors.get(here.id);
+        if (anchor == null) return;
+        double turn = anchor.getTrackingState() == TrackingState.TRACKING ? turnTo(anchor.getPose().getTranslation(), cameraPoint, facing) : Double.NaN;
+        boolean inView = !Double.isNaN(turn) && Math.abs(turn) <= FREE_VIEW_DEG + 5;
+        if (inView) {
+            welcomeAwaySince = 0;
+            return;
+        }
+        if (welcomeAwaySince == 0) welcomeAwaySince = now;
+        if (now - welcomeAwaySince < WELCOME_BACK_MS) return;
+        welcomeAwaySince = 0;
+        discoverAnchors.remove(here.id);
+        discoverShownAt.remove(here.id);
+        anchor.detach();
+        android.util.Log.i("OnThisSiteAR", "The welcome orb comes back ahead, unopened after " + (WELCOME_BACK_MS / 1000) + " s out of view");
+    }
+
     /**
      * Every nearby site at once, high up in its real direction (or, without a compass,
      * spread across the view): each rises in turn, and signs that lie the same way stack.
@@ -2904,6 +3298,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             skyHeading.put(item.id, heading);
             skyTier.put(item.id, tier);
         }
+        if (!waiting.isEmpty()) lastAppearAt = now;
     }
 
     private boolean skyTierTaken(double heading, int tier) {
@@ -3103,6 +3498,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         return lookingForSky;
     }
+
+    private static final long SKY_LABELS_KEEP_MS = 90_000;
+    private long skyLabelsNeededAt;
 
     /** GL thread, a few times a second while nothing flies: how much of the camera's picture is sky, or without scene labels how light it is. */
     private void lookForSky(Frame frame) {
@@ -3400,7 +3798,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private static final float LOOKED_S = 1.5f;
     private static final float LOOK_MOVED_M = 2.5f;
     // The cue waits this long with nothing unopened in view.
-    private static final long LOOK_CUE_QUIET_MS = 4000;
+    private static final long LOOK_CUE_QUIET_MS = 6000;
     // Room a bubble needs that way: FREE_MIN_M and the wall gap.
     private static final float LOOK_ROOM_M = 2.5f;
     private final float[] lookedFor = new float[LOOK_SLICES];
@@ -3470,9 +3868,12 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         boolean more = false;
         boolean earlierWaiting = false;
         ArScene.Item next = null;
+        boolean welcomeFirst = !welcomeOpen();
         for (ArScene.Item item : scene.items) {
             if (!visible(item) || item.isSky() || discovered.contains(item.id)) continue;
+            if (welcomeFirst && !item.isHere()) continue;
             Anchor anchor = discoverAnchors.get(item.id);
+            if (anchor == null && holdForBasics && item.later) continue;
             if (anchor == null) {
                 if (item.isHere() || item.hasSpot()) continue;
                 more = true;
@@ -3530,7 +3931,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         ArScene.Item here = hereItem();
         boolean pinWaiting = here != null && visible(here) && !discoverAnchors.containsKey(here.id);
         // Nor inside a wigwam, where everything else waits outside.
-        if (inView || pinWaiting || bubblesOff() || placing() || selfieMode || inWigwam(cameraPoint, 0f)) lookQuietSince = 0;
+        if (inView || pinWaiting || bubblesOff() || placing() || selfieMode || inWigwam(cameraPoint, 0f) || timelineWalking()) lookQuietSince = 0;
         else if (lookQuietSince == 0) lookQuietSince = now;
         boolean quiet = lookQuietSince != 0 && now - lookQuietSince >= LOOK_CUE_QUIET_MS;
         lookCueFind = find;
@@ -3629,7 +4030,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 // A sign is a window and has its ✕; the pin's orb gets one once it opens into its card.
                 if (item.isSky()) addCardDismiss(draws, drawn, SKY_WIDTH_M, distance);
                 // Moved by hand, it opens with a tap, like a bubble.
-                if (item.isHere() && !busy && nudge == null && distance < DISCOVER_DISTANCE && seenLongEnough(item.id, now) && discovered.add(item.id)) {
+                if (item.isHere() && !busy && nudge == null && walkedUpTo(item.id, distance) && seenLongEnough(item.id, now) && discovered.add(item.id)) {
                     runOnUiThread(() -> onDiscovered(item));
                 }
                 continue;
@@ -3640,7 +4041,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 stopped.add(item.id);
                 continue;
             }
-            if (!busy && !discovered.contains(item.id) && nudge == null && distance < DISCOVER_DISTANCE && seenLongEnough(item.id, now)) {
+            if (!busy && !discovered.contains(item.id) && nudge == null && walkedUpTo(item.id, distance) && seenLongEnough(item.id, now)) {
                 discovered.add(item.id);
                 runOnUiThread(() -> onDiscovered(item));
             }
@@ -3763,7 +4164,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     // ---- Things the camera recognizes ----
 
     // As soon as the last look is done, at most once a second.
-    private static final long LOOK_EVERY_MS = 1000;
+    // The on-device describer is asked at most every 4 s, and again within 1.2 s only to confirm
+    // a thing it just saw; a view it found nothing in waits 15 s unless the phone turns 25 degrees
+    // or moves 1.5 m (Jeremy, 2026-12-25, on AR's speed: the S25's log had it describing once a
+    // second the whole visit, the phone's AI busy beside the camera and the drawing).
+    private static final long LOOK_EVERY_MS = 4000;
+    private static final long LOOK_CONFIRM_MS = 1200;
+    private static final long LOOK_SAME_VIEW_MS = 15000;
+    private float[] lookedFrom;
+    private float[] lookedFacing;
 
     /** A thing the camera recognized (null: a look that found nothing), labeled where the middle of the view met it. */
     private static final class SeenThing {
@@ -3811,7 +4220,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             lastSteadyFacing = facing;
             lastSteadyAt = now;
         }
-        if (!steadyNow || now - lastLookAt < LOOK_EVERY_MS) return;
+        if (!steadyNow) return;
+        boolean confirming = seenCandidate != null && now - seenCandidateAt < SEEN_AGREE_MS;
+        if (now - lastLookAt < (confirming ? LOOK_CONFIRM_MS : LOOK_EVERY_MS)) return;
+        float[] lookFrom = cameraPose.getTranslation();
+        float[] lookFacing = cameraPose.getZAxis();
+        if (!confirming && lookedFrom != null && now - lastLookAt < LOOK_SAME_VIEW_MS && distance(lookFrom, lookedFrom) < 1.5f
+            && lookFacing[0] * lookedFacing[0] + lookFacing[1] * lookedFacing[1] + lookFacing[2] * lookedFacing[2] > 0.906f) return;
+        lookedFrom = lookFrom;
+        lookedFacing = lookFacing;
         lastLookAt = now;
         float[] point = surfaceAtCenter(frame, cameraPose);
         byte[] nv21;
@@ -4900,6 +5317,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * visitor is busy or the Monument has just risen. Looked at again every 1.5 s until there is
      * room. QA builds with files/qa-ar-midden bring one up 6 s in on every visit.
      */
+    private Boolean qaMiddenFlag;
+
+    private boolean qaMidden() {
+        if (qaMiddenFlag == null) qaMiddenFlag = BuildConfig.DEBUG && new java.io.File(getFilesDir(), "qa-ar-midden").exists();
+        return qaMiddenFlag;
+    }
+
     private void revealMidden(float[] viewProjection, Pose cameraPose, float[] cameraPoint) {
         if (middenDone || cameraOnly || session == null || portalInside) return;
         long now = SystemClock.uptimeMillis();
@@ -4923,7 +5347,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         middenDueAt = now + 1_500;
         if (!outdoors() || shootingAsset != null || placing() || sealPlaying() || selfieMode || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
-            || (monumentRoseAt != 0 && now - monumentRoseAt < 30_000) || (plantRoseAt != 0 && now - plantRoseAt < 20_000)) return;
+            || (monumentRoseAt != 0 && now - monumentRoseAt < 30_000) || (plantRoseAt != 0 && now - plantRoseAt < 20_000)
+            || (!roomForNew(now) && !qaMidden())) return;
         ArPlace.Asset asset = ArPlace.asset(ArPlace.MIDDEN);
         float floor = reach.floorLevel(cameraPoint);
         if (asset == null || Float.isNaN(floor) || cameraPoint[1] - floor < 0.7f || cameraPoint[1] - floor > 2.4f) return;
@@ -4959,6 +5384,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             placed.add(thing);
             middenFoundId = thing.id;
             middenRoseAt = now;
+            lastAppearAt = now;
             middenDone = true;
             getPreferences(MODE_PRIVATE).edit().putString(MIDDEN_DAY, today()).apply();
             noticeText = "Something lies on the ground ahead. Walk up to it";
@@ -5299,7 +5725,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             || placing() || sealPlaying() || selfieMode || celebration != null || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
             || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)
-            || (plantRoseAt != 0 && now - plantRoseAt < 20_000)) return;
+            || (plantRoseAt != 0 && now - plantRoseAt < 20_000) || (!qaPoints() && !roomForNew(now))) return;
         float floor = reach.floorLevel(cameraPoint);
         if (Float.isNaN(floor) || cameraPoint[1] - floor < 0.6f || cameraPoint[1] - floor > 2.4f) return;
         float[] back = cameraPose.getZAxis();
@@ -5327,6 +5753,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             point.yaw = (float) (random.nextFloat() * 2 * Math.PI);
             point.shownAt = now;
             glowPoint = point;
+            lastAppearAt = now;
             // The first of a visit is pointed out; after that they come quietly.
             if (pointsShown == 0) {
                 noticeText = "Something glows on the floor ahead. Walk up to it";
@@ -5741,7 +6168,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if (!plantArtReady(plantNext, look) || (!outdoors() && !qaPlants()) || portalInside || bubblesOff() || shootingAsset != null
             || placing() || sealPlaying() || selfieMode || celebration != null || inWigwam(cameraPoint, 0f)
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
-            || (glowPoint != null && glowPoint.wokenAt == 0)
+            || (glowPoint != null && glowPoint.wokenAt == 0) || (!qaPlants() && !roomForNew(now))
             || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 25_000)) return;
         float floor = reach.floorLevel(cameraPoint);
         if (Float.isNaN(floor) || cameraPoint[1] - floor < 0.6f || cameraPoint[1] - floor > 2.4f) return;
@@ -5774,6 +6201,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             plantsThisVisit.add(plantNext);
             plantNext = -1;
             plantRoseAt = now;
+            lastAppearAt = now;
             // The first of a visit is pointed out; after that they come up quietly.
             if (plantsShown == 0) {
                 noticeText = "Something is growing ahead. Walk up to it";
@@ -5988,7 +6416,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)
             || (glowPoint != null && glowPoint.wokenAt == 0)
             || (monumentRoseAt != 0 && now - monumentRoseAt < 25_000) || (middenRoseAt != 0 && now - middenRoseAt < 20_000)
-            || (plantRoseAt != 0 && now - plantRoseAt < 15_000));
+            || (plantRoseAt != 0 && now - plantRoseAt < 15_000) || (!quick && !roomForNew(now)));
     }
 
     private void bringLandAnimal(float[] viewProjection, Pose cameraPose, float[] cameraPoint, long now, boolean quick) {
@@ -6063,6 +6491,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         here.visit = new ArAnimalVisit(kind.ways, ArAnimals.read(kind), cameraPoint[0] - home[0], cameraPoint[2] - home[2], side, random.nextLong());
         here.body = new ArAnimals.Body(here.visit.shape, kind.ways.flock);
         animalsThisVisit.add(kind.key);
+        lastAppearAt = now;
         noticeText = kind.notice;
         noticeUntil = now + 7_000;
         android.util.Log.i("OnThisSiteAR", ArAnimals.describe(kind, away));
@@ -6447,7 +6876,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             return;
         }
         if (shootingAsset != null || placing() || sealPlaying() || selfieMode || inWigwam(cameraPoint, 0f)
-            || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE)) return;
+            || (infoPanel != null && infoPanel.getVisibility() == View.VISIBLE) || (!qaMonument() && !roomForNew(now))) return;
         for (ArPlace.Placed thing : placed) {
             if (!thing.removed && thing.asset.kind == ArPlace.Kind.BILLBOARD) {
                 monumentRisen = true;
@@ -6487,6 +6916,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 placed.add(thing);
                 monumentRisen = true;
                 monumentRoseAt = now;
+                lastAppearAt = now;
                 noticeText = "The Shinnecock Monument is rising out of the ground in the distance";
                 noticeUntil = now + (long) (ArEmerge.MONUMENT_RISE_S * 1000) + 2_000;
                 android.util.Log.i("OnThisSiteAR", String.format(Locale.US, "The Monument rises by itself %.1f m ahead (turned %.0f, scale %.2f%s)",
@@ -8255,6 +8685,15 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                 return;
             }
         }
+        if (picked != null && picked.itemId.startsWith(ArTimelinePath.STOP_PREFIX)) {
+            // A moment on the walk through time: a tap reads it in full.
+            ArTimelinePath path = timelinePath;
+            ArScene.Item stop = path == null ? null : path.item(picked.itemId);
+            if (stop != null) {
+                runOnUiThread(() -> showItem(stop));
+                return;
+            }
+        }
         if (picked != null && picked.itemId.startsWith(ArAnimals.ITEM_PREFIX)) {
             // An animal on the ground or in the sky: a tap opens its card.
             ArScene.Item card = ArAnimals.item(picked.itemId);
@@ -8557,6 +8996,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (bubblesHidden) return "";
             String turn = cameraField.turnHint();
             if (!turn.isEmpty()) return turn;
+            ArScene.Item start = hereItem();
+            if (start != null && !welcomeOpen()) return "Start here: tap the orb to begin";
             if (discovered.isEmpty()) return "Tap a bubble to open it";
             return cameraField.draggedOnce() ? "" : "Drag a bubble down or up to move it";
         }
@@ -8592,6 +9033,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         String id = reachHintId;
         if (id != null && SystemClock.uptimeMillis() < reachHintUntil && discoverAnchors.containsKey(id) && !discovered.contains(id)) return REACH_HINT;
         if (lookCueWalk && lookCueSide() == 0 && SystemClock.uptimeMillis() - lookCueAt < 1500) return "Walk somewhere new to find more";
+        ArScene.Item welcome = hereItem();
+        if (welcome != null && !welcomeOpen() && discoverAnchors.containsKey(welcome.id)) return "Start here: walk up to the orb or tap it";
+        ArTimelinePath walking = timelinePath;
+        if (walking != null && !walking.done()) {
+            return walking.seenCount == 0 ? "Walk the path from " + walking.firstYear() + " · each moment rises as you reach it"
+                : walking.seenCount + " of " + walking.stops.size() + " moments · walk on along the path";
+        }
         if (discovered.isEmpty()) return "Walk up to a bubble or tap it";
         if (!draggedOnce) return "Drag a bubble down or up to move it · pinch a card to size it";
         if (!seenThings.isEmpty()) return seenGestured ? "" : "Drag a word to move it · pinch to size and turn it";
@@ -8630,6 +9078,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         FrameLayout root = new FrameLayout(this);
         uiRoot = root;
         if (cameraOnly) {
+            // Without ARCore there is no floor to lay the walk through time on.
+            scene.items.removeIf(item -> ArTimelinePath.ITEM_ID.equals(item.id));
             cameraField = new ArCameraField(this, scene, cameraHost(), loader);
             root.addView(cameraField, new FrameLayout.LayoutParams(-1, -1));
         } else {
@@ -8963,17 +9413,20 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         return current == null || current.far || rewardVisit ? null : current.story;
     }
 
-    /** "Story of this place", in a slim pill above the cameras; a tap opens the story (its two choices take the pill's place). */
+    /**
+     * The place's story: a round book icon right of Selfie (Jeremy, 2026-12-25: "make the story
+     * of this place just an icon and put it to the right of the selfie mode so that it takes up
+     * less space"); a tap opens the story, its two choices above the lenses.
+     */
     private TextView buildStoryButton() {
-        storyButton = text(13, true, "Story of this place");
-        storyButton.setGravity(Gravity.CENTER);
+        storyButton = text(13, true, "");
+        storyButton.setGravity(Gravity.CENTER_VERTICAL);
         android.graphics.drawable.Drawable book = getDrawable(R.drawable.ic_ar_story).mutate();
-        book.setBounds(0, 0, dp(18), dp(18));
+        book.setBounds(0, 0, dp(20), dp(20));
         storyButton.setCompoundDrawables(book, null, null, null);
-        storyButton.setCompoundDrawablePadding(dp(7));
-        storyButton.setBackground(rounded(Color.argb(150, 20, 26, 23), 18));
-        storyButton.setPadding(dp(14), 0, dp(16), 0);
-        storyButton.setForeground(pressRipple(18));
+        storyButton.setBackground(rounded(Color.argb(150, 20, 26, 23), 20));
+        storyButton.setPadding(dp(10), 0, 0, 0);
+        storyButton.setForeground(pressRipple(20));
         ArStoryTrack story = sceneStory();
         storyButton.setContentDescription("Story of " + (story == null || story.title.isEmpty() ? "this place" : story.title)
             + ". Tell it in a video or a selfie video, read aloud or written in.");
@@ -9338,6 +9791,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         storyChooser.setVisibility(inStory && !recording ? View.VISIBLE : View.GONE);
         // INVISIBLE while a video records (the time left is in its place), so nothing below moves.
         storyButton.setVisibility(story == null ? View.GONE : inStory || recording ? View.INVISIBLE : View.VISIBLE);
+        if (storySpacer != null) storySpacer.setVisibility(story == null ? View.GONE : View.INVISIBLE);
         TextView active = storyMode == ArStoryTrack.MODE_READ ? storyChoiceRead : storyChoiceText;
         for (TextView choice : new TextView[] {storyChoiceRead, storyChoiceText}) {
             choice.setBackground(choice == active ? rounded(Color.rgb(46, 125, 84), 14) : null);
@@ -9511,6 +9965,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         wideShownLogged = false;
         android.util.Log.i("OnThisSiteAR", on ? "AR wide: " + wideLens.label() + "x chosen" : "AR wide: back to 1x");
         showLens();
+        // The ultrawide's pictures are asked for only while they are shown.
+        if (sharedCamera != null) sharedCamera.wantWide(on);
         if (!on) return;
         wideCame = false;
         long chosenAt = wideOnAt;
@@ -9519,7 +9975,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             android.util.Log.w("OnThisSiteAR", "AR wide: no ultrawide picture came");
             toast("The wide lens didn't start, so AR stays at 1\u00d7.");
             setWide(false);
-        }, 3000);
+        }, 4500);
     }
 
     private String selfieHint() {
@@ -10228,7 +10684,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private ArCameraField.Host cameraHost() {
         return new ArCameraField.Host() {
             @Override public boolean visible(ArScene.Item item) {
-                return ArActivity.this.visible(item);
+                if (!ArActivity.this.visible(item)) return false;
+                // As in full AR: the welcome first, and the place's people and dated moments after its basics.
+                if (!item.isHere() && !item.isSky() && !welcomeOpen()) return false;
+                return !item.later || basicsDone();
             }
             @Override public boolean discovered(ArScene.Item item) {
                 return discovered.contains(item.id);
@@ -10319,15 +10778,20 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         capsuleParams.leftMargin = dp(10);
         titleRow.addView(capsuleRow, capsuleParams);
         top.addView(titleRow);
+        // Just above the lenses, in two lines when it needs them (Jeremy, 2026-12-25: the line
+        // was cut off in the middle).
         hint = text(14, true);
-        hint.setSingleLine(true);
-        hint.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        hint.setMaxLines(2);
+        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        hint.setGravity(Gravity.CENTER);
         hint.setVisibility(View.GONE);
         hint.setBackground(rounded(Color.argb(170, 20, 26, 23), 18));
         hint.setPadding(dp(14), dp(8), dp(14), dp(8));
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-2, -2);
         hintParams.gravity = Gravity.CENTER_HORIZONTAL;
         hintParams.topMargin = dp(10);
+        hintParams.leftMargin = dp(8);
+        hintParams.rightMargin = dp(8);
         // The look-this-way cue at the side of the screen, under the bars.
         lookCue = new ArLookCue(this);
         root.addView(lookCue, new FrameLayout.LayoutParams(-1, -1));
@@ -10381,12 +10845,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             // Hide all / Show all, right of the shutter (keeping it centred).
             hideButton = buildHideButton();
             controls.addView(hideButton, new LinearLayout.LayoutParams(dp(68), -2));
-            // Above the cameras, in one place: the Story button, its two choices once it is open, and
-            // the time left while a video records (so nothing jumps as one takes another's place).
+            // Above the cameras, in one place: the story's two choices once it is open, and the time
+            // left while a video records.
             FrameLayout slot = new FrameLayout(this);
-            FrameLayout.LayoutParams storyParams = new FrameLayout.LayoutParams(-2, dp(36), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            storyParams.topMargin = dp(10);
-            slot.addView(buildStoryButton(), storyParams);
             FrameLayout.LayoutParams chooserParams = new FrameLayout.LayoutParams(-2, dp(36), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             chooserParams.topMargin = dp(10);
             slot.addView(buildStoryChooser(), chooserParams);
@@ -10408,7 +10869,20 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-2, -2);
             modeParams.gravity = Gravity.CENTER_HORIZONTAL;
             modeParams.topMargin = dp(10);
-            cameraControls.addView(buildModeSwitch(), modeParams);
+            // The story's icon right of Selfie; a blank as wide on the left keeps the modes centred.
+            LinearLayout modeRow = row();
+            modeRow.setGravity(Gravity.CENTER_VERTICAL);
+            storySpacer = new View(this);
+            // Made before the modes, which show or hide it as they are set up.
+            TextView story = buildStoryButton();
+            LinearLayout.LayoutParams spacerParams = new LinearLayout.LayoutParams(dp(40), dp(1));
+            spacerParams.rightMargin = dp(8);
+            modeRow.addView(storySpacer, spacerParams);
+            modeRow.addView(buildModeSwitch(), new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams storyParams = new LinearLayout.LayoutParams(dp(40), dp(40));
+            storyParams.leftMargin = dp(8);
+            modeRow.addView(story, storyParams);
+            cameraControls.addView(modeRow, modeParams);
             LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(-2, -2);
             controlsParams.gravity = Gravity.CENTER_HORIZONTAL;
             controlsParams.topMargin = dp(10);
@@ -10699,6 +11173,24 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         if ("place".equals(item.action) && (placeButton.getVisibility() == View.VISIBLE || qaSuggestion)) {
             addSuggestionTiles();
             pointOutPlace();
+        }
+        if ("timeline".equals(item.action) && !cameraOnly && scene.timeline != null) {
+            boolean laid = timelinePath != null;
+            infoActions.addView(button(laid ? "Put it away" : "Lay it on the ground", v -> {
+                if (laid) {
+                    timelineAwayWanted = true;
+                } else {
+                    timelineAskedAt = SystemClock.uptimeMillis();
+                    timelineWanted = true;
+                }
+                infoPanel.setVisibility(View.GONE);
+            }));
+        }
+        if ("timeline-away".equals(item.action) && timelinePath != null) {
+            infoActions.addView(button("Put the path away", v -> {
+                timelineAwayWanted = true;
+                infoPanel.setVisibility(View.GONE);
+            }));
         }
         if ("portal".equals(item.action) && !cameraOnly) {
             boolean open = portalOpen;
