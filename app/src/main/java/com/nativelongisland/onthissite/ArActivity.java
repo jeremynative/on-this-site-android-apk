@@ -7786,7 +7786,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         if (placingAsset != null) {
             boolean arrow = placingAsset.kind == ArPlace.Kind.ARROW;
-            if (placingAsset == ArPlace.REWARD) return aimFound ? "Tap to set the wigwam down here" : "Aim at open ground, moving the phone slowly";
+            if (placingAsset == ArPlace.REWARD) return aimFound ? "Tap to set the wigwam's door here \u00b7 pinch to size it" : "Aim at open ground nearby, moving the phone slowly";
             if (placingAsset.kind == ArPlace.Kind.WIGWAM) {
                 return aimFound ? "Tap to set the wigwam's door here (it is 4 m across) \u00b7 pinch to size it"
                     : "Aim at open ground nearby, moving the phone slowly";
