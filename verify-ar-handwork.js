@@ -8,8 +8,8 @@ const path = require("path");
 const folder = path.join(__dirname, "app/src/main/assets/ar/handwork");
 const code = fs.readFileSync(path.join(__dirname, "app/src/main/java/com/nativelongisland/onthissite/ArHandwork.java"), "utf8");
 const words = JSON.parse(fs.readFileSync(path.join(folder, "words.json"), "utf8"));
-const things = [...code.matchAll(/new Thing\("([a-z]+)", (?:MADE|WAMPUM), "([^"]+)", "([^"]+)", (true|false), ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, "[^"]+"\)/g)];
-assert.strictEqual(things.length, 9, "nine things");
+const things = [...code.matchAll(/new Thing\("([a-z-]+)", (?:MADE|WAMPUM), "([^"]+)", "([^"]+)", (true|false), ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, "[^"]+"\)/g)];
+assert.strictEqual(things.length, 14, "fourteen things");
 assert.deepStrictEqual(things.map((thing) => thing[1]).sort(), Object.keys(words).sort(), "each thing has its words");
 for (const [, key, , , lies, wide, tall, deep] of things) {
   const said = words[key];
