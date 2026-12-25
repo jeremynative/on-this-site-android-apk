@@ -6341,8 +6341,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             door = thing.door;
         }
         boolean reward = thing != null ? thing.asset == ArPlace.REWARD : placingAsset == ArPlace.REWARD;
-        ArWigwam.addMeshes(base, scale, door, reward, gl::hasTexture, meshes);
         float since = reward ? rewardSince() : 0f;
+        ArWigwam.addMeshes(base, scale, door, reward ? ArRewardWigwam.glow(since) : null, gl::hasTexture, meshes);
         if (reward) ArRewardWigwam.addMeshes(base, scale, since, gl::hasTexture, meshes);
         if (reward && thing != null) stepReward(thing, base, scale, cameraPoint);
         if (id != null && !reward) {
@@ -6364,6 +6364,13 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             draws.add(draw);
         }
         float[] model = ArWigwam.model(base, scale);
+        if (reward && in && rewardTold) {
+            // The beads, and the stump under them: a tap brings the message about them back.
+            float[] heap = ArWigwam.local(model, 0f, ArRewardWigwam.HEAP_UP, -ArWigwam.RZ);
+            float yaw = ArPlacement.yawTowards(heap[0], heap[2], cameraPoint[0], cameraPoint[2]);
+            draws.add(Draw.posed(ArRewardWigwam.ORB_ID, new Pose(heap, ArPlacement.yawQuaternion(yaw)), null,
+                ArRewardWigwam.HEAP_WIDE * scale, ArRewardWigwam.HEAP_HIGH * scale, 0f, distance(heap, cameraPoint)));
+        }
         if (id != null && !in) {
             float[] middle = new float[4];
             Matrix.multiplyMV(middle, 0, model, 0, new float[] {0f, 1.2f, -ArWigwam.RZ, 1f}, 0);
@@ -6401,6 +6408,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private float[] rewardGhost;
     private long rewardGhostAt;
     private TextView rewardClose;
+    // When the pop-up was last closed (0: never); for a while after it the hint says how to bring it back.
+    private volatile long rewardShutAt;
+    private static final long REWARD_AGAIN_MS = 9000;
 
     // Its floor until ARCore has found one: this far under the phone, and as far ahead as this.
     private static final float REWARD_EYE_M = 1.35f;
@@ -6575,6 +6585,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private String rewardHint() {
         if (placingAsset != null) return aimFound ? "Tap to set it down here \u00b7 pinch to size it" : "Point at the floor and move the phone slowly";
         if (selectedPlace != null) return "Pinch to make it bigger or smaller";
+        if (rewardShutAt != 0L && celebration == null && SystemClock.uptimeMillis() - rewardShutAt < REWARD_AGAIN_MS) return "Tap the beads to see the message again";
         if (rewardOpenedAt != 0L || rewardStanding() == null) return "";
         return rewardInsideAt != 0L ? "Walk up to the glowing orb, or tap it" : "Walk to the door and go in";
     }
@@ -6591,8 +6602,11 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /**
      * "Congratulations, you were rewarded 73 beads for finding the wigwam on the map" (Jeremy's words, 2026-12-25),
-     * in the middle over the dimmed view; closed, the wigwam can be looked at as long as one likes, and Close stands
-     * under the shutter.
+     * over the dimmed view, a third of the way down, with every one of the beads hung over it and the camera's buttons
+     * put away (2026-12-24: "hide the camera settings at the bottom and move this congratulations window maybe 1/3 of
+     * the way down on the screen, and above it can be a neat assortment of the beads on a string"). Closed, the wigwam
+     * can be looked at as long as one likes, and Close stands under the shutter; a tap on the beads on the stump brings
+     * it back ("they can click on the wampum on the log to see this message once again").
      */
     private void showRewardCard() {
         if (isFinishing() || uiRoot == null || celebration != null) return;
@@ -6613,7 +6627,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         TextView title = text(20, true, "Congratulations, you were rewarded " + scene.rewardShells + " beads for finding the wigwam on the map.");
         title.setGravity(Gravity.CENTER);
         words.addView(title);
-        TextView what = text(15, false, scene.rewardQuahogs + " purple and " + (scene.rewardShells - scene.rewardQuahogs) + " white, for your wampum belt.");
+        TextView what = text(15, false, scene.rewardQuahogs + " purple and " + (scene.rewardShells - scene.rewardQuahogs) + " white,\nfor your wampum belt.");
         what.setGravity(Gravity.CENTER);
         what.setTextColor(Color.rgb(200, 214, 205));
         what.setPadding(0, dp(8), 0, dp(10));
@@ -6622,7 +6636,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             if (celebration != layer) return;
             celebration = null;
             layer.animate().alpha(0f).setDuration(250).withEndAction(() -> uiRoot.removeView(layer)).start();
+            rewardShutAt = SystemClock.uptimeMillis();
             rewardClose.setVisibility(View.VISIBLE);
+            syncClearView();
         };
         words.addView(choice("Look around", true, v -> close.run()));
         card.addView(words, new FrameLayout.LayoutParams(-1, -2));
@@ -6632,10 +6648,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         xParams.setMargins(0, dp(4), dp(4), 0);
         card.addView(x, xParams);
         int wide = Math.min(dp(380), getResources().getDisplayMetrics().widthPixels - dp(48));
-        layer.addView(card, new FrameLayout.LayoutParams(wide, -2, Gravity.CENTER));
+        int down = uiRoot.getHeight() / 3;
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(wide, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        cardParams.topMargin = down;
+        layer.addView(card, cardParams);
+        // The camera's hole in the screen: the beads begin under it.
+        float hole = 0f;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && uiRoot.getRootWindowInsets() != null && uiRoot.getRootWindowInsets().getDisplayCutout() != null) {
+            hole = uiRoot.getRootWindowInsets().getDisplayCutout().getSafeInsetTop();
+        }
+        layer.addView(new ArBeadStrands(this, scene.rewardShells, scene.rewardQuahogs, hole),
+            new FrameLayout.LayoutParams(wide, down - dp(10), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         layer.setOnClickListener(v -> close.run());
         uiRoot.addView(layer, new FrameLayout.LayoutParams(-1, -1));
         celebration = layer;
+        syncClearView();
         layer.setAlpha(0f);
         layer.animate().alpha(1f).setDuration(300).start();
         vibrateConfirm();
@@ -7690,7 +7717,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         }
         Draw picked = pick(x, y, draws, viewProjection);
         if (picked != null && ArRewardWigwam.ORB_ID.equals(picked.itemId)) {
-            openReward();
+            if (rewardTold) runOnUiThread(this::showRewardCard);
+            else openReward();
             return;
         }
         if (picked != null && PORTAL_ID.equals(picked.itemId)) {
@@ -9399,7 +9427,9 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private void syncClearView() {
         if (cameraControls == null || statusCapsule == null) return;
         boolean placingNow = placeTools.getVisibility() == View.VISIBLE || (rewardVisit && placingAsset != null);
-        cameraControls.setVisibility(placingNow && video == null ? View.GONE : View.VISIBLE);
+        boolean told = rewardVisit && celebration != null;
+        cameraControls.setVisibility((placingNow || told) && video == null ? View.GONE : View.VISIBLE);
+        topBar.setVisibility(told ? View.INVISIBLE : View.VISIBLE);
         statusCapsule.setVisibility(rewardVisit ? View.GONE : placingNow || selfieMode ? View.INVISIBLE : View.VISIBLE);
         topBar.getBackground().setAlpha(placingNow || rewardVisit ? 0 : 255);
     }

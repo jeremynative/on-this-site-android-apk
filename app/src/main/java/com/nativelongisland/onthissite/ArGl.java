@@ -867,8 +867,8 @@ final class ArGl {
         // the fire lighting it (world position; null for none).
         float sun = 1f;
         float[] fire;
-        // Above 0 that light is no fire but the found wigwam's orb (ArRewardWigwam): this bright, paler and without a flicker.
-        float glow;
+        // That light is no fire but the found wigwam's orb (ArRewardWigwam): this colour, without a flicker. Null: a fire's.
+        float[] glow;
         // How many of the mesh's corners are drawn (0: all of them).
         int corners;
         // Where its shadow falls: a point on the surface it stands on or is stuck
@@ -943,6 +943,8 @@ final class ArGl {
     }
 
     private static final float[] NO_FIRE = {0f, 0f, 0f};
+    // The colour of a fire's light.
+    private static final float[] FIRE = {1f, 0.56f, 0.24f};
     // A clip plane that keeps everything (dot(p, 0) - (-1) = 1, never below).
     static final float[] NO_CLIP = {0f, 0f, 0f, -1f};
     // How much more slack (ArGl.HIDDEN's margin, times this) a sticker lying on its surface has.
@@ -985,9 +987,9 @@ final class ArGl {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Ambient"), draw.ambient);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Sun"), draw.sun);
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(meshProgram, "u_FirePos"), 1, draw.fire != null ? draw.fire : NO_FIRE, 0);
-        boolean orb = draw.glow > 0f;
-        float flame = draw.fire == null ? 0f : orb ? draw.glow * (1f + 0.07f * (float) Math.sin(time * 1.9f)) : fireStrength(time);
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(meshProgram, "u_FireLight"), flame, (orb ? 0.68f : 0.56f) * flame, (orb ? 0.38f : 0.24f) * flame);
+        float[] flame = draw.glow != null ? draw.glow : FIRE;
+        float strong = draw.fire == null ? 0f : draw.glow != null ? 1f + 0.07f * (float) Math.sin(time * 1.9f) : fireStrength(time);
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(meshProgram, "u_FireLight"), flame[0] * strong, flame[1] * strong, flame[2] * strong);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Shine"), draw.shine);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(meshProgram, "u_Metal"), draw.metal);
         // Seen from inside its house, a cut-out's soft edges are drawn solid: they let the room's pale ceiling through, a bright

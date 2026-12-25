@@ -1115,7 +1115,9 @@ final class ArModelPreview {
             float[] door = new float[8];
             float[] pusher = {view.eye[0], view.eye[1], view.eye[2] - 0.55f};
             for (int i = 0; i < 60; i++) ArWigwam.stepDoor(door, pusher, 1f / 60f, view.time + i / 60f);
-            ArWigwam.addMeshes(base, 1f, door, asset == ArPlace.REWARD, gl::hasTexture, meshes);
+            ArWigwam.addMeshes(base, 1f, door, asset == ArPlace.REWARD ? ArRewardWigwam.glow(view.time - 10f) : null, gl::hasTexture, meshes);
+        } else if (asset == ArPlace.REWARD) {
+            ArWigwam.addMeshes(base, 1f, null, ArRewardWigwam.glow(view.time - 10f), gl::hasTexture, meshes);
         } else if (asset.kind == ArPlace.Kind.BILLBOARD) {
             ArBillboard.addMeshes(base, 1f, view.time, gl::hasTexture, meshes);
         } else if (asset.kind == ArPlace.Kind.ARCHER) {

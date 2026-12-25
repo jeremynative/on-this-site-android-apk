@@ -38,15 +38,25 @@ final class ArRewardWigwam {
     private static final String ORB = "wig:orb";
     private static final String HALO = "wig:halo";
     private static final String SHADE = "wig:shade";
+    /** Its light in the doorway and on the ground before it, seen from outside (ArWigwam.doorLight). */
+    static final String DOOR_GLOW = "wig:orbdoor";
+    static final String DOOR_SPILL = "wig:orbspill";
 
-    /** How bright the orb's light is on the house round it (a fire's is about 1.15). */
-    static final float GLOW = 1.3f;
+    // The orb is bright purple (Jeremy, 2026-12-24: "instead of a golden orb, maybe make it a bright purple orb"). So is its
+    // light on the house round it (a fire's red is about 1.15), until it opens: then it grows pale, so a white bead looks white.
+    private static final int PURPLE = 0xFFA43AFF;
+    private static final float[] CLOSED = {0.92f, 0.5f, 1.5f};
+    private static final float[] OPENED = {1.12f, 1.02f, 1.2f};
     // The stump stands this much larger than its model, and the beads on it with it.
     private static final float SIZE = 1.15f;
     // The stump's height where the beads lie, and the orb's middle over it (metres, in the wigwam's own frame).
     private static final float STUMP_TOP = 0.4635f * SIZE;
     private static final float ORB_UP = 0.25f;
     private static final float ORB_ACROSS = 0.3f;
+    // What a tap finds of the stump with the beads on it, once they lie there: its middle, its width and its height.
+    static final float HEAP_UP = 0.42f;
+    static final float HEAP_WIDE = 0.62f;
+    static final float HEAP_HIGH = 0.9f;
     // Within this of the stump (along the ground) the orb opens.
     private static final float NEAR = 1.25f;
 
@@ -54,21 +64,26 @@ final class ArRewardWigwam {
 
     static String[] textures() {
         return new String[] {"wig:thatch", "wig:pole", "wig:inner", "wig:floor", "wig:mat", "wig:door", "wig:contact",
-            "wig:doorglow", "wig:doorspill", "wig:sky", SHELLS, STUMP, ORB, HALO, SHADE};
+            "wig:sky", DOOR_GLOW, DOOR_SPILL, SHELLS, STUMP, ORB, HALO, SHADE};
     }
 
     /** Whether a picture is its own rather than the wigwam's (the wigwam's bark and mats tile; these don't). */
     static boolean own(String key) {
-        return SHELLS.equals(key) || STUMP.equals(key) || ORB.equals(key) || HALO.equals(key) || SHADE.equals(key);
+        return SHELLS.equals(key) || STUMP.equals(key) || ORB.equals(key) || HALO.equals(key) || SHADE.equals(key)
+            || DOOR_GLOW.equals(key) || DOOR_SPILL.equals(key);
     }
 
     /** One of its own pictures (the shapes are read with theirs), or null for the wigwam's. */
     static Bitmap texture(String key, Resources resources) {
         switch (key) {
             case ORB:
-                return ArCards.orb(ArCards.layerColor(ArScene.LAYER_FAMILY));
+                return ArCards.orb(PURPLE);
             case HALO:
-                return halo();
+                return light(0.5f, 200);
+            case DOOR_GLOW:
+                return light(0.62f, 242);
+            case DOOR_SPILL:
+                return ArWigwam.doorSpill(156, 66, 250);
             case SHADE:
                 return ArPlace.shadowBlob();
             case SHELLS:
@@ -84,14 +99,14 @@ final class ArRewardWigwam {
         }
     }
 
-    /** The warm light in the air round the orb. */
-    private static Bitmap halo() {
+    /** The purple light in the air round the orb, and in the doorway (its middle this far down, this strong). */
+    private static Bitmap light(float down, int strong) {
         int size = 256;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setShader(new RadialGradient(size / 2f, size / 2f, size / 2f,
-            new int[] {Color.argb(200, 255, 214, 150), Color.argb(90, 255, 190, 104), Color.argb(26, 246, 164, 70), Color.argb(0, 240, 150, 60)},
-            new float[] {0f, 0.3f, 0.62f, 1f}, Shader.TileMode.CLAMP));
+        paint.setShader(new RadialGradient(size / 2f, size * down, size / 2f,
+            new int[] {Color.argb(strong, 216, 166, 255), Color.argb(strong * 3 / 4, 170, 84, 255), Color.argb(strong / 4, 142, 48, 246), Color.argb(0, 120, 34, 232)},
+            new float[] {0f, 0.3f, 0.65f, 1f}, Shader.TileMode.CLAMP));
         new Canvas(bitmap).drawRect(0, 0, size, size, paint);
         return bitmap;
     }
@@ -385,6 +400,20 @@ final class ArRewardWigwam {
         return ArWigwam.local(ArWigwam.model(base, scale), 0f, STUMP_TOP + ORB_UP + 0.4f, -ArWigwam.RZ);
     }
 
+    /** The colour of its light on the house, since seconds after the orb opened (below 0: it is closed). */
+    static float[] glow(float since) {
+        float open = opened(since);
+        float[] colour = new float[3];
+        for (int i = 0; i < 3; i++) colour[i] = CLOSED[i] + (OPENED[i] - CLOSED[i]) * open;
+        return colour;
+    }
+
+    /** How far the orb has opened, 0 to 1. */
+    private static float opened(float since) {
+        float open = Math.max(0f, Math.min(1f, since / 0.9f));
+        return open * open * (3f - 2f * open);
+    }
+
     /** Whether a point (world) is close enough to the stump for the orb to open. */
     static boolean near(float[] base, float scale, float[] point) {
         float[] at = ArWigwam.toLocal(base, scale, point);
@@ -398,19 +427,20 @@ final class ArRewardWigwam {
         Shape wood = stump;
         float[] model = ArWigwam.model(base, scale);
         float[] light = light(base, scale);
+        float[] glow = glow(since);
         float[] house = ArWigwam.house(base, scale);
-        if (lying != null && ready.has(SHELLS)) meshes.add(lit(lying, model, SHELLS, 0.2f, 0.16f, 26f, light, house));
+        if (lying != null && ready.has(SHELLS)) meshes.add(lit(lying, model, SHELLS, 0.2f, 0.16f, 26f, light, glow, house));
         if (wood == null || beads == null || !ready.has(STUMP)) return;
         float[] middle = model.clone();
         Matrix.translateM(middle, 0, 0f, 0f, -ArWigwam.RZ);
         Matrix.scaleM(middle, 0, SIZE, SIZE, SIZE);
-        meshes.add(lit(wood.mesh, middle, STUMP, 0.12f, 0.04f, 10f, light, house));
+        meshes.add(lit(wood.mesh, middle, STUMP, 0.12f, 0.04f, 10f, light, glow, house));
         if (since < SWELL) return;
         int many = beads();
         // They fall in their order, so those that lie are the first part of the pile's one mesh.
         int down = since >= POURED ? many : Math.max(0, Math.min(many, (int) Math.floor((since - SWELL - FALL) * many / POUR) + 1));
         if (down > 0) {
-            ArGl.MeshDraw draw = lit(beads, model, STUMP, 0.3f, 0.3f, 34f, light, house);
+            ArGl.MeshDraw draw = lit(beads, model, STUMP, 0.3f, 0.3f, 34f, light, glow, house);
             draw.corners = beads.count / many * down;
             meshes.add(draw);
         }
@@ -419,18 +449,18 @@ final class ArRewardWigwam {
             if (t <= 0f) break;
             float[] m = new float[16];
             Matrix.multiplyMM(m, 0, model, 0, fallen(k, Math.min(1f, t)), 0);
-            meshes.add(lit((quahog(k, shells, purple) ? purpleBead : whiteBead).mesh, m, STUMP, 0.3f, 0.3f, 34f, light, house));
+            meshes.add(lit((quahog(k, shells, purple) ? purpleBead : whiteBead).mesh, m, STUMP, 0.3f, 0.3f, 34f, light, glow, house));
         }
     }
 
-    private static ArGl.MeshDraw lit(ArGl.Mesh mesh, float[] model, String texture, float lighter, float gloss, float shine, float[] light, float[] house) {
+    private static ArGl.MeshDraw lit(ArGl.Mesh mesh, float[] model, String texture, float lighter, float gloss, float shine, float[] light, float[] glow, float[] house) {
         ArGl.MeshDraw draw = ArGl.MeshDraw.textured(mesh, model, texture);
         draw.gloss = gloss;
         draw.shine = shine;
         // A little lighter than the rest of the house, so it is what is seen first.
         draw.sun = ArWigwam.INSIDE_SUN + lighter;
         draw.fire = light;
-        draw.glow = GLOW;
+        draw.glow = glow;
         draw.house = house;
         return draw;
     }
@@ -446,8 +476,7 @@ final class ArRewardWigwam {
             float lying = Math.max(0f, Math.min(1f, (since - SWELL - FALL) / POUR));
             if (lying > 0f) quads.add(ArWigwam.flat(model, 0f, STUMP_TOP + 0.003f, -ArWigwam.RZ, 0.17f, SHADE, 0.6f * lying, 0f).housed(1f));
         }
-        float open = Math.max(0f, Math.min(1f, since / 0.9f));
-        open = open * open * (3f - 2f * open);
+        float open = opened(since);
         float breath = (float) Math.sin(time * 1.9f);
         float[] point = ArWigwam.local(model, 0f, STUMP_TOP + ORB_UP * (1f - 0.55f * open) + 0.012f * (float) Math.sin(time * 0.9f) * (1f - open), -ArWigwam.RZ);
         if (ready.has(HALO)) {
