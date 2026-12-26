@@ -547,7 +547,7 @@ final class ArWigwam {
                 + CITE_DICTIONARY + "193"),
         new Label("corn", "Indian corn", "sowhámmen", Record.JEFFERSON, new float[] {-0.92f, 1.92f, -1.9f}).tells(
             "Corn, beans and squash reached Long Island less than a thousand years ago, perhaps along trade networks from the "
-                + "Midwest. In spring women planted them together in mounds, in small gardens near the bays where families "
+                + "Midwest. In spring women planted them together in mounds, in gardens near the bays where families "
                 + "gathered; in fall the corn was harvested, dried and stored for winter, like the braids hanging here. Long "
                 + "Island's Algonquian peoples tell that corn came from a crow, who dropped the seeds over the village, and Samson "
                 + "Occom recorded a Montaukett tradition of Cauwonnuntoh, the god of the west, who brought corn, beans and squash. "

@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- AR's sticker drawer says how stickers come now: every 100 points of beads bring one you don't have yet.
+  Test: Open AR and press Place: the note under your stickers says "Every 100 points of beads bring a sticker you don't have yet" and its button says Get a sticker.
+- AR's words no longer call Native baskets, beads, gardens or places small or tiny: they say what each thing is and give its measure.
+  Test: In AR, open the David Fowler basket and the wampum beads: the words say "This basket of wood splints" and "a quarter of an inch long or less".
 - AR's camera runs faster: 60 pictures a second where the phone offers it, and the .6 lens works only while you use it.
   Test: Open AR outdoors and move the phone side to side: the picture is smoother than before. Press .6, then 1×: the picture holds still a moment, with no black.
 - AR starts with the place's welcome orb. Nothing else comes until you open it, and the place's basics come before its people and old moments.

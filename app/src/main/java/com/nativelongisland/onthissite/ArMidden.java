@@ -105,7 +105,7 @@ final class ArMidden {
             "In the 1800s collectors such as Gabriel Furman and William Wallace Tooker dug into the great shell heaps "
                 + "around Jamaica Bay and carted away what they found without recording it. Around the world, middens "
                 + "were also dug away for farming, building and commerce.\n\n"
-                + "Then came roads and houses. Brooklyn's first scientific excavations, in the 1940s, were at small "
+                + "Then came roads and houses. Brooklyn's first scientific excavations, in the 1940s, were at "
                 + "sites in the way of the Belt Parkway. At Hook Creek, near Valley Stream, Arthur Parker recorded a "
                 + "village site and shell heap in 1922; both have since been destroyed by development. Eroding shores "
                 + "take others.",
