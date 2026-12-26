@@ -4,6 +4,12 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The app's icon is the purple of a wampum bead.
+  Test: Look at the icon on your home screen: Long Island in its colors on a purple square.
+- Everybody on the map is dressed for their own time: deerskin and robes in the 1600s, coats, dresses and work clothes later, and each person keeps their own look.
+  Test: In Labels turn on Biography icons and zoom in to the streets near Shinnecock: every person wears clothes, and somebody who has a picture on their page looks like it.
+- People sway a little as they walk, or rock in their canoes, and animals move their legs: deer, turkeys, raccoons, turtles, rabbits, the dog, eels, snakes and the whale.
+  Test: Zoom in to a town and find a person or an animal on the move: the person leans gently from side to side, and the animal takes steps. Move the map with a finger: it stays as smooth as before, and they go on when you let go.
 - People on the map stand with their feet on their path, and over a town they take less room, so the places around them can be seen.
   Test: In Labels turn on Biography icons and Biography paths, press a person and close their page: the dashed line runs under their feet, not through them. Zoom from the whole island down to a street: they grow slowly over a town and are largest near the ground.
 - The app's icon is ocean blue now, so it is brighter and easier to find on your home screen.

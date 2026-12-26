@@ -2132,7 +2132,7 @@ const ancestralLauncherColors = [
   "#081078", "#66FF00", "#B52CBF", "#F4FFAD", "#26100D", "#AD6323", "#08FFC5",
   "#FF26DB", "#5454FF", "#FFDBF3", "#FFD93D", "#FF1F1F", "#66FF00"
 ];
-if (!launcherBackground.includes("#0077BE")) {
+if (!launcherBackground.includes("#6A4590")) {
   throw new Error("Android launcher icon must keep its ocean-blue square (Jeremy, 2026-12-26).");
 }
 if (!launcherForeground.includes("<clip-path")
@@ -2148,8 +2148,8 @@ if (!launcherMonochrome.includes('android:fillColor="#FFFFFFFF"')
 }
 if (!legacyLauncher.includes("<clip-path")
     || !legacyRoundLauncher.includes("<clip-path")
-    || !legacyLauncher.includes('android:fillColor="#0077BE"')
-    || !legacyRoundLauncher.includes('android:fillColor="#0077BE"')
+    || !legacyLauncher.includes('android:fillColor="#6A4590"')
+    || !legacyRoundLauncher.includes('android:fillColor="#6A4590"')
     || ancestralLauncherColors.some(color => !legacyLauncher.includes(`android:fillColor="${color}"`))
     || ancestralLauncherColors.some(color => !legacyRoundLauncher.includes(`android:fillColor="${color}"`))) {
   throw new Error("Legacy and round Android launchers must receive the same 13-color Long Island icon.");
