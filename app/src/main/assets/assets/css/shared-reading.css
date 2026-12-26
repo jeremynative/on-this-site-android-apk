@@ -788,3 +788,8 @@ body:is(.profile-progress-map-mode, .mobile-profile-map-mode) .profile-feed-row.
 
 /* A press whose work draws the map again (answerFirst). */
 .is-answering { opacity: .7; }
+
+/* The iPhone app takes no gifts, adoptions or orders (inIphoneApp in mobile-app.js): nothing leads to a window without its form.
+   Who adopted a place still stands under its title. */
+.is-iphone-app :is([data-app-page="support"], [data-print-place], .print-panel, [data-adopt-place-section]) { display: none !important; }
+.is-iphone-app [data-adoption-reveal] { pointer-events: none; }

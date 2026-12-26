@@ -158,7 +158,8 @@
       const drawn = new Image(), canvas = document.createElement("canvas");
       drawn.src = `data:image/svg+xml,${encodeURIComponent(svg(slug, name === slug))}`;
       await drawn.decode();
-      canvas.width = TALL_ON_MAP * 2; canvas.height = TALL_ON_MAP * 4;
+      // Sharp at the largest they are drawn, 1.65 times this, on a screen of three pixels to one.
+      canvas.width = TALL_ON_MAP * 5 / 2; canvas.height = TALL_ON_MAP * 5;
       canvas.getContext("2d").drawImage(drawn, 0, 0, canvas.width, canvas.height);
       const ready = new Image();
       ready.src = canvas.toDataURL();

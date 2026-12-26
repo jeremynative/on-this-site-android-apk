@@ -10008,7 +10008,7 @@ body.mobile-profile-map-mode .native-animal-map-icon { visibility:hidden!importa
       width: 66px;
     }
 
-    .mobile-moving-biography-shell { scale: var(--biography-icon-scale, 1); transform-origin: center; }
+    .mobile-moving-biography-shell { scale: var(--person-icon-scale, 1); transform-origin: center; }
     /* Keep map positioning and touch targets on the unscaled outer marker. */
     #map :is(.mobile-moving-dog-shell, .mobile-moving-whale-shell, .mobile-moving-amethyst-ship-shell, .native-animal-shell, .mobile-exhibit-artwork) {
       scale: var(--biography-icon-scale, 1);

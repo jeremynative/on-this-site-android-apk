@@ -551,6 +551,10 @@
       return /Android/i.test(navigator.userAgent) && Boolean(window.AndroidApp || window.AndroidStory);
     }
 
+    // The iPhone app takes no gifts, adoptions or orders: what would lead to them is left out (.is-iphone-app in shared-reading.css).
+    const inIphoneApp = /OnThisSite-iOS/.test(navigator.userAgent);
+    document.documentElement.classList.toggle("is-iphone-app", inIphoneApp);
+
     function isApkSnapshotMode() {
       return Boolean(window.NLI_APK_SNAPSHOT_MODE);
     }
@@ -945,6 +949,8 @@
     // An AR photo's story goes where the photo was taken ([lng, lat]), not where the phone is
     // when the story is sent; pendingArStory holds it while the visitor logs in.
     let mapStoryFixedLocation = null;
+    // Made in AR, placed or not: its location_source says so ("ar_…"), and a share to Stories thanks the Indigenous Screen Office.
+    let mapStoryFromAr = false;
     let pendingArStory = null;
     // An AR story video for the map ({ blob, poster, filename, durationMs, profileId, posterId,
     // videoId }): its still goes up as the story's photo and the video beside it. Kept only
@@ -972,7 +978,7 @@
       storyCameraReturn = {
         savedAt: Date.now(), profileId: currentContributorProfile()?.id,
         caption: mapStoryCaptionEl?.value || "", prompt: mapStoryPromptEl?.value || "",
-        location: state.userLocation || null, fixedLocation: mapStoryFixedLocation, awaiting,
+        location: state.userLocation || null, fixedLocation: mapStoryFixedLocation, ar: mapStoryFromAr, awaiting,
         photo: photo === undefined ? previous?.photo || null : photo
       };
       try { localStorage.setItem(STORY_CAMERA_RETURN_KEY, JSON.stringify(storyCameraReturn)); return true; }
@@ -980,7 +986,7 @@
     }
 
     function clearStoryCameraReturn() {
-      storyCameraReturn = null; mapStoryCameraFile = null; mapStoryFixedLocation = null; mapStoryVideoDraft = null;
+      storyCameraReturn = null; mapStoryCameraFile = null; mapStoryFixedLocation = null; mapStoryFromAr = false; mapStoryVideoDraft = null;
       delete mapStorySheetEl?.dataset.cameraReturnReady;
       try { localStorage.removeItem(STORY_CAMERA_RETURN_KEY); } catch {}
     }
@@ -1003,6 +1009,7 @@
       mapStoryPromptEl.value = saved.prompt || MAP_STORY_PROMPTS[0]?.key || "";
       if (saved.location) state.userLocation = saved.location;
       mapStoryFixedLocation = Array.isArray(saved.fixedLocation) ? saved.fixedLocation : null;
+      mapStoryFromAr = saved.ar === true;
       if (mapStoryFixedLocation && mapStoryLocationEl) mapStoryLocationEl.textContent = "Placed where you took the photo.";
       if (saved.photo) {
         mapStoryCameraFile = fileFromBase64(saved.photo.base64, saved.photo.mimeType, saved.photo.filename);
@@ -1112,6 +1119,7 @@
       if (mapStoryCaptionEl) mapStoryCaptionEl.value = "";
       if (mapStoryPhotoEl) mapStoryPhotoEl.value = "";
       mapStoryFixedLocation = story.location;
+      mapStoryFromAr = true;
       if (story.video) {
         mapStoryVideoDraft = { ...story.video, profileId: currentContributorProfile()?.id, posterId: null, videoId: null };
         showMapStoryVideo(mapStoryVideoDraft);
@@ -10316,7 +10324,7 @@
           ...(videoId ? { video: videoId } : {}),
           latitude: coords[1],
           longitude: coords[0],
-          location_source: fixedLocation ? "ar_photo_location" : "device_current_location",
+          location_source: fixedLocation ? "ar_photo_location" : mapStoryFromAr ? "ar_current_location" : "device_current_location",
           attached_site: attachedSite?.id || null,
           attached_site_slug: attachedSite?.slug || "",
           attached_site_title: attachedSite?.title || "",
@@ -15886,6 +15894,7 @@
     }
 
     function openSupportPanel(options = {}) {
+      if (inIphoneApp) return openAboutPanel();
       const signedIn = currentContributorIdentity?.() || {};
       // "Contributor" is the signed-out placeholder, not a name to prefill.
       const identity = { ...signedIn, name: signedIn.name && signedIn.name !== "Contributor" ? signedIn.name : "" };
@@ -15926,6 +15935,7 @@
 
     // The photographs sold as prints, and the order of one: ?page=store&print=choose, and &print=<place>.
     async function openPrintPanel(slug, options = {}) {
+      if (inIphoneApp) return openAboutPanel();
       const [prints, place] = await Promise.all([loadPrints().catch(() => null), fetchSiteDetail(state.sites.find(site => site.slug === slug))]);
       if (!prints) return showBanner("The prints can’t be shown just now. They need an internet connection.");
       const print = prints.fillAppPanel(detailBodyEl, place, { escapeHtml, rewrite: rewriteMediaUrl, open: openInfoPanel, identity: currentContributorIdentity(), paid: options.paid });
@@ -16651,8 +16661,7 @@
         }
         state.blogPostsLoaded = true;
       }
-      // The iOS app keeps funding links out of its App Store release.
-      return state.blogPosts = /OnThisSite-iOS/.test(navigator.userAgent)
+      return state.blogPosts = inIphoneApp
         ? state.blogPosts.filter(post => !/patreon/i.test(JSON.stringify(post)))
         : state.blogPosts;
     }
@@ -16783,7 +16792,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     const googleSignIn = window.NLI_GOOGLE_SIGNIN?.create({
       directusUrl: DIRECTUS,
       registrationUrl: "https://nativelongisland.com/account-registration.php",
-      inApp: () => Boolean(window.AndroidApp) || /OnThisSite-iOS/.test(navigator.userAgent),
+      inApp: () => Boolean(window.AndroidApp) || inIphoneApp,
       loginSelector: "#login-submit, #register-submit",
       profileFor: (token, email) => contributorProfileForToken(token, email),
       signIn: (tokens, email) => finishContributorLogin(tokens, email),
@@ -16856,7 +16865,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       })) : [],
       project: {
         openAbout: () => openAboutPanel(),
-        openSupport: () => openSupportPanel(),
+        openSupport: inIphoneApp ? null : () => openSupportPanel(),
         // The beta invitation is for Android phones not already in the app.
         betaInviteUrl: /Android/i.test(navigator.userAgent || "") && !window.AndroidApp
           ? window.NLI_RESEARCH_QUESTION_UTILS?.ANDROID_BETA_EMAIL_URL || "" : ""

@@ -466,6 +466,72 @@
   margin: 6px 0 0;
 }
 
+/* How hard the questions are: the level and its beads, what kind it is, and its first question */
+.story-levels {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+}
+
+.story-levels button {
+  --bead: 13px;
+  display: grid;
+  grid-template: auto auto 1fr / minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 3px 12px;
+  margin: 0;
+  padding: 13px 16px 14px;
+  border: 1px solid #cdb79d;
+  border-radius: 12px;
+  background: #fff;
+  color: #2a1a0e;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.38;
+  text-align: left;
+  cursor: pointer;
+}
+
+.story-levels button:hover {
+  border-color: #245f44;
+  background: #f3f8f3;
+}
+
+.story-levels strong {
+  color: #245f44;
+  font-size: 18px;
+}
+
+.story-levels em {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+  font-style: normal;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.story-levels span {
+  grid-column: 1 / -1;
+  color: #5d4a3a;
+}
+
+.story-levels .story-sample {
+  margin-top: 4px;
+  color: inherit;
+}
+
+.story-levels q {
+  font-style: italic;
+  quotes: "“" "”";
+}
+
+@media (max-width: 480px) {
+  .story-levels button {
+    grid-template: auto auto auto 1fr / minmax(0, 1fr);
+  }
+}
 
 .story-beads {
   --bead: 13px;
@@ -671,6 +737,29 @@
 
   .story-turn {
     bottom: 10px;
+  }
+
+  /* The three levels stand side by side */
+  .story-card.is-level {
+    --top: 10px;
+    --bottom: 10px;
+    width: min(760px, calc(100vw - 148px));
+    padding-top: 16px;
+  }
+
+  .story-levels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 10px;
+  }
+
+  .story-levels button {
+    grid-template: auto auto auto 1fr / minmax(0, 1fr);
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  .story-levels strong {
+    font-size: 16px;
   }
 
   .story-button {
