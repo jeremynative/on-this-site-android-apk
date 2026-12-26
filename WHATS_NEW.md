@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- George Lewis Fowler Sr. and Anthony Beaman are drawn from their photograph with Eliza Fowler Beaman: a dark suit, and a light jacket.
+  Test: On the flat map, turn on Biographies in Labels and look for the two men: one in a dark suit and tie, one in a light jacket over dark trousers.
 - People on the map have their own look: hair, hats, clothes and glasses drawn from the picture on their page, and their own skin color. People of the 1600s without a picture wear a plain mantle.
   Test: On the flat map, turn on Biographies in Labels and look for Princess Nowedonah in white with two braids, or Eliza Fowler Beaman in her Sunday hat.
 - The week's digital wigwams are drawn at 70% of their size on the map, so they take longer to find.
