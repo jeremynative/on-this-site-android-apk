@@ -210,8 +210,9 @@
       "e98ed5ef-1b3c-4a49-a7d6-81084516104c": "assets/map-icons/manitou-hill-icon.png",
       "b2562ac4-4d51-4536-bd9e-b1f930f6e908": "assets/map-icons/mas-house-logo-marker.png",
       "2833b659-933b-4456-a45b-861dcb73a46c": "assets/map-icons/matinecock-way-icon.png",
-      "adcf14d8-9e26-460f-996f-28c4c905dd26": "assets/map-icons/mica-tablet-icon.png",
+      "d325cdac-03f1-4991-9e5d-ea2cfb6119b3": "assets/map-icons/mica-tablet-plain-icon.png",
       "45f2e7fd-636d-48e9-9e36-ed5ba2dd669e": EXHIBIT_MARKER_ICON,
+      "ffea61bd-30df-45e7-894c-a493f53d452f": "assets/map-icons/shinnecock-arms-icon.png",
       "051fb219-f05e-4fee-a2d9-a6a837ca3b45": "assets/map-icons/shinnecock-hills-golf-club-icon.png",
       "5a1d550a-10f1-4090-aa54-44120290ed49": "assets/map-icons/shinnecock-reservation-flag-icon.png",
       "8c60c835-6c14-42c9-82a4-bd9bc462747c": "assets/map-icons/shinnecock-monument-icon.png",
@@ -226,6 +227,8 @@
     });
     const LAND_MASK_URL = `long-island-land-ma${"sk"}-lite.json`;
     const LAND_MASK_VERSION = "2026-07-18-compressible-runtime-mask";
+    const LAND_SHAPE_URL = "assets/data/mobile-land.json";
+    const LAND_SHAPE_VERSION = "a7589fa8f33f";
     const LOADING_SCREEN_MAP_WAIT_MS = 6000;
     const LONG_ISLAND_BOUNDS = [[-75.15, 39.75], [-70.65, 42.05]];
     const LONG_ISLAND_VIEW_BOUNDS = [[-74.35, 40.32], [-71.48, 41.36]];
@@ -255,9 +258,9 @@
     const MOBILE_BIOGRAPHY_PATH_PREFERENCE_VERSION = 1;
     const KNOWLEDGEBASE_CATEGORIES = [
       { label: "Language, Words, and Place Names", slugs: ["language", "history-and-place-names"] },
-      { label: "Biography", slugs: ["kevin-sells-setalcott-family-history", "helen-sells-setalcott-history-and-stewardship", "theodore-blue-medicine-green", "mocomanto-shinnecock-sachem-1640", "sagamore-raseokan-ratiocanof-matinnicoke-matinecock", "chief-harry-wallace-of-the-unkechaug", "worison-unkechaug-whaler", "tobacus-sachem-of-the-unkechaug", "papasaquin-montaukett-whaler", "artor-shinnecock-whaler", "pongumo-shinnecock-sachem", "wyancombone-montaukett-sachem", "henry-bess-chief-thunder-bird", "richard-ward-unkechaug-sachem", "jacob-fowler-montaukett","sunksqua-weany-pametsechs", "wuchikittawbut", "quashawam", "elizabeth-thunder-bird-haile-shinnecock", "betty-lewis-cromwell-shinnecock", "sachem-aquash-of-the-montaukett", "jeremiah-pharoah-montaukett-whaler", "sylvester-pharoah", "mary-rebecca-bunn-aunt-becky", "mary-emma-cuffee-bunn", "wickham-cuffee", "princess-sun-tama-ann-harding-murdock", "chief-robert-pharaoh", "donald-treadwell-lone-otter", "anthony-beaman-chief-running-bull", "david-fowler-montaukett", "george-lewis-fowler", "sasarataicko-sassakataka", "charles-sumner-bunn", "alice-bunn-martinez", "charles-martinez", "eliza-fowler-beaman", "elliott-alphonso-kellis", "sachem-warawakmy-of-the-setauket", "chief-mahue-mayhew-of-unkechaug", "peter-john-cuffee", "lois-princess-nowedonah-hunter", "mandush-17th-century-sachem-of-shinnecock", "ninigret-eastern-niantic-sachem", "poggatacut-sachem-of-the-manhassets-of-shelter-island", "momoweta", "paucamp", "wobetom", "william-wallace-tooker", "john-a-strong", "nathan-jeffrey-cuffee", "samson-occom", "wyandanch", "cockenoe", "rev-paul-cuffee", "sachem-tackapousha", "mangwobe-sachem-of-rockaway", "adam-achitteronose", "penhawitz-sachem-of-the-canarsie", "stephen-talkhouse-pharoah", "nasseconset-sachem-of-the-nissequogue", "keeossechok-sachem-of-the-secatogue", "sunksquaws-and-indigenous-womens-leadership", "jeremy-dennis"] },
+      { label: "Biography", slugs: ["kevin-sells-setalcott-family-history", "helen-sells-setalcott-history-and-stewardship", "theodore-blue-medicine-green", "mocomanto-shinnecock-sachem-1640", "sagamore-raseokan-ratiocanof-matinnicoke-matinecock", "chief-harry-wallace-of-the-unkechaug", "worison-unkechaug-whaler", "tobacus-sachem-of-the-unkechaug", "papasaquin-montaukett-whaler", "artor-shinnecock-whaler", "pongumo-shinnecock-sachem", "wyancombone-montaukett-sachem", "henry-bess-chief-thunder-bird", "richard-ward-unkechaug-sachem", "jacob-fowler-montaukett", "joshua-and-hannah-simmons","sunksqua-weany-pametsechs", "wuchikittawbut", "quashawam", "elizabeth-thunder-bird-haile-shinnecock", "betty-lewis-cromwell-shinnecock", "sachem-aquash-of-the-montaukett", "jeremiah-pharoah-montaukett-whaler", "sylvester-pharoah", "mary-rebecca-bunn-aunt-becky", "mary-emma-cuffee-bunn", "wickham-cuffee", "princess-sun-tama-ann-harding-murdock", "chief-robert-pharaoh", "donald-treadwell-lone-otter", "anthony-beaman-chief-running-bull", "david-fowler-montaukett", "george-lewis-fowler", "sasarataicko-sassakataka", "charles-sumner-bunn", "alice-bunn-martinez", "charles-martinez", "eliza-fowler-beaman", "elliott-alphonso-kellis", "sachem-warawakmy-of-the-setauket", "chief-mahue-mayhew-of-unkechaug", "peter-john-cuffee", "lois-princess-nowedonah-hunter", "mandush-17th-century-sachem-of-shinnecock", "ninigret-eastern-niantic-sachem", "poggatacut-sachem-of-the-manhassets-of-shelter-island", "momoweta", "paucamp", "wobetom", "william-wallace-tooker", "john-a-strong", "nathan-jeffrey-cuffee", "samson-occom", "wyandanch", "cockenoe", "rev-paul-cuffee", "sachem-tackapousha", "mangwobe-sachem-of-rockaway", "adam-achitteronose", "penhawitz-sachem-of-the-canarsie", "stephen-talkhouse-pharoah", "nasseconset-sachem-of-the-nissequogue", "keeossechok-sachem-of-the-secatogue", "sunksquaws-and-indigenous-womens-leadership", "jeremy-dennis"] },
       { label: "Tribal Nations and Communities", entries: [["wiki", "native-long-island-overview"], ["wiki", "continued-indigenous-presence-today"], ["wiki", "the-tribes-of-long-island"], ["wiki", "western-long-island-native-communities"], ["wiki", "central-long-island-native-communities"], ["wiki", "eastern-long-island-native-communities"], ["wiki", "myth-of-the-thirteen-tribes"], ["site", "montaukett-ancestral-land"], ["site", "shinnecock-indian-reservation"], ["site", "unkechaug-indian-reservation"], ["site", "corchaug-tribe"], ["site", "manhansack-aqua-quash-awamock"], ["site", "setauket-ancestral-land"], ["site", "nissaquogue"], ["site", "matinecock"], ["site", "secatogues"], ["site", "massapequas"], ["site", "merricks"], ["site", "rockaways"], ["site", "canarsie"]] },
-      { label: "History", slugs: ["native-long-island-overview", "slavery", "indian-missions-on-long-island", "education-at-shinnecock", "shinnecock-veterans-and-wartime-service", "colonial-descriptions-of-indians", "indian-forts", "13-tribes-of-long-island-david-martine", "early-contact-period-1600-ad-1700-ad", "post-contact", "creation-of-long-island", "land-deeds-and-dispossession", "myth-of-extinction-and-survivance", "myth-of-the-thirteen-tribes", "historic-preservation", "history-and-place-names", "merrick-people-in-early-land-records", "native-whalemen-of-sag-harbor", "murray-guides-connetquot", "brothertown"] },
+      { label: "History", slugs: ["native-long-island-overview", "slavery", "indian-missions-on-long-island", "education-at-shinnecock", "shinnecock-veterans-and-wartime-service", "colonial-descriptions-of-indians", "indian-forts", "13-tribes-of-long-island-david-martine", "early-contact-period-1600-ad-1700-ad", "post-contact", "creation-of-long-island", "land-deeds-and-dispossession", "myth-of-extinction-and-survivance", "myth-of-the-thirteen-tribes", "historic-preservation", "history-and-place-names", "merrick-people-in-early-land-records", "native-whalemen-of-sag-harbor", "murray-guides-connetquot", "brothertown", "native-soldiers-american-revolution"] },
       { label: "Sovereignty and Governance", slugs: ["tribal-trustees", "sovereignty-recognition-and-detribalization", "land-deeds-and-dispossession", "poospatuck-case-1935-1936", "continued-indigenous-presence-today"] },
       { label: "Native Animals and Ecology", slugs: ["white-tailed-deer", "eastern-box-turtle", "wild-turkey", "american-black-duck", "american-eel", "raccoon", "snakes", "eastern-cottontail", "geese", "eastern-oyster", "quahog", "osprey", "eagle", "crow", "gull", "dove", "quail", "partridge", "whip-poor-will"] },
       { label: "Culture, Ceremony, and Lifeways", slugs: ["duck-decoys", "sweat-lodge", "nunnowa", "wampum", "burial", "powwow", "june-meeting", "spirituality-ceremony-cosmology", "language", "dog-ceremonialism", "spring", "summer", "fall", "winter", "food", "fishing", "baskets-and-scrubs", "native-whalemen-of-sag-harbor", "ecology-and-flexible-sedentism"] },
@@ -287,456 +290,13 @@
     };
     const BIOGRAPHY_WIKI_SLUGS = new Set((KNOWLEDGEBASE_CATEGORIES.find(category => category.label === "Biography")?.slugs || []));
     const BIOGRAPHY_PLACE_PATHS = {
+      // Everyone but Jeremy stands in shared-biography-data.js, one list for the app and the website.
+      ...window.NLI_BIOGRAPHY_PATH_DATA,
+      ...window.NLI_BIOGRAPHY_OLDER_PATHS,
       "jeremy-dennis": {
         title: "Jeremy Dennis at Ma's House",
         places: [{ coordinates: [-72.42747682588364, 40.867202882578056] }]
       },
-      "chief-harry-wallace-of-the-unkechaug": {
-        title: "Chief Harry Wallace associated places",
-        places: [{ place: "Poospatuck Reservation", coordinates: [-72.83454, 40.78913] }]
-      },
-      "wuchikittawbut": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["wuchikittawbut"] },
-      "betty-lewis-cromwell-shinnecock": {
-        title: "Betty Lewis Cromwell associated places",
-        places: [{ coordinates: [-72.432, 40.884] }]
-      },
-      "sylvester-pharoah": {
-        title: "Sylvester Pharoah associated places",
-        places: [{ place: "Montaukett homeland", coordinates: [-71.95, 41.036] }]
-      },
-      "mary-rebecca-bunn-aunt-becky": {
-        title: "Mary Rebecca Bunn associated places",
-        places: [{ place: "Shinnecock Reservation", coordinates: [-72.43013, 40.87195] }]
-      },
-      "peter-john-cuffee": {
-        title: "Peter John Cuffee associated places",
-        places: [{ coordinates: [-72.315, 40.937] }]
-      },
-      "ninigret-eastern-niantic-sachem": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["ninigret-eastern-niantic-sachem"] },
-      "paucamp": {
-        title: "Paucamp associated places",
-        places: [{ coordinates: [-72.6, 40.94] }]
-      },
-      "samson-occom": {
-        title: "Samson Occom associated places",
-        places: [{ place: "Mohegan homeland", coordinates: [-72.099, 41.478] }]
-      },
-      "cockenoe": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["cockenoe"] },
-      "mary-emma-cuffee-bunn": {
-        title: "Mary Emma Cuffee Bunn life journey",
-        mapLabel: "Mary Emma Cuffee Bunn",
-        note: "Dated, source-supported places from the biography; the line is a chronology, not a precise travel route.",
-        places: [
-          { label: "July 6, 1847 — Born at Shinnecock", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "Her birth and family life are documented at Shinnecock." },
-          { label: "December 30, 1876 — Circassian loss", place: "Mecox Bay / Bridgehampton shore", coordinates: [-72.31108768226193, 40.89655598343291], reason: "Her husband David Waukus Bunn died in the Circassian disaster." },
-          { label: "1915 — Shinnecock powwow photograph", place: "Shinnecock Powwow Grounds", coordinates: [-72.4323487, 40.8742772], reason: "She appeared in a documented 1915 powwow photograph." },
-          { label: "December 7, 1937 — Dies at age ninety", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "Her later life remained rooted in the Shinnecock community." }
-        ]
-      },
-      "wickham-cuffee": {
-        title: "Wickham Cuffee life journey",
-        mapLabel: "Wickham Cuffee",
-        note: "Dated, source-supported places from the biography; the line is a chronology, not a precise travel route.",
-        places: [
-          { label: "1826 — Born at Shinnecock", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "His birth and community life are documented at Shinnecock." },
-          { label: "April 21, 1859 — Trustee acknowledgment", place: "Southampton Town Hall", coordinates: [-72.3852129, 40.8873658], reason: "As a trustee he acknowledged a deed associated with the loss of Shinnecock Hills lease rights." },
-          { label: "1902 — Shares architectural knowledge", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "He explained older Shinnecock dwelling construction and made a model." },
-          { label: "1909 — State health report photograph", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "A state health officer’s report included his photograph." }
-        ]
-      },
-      "princess-sun-tama-ann-harding-murdock": {
-        title: "Princess Sun Tama life journey",
-        mapLabel: "Princess Sun Tama",
-        note: "Dated, source-supported public places from the biography; the line is a chronology, not a precise travel route.",
-        places: [
-          { label: "May 31, 1958 — Elected Matinecock spokesperson", place: "Zion Episcopal Church, Douglaston", coordinates: [-73.74361, 40.76639], reason: "She helped organize a community gathering and was elected spokesperson." },
-          { label: "January 25, 1969 — Land-rights letter", place: "Huntington Town Hall", coordinates: [-73.426, 40.868], reason: "She and the Matinecock council sent Huntington officials a letter asserting continuing land rights." },
-          { label: "March 1969 — Town Hall delegation", place: "Huntington Town Hall", coordinates: [-73.426, 40.868], reason: "She led a delegation demanding recognition, an accounting, and land for community use." }
-        ]
-      },
-      "chief-robert-pharaoh": {
-        title: "Robert Pharaoh life journey",
-        mapLabel: "Robert Pharaoh",
-        note: "Dated, source-supported public or broad-location places from the biography; the line is a chronology, not a precise travel route.",
-        places: [
-          { label: "1989 — North Neck burial-ground rally", place: "North Neck, Montauk", coordinates: [-71.948, 41.061], reason: "He joined a public coalition defending a threatened Montaukett burial ground." },
-          { label: "May 3, 1993 — Community leadership meeting", place: "Riverhead", coordinates: [-72.662, 40.917], reason: "He advanced a hereditary leadership claim during a documented community governance debate." },
-          { label: "May 1993 — Cultural gathering", place: "Montauk County Park / Indian Fields", coordinates: [-71.9, 41.073], reason: "He hosted a public gathering centered on cultural education, history, and traditional foods." }
-        ]
-      },
-      "donald-treadwell-lone-otter": {
-        title: "Donald Treadwell community history",
-        mapLabel: "Donald Treadwell (Lone Otter)",
-        note: "The biography’s source-supported activity is shown at one broad public community location, not as a private residence or precise route.",
-        places: [
-          { label: "1981–1994 — Writing, leadership, and public-health work", place: "Poospatuck / Unkechaug Reservation", coordinates: [-72.83454, 40.78913], reason: "His documented writing, leadership, and clean-water work were centered in the Unkechaug community; the location is intentionally broad." }
-        ]
-      },
-      "anthony-beaman-chief-running-bull": {
-        title: "Anthony Beaman life chronology",
-        mapLabel: "Anthony Beaman (Chief Running Bull)",
-        note: "Dated, source-supported public or broad-location places from the biography; the line is a chronology, not a precise travel route.",
-        places: [
-          { label: "1914 — Shinnecock reservation pageant", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "A ceremony chronology names Running Bull, Anthony Beaman, the Medicine Man, among the people present." },
-          { label: "circa 1934 — Conscience Point photograph", place: "Conscience Point, North Sea", coordinates: [-72.41532, 40.94083], reason: "A group photograph caption identifies him as Chief Running Bull and a tribal medicine man." },
-          { label: "into the 1940s — Medicine practice remembered", place: "Shinnecock Indian Reservation", coordinates: [-72.4301332, 40.8719521], reason: "Community informants remembered Anthony “Did” Beaman as one of two medicine men who practiced into the 1940s." }
-        ]
-      },
-      "david-fowler-montaukett": {
-        title: "David Fowler life chronology",
-        mapLabel: "David Fowler (Montaukett)",
-        note: "Dated, source-supported broad locations from Fowler’s life; the line connects a chronology and is not a precise travel route.",
-        places: [
-          { label: "1735–1759 — Montaukett origins", place: "Montaukett homeland, Montauk", coordinates: [-71.944, 41.036], reason: "Sources identify Fowler as Montaukett and place his birth and early life at Montauk." },
-          { label: "1759–1761 — Moor’s Indian Charity School", place: "Lebanon, Connecticut", coordinates: [-72.212, 41.636], reason: "He entered Eleazar Wheelock’s school on April 12, 1759." },
-          { label: "1761–1762 — Work in Oneida country", place: "Oneida country, central New York", coordinates: [-75.65, 43.10], reason: "He accompanied Samson Occom and later recruited Native students in the region." },
-          { label: "1765–1767 — Kanawalohale school and relief journey", place: "Kanawalohale (Oneida Castle), New York", coordinates: [-75.632, 43.078], reason: "He taught here and walked 400 miles for help during the 1767 famine." },
-          { label: "1767–1773 — Return to Montauk", place: "Montaukett homeland, Montauk", coordinates: [-71.944, 41.036], reason: "Fowler returned with his family, taught at Montauk, and later helped organize the Brothertown plan." },
-          { label: "1775–1807 — Brothertown community leadership", place: "Brothertown, central New York", coordinates: [-75.62, 42.98], reason: "He led an early Montaukett group to Brothertown and later served in community political leadership." }
-        ]
-      },
-      "george-lewis-fowler": {
-        title: "George Lewis Fowler life chronology",
-        mapLabel: "George Lewis Fowler",
-        note: "Dated, source-supported public or broad locations from Fowler’s life; the connecting line is a chronology, not a reconstruction of his exact route.",
-        places: [
-          { label: "circa 1858–1885 — Indian Fields", place: "Indian Fields / Montaukett homeland, Montauk", coordinates: [-71.9, 41.073], reason: "Fowler was born and raised within the Montaukett community at Indian Fields." },
-          { label: "1885–1931 — Fowler House in Freetown", place: "Fowler House, East Hampton", coordinates: [-72.17687, 40.97798], reason: "After the 1885 Benson agreement, George and Sarah Melissa Horton Fowler made their home in Freetown; his 1931 will sought to keep the property in the family." }
-        ]
-      },
-      "sasarataicko-sassakataka": {
-        title: "Sasarataicko record chronology",
-        mapLabel: "Sasarataicko (Sassakataka)",
-        note: "Two source-supported public or broad locations from the surviving record; the line is a chronology, not a reconstructed route, and the later identity follows Gaynell Stone’s published interpretation.",
-        places: [
-          { label: "1659 — Cataconacke boundaries", place: "Cataconacke / Old Field, Setauket area", coordinates: [-73.11862, 40.97691], reason: "Strong calls Sasarataicko one of Wyandanch’s advisors, and a 1667 deposition records Sakkatakka and Chekanno marking the tract." },
-          { label: "1702–1703 — Montaukett land agreements", place: "Montaukett homeland, Montauk", coordinates: [-71.944, 41.036], reason: "Stone connects the earlier advisor with Sassakatakow or Sassakatoko, named in later records as a Montaukett sachem; the location is intentionally broad." }
-        ]
-      },
-      "charles-sumner-bunn": {
-        title: "Charles Sumner Bunn public chronology",
-        mapLabel: "Charles Sumner Bunn",
-        note: "Source-supported public or broad locations from Bunn’s work and public service; the connecting line orders records by date and does not reconstruct his exact travel route.",
-        places: [
-          { label: "1900 — Trustee service at Shinnecock", place: "Shinnecock Indian Reservation / Art Village vicinity", coordinates: [-72.43013, 40.87195], reason: "Bunn and fellow trustees renewed an agreement governing art students’ access to paint on the reservation and use the Sailboat Dock." },
-          { label: "1906 — Decoy display in New York", place: "National Sportsman’s Show in New York City", coordinates: [-73.9879655, 40.742203], reason: "Shelburne Museum dates the photograph of Bunn and his decoy display at the National Sportsmen’s Show to 1906." },
-          { label: "April 2, 1935 — Voting-rights motion", place: "Southampton Town Hall", coordinates: [-72.3852129, 40.8873658], reason: "Attending as a tribal member, Bunn moved that state legislation be requested to allow Shinnecock women to vote at the annual meeting." },
-          { label: "1952 — Reservation-boundary testimony", place: "Suffolk County Supreme Court, Riverhead", coordinates: [-72.666166, 40.9186928], reason: "At age eighty-six, Bunn shared community traditions in the King reservation-boundary litigation." }
-        ]
-      },
-      "alice-bunn-martinez": {
-        title: "Alice Bunn Martinez public chronology",
-        mapLabel: "Alice Bunn Martinez",
-        note: "Source-supported broad public places from Alice's record; the line orders records by date and does not reconstruct her private or exact travel route.",
-        places: [
-          { label: "January 30, 1901 — Born at Shinnecock", place: "Shinnecock Indian Reservation", coordinates: [-72.43013, 40.87195], reason: "The ancestor registry gives Alice's birth date, and Stone identifies her as born on the reservation." },
-          { label: "circa 1934 — Conscience Point record", place: "Conscience Point, North Sea", coordinates: [-72.41532, 40.94083], reason: "Stone's caption names Alice and Charles Martinez in a community photograph; it does not identify a pageant or performance." },
-          { label: "1939 — Roadside trading post", place: "Shinnecock / Southampton area", coordinates: [-72.43013, 40.87195], reason: "Alice opened what Stone describes as Long Island's first Indian trading post, beginning with a roadside teepee." },
-          { label: "1953 — Permanent trading post", place: "Shinnecock / Southampton area", coordinates: [-72.43013, 40.87195], reason: "After returning from Oklahoma, Alice established the permanent post for Martinez family craftwork." }
-        ]
-      },
-      "charles-martinez": {
-        title: "Charles Martinez documented places",
-        mapLabel: "Charles Martinez",
-        note: "Source-supported broad public places from Charles's record; the line is a source guide, not a private or exact route, and the employment years remain unknown.",
-        places: [
-          { label: "Early twentieth century — National Golf Club work", place: "National Golf Links of America, Southampton", coordinates: [-72.4536366, 40.9136233], reason: "Stone records twenty-three years as a foreman, early-tractor operation, and mechanical expertise but does not provide exact employment years." },
-          { label: "circa 1934 — Conscience Point record", place: "Conscience Point, North Sea", coordinates: [-72.41532, 40.94083], reason: "Stone's caption names Charles and Alice Bunn Martinez at Conscience Point; it does not identify a pageant or performance." }
-        ]
-      },
-      "eliza-fowler-beaman": {
-        title: "Eliza Fowler Beaman public chronology",
-        mapLabel: "Eliza Fowler Beaman",
-        note: "Source-supported public or broad locations from Eliza Fowler Beaman’s documented public life; the connecting line orders records by date and does not reconstruct her exact travel route.",
-        places: [
-          { label: "1914 — Shinnecock pageant and teaching record", place: "Shinnecock Indian Reservation", coordinates: [-72.43013, 40.87195], reason: "The pageant record names Elizabeth Fowler Beaman among the participants and identifies her as a teacher in the Southampton School." },
-          { label: "September 24, 1944 — Springy Banks gathering", place: "Springy Banks Pow Wow Grounds / Three Mile Harbor", coordinates: [-72.1885914836176, 41.004623009316305], reason: "Stone’s Montauk history places Eliza and other Native participants at the documented intertribal gathering." }
-        ]
-      },
-      "elliott-alphonso-kellis": {
-        title: "Elliott Alphonso Kellis public chronology",
-        mapLabel: "Elliott Alphonso Kellis",
-        note: "Source-supported public or broad places in Kellis's record; the connecting line orders records by date and does not reconstruct his exact travel route or private residence.",
-        places: [
-          { label: "April 7, 1908 — First trustee election", place: "Shinnecock Indian Reservation", coordinates: [-72.43013, 40.87195], reason: "Election records identify this as Elliott Kellis's first election as a Shinnecock trustee." },
-          { label: "circa 1934 — Conscience Point photograph", place: "Conscience Point, North Sea (public marker)", coordinates: [-72.41532, 40.94083], reason: "Stone's photograph caption names Elliot Kellis among the Shinnecock participants at Conscience Point." },
-          { label: "1938 — Reservation powwow", place: "Shinnecock Powwow Grounds", coordinates: [-72.42467, 40.86874], reason: "Stone and Martine associate Elliot Kellis and Zella de Milhau with organizing the documented gathering." }
-        ]
-      },
-      "wyandanch": { ...window.NLI_BIOGRAPHY_PATH_DATA?.wyandanch },
-      "quashawam": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["quashawam"] },
-      "elizabeth-thunder-bird-haile-shinnecock": {
-        title: "Elizabeth Thunder Bird Haile life timeline and places",
-        note: "Numbered entries use broad locations from the cited sources. Current sources do not provide a precise birth location, death date, or detailed off-Island travel route.",
-        places: [
-          {
-            label: "c. 1930 - Shinnecock roots",
-            place: "Shinnecock Indian Nation Reservation / Shinnecock waters",
-            coordinates: [-72.408, 40.875],
-            reason: "Shoemaker met Elizabeth Thunder Bird Haile at her Shinnecock home in July 2011 shortly after her eighty-first birthday; sources also identify her as Elizabeth Bess (Haile).",
-            event_id: 1425
-          },
-          {
-            label: "1974 - Chief Thunder Bird and Chee Chee",
-            place: "Shinnecock Indian Nation Reservation",
-            coordinates: [-72.432, 40.884],
-            reason: "Strong captions a 1974 photograph of Chief Thunder Bird, Henry Bess, with his daughter Chee Chee.",
-            event_id: 1426
-          },
-          {
-            label: "1990 - Shinnecock museum board",
-            place: "Shinnecock Nation Cultural Center and Museum",
-            coordinates: [-72.414, 40.887],
-            reason: "A 1994 account names Chee Chee (Elizabeth Haile) among directors helping plan the Shinnecock Nation Cultural Center and Museum.",
-            event_id: 1427
-          },
-          {
-            label: "Early 1990s - Storytelling programs",
-            place: "Shinnecock Nation Cultural Center and Museum / reservation nature trail",
-            coordinates: [-72.414, 40.887],
-            reason: "Museum education programs included storytelling sessions presented by Shinnecock storyteller Elizabeth Haile.",
-            event_id: 1428
-          },
-          {
-            label: "1997 - Cultural-center fundraiser",
-            place: "Southampton / Shinnecock Nation Cultural Center and Museum",
-            coordinates: [-72.414, 40.887],
-            reason: "Strong documents Elizabeth Haile in a December 6, 1997 Shinnecock Nation Cultural Center and Museum fundraiser photograph.",
-            event_id: 1429
-          },
-          {
-            label: "1998 - Shinnecock land rights",
-            place: "Shinnecock Hills / Southampton",
-            coordinates: [-72.441, 40.89],
-            reason: "As a Shinnecock Tribal Council member, Haile spoke publicly about recognition of Shinnecock original ownership before the 1859 dispossession.",
-            event_id: 1430
-          },
-          {
-            label: "2011 - Oral history",
-            place: "Elizabeth Thunder Bird Haile home, Shinnecock Indian Nation Reservation",
-            coordinates: [-72.408, 40.875],
-            reason: "Haile contributed oral history to Nancy Shoemaker at her home; Shoemaker also recorded her daughter Holly Haile Davis.",
-            event_id: 1431
-          }
-        ]
-      },
-      "lois-princess-nowedonah-hunter": {
-        title: "Lois Hunter associated places",
-        note: "Places and institutions connected with this life story; not a precise private route.",
-        places: [
-          {
-            label: "1903 - Shinnecock homeland",
-            place: "Shinnecock Indian Reservation, Southampton",
-            coordinates: [-72.432, 40.884],
-            reason: "Lois Marie Hunter was born into Shinnecock community life and is remembered through Shinnecock homeland history."
-          },
-          {
-            label: "Teacher training - Cheyney",
-            place: "Cheyney State Teachers College, Pennsylvania",
-            coordinates: [-75.528, 39.934],
-            reason: "Hunter graduated from Cheyney State Teachers College before returning to teach."
-          },
-          {
-            label: "Teaching - Reservation School",
-            place: "Shinnecock Reservation School area, Southampton",
-            coordinates: [-72.426, 40.882],
-            reason: "Hunter taught at the Shinnecock Reservation School before World War II."
-          },
-          {
-            label: "Public voice - Powwow grounds",
-            place: "Shinnecock Powwow grounds, Southampton",
-            coordinates: [-72.418, 40.883],
-            reason: "Hunter gave opening addresses at Shinnecock powwows and helped carry Shinnecock community memory."
-          },
-          {
-            label: "1967 - Voting rights testimony",
-            place: "Suffolk County civic offices, Hauppauge",
-            coordinates: [-73.223, 40.817],
-            reason: "Hunter joined Shinnecock women's advocacy for voting rights and testified before the Suffolk County Human Rights Commission."
-          },
-          {
-            label: "1975 - Community remembrance",
-            place: "Shinnecock community, Southampton",
-            coordinates: [-72.438, 40.886],
-            reason: "Her funeral procession is remembered as a Shinnecock cultural reaffirmation and community tribute."
-          }
-        ]
-      },
-      "john-a-strong": {
-        title: "John A. Strong associated places",
-        note: "Broad places connected with Strong's Long Island Native history scholarship and research roles.",
-        places: [
-          { label: "1964 - Long Island University teaching", place: "Southampton College, Long Island University", coordinates: [-72.427, 40.887], reason: "Strong began teaching at Long Island University in 1964 and later published biographies identify him with Southampton College." },
-          { label: "1996-1997 - Hofstra Long Island Studies Institute publications", place: "Hofstra University, Hempstead", coordinates: [-73.601, 40.716], reason: "Hofstra's Long Island Studies Institute published Strong's companion volumes on Long Island Algonquian history and contemporary Native communities." },
-          { label: "2001 - Montaukett history", place: "Montauk / eastern Long Island", coordinates: [-71.944, 41.036], reason: "Strong's Montaukett history focused on land tenure, recognition, and eastern Long Island Native history." },
-          { label: "2009-2011 - Unkechaug sovereignty and history", place: "Poospatuck Reservation / Unkechaug", coordinates: [-72.869, 40.787], reason: "Strong's expert-witness work and 2011 book documented Unkechaug community persistence and sovereignty." },
-          { label: "2018 - Native shore-whaling research", place: "Long Island shore-whaling history", coordinates: [-72.63, 40.94], reason: "America's Early Whalemen examined Native shore-whaling labor on Long Island from 1650 to 1750." }
-        ]
-      },
-      "adam-achitteronose": {
-        title: "Adam Achitteronose associated places",
-        note: "Broad places from the cited sources; not a precise travel route.",
-        places: [
-          { label: "Merrick/Mericock records", place: "Merrick and southern Hempstead bays", coordinates: [-73.555, 40.667], reason: "Adam Achitteronose is connected with western Long Island alliance records that included Mericock/Merrick." },
-          { label: "Hempstead conference context", place: "Hempstead", coordinates: [-73.621, 40.706], reason: "The cited records connect western Long Island sachems and envoys to Hempstead boundary and conference records." },
-          { label: "New Amsterdam diplomacy", place: "Lower Manhattan / New Amsterdam", coordinates: [-74.006, 40.705], reason: "Dutch treaty records place western Long Island diplomacy in relation to New Amsterdam." }
-        ]
-      },
-      "penhawitz-sachem-of-the-canarsie": {
-        title: "Penhawitz associated places",
-        note: "Broad places connected to Penhawitz's cited records. Private and sensitive locations are not pinned.",
-        places: [
-          { label: "Canarsie homeland", place: "Canarsie, Brooklyn", coordinates: [-73.902, 40.640], reason: "Penhawitz is remembered in the Canarsie/Keschaechquereren records." },
-          { label: "Keschaechquereren / Flatbush", place: "Flatbush, Brooklyn", coordinates: [-73.961, 40.641], reason: "Museum of the City of New York identifies Penhawitz with a major community near Canarsie in what is now Flatbush." },
-          { label: "Massapequa deed context", place: "Massapequa / Fort Neck area", coordinates: [-73.462, 40.681], reason: "The cited records include a 1639 Massapequa deed reference to Penhawitz." },
-          { label: "New Amsterdam", place: "Lower Manhattan", coordinates: [-74.006, 40.705], reason: "Dutch colonial records connect Penhawitz to New Netherland diplomacy." }
-        ]
-      },
-      "momoweta": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["momoweta"] },
-      "poggatacut-sachem-of-the-manhassets-of-shelter-island": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["poggatacut-sachem-of-the-manhassets-of-shelter-island"] },
-      "sachem-tackapousha": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["sachem-tackapousha"] },
-      "sagamore-raseokan-ratiocanof-matinnicoke-matinecock": {
-        title: "Raseokan/Ratiocan associated places",
-        note: "Broad North Shore places named in Matinecock records.",
-        places: [
-          { label: "Asharoken", place: "Asharoken Beach", coordinates: [-73.356, 40.927], reason: "Name variants connect Raseokan/Ratiocan with Asharoken-area records." },
-          { label: "Eaton's Neck", place: "Eaton's Neck", coordinates: [-73.393, 40.954], reason: "Matinecock and Huntington records include Eaton's Neck." },
-          { label: "Lloyd Neck / Caumsett", place: "Lloyd Neck", coordinates: [-73.472, 40.915], reason: "Lloyd Neck and North Shore land records preserve this connection." },
-          { label: "Cold Spring Harbor", place: "Cold Spring Harbor", coordinates: [-73.456, 40.872], reason: "Cold Spring Harbor histories preserve part of the Matinecock record context." }
-        ]
-      },
-      "mangwobe-sachem-of-rockaway": {
-        title: "Mangwobe associated places",
-        note: "Broad places tied to Rockaway and Hempstead conference records.",
-        places: [
-          { label: "Rockaway homeland", place: "Rockaway Peninsula", coordinates: [-73.835, 40.592], reason: "Mangwobe is remembered as a Rockaway sachem." },
-          { label: "Hempstead conference context", place: "Hempstead", coordinates: [-73.621, 40.706], reason: "His cited records include the 1657 Hempstead conference." },
-          { label: "Merrick and south bays", place: "Merrick / southern Hempstead bays", coordinates: [-73.555, 40.667], reason: "The conference records connected Rockaway, Merrick, Massapequa, and Hempstead interests." }
-        ]
-      },
-      "helen-sells-setalcott-history-and-stewardship": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["helen-sells-setalcott-history-and-stewardship"] },
-      "kevin-sells-setalcott-family-history": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["kevin-sells-setalcott-family-history"] },
-      "theodore-blue-medicine-green": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["theodore-blue-medicine-green"] },
-      "sachem-warawakmy-of-the-setauket": {
-        title: "Warawakmy associated places",
-        note: "Broad places tied to Setauket records.",
-        places: [
-          { label: "Setauket homeland", place: "Setauket", coordinates: [-73.105, 40.941], reason: "Warawakmy is remembered as a Setauket sachem." },
-          { label: "Stony Brook", place: "Stony Brook", coordinates: [-73.140, 40.925], reason: "The 1655 deed names land between Stony Brook and Peconic headwaters." },
-          { label: "Peconic headwaters", place: "Wading River / Peconic headwaters area", coordinates: [-72.830, 40.930], reason: "The deed record connects Warawakmy to the headwaters boundary language." }
-        ]
-      },
-      "nasseconset-sachem-of-the-nissequogue": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["nasseconset-sachem-of-the-nissequogue"] },
-      "keeossechok-sachem-of-the-secatogue": {
-        title: "Keeossechok associated places",
-        note: "Broad places connected with the brief deed and place-name record.",
-        places: [
-          { label: "Secatogue Neck", place: "West Islip / Bay Shore area", coordinates: [-73.294, 40.706], reason: "Keeossechok is remembered as a Secatogue sachem." },
-          { label: "Great South Bay marshes", place: "Great South Bay", coordinates: [-73.238, 40.688], reason: "The Secatogue record context is tied to South Shore homelands and salt meadows." },
-          { label: "Islip / Babylon south shore", place: "Islip and Babylon shoreline", coordinates: [-73.318, 40.727], reason: "The broader Secatogue region includes this South Shore corridor." }
-        ]
-      },
-      "mocomanto-shinnecock-sachem-1640": {
-        title: "Mocomanto associated places",
-        note: "Broad places connected to Southampton and Shinnecock records.",
-        places: [
-          { label: "Shinnecock homeland", place: "Shinnecock, Southampton", coordinates: [-72.432, 40.884], reason: "Mocomanto is remembered as a Shinnecock leader." },
-          { label: "Conscience Point context", place: "North Sea / Conscience Point", coordinates: [-72.439, 40.920], reason: "Southampton founding narratives connect this area with early colonial arrival." },
-          { label: "Southampton records", place: "Southampton Village", coordinates: [-72.389, 40.884], reason: "His name appears in early Southampton records." }
-        ]
-      },
-      "mandush-17th-century-sachem-of-shinnecock": {
-        title: "Mandush associated places",
-        note: "Approximate places named in Shinnecock and South Fork records.",
-        places: [
-          { label: "Shinnecock homeland", place: "Shinnecock, Southampton", coordinates: [-72.432, 40.884], reason: "Mandush is remembered as a Shinnecock sachem." },
-          { label: "Southampton records", place: "Southampton Village", coordinates: [-72.389, 40.884], reason: "Southampton land and testimony records preserve Mandush's name." },
-          { label: "Montaukett diplomacy", place: "Montauk", coordinates: [-71.944, 41.036], reason: "The cited records link Mandush with regional diplomacy involving Montaukett leadership." }
-        ]
-      },
-      "sunksqua-weany-pametsechs": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["sunksqua-weany-pametsechs"] },
-      "tobacus-sachem-of-the-unkechaug": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["tobacus-sachem-of-the-unkechaug"] },
-      "papasaquin-montaukett-whaler": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["papasaquin-montaukett-whaler"] },
-      "artor-shinnecock-whaler": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["artor-shinnecock-whaler"] },
-      "pongumo-shinnecock-sachem": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["pongumo-shinnecock-sachem"] },
-      "wyancombone-montaukett-sachem": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["wyancombone-montaukett-sachem"] },
-      "henry-bess-chief-thunder-bird": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["henry-bess-chief-thunder-bird"] },
-      "richard-ward-unkechaug-sachem": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["richard-ward-unkechaug-sachem"] },
-      "jacob-fowler-montaukett": { ...window.NLI_BIOGRAPHY_PATH_DATA?.["jacob-fowler-montaukett"] },
-      "chief-mahue-mayhew-of-unkechaug": {
-        title: "Mahue/Mayhew associated places",
-        note: "Broad places connected with Unkechaug and Setauket records.",
-        places: [
-          { label: "Poospatuck / Unkechaug homeland", place: "Poospatuck Reservation area", coordinates: [-72.869, 40.787], reason: "Mahue/Mayhew is remembered as an Unkechaug-connected leader." },
-          { label: "Setauket connection", place: "Setauket", coordinates: [-73.105, 40.941], reason: "Unkechaug and Setauket records preserve these connections." },
-          { label: "Mastic / Brookhaven south shore", place: "Mastic area", coordinates: [-72.840, 40.760], reason: "Unkechaug records center the south shore of Brookhaven." }
-        ]
-      },
-      "wobetom": {
-        title: "Wobetom associated places",
-        note: "Broad places connected with Wobetom in East Hampton, Montauk, and shore-whaling records. Cemetery and burial contexts are not pinned.",
-        places: [
-          { label: "1657 - East Hampton deed record", place: "East Hampton", coordinates: [-72.185, 40.963], reason: "Wobetom, marked with an X, appears among the signatures to a 1657 deed conveying Montaukett lands to East Hampton trustees." },
-          { label: "1670 - cattle keeping beyond Fort Pond", place: "Fort Pond / Montauk", coordinates: [-71.947, 41.0448], reason: "East Hampton settlers hired Wobetom to keep cattle beyond Fort Pond at Montauk." },
-          { label: "1675 - shore-whaling agreement", place: "East Hampton shore-whaling records", coordinates: [-72.185, 40.963], reason: "Wobetom appears as Awaupetun / Wahpetum in a 1675 agreement to hunt whales for Thomas James's company." }
-        ]
-      },
-      "worison-unkechaug-whaler": {
-        title: "Worison associated places",
-        note: "Broad places in Unkechaug country connected with Worison's whaling and land records.",
-        places: [
-          // The homeland stop is not a moment: no source places the whaling contracts, so that moment stays off the map.
-          { label: "Unkechaug homeland", eventTitle: "Unkechaug homeland", sort_key: 16760000, place: "Mastic Neck, by Poospatuck", coordinates: [-72.838, 40.7832], reason: "Worison was Unkechaug, one of the first recorded Unkechaug whalers. In the winter of 1676-1677 he signed shore-whaling contracts with John Cooper for a share of the profits." },
-          { label: "1680 - Areshunk neck, west of Watchogue", eventTitle: "Worison documented west of Watchogue", place: "Areshunk / Center Moriches", coordinates: [-72.796, 40.7905], reason: "A 1680 deed places Warishone on a small neck of land west of Watchogue and names him John Mayhue's kinsman. Tooker identifies the neck as Areshunk, at Center Moriches." }
-        ]
-      },
-      "rev-paul-cuffee": {
-        title: "Rev. Paul Cuffee associated places",
-        note: "Broad places connected to Cuffee's preaching circuit; not a precise route.",
-        places: [
-          { label: "Poospatuck / Unkechaug", place: "Poospatuck Reservation area", coordinates: [-72.869, 40.787], reason: "Cuffee's ministry connected with Unkechaug community life." },
-          { label: "Shinnecock", place: "Shinnecock, Southampton", coordinates: [-72.432, 40.884], reason: "Shinnecock mission history preserves this connection." },
-          { label: "Canoe Place", place: "Canoe Place", coordinates: [-72.504, 40.884], reason: "Canoe Place appears in the mission circuit records." },
-          { label: "Montauk", place: "Montauk", coordinates: [-71.944, 41.036], reason: "Cuffee's preaching route connected eastern Long Island Native communities." }
-        ]
-      },
-      "nathan-jeffrey-cuffee": {
-        title: "Nathan Jeffrey Cuffee associated places",
-        note: "Broad places connected to Montaukett writing, community history, and land advocacy.",
-        places: [
-          { label: "Eastville community", place: "Sag Harbor / Eastville", coordinates: [-72.317, 40.999], reason: "Cuffee is connected with the Eastville community." },
-          { label: "Indian Fields", place: "Montauk", coordinates: [-71.944, 41.036], reason: "Montaukett advocacy for Indian Fields preserves this connection." },
-          { label: "Hither Woods", place: "Hither Woods, Montauk", coordinates: [-72.020, 41.030], reason: "Hither Woods is part of the Montaukett land advocacy record." }
-        ]
-      },
-      "jeremiah-pharoah-montaukett-whaler": {
-        title: "Jeremiah Pharoah associated places",
-        note: "Broad places connected with Jeremiah Pharoah's whaling life. Indian Fields archaeological and household locations are not pinned.",
-        places: [
-          { label: "1794 - Nantucket marriage and whaling", place: "Nantucket, Massachusetts", coordinates: [-70.1, 41.283], reason: "Jeremiah Pharoah married Aloosa / Lois Tallman while working as a whaler out of Nantucket." },
-          { label: "1798 - return to Montauk", place: "Montauk / Indian Fields", coordinates: [-71.944, 41.036], reason: "A transcription records Jeremiah Pharoah returning to Montauk after nine years and five months away sailing out of Nantucket." },
-          { label: "late 18th-early 19th century - household material culture", place: "Indian Fields, Montauk", coordinates: [-71.944, 41.036], reason: "Archaeological research at Indian Fields documented household material culture associated with Jeremiah Pharoah, including a scrimshaw knife handle bearing his name." }
-        ]
-      },
-      "sachem-aquash-of-the-montaukett": {
-        title: "Aquash associated places",
-        note: "Broad places connected to Montaukett and East Hampton records.",
-        places: [
-          { label: "Montaukett homeland", place: "Montauk", coordinates: [-71.944, 41.036], reason: "Aquash is remembered as a Montaukett sachem." },
-          { label: "East Hampton records", place: "East Hampton", coordinates: [-72.185, 40.963], reason: "East Hampton records preserve Aquash's name." },
-          { label: "Indian Fields context", place: "Montauk", coordinates: [-71.972, 41.047], reason: "The cited records connect later Montaukett leadership with Montauk land and fencing agreements." }
-        ]
-      },
-      "stephen-talkhouse-pharoah": {
-        title: "Stephen Talkhouse associated places",
-        note: "Approximate places connected to Stephen Talkhouse Pharoah. Private or sensitive locations are not pinned.",
-        places: [
-          { label: "Springs / Molly's Hill", place: "Springs, East Hampton", coordinates: [-72.137, 41.035], reason: "Archive records connect Talkhouse with Molly's Hill in Springs." },
-          { label: "Talkhouse house site context", place: "Montauk", coordinates: [-72.014, 41.032], reason: "Stephen Talkhouse Pharoah House context belongs to his later-life story." },
-          { label: "St. Matthew Chapel / Freetown", place: "East Hampton", coordinates: [-72.177, 41.020], reason: "Local records connect Montaukett and African American community places in East Hampton." },
-          { label: "Bridgehampton path context", place: "Bridgehampton", coordinates: [-72.306, 40.937], reason: "The house listing notes a footpath toward Bridgehampton." }
-        ]
-      }
     };
     const MOBILE_BASEMAPS = {
       streets: { tileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' },
@@ -810,7 +370,7 @@
     const SITE_INDEX_VERSION = "20260723-site-index-v2";
     const SITE_CENTER_URL = "assets/data/mobile-site-centers.json";
     const SITE_CENTER_VERSION = "20260812-startup-centers-v1";
-    const SITE_GEOMETRY_URL = "assets/data/mobile-site-geometry.json";
+    const SITE_GEOMETRY_URL = "assets/data/mobile-site-shapes.json";
     const SITE_GEOMETRY_VERSION = "20261117-related-fields-v9";
     const SITE_DETAIL_FIELDS = SHARED_FIELDS.mobileSiteDetail;
     const WIKI_INDEX_FIELDS = SHARED_FIELDS.mobileWikiIndex;
@@ -916,10 +476,9 @@
         document.documentElement.dataset.nativeTabletLandscape === "true"
         || Math.min(Number(window.screen?.width) || 0, Number(window.screen?.height) || 0) >= 500
       );
-      const tabletLandscape = isAndroid && (
-        document.documentElement.dataset.nativeTabletLandscape === "true"
-        || window.matchMedia("(orientation: landscape) and (min-width: 600px)").matches
-      );
+      // An iPhone or iPad held sideways too: its header had half the screen, and the round buttons lay under the tabs.
+      const tabletLandscape = isAndroid && document.documentElement.dataset.nativeTabletLandscape === "true"
+        || (isAndroid || navigator.maxTouchPoints > 1 && /iP|Mac/.test(navigator.platform)) && window.matchMedia("(orientation: landscape) and (min-width: 600px)").matches;
       const viewport = window.visualViewport;
       const topGap = viewport ? Math.max(0, viewport.offsetTop) : 0;
       const bottomGap = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
@@ -946,7 +505,7 @@
       if (nextSignature === systemSafeAreaSignature) return false;
       systemSafeAreaSignature = nextSignature;
       for (const [name, enabled] of [
-        ["android-device", isAndroid],
+        ["android-device", isAndroid || tabletLandscape],
         ["native-android-app", isNativeAndroid],
         ["tablet-device", tabletDevice],
         ["tablet-landscape", tabletLandscape]
@@ -992,6 +551,10 @@
       return /Android/i.test(navigator.userAgent) && Boolean(window.AndroidApp || window.AndroidStory);
     }
 
+    // The iPhone app takes no gifts, adoptions or orders: what would lead to them is left out (.is-iphone-app in shared-reading.css).
+    const inIphoneApp = /OnThisSite-iOS/.test(navigator.userAgent);
+    document.documentElement.classList.toggle("is-iphone-app", inIphoneApp);
+
     function isApkSnapshotMode() {
       return Boolean(window.NLI_APK_SNAPSHOT_MODE);
     }
@@ -1030,7 +593,7 @@
       siteHeroCarouselTimer: null,
       siteHeroCarouselKey: "",
       commentVotes: [],
-      profilePointEvents: [],
+      profilePointEvents: PROFILE_UTILS.publicTotals(),
       profilePointEventCanonicalIds: new Set(),
       profilePointEventSyncPromises: new Map(),
       plantObservations: [],
@@ -1131,7 +694,6 @@
       nearbyFeedObserver: null,
       expandedLearningCardKeys: new Set(),
       mobilePanelState: "normal",
-      mobilePanelPreviousOpenState: "normal",
       mobilePanelResizeTimer: null,
       timelineScrollTop: 0,
       nearbyScrollTop: 0,
@@ -1215,7 +777,6 @@
       passwordResetToken: ROUTE_UTILS.passwordResetTokenFromUrl(window.location),
       plantMarkers: new Map(),
       accountRegistrations: [],
-      arStoryReviews: [],
       accountReviewId: "",
       accountReviewBusy: "",
       lastMobileMapTapAt: 0,
@@ -1253,7 +814,7 @@
       selectedWikiSlug: "",
       androidLifecycleRestored: false,
       feedbackScreenshotFile: null,
-      contributorSortMode: "alpha",
+      contributorSortMode: "points",
       expandedMobileProfileKey: "",
       memberUsageSessionStartedAt: Date.now(),
       memberUsageLastFlushAt: 0,
@@ -1274,6 +835,7 @@
     const loadingMessageEl = document.getElementById("loading-message");
     const searchEl = document.getElementById("search");
     const searchSuggestionsEl = document.getElementById("search-suggestions");
+    HTML_UTILS.mirrorOpenPieces?.();
     const territorySubtitleEl = document.getElementById("territory-subtitle");
     const locateBtn = document.getElementById("locate");
     const mobileMapLocateBtn = document.getElementById("mobile-map-locate");
@@ -1319,6 +881,7 @@
     const mobileLayerMovingAnimalsInput = document.getElementById("mobile-layer-moving-animals");
     const mobileLayerCategoryInputs = [...document.querySelectorAll(".mobile-layer-category")];
     const mobileLayerEraInputs = [...document.querySelectorAll(".mobile-layer-era")];
+    const mobileLayerAdoptionInputs = [...document.querySelectorAll(".mobile-layer-adoption")];
     const collapseListBtn = document.getElementById("collapse-list");
     const mobilePanelSizeBtn = document.getElementById("mobile-panel-size-toggle");
     const landscapePanelResizerEl = document.getElementById("landscape-panel-resizer");
@@ -1386,6 +949,8 @@
     // An AR photo's story goes where the photo was taken ([lng, lat]), not where the phone is
     // when the story is sent; pendingArStory holds it while the visitor logs in.
     let mapStoryFixedLocation = null;
+    // Made in AR, placed or not: its location_source says so ("ar_…"), and a share to Stories thanks the Indigenous Screen Office.
+    let mapStoryFromAr = false;
     let pendingArStory = null;
     // An AR story video for the map ({ blob, poster, filename, durationMs, profileId, posterId,
     // videoId }): its still goes up as the story's photo and the video beside it. Kept only
@@ -1413,7 +978,7 @@
       storyCameraReturn = {
         savedAt: Date.now(), profileId: currentContributorProfile()?.id,
         caption: mapStoryCaptionEl?.value || "", prompt: mapStoryPromptEl?.value || "",
-        location: state.userLocation || null, fixedLocation: mapStoryFixedLocation, awaiting,
+        location: state.userLocation || null, fixedLocation: mapStoryFixedLocation, ar: mapStoryFromAr, awaiting,
         photo: photo === undefined ? previous?.photo || null : photo
       };
       try { localStorage.setItem(STORY_CAMERA_RETURN_KEY, JSON.stringify(storyCameraReturn)); return true; }
@@ -1421,7 +986,7 @@
     }
 
     function clearStoryCameraReturn() {
-      storyCameraReturn = null; mapStoryCameraFile = null; mapStoryFixedLocation = null; mapStoryVideoDraft = null;
+      storyCameraReturn = null; mapStoryCameraFile = null; mapStoryFixedLocation = null; mapStoryFromAr = false; mapStoryVideoDraft = null;
       delete mapStorySheetEl?.dataset.cameraReturnReady;
       try { localStorage.removeItem(STORY_CAMERA_RETURN_KEY); } catch {}
     }
@@ -1444,6 +1009,7 @@
       mapStoryPromptEl.value = saved.prompt || MAP_STORY_PROMPTS[0]?.key || "";
       if (saved.location) state.userLocation = saved.location;
       mapStoryFixedLocation = Array.isArray(saved.fixedLocation) ? saved.fixedLocation : null;
+      mapStoryFromAr = saved.ar === true;
       if (mapStoryFixedLocation && mapStoryLocationEl) mapStoryLocationEl.textContent = "Placed where you took the photo.";
       if (saved.photo) {
         mapStoryCameraFile = fileFromBase64(saved.photo.base64, saved.photo.mimeType, saved.photo.filename);
@@ -1553,6 +1119,7 @@
       if (mapStoryCaptionEl) mapStoryCaptionEl.value = "";
       if (mapStoryPhotoEl) mapStoryPhotoEl.value = "";
       mapStoryFixedLocation = story.location;
+      mapStoryFromAr = true;
       if (story.video) {
         mapStoryVideoDraft = { ...story.video, profileId: currentContributorProfile()?.id, posterId: null, videoId: null };
         showMapStoryVideo(mapStoryVideoDraft);
@@ -1571,7 +1138,7 @@
       // AR stories may be shared as On This Site's Instagram Story (the administrator chooses, in the app's notifications).
       setMapStoryStatus(`${story.video
         ? "Your story video is attached. Add a few words, then submit to show it on the map for 24 hours. People see its still picture and play the video only if they tap it."
-        : "Your AR photo is attached. Add a few words, then submit to show it on the map for 24 hours."} On This Site may also share it as an Instagram Story, credited to your name.`);
+        : "Your AR photo is attached. Add a few words, then submit to show it on the map for 24 hours."} On This Site may also share it in its Instagram and Facebook stories, credited to your name.`);
     }
     const mapStoryPhotoPreviewEl = document.getElementById("map-story-photo-preview");
     const mapStoryLocationEl = document.getElementById("map-story-location");
@@ -1785,15 +1352,19 @@
       if (contributorInvitationEl?.open) contributorInvitationEl.close();
     }
 
-    function scheduleContributorInvite(delay = 8000) {
+    // In a pause, not over what was just pressed: it came 8 seconds after the start, on top of a map mode being opened.
+    let lastTouchAt = 0;
+    document.addEventListener("pointerdown", () => { lastTouchAt = Date.now(); }, true);
+
+    function scheduleContributorInvite(delay = 45000) {
       window.clearTimeout(contributorInvitationTimer);
       contributorInvitationTimer = null;
-      if (!contributorInvitationEl || state.profile || state.passwordResetToken || contributorInviteDismissed()) return;
+      if (!contributorInvitationEl || state.profile || state.passwordResetToken || window.NLI_INTRO?.first || contributorInviteDismissed()) return;
       contributorInvitationTimer = window.setTimeout(() => {
         contributorInvitationTimer = null;
         if (state.profile || state.passwordResetToken || contributorInviteDismissed() || contributorInvitationEl.open) return;
-        const busy = document.hidden || state.mobileStartupRendering
-          || document.querySelector('.sheet.open, .detail.open, dialog[open], .mobile-more-menu[open], .mobile-layer-menu[open], #language-quiz-modal:not([hidden]), #plant-photo-viewer:not([hidden]), #mobile-startup-spotlight:not([hidden])')
+        const busy = document.hidden || mapIdle?.running() || state.mobileStartupRendering || Date.now() - lastTouchAt < 5000
+          || document.querySelector('.land-history-active, .oral-stories-active, .sheet.open, .detail.open, dialog[open], .mobile-more-menu[open], .mobile-layer-menu[open], #language-quiz-modal:not([hidden]), #plant-photo-viewer:not([hidden]), #mobile-startup-spotlight:not([hidden])')
           || (state.researchQuestionInstance?.dialog && !state.researchQuestionInstance.dialog.hidden)
           || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
         if (busy) { scheduleContributorInvite(4000); return; }
@@ -1816,8 +1387,8 @@
 
     // Takes someone directly to the form they chose.
     function openAccountForm(registering) {
-      if (state.profile) return;
       openSheet(loginSheetEl);
+      if (state.profile) return;
       registerPanelEl.hidden = !registering;
       passwordResetPanelEl.hidden = true;
       if (registering) registerPanelEl.scrollIntoView({ block: "start" });
@@ -2101,7 +1672,6 @@
     }
 
     const normalizeAccountEmail = PROFILE_UTILS.normalizeAccountEmail;
-    const profileSlugFromEmail = PROFILE_UTILS.profileSlugFromEmail;
 
     async function registerLocalAccount({ displayName, email, password, inviteCode = "" }) {
       const normalizedEmail = normalizeAccountEmail(email);
@@ -2371,7 +1941,7 @@
           item.disabled = false;
           item.classList.remove("correct", "wrong");
         });
-        const message = error?.message || "Could not save language progress to Directus. Please log in again and try once more.";
+        const message = error?.message || "Could not save your progress. Please log in again and try once more.";
         if (result) result.textContent = message;
         showBanner(message);
       }
@@ -2435,9 +2005,8 @@
       textarea.innerHTML = String(value || "");
       let text = textarea.value;
       for (let index = 0; index < 2; index += 1) text = stripHtml(text);
-      return text
+      return HTML_UTILS.withoutBracketCodes(text, " ")
         .replace(/This map feature is imported from WP Go Maps but is not paired to (?:a complete )?[^.]*listing yet\.?/gi, " ")
-        .replace(/\[[^\]]{0,140}\]/g, " ")
         .replace(/\{[^}]{0,140}\}/g, " ")
         .replace(/<\/?[a-z][^>]*>/gi, " ")
         .replace(/&(?:nbsp|amp|quot|apos|lt|gt);/gi, " ")
@@ -2483,19 +2052,7 @@
       template.innerHTML = html || "";
       const image = template.content.querySelector("img");
       const src = cleanImageUrl(image?.getAttribute("data-src") || image?.getAttribute("src") || "");
-      return src ? rewriteMediaUrl(src) : "";
-    }
-
-    function removeFirstContentImageFromHtml(html, heroImage) {
-      if (!html || !heroImage) return html || "";
-      const template = document.createElement("template");
-      template.innerHTML = String(html || "");
-      const firstImage = template.content.querySelector("img");
-      if (!firstImage) return html;
-      const container = firstImage.closest("figure, p");
-      firstImage.remove();
-      if (container && !container.textContent.trim() && !container.querySelector("img, video, iframe, audio")) container.remove();
-      return template.innerHTML.trim();
+      return src ? MEDIA_UTILS.cmsPictureCopy(src)?.url || rewriteMediaUrl(src) : "";
     }
 
     function formatSectionContent(title, content, options = {}) {
@@ -2798,13 +2355,19 @@
       return pointWithinBounds(point, geometryBounds(geometry)) && pointInGeometry(point, geometry);
     }
 
-    function territoryForPoint(point) {
-      if (!point) return null;
+    // The lands a point lies on, the smallest first.
+    function territoriesForPoint(point) {
+      if (!point) return [];
       return state.mapSites
         .filter(site => isBroadTerritory(site))
         .map(site => ({ site, geometry: siteDisplayGeometry(site) }))
         .filter(item => pointInLand(point, item.geometry))
-        .sort((a, b) => geometryBoundsArea(a.geometry) - geometryBoundsArea(b.geometry))[0]?.site || null;
+        .sort((a, b) => geometryBoundsArea(a.geometry) - geometryBoundsArea(b.geometry))
+        .map(item => item.site);
+    }
+
+    function territoryForPoint(point) {
+      return territoriesForPoint(point)[0] || null;
     }
 
     function userLocationCoordinates() {
@@ -2850,60 +2413,20 @@
       return `
         <h2>${escapeHtml(site.title)}</h2>
         <p class="detail-meta present-day-location">${escapeHtml(SITE_UTILS.presentDayLocation(site))}</p>
-        ${placeAdoptionBylineHtml(site)}
+        ${SUPPORT_UTILS.adoptionBylineHtml?.(site) || ""}
         <p class="detail-meta">${escapeHtml([siteSubtitle(site).replace(/^Long Island$/, ""), distanceLabel(site)].filter(Boolean).join(" · "))}</p>
         ${homelandLabel ? `<p class="detail-meta">${escapeHtml(homelandLabel)}</p>` : ""}
         ${territory ? `<button class="detail-territory-link" type="button" data-site-territory-slug="${escapeHtml(territory.slug)}">On ${escapeHtml(territory.title)}</button>` : ""}
       `;
     }
 
-    function placeAdoptionDisplayName(item = {}) {
-      const fields = [
-        item.adopted_by_display_name,
-        item.adopted_by_name,
-        item.adopter_display_name,
-        item.adopter_name,
-        item.place_steward_name,
-        item.supporter_display_name
-      ];
-      return publicCleanText(fields.find(Boolean) || "");
-    }
-
-    function placeAdoptionIsActive(item = {}) {
-      const name = placeAdoptionDisplayName(item);
-      if (!name) return false;
-      const status = normalizeComparisonText(item.adoption_status || item.adopted_status || item.place_stewardship_status || "");
-      if (item.adoption_active === false || item.place_stewardship_active === false) return false;
-      return !["inactive", "expired", "cancelled", "canceled", "ended"].includes(status);
-    }
-
-    function placeAdoptionBylineHtml(item = {}) {
-      if (!placeAdoptionIsActive(item)) return "";
-      return `<p class="place-adoption-byline">Adopted by ${escapeHtml(placeAdoptionDisplayName(item))}</p>`;
-    }
-
-    function mobileAdoptPlaceCtaHtml(item = {}) {
-      const title = publicCleanText(item.title || item.polyname || item.name || "this place");
-      if (!title) return "";
-      const slug = publicCleanText(item.slug || item.id || title);
-      const activeName = placeAdoptionDisplayName(item);
-      const active = placeAdoptionIsActive(item);
-      return `
-        <section class="section adopt-place-section" data-adopt-place-section>
-          <div class="adopt-place-sign">
-            ${active ? `<span class="adopt-place-kicker">Place Stewardship</span>` : ""}
-            <h3>${active ? `Adopted by ${escapeHtml(activeName)}` : SUPPORT_UTILS.adoptionTitle}</h3>
-            <p>${active
-              ? escapeHtml(`${activeName} helps support care, research, source review, and public information connected to ${title}.`)
-              : escapeHtml(`For $25/month, registered supporters can help steward ${title}. ${SUPPORT_UTILS.adoptionRecognition}`)}</p>
-            <p class="adopt-place-note">${escapeHtml("Adoption supports the map, sources, community knowledge, and respectful updates. It does not imply ownership or permission to access private or sensitive places.")}</p>
-            <button class="action adopt-place-button" type="button" data-mobile-adopt-place data-adopt-place-slug="${escapeHtml(slug)}" data-adopt-place-title="${escapeHtml(title)}">
-              ${active ? "Add support for this place" : "Adopt this place - $25/month"}
-            </button>
-          </div>
-        </section>
-      `;
-    }
+    // Who adopted a place, and how to (adoptionSectionHtml in shared-support-utils.js).
+    const adoptionOptions = site => ({ buttonClass: "action", buttonName: "data-mobile-adopt-place", near: () => SUPPORT_UTILS.adoptableNear(site, state.sites, near => near.center) });
+    window.addEventListener("nli:adoptions", event => {
+      if (event.detail?.taken) return openSupportPanel({ adopt: event.detail.taken, skipRoute: true });
+      if (mobileLayerAdoptionInputs.some(input => !input.checked)) redrawMobileLayers();
+      SUPPORT_UTILS.showAdoption(detailEl, state.selectedSite, adoptionOptions(state.selectedSite));
+    });
 
     function renderCurrentTerritoryStatus() {
       if (!territorySubtitleEl) return;
@@ -2948,7 +2471,10 @@
     // period off, a search of every moment for every place. For the length of a pass the two Sets are made once and
     // the places' moments come from one pass over the moments (TIMELINE_UTILS.eventsForSources: the same moments).
     function activeMapSites() {
-      const pass = state.mobileLayerPass = { categories: activeMobileLayerCategories(), eras: activeMobileEraCategories(), moments: null };
+      const pass = state.mobileLayerPass = {
+        categories: activeMobileLayerCategories(), eras: activeMobileEraCategories(), adoption: activeMobileLabels(mobileLayerAdoptionInputs, state.settings.adoption),
+        pins: mobilePinsShown(), shapes: mobileShapesShown(), moments: null
+      };
       try { return state.mapSites.filter(siteVisibleInMobileLayers); }
       finally { if (state.mobileLayerPass === pass) state.mobileLayerPass = null; }
     }
@@ -3080,11 +2606,14 @@
     async function ensureLandMask() {
       if (state.landMaskData !== null) return state.landMaskData;
       if (state.landMaskPromise) return state.landMaskPromise;
-      state.landMaskPromise = fetch(`${LAND_MASK_URL}?v=${LAND_MASK_VERSION}`, { cache: "force-cache" })
-        .then(response => {
-          if (!response.ok) throw new Error(`Land mask unavailable: ${response.status}`);
-          return response.json();
-        })
+      const read = url => fetch(url, { cache: "force-cache" }).then(response => {
+        if (!response.ok) throw new Error(`Land mask unavailable: ${response.status}`);
+        return response.json();
+      });
+      // The loading screen waits for the land: the smaller form of it, or the plain one, which the offline copy has.
+      state.landMaskPromise = read(`${LAND_SHAPE_URL}?v=${LAND_SHAPE_VERSION}`)
+        .then(json => ({ type: "Feature", properties: {}, geometry: GEOMETRY_UTILS.expandShapeRows(json.rows)[0].geojson }))
+        .catch(() => read(`${LAND_MASK_URL}?v=${LAND_MASK_VERSION}`))
         .then(mask => {
           state.landMaskData = mask?.type === "Feature" ? mask : null;
           return state.landMaskData;
@@ -3694,7 +3223,7 @@
       return true;
     }
 
-    async function setContributorBanState(profile, banned) {
+    async function setContributorBanState(profile, banned, asked = false) {
       if (!isCurrentAdminReviewer() || !state.profile?.token) {
         showBanner("Only the administrator can manage contributor accounts.");
         return false;
@@ -3706,11 +3235,11 @@
         showBanner("Administrator and founder accounts cannot be banned here.");
         return false;
       }
-      const confirmed = window.confirm(banned
+      const confirmed = asked || window.confirm(banned
         ? `Ban ${name}? Their login will be suspended and public contributions will show as [deleted]. Nothing will be permanently deleted.`
         : `Unban ${name}? Their login and unchanged contributions will be restored.`);
       if (!confirmed) return false;
-      const reason = banned ? (window.prompt("Optional private reason for this ban:", "") || "") : "";
+      const reason = asked ? "Blocked from a shared story." : banned ? (window.prompt("Optional private reason for this ban:", "") || "") : "";
       const response = await fetch(new URL("account-moderation.php", PUBLIC_ARCHIVE_BASE).href, {
         method: "POST",
         headers: {
@@ -3857,7 +3386,18 @@
       return result;
     }
 
-    const settleBeads = PROFILE_UTILS.beadKeeper(commitEngagementAction, activeContributorProfileId, () => state.selectedSite?.slug);
+    const settleBeads = PROFILE_UTILS.beadKeeper(commitEngagementAction, activeContributorProfileId, () => state.selectedSite?.slug, openWikiArticle, {
+      // The stickers offered are those of the land the person stands on; away from every mapped land, of the one their map shows.
+      land() {
+        const here = territoriesForPoint(userLocationCoordinates());
+        return { here: here.length > 0, titles: (here.length ? here : territoriesForPoint(state.map?.getCenter().toArray())).map(site => site.title) };
+      },
+      lesson: slug => state.learningPathBySlug?.get(slug)?.title,
+      visit: slug => openSite(slug),
+      admin: isAdminContributor,
+      openAr: how => scanSpaces?.openAr(how),
+      arWorks: () => Boolean(scanSpaces?.available())
+    });
 
     async function recordProfilePointEvent(event = {}) {
       const profileId = Number(relationId(event.member_profile));
@@ -3998,7 +3538,7 @@
         const response = await fetch(`${SITE_GEOMETRY_URL}?v=${SITE_GEOMETRY_VERSION}`, { cache: "no-cache" });
         if (!response.ok) throw new Error(`Mobile site geometry unavailable: ${response.status}`);
         const json = await response.json();
-        if (Array.isArray(json?.rows) && json.rows.length) return json.rows;
+        if (Array.isArray(json?.rows) && json.rows.length) return GEOMETRY_UTILS.expandShapeRows(json.rows);
         throw new Error("Mobile site geometry snapshot was empty.");
       } catch (error) {
         console.warn("Static mobile geometry unavailable; falling back to Directus geometry.", error);
@@ -4408,20 +3948,20 @@
       if (!headerEls.length) return;
       const listings = state.sites?.length || 0;
       const wikiArticles = state.wikiArticles?.length || 0;
-      const blogPosts = Number(window.NLI_MOBILE_DATA?.blogPosts?.length || headerEls[0].dataset.blogCount || 10);
       const calendarEvents = state.exhibits?.length || 0;
       const text = isOfflineTextMode()
-        ? `Offline archive: ${listings} listings and ${wikiArticles} wiki articles are available offline. Search, browse, and use the saved map below; media, accounts, and submissions return when online.`
+        ? `${listings} places and ${wikiArticles} articles are saved here to read offline. Some pictures, accounts and comments return when you are online.`
         : isApkSnapshotMode()
-          ? `${listings} listings loaded from the APK snapshot. Click a pin or colored territory to read its article.`
-        : `${listings} listings, ${wikiArticles} wiki articles, ${blogPosts} blog posts, and ${calendarEvents} calendar events loaded. Click a pin or colored territory to read its article.`;
+          ? `${listings} places are saved in the app. Touch one on the map to read about it.`
+        : `${listings} places, ${wikiArticles} articles and ${calendarEvents} events. Touch a place on the map to read about it.`;
+      // The Android apps show the page when this line holds "N listings loaded" (probeLoadedAppReadiness): never drop it.
+      const write = el => { el.textContent = text; el.insertAdjacentHTML("beforeend", `<span hidden> ${listings} listings loaded</span>`); };
       headerEls.forEach(el => {
-        el.textContent = text;
-        el.dataset.loadedSummary = text;
+        write(el);
         el.style.transform = "translate3d(0,0,0)";
         void el.offsetHeight;
         window.requestAnimationFrame(() => {
-          el.textContent = text;
+          write(el);
           el.style.opacity = "0.999";
           window.requestAnimationFrame(() => {
             el.style.opacity = "1";
@@ -4672,7 +4212,7 @@
         })
         .catch(() => ({ data: [] }))
         : Promise.resolve({ data: state.exhibits });
-      const [timelineResponse, wikiResponse, eventResponse, legacyExhibitResponse, profilesResponse, commentsResponse, commentVotesResponse, pointEventsResponse, plantObservationsResponse, visitsResponse, suggestionsResponse, registrationsResponse, arStoryReviewsResponse, storyResponse, storyVotesResponse, languageResponse, followsResponse, loginRewardsResponse] = await Promise.all([
+      const [timelineResponse, wikiResponse, eventResponse, legacyExhibitResponse, profilesResponse, commentsResponse, commentVotesResponse, pointEventsResponse, plantObservationsResponse, visitsResponse, suggestionsResponse, registrationsResponse, storyResponse, storyVotesResponse, languageResponse, followsResponse, loginRewardsResponse] = await Promise.all([
         loadTimelineEvents(),
         wikiRequest,
         eventRequest,
@@ -4685,7 +4225,6 @@
         communityRequest(() => fetchJson(`/items/mobile_site_visits?limit=80&sort=-visited_at&fields=${PUBLIC_VISIT_FIELDS}`, { cacheKey: "mobile-site-visits", ttl: 45000, fresh: false }).catch(() => currentRowsFallback(state.publicVisits)), state.publicVisits),
         siteSuggestionsRequest,
         communityRequest(() => adminAccountRegistrationsRequest().catch(() => currentRowsFallback(state.accountRegistrations)), state.accountRegistrations),
-        communityRequest(() => adminArStoryReviewsRequest().catch(() => currentRowsFallback(state.arStoryReviews)), state.arStoryReviews),
         loadCoreData || includeCommunity
           ? (state.mapStoryRefreshPromise
               ? state.mapStoryRefreshPromise.then(() => ({ data: state.mapStories, _sharedRefresh: true }))
@@ -4729,7 +4268,6 @@
       state.publicVisits = preserveActiveProfileRows(visitsResponse.data, state.publicVisits);
       state.siteSuggestions = preserveActiveProfileRows(suggestionsResponse.data, state.siteSuggestions, ["author_profile"]);
       state.accountRegistrations = registrationsResponse.data || [];
-      state.arStoryReviews = arStoryReviewsResponse.data || [];
       state.mapStories = MAP_STORY_UTILS.mergeStoryRecords(state.mapStories, storyResponse.data || []);
       state.mapStoryVotes = storyVotesResponse.data || [];
       const reusedMapStorySnapshot = Boolean(
@@ -4763,7 +4301,10 @@
       }
       state.profileActivityCache = null;
       state.deferredDataLoaded = true;
-      if (includeCommunity) state.deferredCommunityDataLoaded = true;
+      if (includeCommunity) {
+        state.deferredCommunityDataLoaded = true;
+        loadGiftStories();
+      }
       runDeferredUpdate("Exhibits", prepareExhibits);
       runDeferredUpdate("Profile", renderProfile);
       runDeferredUpdate("Achievements", renderRewards);
@@ -4839,7 +4380,7 @@
 
     async function refreshProfileActivityData() {
       state.profileActivityLastAttemptAt = Date.now();
-      const [profilesResponse, commentsResponse, commentVotesResponse, pointEventsResponse, visitsResponse, suggestionsResponse, registrationsResponse, arStoryReviewsResponse, languageResponse, followsResponse, loginRewardsResponse] = await Promise.all([
+      const [profilesResponse, commentsResponse, commentVotesResponse, pointEventsResponse, visitsResponse, suggestionsResponse, registrationsResponse, languageResponse, followsResponse, loginRewardsResponse] = await Promise.all([
         withProfileSyncTimeout(fetchJson(`/items/mobile_member_profiles?limit=-1&sort=display_name&fields=${PROFILE_FIELDS}`, { fresh: true }).catch(() => currentRowsFallback(state.contributorProfiles)), currentRowsFallback(state.contributorProfiles)),
         withProfileSyncTimeout(fetchJson(`/items/mobile_comments?limit=-1&filter[status][_eq]=approved&filter[public_activity][_eq]=true&fields=${PUBLIC_COMMENT_FIELDS}`, { fresh: true }).catch(() => currentRowsFallback(state.publicComments)), currentRowsFallback(state.publicComments)),
         withProfileSyncTimeout(fetchJson(`/items/mobile_comment_votes?limit=-1&fields=${COMMENT_VOTE_FIELDS}`, { fresh: true }).catch(() => currentRowsFallback(state.commentVotes)), currentRowsFallback(state.commentVotes)),
@@ -4852,7 +4393,6 @@
           currentRowsFallback(state.siteSuggestions)
         ),
         withProfileSyncTimeout(adminAccountRegistrationsRequest().catch(() => currentRowsFallback(state.accountRegistrations)), currentRowsFallback(state.accountRegistrations)),
-        withProfileSyncTimeout(adminArStoryReviewsRequest().catch(() => currentRowsFallback(state.arStoryReviews)), currentRowsFallback(state.arStoryReviews)),
         withProfileSyncTimeout(activeProfileRowsRequest("mobile_language_quiz_progress", LANGUAGE_PROGRESS_FIELDS, state.languageQuizAttempts), currentRowsFallback(state.languageQuizAttempts)),
         withProfileSyncTimeout(fetchJson(`/items/mobile_profile_follows?limit=-1&fields=${FOLLOW_FIELDS}`, { fresh: true }).catch(() => currentRowsFallback(state.profileFollows)), currentRowsFallback(state.profileFollows)),
         withProfileSyncTimeout(activeProfileRowsRequest("mobile_profile_logins", LOGIN_REWARD_FIELDS, state.profileLoginRewards), currentRowsFallback(state.profileLoginRewards))
@@ -4865,7 +4405,6 @@
       state.publicVisits = preserveActiveProfileRows(visitsResponse.data, state.publicVisits);
       state.siteSuggestions = preserveActiveProfileRows(suggestionsResponse.data, state.siteSuggestions, ["author_profile"]);
       state.accountRegistrations = registrationsResponse.data || [];
-      state.arStoryReviews = arStoryReviewsResponse.data || [];
       state.languageQuizAttempts = preserveActiveProfileRows(languageResponse.data, state.languageQuizAttempts);
       state.profileFollows = preserveActiveProfileRows(followsResponse.data, state.profileFollows, ["follower_profile", "following_profile"]);
       state.profileLoginRewards = preserveActiveProfileRows(loginRewardsResponse.data, state.profileLoginRewards);
@@ -5046,7 +4585,7 @@
         return cached.promise;
       }
       const promise = (async () => {
-        const commentsRequest = fetchJson(`/items/mobile_comments?limit=100&filter[status][_eq]=approved&filter[public_activity][_eq]=true${filter}&sort=created_at&fields=${PUBLIC_COMMENT_FIELDS}`, {
+        const commentsRequest = fetchJson(`/items/mobile_comments?limit=100&filter[status][_eq]=approved&filter[public_activity][_eq]=true${filter}${options.fresh === true ? COMMENT_UTILS.askedNow() : ""}&sort=created_at&fields=${PUBLIC_COMMENT_FIELDS}`, {
           cacheKey: `mobile-discussion-${key}`,
           ttl: DISCUSSION_SOURCE_REFRESH_TTL_MS,
           fresh: options.fresh === true
@@ -5451,24 +4990,13 @@
         : mobileSiteSearchScore(item, query);
     }
 
-    function mobileDidYouMeanSearch(query, matches = []) {
-      const item = SEARCH_UTILS.didYouMeanEntry(state.mobileSearchIndex, query, matches, { normalizeText });
-      return item ? { item, title: item.title, score: 0 } : null;
-    }
-
     function mobileSearchCandidates(rawQuery) {
       const query = SEARCH_UTILS.queryModel(rawQuery, { normalizeText });
       if (!query.raw) return [];
       const cacheKey = `${state.searchDataVersion}:${query.lower}:${query.compact}`;
       const cached = state.mobileSearchResultCache.get(cacheKey);
       if (cached) return [...cached];
-      const matching = state.mobileSearchIndex.filter(entry => SEARCH_UTILS.entryMatches(entry, query, { normalizeText }));
-      const ranked = SEARCH_UTILS.rankEntries(
-        matching,
-        query,
-        (entry, preparedQuery) => mobileSearchResultScore(entry, preparedQuery),
-        { normalizeText }
-      ).map(result => result.entry);
+      const ranked = SEARCH_UTILS.searchEntries(state.mobileSearchIndex, query, mobileSearchResultScore, { normalizeText }).map(result => result.entry);
       state.mobileSearchResultCache.set(cacheKey, ranked);
       if (state.mobileSearchResultCache.size > 24) {
         state.mobileSearchResultCache.delete(state.mobileSearchResultCache.keys().next().value);
@@ -5848,38 +5376,26 @@
       return true;
     }
 
-    function setAddressMarker(center, label = "Your search") {
+    // A red thumbtack with a bubble that names it. The app's own map draws the same (NativeMapController).
+    function setAddressMarker(center, label) {
       if (!Array.isArray(center) || center.length !== 2 || !center.every(Number.isFinite)) return;
-      state.addressSearchResult = {
-        center: center.map(Number),
-        label: String(label || "Your search")
-      };
+      // "Manorville", not "Manorville, New York, 11949".
+      label = String(label || "Your search").split(",")[0];
+      state.addressSearchResult = { center: center.map(Number), label };
       scheduleNativeMapStateSync("address-result", 0);
       if (!state.map || !window.mapboxgl?.Marker) return;
-      if (state.addressMarker) state.addressMarker.remove();
-      const territoryLine = territoryLineForPoint(center);
+      state.addressMarker?.remove();
       const element = document.createElement("button");
       element.type = "button";
-      element.className = "user-location-dot address-location-dot";
-      element.setAttribute("aria-label", "Your search result");
-      const popupHtml = `
-        <div style="max-width:190px">
-          <strong>Your Search</strong>
-          <p style="margin:.25rem 0 .5rem">${escapeHtml(label)}</p>
-          ${territoryLine ? `<p style="margin:.25rem 0 .5rem;color:#225f4c;font-weight:800">${escapeHtml(territoryLine)}</p>` : ""}
-          <button type="button" class="action secondary" data-clear-address>Clear</button>
-        </div>
-      `;
-      const popup = window.mapboxgl?.Popup
-        ? new mapboxgl.Popup({ closeButton: false, offset: 18 }).setHTML(popupHtml)
-        : null;
-      state.addressMarker = new mapboxgl.Marker({ element, anchor: "center" })
+      element.className = "address-location-dot";
+      element.innerHTML = `${SEARCH_UTILS.SEARCH_PIN}<span><small>Search result</small>${escapeHtml(label)}</span>`;
+      element.addEventListener("click", event => {
+        event.stopPropagation();
+        showBanner(territoryLineForPoint(center) || label);
+      });
+      state.addressMarker = new mapboxgl.Marker({ element, anchor: "bottom-left", offset: [-2, 2] })
         .setLngLat(center)
         .addTo(state.map);
-      // Marker.setPopup owns its click listener; a second toggle closes it again.
-      if (popup) state.addressMarker.setPopup(popup);
-      else element.addEventListener("click", () => showBanner(label || "Your search result."));
-      scheduleNativeMapStateSync("address-result", 0);
     }
 
     const SITE_SUBTITLE_OVERRIDES = {
@@ -5937,10 +5453,26 @@
       });
     }
 
-    function activeMobileLayerCategories() {
-      const configured = state.settings.layerCategories || {};
-      return SITE_UTILS.layerFilterSetFromInputs(mobileLayerCategoryInputs, input => configured[input.value] !== false);
+    // The labels that choose places: some of a group ticked, but not all of it.
+    function mobileLabelsChosen() {
+      const { layerCategories, eraCategories, adoption } = state.settings;
+      return [[mobileLayerCategoryInputs, layerCategories], [mobileLayerEraInputs, eraCategories], [mobileLayerAdoptionInputs, adoption]].some(([inputs, configured]) => {
+        const on = inputs.filter(input => configured?.[input.value] !== false).length;
+        return on > 0 && on < inputs.length;
+      });
     }
+
+    // A group with nothing ticked leaves no place out while another group chooses: "Disable all", then one label, shows
+    // that label's places, as on the website.
+    function activeMobileLabels(inputs, configured = {}) {
+      const on = SITE_UTILS.layerFilterSetFromInputs(inputs, input => configured[input.value] !== false);
+      return on.size || !mobileLabelsChosen() ? on : SITE_UTILS.layerFilterSetFromInputs(inputs, () => true);
+    }
+    const activeMobileLayerCategories = () => activeMobileLabels(mobileLayerCategoryInputs, state.settings.layerCategories);
+    // The pins and the boundaries come with them.
+    const chosenLabelsShow = () => state.settings.showPins === false && state.settings.showShapes === false && mobileLabelsChosen();
+    const mobilePinsShown = () => state.settings.showPins !== false || chosenLabelsShow();
+    const mobileShapesShown = () => state.settings.showShapes !== false || chosenLabelsShow();
 
     function sitePassesMobileLayerCategories(site) {
       if (!mobileLayerCategoryInputs.length) return true;
@@ -5955,12 +5487,7 @@
       return SITE_UTILS.passesLayerCategoryFilters(keys, active, mobileLayerCategoryInputs.length);
     }
 
-    function activeMobileEraCategories() {
-      const configured = state.settings.eraCategories || {};
-      return new Set(mobileLayerEraInputs
-        .filter(input => configured[input.value] !== false)
-        .map(input => input.value));
-    }
+    const activeMobileEraCategories = () => activeMobileLabels(mobileLayerEraInputs, state.settings.eraCategories);
 
     function fallbackMobileEraKeysForText(value = "") {
       const text = normalizeText(value);
@@ -6027,7 +5554,9 @@
       const landButton = document.getElementById("land-history-toggle");
       const notice = document.createElement("div");
       notice.className = "mobile-land-history-notice";
-      notice.setAttribute("role", "status");
+      // A dialog, or in the Android app a press on it goes to the map beneath (as with #mobile-startup-spotlight).
+      notice.setAttribute("role", "dialog");
+      notice.ariaLabel = "How the land was lost";
       notice.hidden = true;
       notice.innerHTML = '<strong>How the land was lost</strong><p>The map now highlights selected deeds, land claims and continuing Native homelands. Choose a chapter to read its history and sources.</p><p>Tap the deed icon again to return to the normal map.</p><button type="button" aria-label="Dismiss land history explanation">Got it</button>';
       document.querySelector(".mobile-map-shell")?.append(notice);
@@ -6065,7 +5594,7 @@
       syncMobilePromoDock();
       landHistoryController.restoreRoute();
       installStoriesMode();
-      PROFILE_UTILS.hideBead({ settle: settleBeads, profileId: activeContributorProfileId, account: openAccountForm, place: placeHiddenBead });
+      PROFILE_UTILS.hideBead({ settle: settleBeads, profileId: activeContributorProfileId, account: openAccountForm, place: placeHidden });
       if (!landHistoryEnabled()) refreshMobileMapSources({ force: true });
       window.addEventListener("popstate", () => landHistoryController.restoreRoute());
     }
@@ -6093,17 +5622,27 @@
       syncNativeMapState("land-history-toggle");
     }
 
-    // The purple bead hidden on the map (hide in shared-wampum.js). The Android app's own map draws it among the animals, in a
-    // build that carries its picture.
-    function placeHiddenBead(at, element, press) {
-      if (nativeMapBridgeAvailable()) {
-        if (nativeAppHasMapIcon("animal-wampum-bead")) state.hiddenBead = { at, press };
-        return () => { state.hiddenBead = null; };
-      }
+    // What lies hidden on the map: the purple bead and the little wigwam (hide and hideWigwam in shared-wampum.js). The
+    // Android app's own map draws them among the animals, in a build that carries their pictures; anywhere else, and while
+    // that app shows the 3D map, each is a marker on this page's map.
+    function placeHidden(at, element, press, kind = "bead") {
       if (!state.map) return null;
-      const marker = new mapboxgl.Marker({ element, anchor: "center" }).setLngLat(at).addTo(state.map);
+      const find = { at, press, element, marker: null };
       bindMobileMovingMarkerButton(element, () => {});
-      return () => marker.remove();
+      (state.hiddenFinds ||= new Map()).set(kind, find);
+      showHiddenFinds();
+      return () => {
+        find.marker?.remove();
+        state.hiddenFinds.delete(kind);
+      };
+    }
+
+    function showHiddenFinds() {
+      const elsewhere = nativeMapBridgeAvailable();
+      state.hiddenFinds?.forEach(find => {
+        if (elsewhere) find.marker = find.marker?.remove() && null;
+        else find.marker ||= new mapboxgl.Marker({ element: find.element, anchor: "center" }).setLngLat(find.at).addTo(state.map);
+      });
     }
 
     // Hear Our Stories (shared-oral-stories.js), loaded the first time it is wanted. In the Android app this page's own map
@@ -6168,7 +5707,10 @@
         loading.then(() => storiesController.setEnabled(true, options)).catch(error => { loading = null; console.warn("Hear Our Stories could not be opened.", error); });
       };
       // Pressed, the map stays where it is (Jeremy, 2026-12-20); only a link to the mode opens on the whole island.
-      button.addEventListener("click", () => turn(!storiesModeEnabled(), { show: false }));
+      MEDIA_UTILS.answerFirst(button, () => turn(!storiesModeEnabled(), { show: false }));
+      // From the day's beads: always on, never off, with the whole island and its list.
+      window.addEventListener("nli:stories", () => turn(true, { list: true }));
+      window.addEventListener("nli:open", event => openInternalAppLink(event.detail));      // the small player's name (shared-listen.js)
       const restoreRoute = () => {
         const params = new URL(window.location.href).searchParams, on = params.get("mode") === "stories";
         if (on !== storiesModeEnabled()) turn(on, { writeRoute: false, show: !["site", "wiki", "page", "calendar", "event", "path"].some(key => params.get(key)) });
@@ -6186,6 +5728,8 @@
       if (landHistoryEnabled()) return true;
       if (!sitePassesMobileLayerCategories(site)) return false;
       if (!sitePassesMobileEraCategories(site)) return false;
+      const pass = state.mobileLayerPass;
+      if (!SUPPORT_UTILS.passesAdoption(site, pass?.adoption || activeMobileLabels(mobileLayerAdoptionInputs, state.settings.adoption), state.settings.showShapes !== false)) return false;
       const exhibitSite = SITE_UTILS.isExhibitSite(site);
       const exhibitsOn = state.settings.exhibits !== false;
       if (exhibitSite && !exhibitsOn) return false;
@@ -6193,8 +5737,8 @@
       return SITE_UTILS.featureVisibleInPrimaryLayers(geometryType, {
         isExhibit: exhibitSite,
         exhibitsOn,
-        pinsOn: state.settings.showPins !== false,
-        shapesOn: state.settings.showShapes !== false
+        pinsOn: pass ? pass.pins : mobilePinsShown(),
+        shapesOn: pass ? pass.shapes : mobileShapesShown()
       });
     }
 
@@ -6367,17 +5911,8 @@
       `;
     }
 
-    function relatedSitesSection(site) {
-      const related = connectedSitesFor(site, { limit: 3 });
-      if (!related.length) return "";
-      return `
-        <section class="section related-sites-section">
-          <h3>Sites connected to this place</h3>
-          <div class="related-sites-list">
-            ${related.map(relatedSiteCardHtml).join("")}
-          </div>
-        </section>
-      `;
+    function relatedSitesSection(site, page = `site/${site.slug}`) {
+      return SITE_UTILS.connectedPlacesSection(page, connectedSitesFor(site, { limit: 3 }), state.siteBySlug, relatedSiteCardHtml);
     }
 
     function openSiteTagList(tagKey, options = {}) {
@@ -6389,8 +5924,7 @@
         .filter(site => site.slug !== "address-result" && siteCategoryTags(site).some(item => item.key === tagKey))
         .sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")));
       openInfoPanel(title, `${matches.length} related place${matches.length === 1 ? "" : "s"}`, `
-        <p class="summary">Places connected by this category or theme.</p>
-        <section class="section compact-list">
+        <section class="section compact-list mobile-tag-places">
           ${matches.map(siteCardButton).join("") || `<p class="summary">No related places found yet.</p>`}
         </section>
       `);
@@ -6398,25 +5932,7 @@
     }
 
     function normalizeMobileLearningCard(input = {}, options = {}) {
-      if (typeof LEARNING_CARD_UTILS.normalizeLearningCard === "function") {
-        return LEARNING_CARD_UTILS.normalizeLearningCard(input, options);
-      }
-      return {
-        key: `${input.type || "learning"}:${input.id || input.slug || input.title || "card"}`,
-        id: String(input.id || ""),
-        type: input.type || "learning",
-        title: cleanPlainText(input.title || "Explore local history"),
-        sourceName: cleanPlainText(input.sourceName || input.source || input.title || ""),
-        date: cleanPlainText(input.date || ""),
-        imageUrl: cleanImageUrl(input.imageUrl || ""),
-        imageFallbackUrl: cleanImageUrl(input.imageFallbackUrl || ""),
-        excerpt: cleanPlainText(input.excerpt || input.summary || ""),
-        target: input.target || null,
-        relatedMapItem: input.map || null,
-        capabilities: input.capabilities || {},
-        permissions: input.permissions || {},
-        counts: input.counts || { upvotes: 0, comments: 0 }
-      };
+      return LEARNING_CARD_UTILS.normalizeLearningCard(input, options);
     }
 
     function learningCardImageHtml(card, actionAttribute = "", alt = "", options = {}) {
@@ -6430,7 +5946,7 @@
       const eager = options.eager === true || priority;
       return `
         <button class="learning-card-media" type="button" ${actionAttribute} aria-label="${escapeHtml(`Open ${card.title}`)}">
-          <img class="learning-card-image" src="${escapeHtml(mobileSnapshotImageUrl(card.imageUrl))}" alt="${escapeHtml(alt)}" loading="${eager ? "eager" : "lazy"}"${priority ? ' fetchpriority="high"' : ""} decoding="async" onload="this.classList.add('is-loaded')" onerror="${imageErrorAction(fallback)}">
+          <img class="learning-card-image" src="${escapeHtml(mobileSnapshotImageUrl(card.imageUrl))}"${card.sources || ""} alt="${escapeHtml(alt)}" loading="${eager ? "eager" : "lazy"}"${priority ? ' fetchpriority="high"' : ""} decoding="async" onload="this.classList.add('is-loaded')" onerror="${imageErrorAction(fallback)}">
         </button>
       `;
     }
@@ -6489,6 +6005,7 @@
       }, { excerptLimit: 520 });
       return {
         ...card,
+        sources: isApkSnapshotMode() ? "" : MEDIA_UTILS.cardSources(item, image, { directusAssetUrl }),
         item,
         sourceType,
         index,
@@ -6562,7 +6079,6 @@
       const query = activeMobileSearchValue().trim();
       const showingSearch = Boolean(query);
       const showingAddressResults = state.filtered.some(site => site?.slug === "address-result");
-      const didYouMean = showingSearch && !state.addressSearchMode ? mobileDidYouMeanSearch(query, state.filtered) : null;
       const fallbackQuery = state.addressSearchFallbackQuery === query.toLowerCase() ? query : "";
       const renderLimit = Math.max(1, Math.min(count, Number(state.nearbyRenderLimit || defaultNearbyRenderLimit())));
       const visibleCards = state.filtered.slice(0, renderLimit).map((item, index) =>
@@ -6597,9 +6113,9 @@
         renderSearchSuggestions();
         return;
       }
-      const placeResults = showingAddressResults ? "" : placeSearchResultsHtml(query);
+      const placeResults = (showingSearch ? SEARCH_UTILS.momentResultsHtml(state.timelineEvents, query, escapeHtml, { page: true }) : "") + (showingAddressResults ? "" : placeSearchResultsHtml(query));
       if (!count && placeResults) {
-        statusEl.textContent = `${state.placeSearchSuggestions.features.length} places and addresses for "${query}"`;
+        statusEl.textContent = `Results for "${query}"`;
         listEl.innerHTML = placeResults;
         renderSearchSuggestions();
         return;
@@ -6610,9 +6126,7 @@
             <span class="site-copy">
               <h2>${state.addressSearchMode ? "Searching the map..." : fallbackQuery ? "Continue in Maps" : "No matching sites found"}</h2>
               <p>${state.addressSearchMode && state.addressSearchPending ? `Looking for "${escapeHtml(state.addressSearchPending)}" as a place or business.` : fallbackQuery ? "Place search is temporarily unavailable. Try again shortly, or open this destination in Maps." : query ? `No local site matched "${escapeHtml(query)}". Try a broader search or a nearby place name.` : "No sites are available for this view."}</p>
-              ${fallbackQuery ? `<a class="action primary" href="${escapeHtml(mapsDirectionsQueryUrl(fallbackQuery))}" target="_blank" rel="noreferrer">Open directions in Maps</a>` : ""}
-              ${didYouMean ? `<button class="action secondary" type="button" data-search-suggestion="${escapeHtml(didYouMean.title)}">Did you mean: ${escapeHtml(didYouMean.title)}</button>` : ""}
-            </span>
+              ${fallbackQuery ? `<a class="action primary" href="${escapeHtml(mapsDirectionsQueryUrl(fallbackQuery))}" target="_blank" rel="noreferrer">Open directions in Maps</a>` : ""}            </span>
           </div>
         `;
         renderSearchSuggestions();
@@ -7376,9 +6890,7 @@
 
     function animateMobileSiteMarker(site, searchResult = false) {
       if (!site?.slug) return;
-      if (searchResult && site.center && nativeMapBridgeAvailable() && typeof window.AndroidApp?.focusNativeSearchResult === "function") {
-        window.AndroidApp.focusNativeSearchResult(androidBridgeToken(), Number(site.center[0]), Number(site.center[1]), 14.5, 2800);
-      }
+      if (searchResult && site.center) focusNativeSearchResult(site, 2800);
       const marker = state.markers.get(site.slug);
       const element = marker?.getElement?.();
       if (!element) return;
@@ -7386,6 +6898,10 @@
       void element.offsetWidth;
       element.classList.add("mobile-marker-focus");
       window.setTimeout(() => element.classList.remove("mobile-marker-focus"), 700);
+    }
+
+    function focusNativeSearchResult(site, duration) {
+      if (nativeMapBridgeAvailable()) window.AndroidApp.focusNativeSearchResult?.(androidBridgeToken(), ...siteCamera(site, 14.5), duration);
     }
 
     function pulseTimelineMapTarget(coordinates) {
@@ -7409,16 +6925,9 @@
       clearMobileSearchResultMapHighlight();
       if (!site?.center) return;
       state.mobileSearchResultHighlightSlug = site.slug || "";
-      state.lastSearchResultFocusCamera = { center: site.center.map(Number), zoom: 14.5 };
-      if (nativeMapBridgeAvailable() && typeof window.AndroidApp?.focusNativeSearchResult === "function") {
-        window.AndroidApp.focusNativeSearchResult(
-          androidBridgeToken(),
-          Number(site.center[0]),
-          Number(site.center[1]),
-          14.5,
-          duration
-        );
-      }
+      const [lng, lat, zoom] = siteCamera(site, 14.5);
+      state.lastSearchResultFocusCamera = { center: [lng, lat], zoom };
+      focusNativeSearchResult(site, duration);
       if (!state.map || !window.mapboxgl?.Marker) {
         state.mobileSearchResultHighlightTimer = window.setTimeout(clearMobileSearchResultMapHighlight, duration);
         return;
@@ -7498,9 +7007,6 @@
 
     function setMobileBottomPanelState(nextState, options = {}) {
       const panelState = normalizeMobilePanelState(nextState);
-      const previous = state.mobilePanelState;
-      if (panelState !== "collapsed") state.mobilePanelPreviousOpenState = panelState;
-      else if (previous && previous !== "collapsed") state.mobilePanelPreviousOpenState = previous;
       state.mobilePanelState = panelState;
       if (panelState === "maximized") {
         document.querySelector(".mobile-more-menu[open]")?.removeAttribute("open");
@@ -7526,19 +7032,8 @@
       mobileTimelineEl?.setAttribute("aria-hidden", String(mode !== "timeline" || panelState === "collapsed"));
       listPanelEl?.setAttribute("aria-hidden", String(mode !== "nearby" || panelState === "collapsed"));
       if (mode === "timeline" && panelState !== "collapsed" && !state.mobileTimelineRendered) renderMobileTimeline();
-      if (collapseListBtn) {
-        const collapsed = panelState === "collapsed";
-        collapseListBtn.hidden = panelState === "maximized";
-        collapseListBtn.textContent = collapsed ? "Open" : "Collapse";
-        collapseListBtn.setAttribute("aria-label", collapsed ? "Open bottom panel" : "Collapse bottom panel");
-        collapseListBtn.setAttribute("aria-expanded", String(!collapsed));
-      }
-      if (mobilePanelSizeBtn) {
-        const maximized = panelState === "maximized";
-        mobilePanelSizeBtn.textContent = maximized ? "Map view" : "Full";
-        mobilePanelSizeBtn.setAttribute("aria-label", maximized ? "Return to the map and bottom panel" : "Open full-screen bottom panel");
-        mobilePanelSizeBtn.setAttribute("aria-expanded", String(maximized));
-      }
+      collapseListBtn.hidden = mobilePanelSizeBtn.hidden = panelState === "collapsed";
+      mobilePanelSizeBtn.textContent = panelState === "maximized" ? "Show map" : "Full screen";
       if (options.persist !== false) {
         try {
           localStorage.setItem(MOBILE_PANEL_STATE_KEY, panelState);
@@ -8168,8 +7663,8 @@
     }
 
     function mobilePlaceNameAreaFeatures(sites = []) {
-      if (!mapModeEnabled() && state.settings.showShapes === false) return [];
-      if (!mapModeEnabled() && state.settings.layerCategories?.["place-name-areas"] === false) return [];
+      if (!mapModeEnabled() && !mobileShapesShown()) return [];
+      if (!mapModeEnabled() && !activeMobileLayerCategories().has("place-name-areas")) return [];
       const activeBySlug = new Map((sites || []).map(site => [site.slug, site]));
       const activeCategories = activeMobileLayerCategories();
       return (state.placeNameAreas?.features || [])
@@ -8229,7 +7724,7 @@
 
     function cachedMobileMapSourceData() {
       const categoryKey = JSON.stringify(state.settings.layerCategories || {});
-      const eraKey = JSON.stringify(state.settings.eraCategories || {});
+      const eraKey = JSON.stringify([state.settings.eraCategories, state.settings.adoption]);
       const dateKey = localDateKey();
       const cacheKey = `${state.mapSourceRevision}|${dateKey}|${state.settings.showPins !== false ? "pins" : "no-pins"}|${state.settings.showShapes !== false ? "shapes" : "no-shapes"}|${state.settings.exhibits !== false ? "exhibits" : "no-exhibits"}|${categoryKey}|${eraKey}|${state.mapSites.length}|${state.placeNameAreas?.features?.length || 0}`;
       if (!state.mapSourceCache || state.mapSourceCacheKey !== cacheKey) {
@@ -8345,8 +7840,8 @@
         properties: {
           index,
           label: String(index + 1),
+          // The place's name alone: labels three lines long covered other stops. The rest opens with a tap.
           title: group.title || "Contribution",
-          caption: group.caption,
           slug: group.related_slug || "",
           color: MOBILE_PROFILE_ACTIVITY_COLORS[group.primary_type] || MOBILE_PROFILE_ACTIVITY_COLORS.interaction
         }
@@ -8496,8 +7991,10 @@
       return features;
     }
 
+    // Not while the tour flies the app's map: this map still has the view it left, and sending it (a resize was enough)
+    // ended the flight and put the map back, with the card of a place nowhere in sight.
     function syncNativeMapCameraToAndroid() {
-      if (!nativeMapBridgeAvailable() || !state.map) return false;
+      if (!nativeMapBridgeAvailable() || !state.map || performance.now() < state.nativeMapAutoMoveUntil) return false;
       const center = state.map.getCenter?.();
       const zoom = Number(state.map.getZoom?.());
       const bearing = Number(state.map.getBearing?.());
@@ -8569,7 +8066,7 @@
       const pointSignature = staticParts.pointSignature;
       const transientSignature = `user:${userLocationSignature}|community:${communitySignature}|temporary:${temporarySignature}|events:${eventSignature}|pick:${!!state.suggestionMapPickMode}`;
       const signature = `${baseSignature}|points:${pointSignature}|${transientSignature}`;
-      const center = state.map.getCenter?.();
+      const center = !(performance.now() < state.nativeMapAutoMoveUntil) && state.map.getCenter?.();
       const camera = center ? { center: [Number(center.lng), Number(center.lat)], zoom: Number(state.map.getZoom?.()), bearing: Number(state.map.getBearing?.() || 0), pitch: Number(state.map.getPitch?.() || 0) } : null;
       const transientPayload = {
         signature,
@@ -8655,10 +8152,7 @@
       window.NLI_NATIVE_MAP_BRIDGE = Object.freeze({
         openFeature(kind, key, mapCenter = null) {
           // The tap that wakes the idle screensaver only wakes it.
-          if (globalThis.__nliMapIdle?.running()) {
-            globalThis.__nliMapIdle.wake();
-            return true;
-          }
+          if (globalThis.__nliMapIdle?.tapOnlyWakes()) return true;
           if (isMobileMapTapBlocked()) return false;
           if (landHistoryEnabled() && (kind !== "site" || !landHistoryController.includes({ slug: key }))) return false;
           const selectedMapCenter = Array.isArray(mapCenter) && mapCenter.length >= 2 && mapCenter.map(Number).every(Number.isFinite)
@@ -8677,7 +8171,7 @@
               revealActivity: true
             });
           }
-          if (kind === "bead") { state.hiddenBead?.press(); return true; }
+          if (kind === "bead") { state.hiddenFinds?.get(key)?.press(); return true; }
           if (kind === "wiki") {
             const slug = String(key || "");
             if (!slug) return false;
@@ -9011,7 +8505,7 @@
     }
 
     function mobileGeometryHitFeatures(event) {
-      if ((!mapModeEnabled() && state.settings.showShapes === false) || !event?.lngLat) return [];
+      if ((!mapModeEnabled() && !mobileShapesShown()) || !event?.lngLat) return [];
       const point = [event.lngLat.lng, event.lngLat.lat];
       // The places on the map are worked out once for a tap, for the shapes and for the place-name areas.
       const sites = activeMapSites();
@@ -9096,7 +8590,7 @@
     }
 
     function mobileProjectedGeometryHitFeatures(event) {
-      if ((!mapModeEnabled() && state.settings.showShapes === false) || !state.map || !event?.point) return [];
+      if ((!mapModeEnabled() && !mobileShapesShown()) || !state.map || !event?.point) return [];
       // On the 3D map every corner of every shape would be projected with the land's height (12 s for one tap on an
       // Android emulator). The tap's place there is read from the 3D ground itself, so the shapes are tested by place
       // (mobileGeometryHitFeatures) only.
@@ -9196,7 +8690,7 @@
     }
 
     function nearestMobileMarkerFeature(event, radius = 24) {
-      if ((!mapModeEnabled() && state.settings.showPins === false) || !state.map || !event?.point) return null;
+      if ((!mapModeEnabled() && !mobilePinsShown()) || !state.map || !event?.point) return null;
       let best = null;
       activeMapSites().forEach(site => {
         if (!Array.isArray(site.center)) return;
@@ -9471,8 +8965,24 @@
 
     function blockAndroidUiOverlayMapTapStart(event) {
       const target = event?.target;
-      if (!target?.closest || isAndroidMapMarkerElement(target)) return;
-      if (target.closest(ANDROID_UI_TAP_OVERLAY_SELECTOR)) markAndroidUiOverlayTap();
+      const onUi = Boolean(target?.closest) && !isAndroidMapMarkerElement(target) && Boolean(target.closest(ANDROID_UI_TAP_OVERLAY_SELECTOR));
+      rememberAndroidPageTouch(event, onUi);
+      if (onUi) markAndroidUiOverlayTap();
+    }
+
+    // The Android app counts a touch from the top of the screen, the page from under the status bar: 24 px apart on the
+    // tablet, so a press on 3D was taken for the map under it. The page's own touch tells the difference, and whether the
+    // finger was on a control: the app's question can come after the guard above has run out, on a page that is still loading.
+    function rememberAndroidPageTouch(event, onUi) {
+      const touch = event.touches?.[0] || event, now = performance.now(), probe = state.androidTouchProbe;
+      state.androidPageTouch = { x: touch.clientX, y: touch.clientY, onUi, at: now };
+      const inset = probe && now - probe.at < 1500 && Math.abs(probe.x - touch.clientX) < 3 ? probe.y - touch.clientY : NaN;
+      if (inset > -3 && inset < 80) state.androidTapInset = Math.max(0, inset);
+    }
+
+    function androidTouchWasOnControl(viewX, viewY, viewWidth, viewHeight) {
+      const touch = state.androidPageTouch, [point] = androidViewportTapCandidates(viewX, viewY, viewWidth, viewHeight);
+      return Boolean(touch?.onUi && point && performance.now() - touch.at < 5000 && Math.abs(point.clientX - touch.x) < 12 && Math.abs(point.clientY - touch.y) < 80);
     }
 
     function consumePanelCloseEvent(event) {
@@ -9526,7 +9036,7 @@
       const dpr = Number(window.devicePixelRatio) || 1;
       const scaled = {
         clientX: rawX * ((window.innerWidth || width) / width),
-        clientY: rawY * ((window.innerHeight || height) / height)
+        clientY: rawY * ((window.innerHeight || height) / height) - (state.androidTapInset || 0)
       };
       const candidates = hasSuppliedViewport
         ? [scaled]
@@ -9621,6 +9131,7 @@
     // ACTION_DOWN, repeating coordinate conversion and main-thread dispatch.
     window.onAndroidTouchProbe = function onAndroidTouchProbe(phase, viewX, viewY, viewWidth, viewHeight) {
       const touchPhase = phase === "up" ? "up" : "down";
+      if (touchPhase === "down") state.androidTouchProbe = { x: viewX * window.innerWidth / viewWidth, y: viewY * window.innerHeight / viewHeight, at: performance.now() };
       const touchContext = createAndroidTouchProbeContext(viewX, viewY, viewWidth, viewHeight);
       const locationControlTap = touchContext.candidates.some(candidate =>
         touchContext.elementsAt(candidate).some(element => element?.closest?.("#mobile-map-locate"))
@@ -9636,23 +9147,8 @@
     };
 
     function androidSearchResultCardFromViewPoint(viewX, viewY, viewWidth, viewHeight) {
-      const rawX = Number(viewX);
-      const rawY = Number(viewY);
-      if (!Number.isFinite(rawX) || !Number.isFinite(rawY) || !listEl) return null;
-      const cards = Array.from(listEl.querySelectorAll(".site-card[data-slug], .site-card[data-wiki-slug]"));
-      if (!cards.length) return null;
-      const innerWidth = window.innerWidth || document.documentElement.clientWidth || 1;
-      const innerHeight = window.innerHeight || document.documentElement.clientHeight || 1;
-      const dpr = Number(window.devicePixelRatio) || 1;
-      const widthScale = (Number(viewWidth) || innerWidth) / innerWidth;
-      const heightScale = (Number(viewHeight) || innerHeight) / innerHeight;
-      const candidates = [
-        { clientX: rawX / dpr, clientY: rawY / dpr },
-        { clientX: rawX / widthScale, clientY: rawY / widthScale },
-        { clientX: rawX / widthScale, clientY: rawY / heightScale }
-      ];
-      for (const point of candidates) {
-        if (!Number.isFinite(point.clientX) || !Number.isFinite(point.clientY)) continue;
+      const cards = Array.from(listEl?.querySelectorAll(".site-card[data-slug], .site-card[data-wiki-slug]") || []);
+      for (const point of cards.length ? androidViewportTapCandidates(viewX, viewY, viewWidth, viewHeight) : []) {
         const match = cards.find(card => {
           const rect = card.getBoundingClientRect();
           return point.clientX >= rect.left - 8 &&
@@ -9853,6 +9349,7 @@
       if (isMobileMapTapBlocked()) return false;
       if (activatePendingAndroidSearchResultTap()) return true;
       if (searchEl?.value?.trim()) return false;
+      if (androidTouchWasOnControl(viewX, viewY, viewWidth, viewHeight)) return false;
       const canvas = state.map.getCanvas();
       const rect = canvas.getBoundingClientRect();
       const candidates = androidTapCandidates(viewX, viewY, viewWidth, viewHeight, canvas);
@@ -9884,12 +9381,8 @@
       if (isOfflineTextMode()) return "";
       const rawIcon = String(site?.map_icon || "").trim();
       const forceBlueDot = FORCE_BLUE_DOT_SITE_SLUGS.has(String(site?.slug || "").trim());
-      if (isApkSnapshotMode()) {
-        if (forceBlueDot) return FORCE_BLUE_DOT_LOCAL_ICON;
-        const localIcon = APK_LOCAL_MAP_ICON_OVERRIDES[rawIcon] || (SITE_UTILS.isExhibitSite(site) ? EXHIBIT_MARKER_ICON : "");
-        return localIcon || "";
-      }
       if (forceBlueDot) return FORCE_BLUE_DOT_LOCAL_ICON;
+      if (isApkSnapshotMode()) return APK_LOCAL_MAP_ICON_OVERRIDES[rawIcon] || (SITE_UTILS.isExhibitSite(site) ? EXHIBIT_MARKER_ICON : "");
       if (HEADER_IMAGE_BLUE_PLACEHOLDER_ICON_IDS.has(rawIcon) && !siteHasHeaderImage(site)) return TEXT_ONLY_GREEN_PLACEHOLDER_ICON;
       const iconUrl = APK_LOCAL_MAP_ICON_OVERRIDES[rawIcon] || MEDIA_UTILS.siteMapIconUrl(site, { directusAssetUrl }) || "";
       return MEDIA_UTILS.optimizedMapIconUrl?.(iconUrl, { width: 128, height: 128 }) || iconUrl;
@@ -9907,11 +9400,10 @@
         ? FORCE_BLUE_DOT_LOCAL_ICON
         : (APK_LOCAL_MAP_ICON_OVERRIDES[raw] || (SITE_UTILS.isExhibitSite(site) ? EXHIBIT_MARKER_ICON : ""));
       if (!assetPath) return "";
-      const filename = String(assetPath).split("/").pop()?.replace(/\.png$/i, "") || "";
-      // (An app from before this picture, 2026-12-22, draws the place's dot.)
-      if (filename === "mica-tablet-icon" && !nativeAppHasMapIcon(filename)) return "";
-      const key = SHARED_UTILS.sanitizeDomKey(filename);
-      return key ? `nli-icon-${key}` : "";
+      const filename = assetPath.split("/").pop().replace(".png", "");
+      // (An app from before these two pictures, December 2026, draws the place's dot.)
+      if (/^mica|-arms/.test(filename) && !nativeAppHasMapIcon(filename)) return "";
+      return `nli-icon-${SHARED_UTILS.sanitizeDomKey(filename)}`;
     }
 
     // Every site with a featured (header) photo gets a photo thumbnail; where
@@ -10491,7 +9983,7 @@
         if (!besideSlug) return new mapboxgl.Marker({ element, anchor: "center", offset: [0, 0] }).setLngLat(coords).addTo(state.map);
         element.dataset.besideSlug = besideSlug;
         element.classList.add("is-beside");
-        const offset = MAP_STORY_UTILS.besideOffset(mobileStoryPinHalf(besideSlug), null, null, 44 * photoScale, photoScale);
+        const offset = MAP_STORY_UTILS.besideOffset(mobileStoryPinHalf(besideSlug), null, null, 33 * photoScale, photoScale);
         return new mapboxgl.Marker({ element, anchor: "top-left", offset: [offset.x, offset.y] }).setLngLat(coords).addTo(state.map);
       });
       fitMobileStoriesBesidePins();
@@ -10515,8 +10007,8 @@
         if (!slug) continue;
         const pin = state.map.project(marker.getLngLat());
         const scale = mobileStoryPhotoScale(state.map.getZoom());
-        const offset = MAP_STORY_UTILS.besideOffset(mobileStoryPinHalf(slug), null, null, 44 * scale, scale);
-        const reach = 44 * scale + 2;
+        const offset = MAP_STORY_UTILS.besideOffset(mobileStoryPinHalf(slug), null, null, 33 * scale, scale);
+        const reach = 33 * scale + 2;
         // Right after a camera jump MapLibre's feature index can still be rebuilding and throw; the next sync fits it.
         for (let step = 0; step < 8; step += 1) {
           let hits = [];
@@ -10832,7 +10324,7 @@
           ...(videoId ? { video: videoId } : {}),
           latitude: coords[1],
           longitude: coords[0],
-          location_source: fixedLocation ? "ar_photo_location" : "device_current_location",
+          location_source: fixedLocation ? "ar_photo_location" : mapStoryFromAr ? "ar_current_location" : "device_current_location",
           attached_site: attachedSite?.id || null,
           attached_site_slug: attachedSite?.slug || "",
           attached_site_title: attachedSite?.title || "",
@@ -11056,6 +10548,32 @@
       return padding;
     }
 
+    // MapLibre keeps a move's padding (it has no "retainPadding"). While a page is open that is what we want: its place
+    // stays in the middle of what the page leaves in view, and the zoom buttons work round it. But fitBounds adds its own
+    // padding to the kept one, and a frame that no longer fits in the map is skipped without a word (a place drawn as a
+    // shape stayed off the screen), so a frame asks only for what is not kept already; and a closed page gives it back.
+    // Four sides: a plain 0 is taken for "as it is".
+    const NO_MAP_PADDING = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
+
+    function mapPaddingNotKept(padding = 0) {
+      const kept = state.map?.getPadding?.() || {};
+      return Object.fromEntries(["top", "right", "bottom", "left"].map(edge => [
+        edge, (typeof padding === "number" ? padding : Number(padding?.[edge]) || 0) - (Number(kept[edge]) || 0)
+      ]));
+    }
+
+    function releaseMobileMapPadding() {
+      const map = state.map;
+      if (!map?.getPadding || !Object.values(map.getPadding()).some(Boolean)) return;
+      if (map.isMoving?.()) { map.once("moveend", () => window.setTimeout(releaseMobileMapPadding, 0)); return; }
+      if (detailEl?.classList.contains("open") || document.querySelector(".sheet.open")) return;
+      // What was in the middle of the part left in view comes to the middle of the whole map: the place that was open, and
+      // the zoom buttons stay on it.
+      map.easeTo({ center: map.getCenter(), padding: NO_MAP_PADDING, duration: 350 });
+      // Broken off by another move, what is left goes when that one ends.
+      if (map.isMoving()) map.once("moveend", () => window.setTimeout(releaseMobileMapPadding, 0));
+    }
+
     function mobilePanelMapOffset() {
       const padding = mobilePanelMapPadding();
       return [
@@ -11070,8 +10588,7 @@
       window.__nliSyncNativeMapViewport?.();
       state.map.easeTo?.({
         center: coordinates,
-        padding: 0,
-        retainPadding: false,
+        padding: NO_MAP_PADDING,
         zoom: Number.isFinite(Number(options.zoom)) ? Number(options.zoom) : currentZoom,
         ...(nativeMapBridgeAvailable() ? {} : { offset: mobilePanelMapOffset() }),
         duration: Number.isFinite(Number(options.duration)) ? Number(options.duration) : 420,
@@ -11079,31 +10596,32 @@
       });
     }
 
-    // Offline the app has no web map: the native map is the only one, so a place opened from the list moves it there,
-    // framed in the part the panel leaves in view (tablet sweep 2026-12-12: The Point opened with the map left on the
-    // whole island).
+    // Where the app's own map goes for a place, as [longitude, latitude, zoom]: a point as near as asked for, a shape whole
+    // in what the panel leaves in view and no nearer than that.
+    function siteCamera(site, nearest) {
+      const geometry = siteDisplayGeometry(site);
+      const bounds = geometry?.type !== "Point" && geometryBounds(geometry);
+      const mapRect = document.getElementById("map")?.getBoundingClientRect?.();
+      if (!bounds || !mapRect?.width || !mapRect.height) return [...site.center.map(Number), nearest];
+      const [[west, south], [east, north]] = bounds;
+      const padding = mobilePanelMapPadding();
+      const width = Math.max(120, mapRect.width - padding.left - padding.right - 24);
+      const height = Math.max(120, mapRect.height - padding.top - padding.bottom - 24);
+      const spanX = Math.max(1e-6, (east - west) / 360);
+      const spanY = Math.max(1e-6, mercatorPoint([0, south])[1] - mercatorPoint([0, north])[1]);
+      // MapLibre's world is 512 px across at zoom 0.
+      return [(west + east) / 2, (south + north) / 2, Math.max(7.5, Math.min(nearest, Math.log2(width / (spanX * 512)), Math.log2(height / (spanY * 512))))];
+    }
+
+    // Offline the app has no web map: the native map is the only one, so a place opened from the list moves it there
+    // (tablet sweep 2026-12-12: The Point opened with the map left on the whole island).
     function focusOfflineNativeMap(site, options = {}) {
       if (!site?.center || !isOfflineTextMode() || !nativeMapBridgeAvailable() || !window.AndroidApp?.easeNativeMapCamera) return;
-      const bounds = geometryBounds(siteDisplayGeometry(site));
-      // A shape is framed round its middle, as fitBounds does online; a point on itself.
-      const [longitude, latitude] = (bounds && !options.center
-        ? [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2]
-        : (options.center || site.center)).map(Number);
-      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return;
-      let zoom = Number(options.zoom) || (options.timeline ? 11.3 : 13);
-      const mapRect = document.getElementById("map")?.getBoundingClientRect?.();
-      if (!options.zoom && bounds && mapRect?.width && mapRect?.height) {
-        const padding = mobilePanelMapPadding();
-        const width = Math.max(120, mapRect.width - padding.left - padding.right - 80);
-        const height = Math.max(120, mapRect.height - padding.top - padding.bottom - 80);
-        const mercatorY = lat => (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2;
-        const spanX = Math.max(1e-6, (bounds[1][0] - bounds[0][0]) / 360);
-        const spanY = Math.max(1e-6, mercatorY(bounds[0][1]) - mercatorY(bounds[1][1]));
-        // MapLibre's world is 512 px across at zoom 0.
-        zoom = Math.max(7.5, Math.min(12, Math.log2(width / (spanX * 512)), Math.log2(height / (spanY * 512))));
-      }
+      const camera = siteCamera(site, Number(options.zoom) || (options.timeline ? 11.3 : 12));
+      if (options.center) camera.splice(0, 2, ...options.center.map(Number));
+      if (!camera.every(Number.isFinite)) return;
       window.__nliSyncNativeMapViewport?.();
-      window.AndroidApp.easeNativeMapCamera(androidBridgeToken(), longitude, latitude, zoom, Number(options.duration) || 600);
+      window.AndroidApp.easeNativeMapCamera(androidBridgeToken(), ...camera, Number(options.duration) || 600);
     }
 
     function focusSite(site, options = {}) {
@@ -11126,20 +10644,26 @@
           center: options.center || site.center,
           zoom: options.preserveZoom ? currentZoom : (options.zoom || (options.timeline ? 11.3 : 12)),
           padding,
-          retainPadding: false,
           ...motion
         });
       } else {
         const bounds = geometryBounds(geometry);
-        if (options.zoom) {
-          const method = options.preview && typeof state.map.flyTo === "function" ? "flyTo" : "easeTo";
-          state.map[method]({ center: options.center || site.center, zoom: options.zoom, padding, retainPadding: false, ...motion });
-        } else if (options.preserveZoom) {
+        if (options.preserveZoom) {
           focusMobileCoordinateInVisibleMap(options.center || site.center, { zoom: currentZoom, duration });
-        } else if (bounds) state.map.fitBounds(bounds, { padding, maxZoom: options.timeline ? 10.8 : 12, ...motion });
+        } else if (bounds) {
+          // Framed like a point: its middle in the middle of what the page leaves in view, which the map keeps. All of it:
+          // a search for the Montaukett homeland opened on the open water in its middle (2026-12-23).
+          const frame = state.map.cameraForBounds(bounds, { padding: mapPaddingNotKept(padding), maxZoom: options.zoom || (options.timeline ? 10.8 : 12) });
+          state.map.easeTo({
+            center: [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2],
+            zoom: frame?.zoom ?? 10.5,
+            padding,
+            ...motion
+          });
+        }
         else {
           const method = options.preview && typeof state.map.flyTo === "function" ? "flyTo" : "easeTo";
-          state.map[method]({ center: options.center || site.center, zoom: options.timeline ? 10.2 : 10.5, padding, retainPadding: false, ...motion });
+          state.map[method]({ center: options.center || site.center, zoom: options.timeline ? 10.2 : 10.5, padding, ...motion });
         }
       }
     }
@@ -11176,7 +10700,7 @@
       }
       if (!isApprovedContributor()) {
         openSheet(loginSheetEl);
-        showBanner("Login to save visited sites to your profile.");
+        showBanner("Log in to save visited sites to your profile.");
         return;
       }
       recordSiteVisit(site)
@@ -11294,7 +10818,7 @@
       openSheet(loginSheetEl);
       showBanner(state.profile?.pending
         ? "Thanks for registering. Your account needs approval before contributor tools unlock."
-        : "Login with an approved contributor account before suggesting a site.");
+        : "Log in or create a free account to suggest a place that is missing from the map.");
       return false;
     }
 
@@ -12174,9 +11698,8 @@
       const linked = bestContributorProfile(state.contributorProfiles.filter(profile => Number(profile.id) === Number(state.profile.profileId)));
       if (linked) {
         if (profileMatchesSessionEmail(linked) && !isProfileBanned(linked) && (linked.account_enabled !== false || PROFILE_UTILS.isAdminContributor(linked, { email: state.profile?.email }))) return linked;
-        if (isProfileBanned(linked) || !profileMatchesSessionEmail(linked) || linked.account_enabled === false) {
-          saveProfile({ ...state.profile, profileId: null });
-        }
+        // Banned, another email's or switched off: whatever isn't returned above is one of the three.
+        saveProfile({ ...state.profile, profileId: null });
       }
       const byEmail = profileForLogin(state.profile.email || "");
       if (byEmail && (byEmail.account_enabled !== false || PROFILE_UTILS.isAdminContributor(byEmail, { email: state.profile?.email }))) return byEmail;
@@ -12213,17 +11736,11 @@
     }
 
     function profileIdentityIds(profile = currentContributorProfile()) {
-      return PROFILE_UTILS.profileIdentityIds(profile, state.contributorProfiles, PROFILE_UTILS.profileIdentityOptions(state.profile, {
-        relationId,
-        extraNames: [state.profile?.display_name, state.profile?.displayName, state.profile?.email, state.profile?.username]
-      }));
+      return PROFILE_UTILS.profileIdentityIds(profile, state.contributorProfiles, PROFILE_UTILS.profileIdentityOptions(state.profile, { relationId }));
     }
 
     function canonicalPointProfileIds(profile = currentContributorProfile()) {
-      return PROFILE_UTILS.canonicalProfileIds(profile, state.contributorProfiles, PROFILE_UTILS.profileIdentityOptions(state.profile, {
-        relationId,
-        extraNames: [state.profile?.display_name, state.profile?.displayName, state.profile?.email, state.profile?.username]
-      }));
+      return PROFILE_UTILS.canonicalProfileIds(profile, state.contributorProfiles, PROFILE_UTILS.profileIdentityOptions(state.profile, { relationId }));
     }
 
     function profilePointEventsAreCanonical(profile = currentContributorProfile()) {
@@ -12266,7 +11783,7 @@
     function contributorWritePrompt() {
       if (state.profile?.pending) return "Your account is waiting for review. Commenting unlocks after approval.";
       if (state.profile && !hasContributorWriteSession()) return "Log in again to comment or reply. Approved comments appear on contributor profiles.";
-      return "Login to comment or reply. Approved comments appear on contributor profiles.";
+      return "Log in to comment or reply. Approved comments appear on contributor profiles.";
     }
 
     function isApprovedContributor() {
@@ -13301,13 +12818,13 @@
       renderMobileActivitySheet();
     }
 
-    async function removeAdminContribution(collection, contributionId) {
+    async function removeAdminContribution(collection, contributionId, asked = false) {
       if (!isAdminContributor()) {
         showBanner("Administrator access is required to remove another contributor's post.");
         return false;
       }
       const id = String(contributionId || "");
-      if (!id || !window.confirm("Remove this contribution from the public app?")) return false;
+      if (!id || (!asked && !window.confirm("Remove this contribution from the public app?"))) return false;
       const payload = collection === "mobile_plant_observations" ? {
         status: "rejected",
         member_profile: null,
@@ -13332,6 +12849,7 @@
         member_profile: null,
         author_name: "[deleted]",
         photo: null,
+        video: null,
         caption: "[deleted]"
       };
       try {
@@ -13351,6 +12869,7 @@
         state.mapStories = state.mapStories.filter(item => String(item.id) !== id);
         syncMapStoryMarkers();
         mapStoryViewSheetEl?.classList.remove("open");
+        await giftStories?.stop(id).catch(() => showBanner("Its social media post could not be stopped."));
       }
       renderMobileActivitySheet();
       showBanner("Contribution removed.");
@@ -13453,7 +12972,7 @@
             <input type="hidden" data-reply-to-profile value="">
           ` : `
             <p class="summary">${escapeHtml(contributorWritePrompt())}</p>
-            <button class="action secondary" type="button" data-open-login>Login</button>
+            <button class="action secondary" type="button" data-open-login>Log in</button>
           `}
           ${sourceType === "site" ? `
             ${plantObservationGridHtml(sourceType, item)}
@@ -13474,7 +12993,7 @@
                   <button class="action plant-camera-trigger" type="button" data-take-plant-photo>Take plant photo</button>
                   <button class="action secondary plant-camera-trigger" type="button" data-upload-plant-photo>Upload photo</button>
                 </div>
-                <input id="${escapeHtml(plantInputId)}" data-plant-image type="file" accept="image/*" capture="environment">
+                <input id="${escapeHtml(plantInputId)}" aria-label="Plant photo" data-plant-image type="file" accept="image/*" capture="environment">
               </div>
               <div data-plant-preview>
                 <div class="plant-context-card">
@@ -14075,10 +13594,6 @@
       return String(fallbackSlug || "Biography").split("-").filter(Boolean).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
     }
 
-    function mobileBiographyPathWordCount(value) {
-      return String(value || "").trim().split(/\s+/).filter(Boolean).length;
-    }
-
     function mobileBiographyPathCompactWords(value, maxWords = 3) {
       return stripHtml(value || "")
         .replace(/\([^)]*\)/g, " ")
@@ -14089,21 +13604,6 @@
         .filter(Boolean)
         .slice(0, maxWords)
         .join(" ");
-    }
-
-    function mobileBiographyPathCompactPersonName(person) {
-      const cleaned = stripHtml(person || "")
-        .replace(/\([^)]*\)/g, " ")
-        .replace(/["'`]/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      const lead = cleaned.split(/[,;:]/)[0].trim();
-      const words = lead.split(/\s+/).filter(Boolean);
-      if (words.length <= 2) return lead || "This person";
-      const skipped = new Set(["chief", "princess", "rev", "reverend", "sachem", "of", "the"]);
-      const usable = words.filter(word => !skipped.has(word.toLowerCase()));
-      if (usable.length >= 2) return `${usable[0]} ${usable[usable.length - 1]}`;
-      return words.slice(0, 2).join(" ");
     }
 
     // The moving-marker tick asks for each walker's next stop many times a second.
@@ -14130,36 +13630,6 @@
         if (compact) return compact;
       }
       return "this place";
-    }
-
-    function mobileBiographyPathActionText(place = {}) {
-      if (place.actionLabel) return stripHtml(place.actionLabel).replace(/\s+/g, " " ).trim();
-      const text = `${place.label || ""} ${place.place || ""} ${place.reason || ""}`.toLowerCase();
-      if (/teach|teacher|school|training|college/.test(text)) return "to teach";
-      if (/testif|testimony|voting|rights/.test(text)) return "for testimony";
-      if (/powwow|address|voice|speak|speech/.test(text)) return "to speak";
-      if (/negot|alliance|diplomac|sachem|leader/.test(text)) return "for diplomacy";
-      if (/war|pequot/.test(text)) return "after war";
-      if (/record|deed|land|source/.test(text)) return "to document land history";
-      if (/minister|preach|mission/.test(text)) return "to preach";
-      if (/advocacy|advocate/.test(text)) return "for advocacy";
-      if (/born|birth|homeland|home/.test(text)) return "for roots";
-      if (/funeral|remembrance|community|tribute/.test(text)) return "for community";
-      return "for history";
-    }
-
-    function mobileBiographyPathActionLabel(person, place = {}) {
-      const who = mobileBiographyPathCompactPersonName(person);
-      // Authored event labels also cover deed locations without inventing a visit.
-      const authoredAction = stripHtml(place.actionLabel || "").replace(/\s+/g, " ").trim();
-      if (authoredAction) return mobileBiographyPathCompactWords(`${who}: ${authoredAction}`, 10);
-      const where = mobileBiographyPathCompactPlace(place);
-      const action = mobileBiographyPathActionText(place);
-      let label = `${who} visits ${where} ${action}`.replace(/\s+/g, " ").trim();
-      if (mobileBiographyPathWordCount(label) <= 10) return label;
-      label = `${who} visits ${mobileBiographyPathCompactWords(where, 2)} ${action}`.replace(/\s+/g, " ").trim();
-      if (mobileBiographyPathWordCount(label) <= 10) return label;
-      return `${who} visits ${mobileBiographyPathCompactWords(where, 2)}`.replace(/\s+/g, " ").trim();
     }
 
     function mobileBiographyPathTimelineLabel(place = {}) {
@@ -14374,8 +13844,7 @@
       if (!path) return historicMomentsHtml(events);
       return `
         <section class="section mobile-biography-path-section">
-          <h3>Life timeline and places</h3>
-          ${path.note ? `<p class="detail-meta">${escapeHtml(path.note)}</p>` : ""}
+          <h3>${isBiographyWikiArticle(article) ? "Life timeline and places" : "Timeline and places"}</h3>
           <div class="mobile-biography-path-list">
             ${path.entries.map(entry => `
               <article class="timeline-item mobile-biography-timeline-entry" ${entry.event?.id ? `id="timeline-moment-${escapeHtml(entry.event.id)}" data-event-id="${escapeHtml(entry.event.id)}"` : ""}>
@@ -14956,7 +14425,7 @@
     }
 
     function mobileSitePinScreenPoints() {
-      if (!state.map?.project || state.settings.showPins === false) return [];
+      if (!state.map?.project || !mobilePinsShown()) return [];
       const center = state.map.getCenter?.();
       const canvas = state.map.getCanvas?.();
       const key = [
@@ -15057,7 +14526,8 @@
 
     function stopMobileBiographyFollow(options = {}) {
       const slug = state.mobileFollowedBiographySlug;
-      if (options.user === true && slug) state.mobileBiographyFollowUserStoppedSlug = slug;
+      if (options.user) state.mapTaken = true;
+      if (options.user && slug) state.mobileBiographyFollowUserStoppedSlug = slug;
       state.mobileFollowedBiographySlug = "";
       state.mobileFollowedRoamer = "";
       state.mobileFollowedRoamerAt = null;
@@ -15084,7 +14554,7 @@
       try {
         state.map.easeTo?.({
           center: coordinates,
-          ...(nativeMapBridgeAvailable() ? {} : { offset: mobilePanelMapOffset() }),
+          ...(nativeMapBridgeAvailable() ? {} : { padding: NO_MAP_PADDING, offset: mobilePanelMapOffset() }),
           duration: 0,
           essential: true
         });
@@ -15167,13 +14637,13 @@
     const NATIVE_DUCK_FLIGHT_FRAME_MS = 125;
     const NATIVE_ANIMALS_IN_EVERY_APP = new Set(["white-tailed-deer", "eastern-box-turtle", "wild-turkey", "american-black-duck", "american-eel"]);
     function nativeAppHasMapIcon(name) {
-      const known = (state.nativeAppMapIcons ||= new Map());
-      if (!known.has(name)) {
-        let has = false;
+      const known = (state.nativeAppMapIcons ||= {});
+      let has = known[name];
+      if (has == null) {
         try { has = window.AndroidApp?.hasMapIcon?.(name) === true; } catch {}
-        known.set(name, has);
+        known[name] = has ||= false;
       }
-      return known.get(name);
+      return has;
     }
 
     function nativeAppDrawsAnimal(animal) {
@@ -15213,7 +14683,8 @@
       const features = [];
       (state.nativeMovingBiographyItems || []).forEach(item => {
         const motion = mobileBiographyMotionFor(item, now);
-        const status = mobileMovingBiographyStatus(item, motion);
+        const room = mobileWalkerNameRoom(item, now);
+        const status = room === "name" ? "" : mobileMovingBiographyStatus(item, motion);
         const followed = item.slug === state.mobileFollowedBiographySlug;
         features.push({
           type: "Feature",
@@ -15225,10 +14696,10 @@
             native_kind: "wiki",
             native_key: item.slug,
             moving_kind: "biography",
-            icon_key: "nli-icon-person-biography-marker",
+            icon_key: `nli-icon-person-${nativeAppHasMapIcon(`person-${item.slug}`) ? item.slug : "biography-marker"}`,
             title: item.person || "Biography",
             label: status ? `${item.person || "Biography"}\n${status}` : (item.person || "Biography"),
-            show_label: showLabel || followed,
+            show_label: room !== "",
             motion_opacity: Number(motion.opacity.toFixed(3)),
             motion_phase: motion.phase,
             direction: motion.direction,
@@ -15246,7 +14717,10 @@
           properties.display_offset = mobileBiographyDrawnOffset(item, motion.coordinates, !properties.on_water);
         }
       });
-      if (state.hiddenBead) features.push({ type: "Feature", geometry: { type: "Point", coordinates: state.hiddenBead.at }, properties: { native_kind: "bead", native_key: "bead", moving_kind: "animal", icon_key: "nli-icon-animal-wampum-bead", show_label: false } });
+      state.hiddenFinds?.forEach(({ at }, kind) => {
+        const icon = kind === "bead" ? "animal-wampum-bead" : "animal-little-wigwam";
+        if (nativeAppHasMapIcon(icon)) features.push({ type: "Feature", geometry: { type: "Point", coordinates: at }, properties: { native_kind: "bead", native_key: kind, moving_kind: "animal", icon_key: `nli-icon-${icon}`, show_label: false } });
+      });
       if (!mobileMovingAnimalsEnabled()) return nativeMapFeatureCollection(features);
       const dogMotion = mobileMovingPingPong(MOBILE_DOG_ROUTE, MOBILE_DOG_ONE_WAY_MS, MOBILE_DOG_START_OFFSET_MS, motionNow);
       if (state.mobileFollowedRoamer === MOVING_DOG_WIKI_SLUG) state.mobileFollowedRoamerAt = dogMotion.coordinates;
@@ -15423,10 +14897,12 @@
       return true;
     }
 
+    const peopleLooks = () => MEDIA_UTILS.loadNamedScript("nli-people-looks-runtime", "NLI_PEOPLE_LOOKS");
+
     function mobileMovingBiographyHtml(item) {
       const name = item?.person || "Biography";
       return `
-        <button class="mobile-moving-biography-marker" type="button" data-on-water="false" aria-label="Open ${escapeHtml(name)}">
+        <button class="mobile-moving-biography-marker" type="button" data-on-water="false" data-biography-slug="${escapeHtml(item?.slug || "")}" aria-label="Open ${escapeHtml(name)}">
           <span class="mobile-moving-biography-shell" aria-hidden="true">
             <span class="mobile-moving-biography-canoe"></span>
             <img src="${escapeHtml(BIOGRAPHY_PERSON_ICON_URL)}" alt="">
@@ -15481,7 +14957,9 @@
       setMovingMarkerData(data, "motionPhase", motion.phase);
       setMovingMarkerData(data, "followed", item.slug === state.mobileFollowedBiographySlug ? "true" : "false");
       setMovingMarkerOpacity(button, motion.opacity);
-      setMovingMarkerData(data, "showLabel", state.map?.getZoom?.() >= 13.35 || item.slug === state.mobileFollowedBiographySlug ? "true" : "false");
+      const room = mobileWalkerNameRoom(item, now);
+      setMovingMarkerData(data, "showLabel", room ? "true" : "false");
+      setMovingMarkerData(data, "caption", room === "name" ? "false" : "true");
       const isOnLand = mobileBiographyIsOnLand(item, motion.coordinates);
       setMovingMarkerData(data, "onWater", isOnLand ? "false" : "true");
       setMovingMarkerOffset(marker, mobileBiographyDrawnOffset(item, motion.coordinates, isOnLand));
@@ -15489,6 +14967,117 @@
       const statusText = status ? String(mobileMovingBiographyStatus(item, motion)) : "";
       if (status && status.textContent !== statusText) status.textContent = statusText;
       if (item.slug === state.mobileFollowedBiographySlug) syncMobileFollowedBiographyCamera(item, motion, now);
+    }
+
+    // Which walkers' names show ("all", the "name" alone, or ""): from zoom 13.35, and only where they don't lie on one
+    // another (walkerNamesThatFit in shared-map-utils.js). Whoever is followed keeps theirs at every zoom. Worked out
+    // once a second, and soon after a zoom. The Android app is told the same answer (nativeMovingFeatureCollection), and
+    // writes the names itself: 10 px letters, 100 px to a line, about their middle.
+    function mobileWalkerNameRoom(item, now = performance.now()) {
+      const followed = state.mobileFollowedBiographySlug || "", first = item.slug === followed;
+      const zoom = Number(state.map?.getZoom?.() || 0);
+      if (!(zoom >= 13.35)) return first ? "all" : "";
+      const kept = state.mobileWalkerNames ||= { at: -1e9, key: "", room: new Map() };
+      const key = `${zoom.toFixed(2)}|${followed}`;
+      if (now - kept.at >= (key === kept.key ? 1000 : 240) || now < kept.at) {
+        Object.assign(kept, { at: now, key, room: mobileWalkerNamesThatFit(now, followed, kept.room) });
+      }
+      return kept.room.get(item.slug) ?? (first ? "all" : "");
+    }
+
+    function mobileWalkerNamesThatFit(now, followed, shown) {
+      const map = mobileMapPixelProjection(), native = nativeMapBridgeAvailable();
+      const walkers = native
+        ? (state.nativeMovingBiographyItems || []).map((item, index) => ({ item, offset: state.nativeMovingFeaturesLastSent?.features?.[index]?.properties?.display_offset || item.displayOffset }))
+        : [...state.mobileMovingBiographyMarkers.values()].map(({ item, marker }) => ({ item, offset: marker.nliDrawnOffset || item.displayOffset }));
+      if (!map?.project || !MAP_UTILS.walkerNamesThatFit) return new Map(walkers.map(({ item }) => [item.slug, "all"]));
+      // Where this page draws the map, it can say whether a place's name stands under some words (each has clear space of
+      // its own, taken off here). The Android app's map draws its place names itself and isn't asked.
+      const canvas = state.map.getCanvas?.(), wideView = canvas?.clientWidth || 0, tallView = canvas?.clientHeight || 0;
+      const layers = native ? [] : ["mobile-territory-labels", "mobile-detail-labels", "mobile-place-name-area-labels", "mobile-site-point-labels"].filter(id => state.map.getLayer?.(id));
+      const onPlaceName = box => {
+        if (!layers.length || box.right < 0 || box.bottom < 0 || box.left > wideView || box.top > tallView) return false;
+        const x = Math.min(12, (box.right - box.left) / 2), y = Math.min(12, (box.bottom - box.top) / 2);
+        try { return state.map.queryRenderedFeatures([[box.left + x, box.top + y], [box.right - x, box.bottom - y]], { layers }).length > 0; } catch { return false; }
+      };
+      const letters = native ? [] : mobileWalkerLetters();
+      const boxes = walkers.map(({ item, offset }) => {
+        const motion = mobileBiographyMotionFor(item, now), at = map.project(motion.coordinates);
+        if (!(motion.opacity > 0.05)) return null;
+        const x = at.x + (Number(offset?.[0]) || 0), y = at.y + (Number(offset?.[1]) || 0);
+        const person = item.person || "Biography", status = mobileMovingBiographyStatus(item, motion), first = item.slug === followed;
+        // The page's words end 26 px over the walker; the app writes its own about a point 23 px over them.
+        const box = (width, tall) => ({ left: x - width / 2, right: x + width / 2, top: native ? y - 23 - tall / 2 : y - 26 - tall, bottom: native ? y - 23 + tall / 2 : y - 26 });
+        let name, all = null;
+        if (native) {
+          const alone = nativeWalkerWords(person), both = status && nativeWalkerWords(`${person}\n${status}`);
+          name = box(alone.width, alone.lines * 12);
+          if (both) all = box(both.width, both.lines * 12);
+        } else {
+          const wide = Math.min(176, walkerWords(person, letters[0]).width), caption = status && walkerWords(status, letters[1], Math.max(80, wide));
+          name = box(wide, 15);
+          if (caption) all = box(Math.max(wide, caption.width), 17 + Math.min(caption.lines, 2) * 10.7);
+        }
+        if (!first && onPlaceName(name)) return null;
+        return { slug: item.slug, first, shown: shown.get(item.slug) || "", name, all: all && !first && onPlaceName(all) ? null : all };
+      }).filter(Boolean);
+      return MAP_UTILS.walkerNamesThatFit(boxes, { x: wideView / 2, y: tallView / 2 });
+    }
+
+    // The letters the page writes names and captions in, as its styles have them.
+    function mobileWalkerLetters() {
+      return state.mobileWalkerLetters ||= ["name", "status"].map(part => {
+        const element = document.querySelector(`.mobile-moving-biography-${part}`), style = element && getComputedStyle(element);
+        return style ? `${style.fontWeight} ${style.fontSize} ${style.fontFamily}` : "700 11px sans-serif";
+      });
+    }
+
+    // How wide some words are, and on how many lines they stand where a line has only so much room (0: one line).
+    function walkerWords(text, font, room = 0) {
+      const sizes = walkerWords.sizes ||= new Map(), key = `${font}|${room}|${text}`;
+      if (sizes.has(key)) return sizes.get(key);
+      const ink = walkerWords.ink ||= document.createElement("canvas").getContext("2d");
+      if (!ink) return { width: text.length * 6, lines: 1 };
+      ink.font = font;
+      let width = 0, lines = 1, used = 0;
+      const space = ink.measureText(" ").width;
+      for (const word of text.split(/\s+/).filter(Boolean)) {
+        const wide = ink.measureText(word).width;
+        if (room && used && used + space + wide > room) { lines += 1; used = wide; } else used += (used ? space : 0) + wide;
+        width = Math.max(width, used);
+      }
+      const size = { width, lines };
+      sizes.set(key, size);
+      return size;
+    }
+
+    // The same for words the Android app's map writes. It breaks them itself (MapLibre): into lines near the average
+    // width that keeps the whole within 100 px. Its letters (Noto Sans, 10 px) are a little wider than those measured here.
+    function nativeWalkerWords(text) {
+      const sizes = nativeWalkerWords.sizes ||= new Map();
+      if (sizes.has(text)) return sizes.get(text);
+      const sum = list => list.reduce((all, one) => all + one, 0);
+      const parts = text.split("\n").map(part => part.split(" ").map(word => walkerWords(word, "10px sans-serif").width * 1.08));
+      const total = sum(parts.flat()), target = total / Math.max(1, Math.ceil(total / 100));
+      let width = 0, lines = 0;
+      parts.forEach((words, part) => {
+        const best = [{ rough: 0, from: 0 }];
+        for (let end = 1; end <= words.length; end += 1) {
+          best[end] = { rough: Infinity, from: 0 };
+          for (let from = 0; from < end; from += 1) {
+            const wide = sum(words.slice(from, end)), last = part === parts.length - 1 && end === words.length;
+            const rough = best[from].rough + (wide - target) ** 2 * (last ? (wide < target ? 0.5 : 2) : 1);
+            if (rough < best[end].rough) best[end] = { rough, from };
+          }
+        }
+        for (let end = words.length; end; end = best[end].from) {
+          lines += 1;
+          width = Math.max(width, sum(words.slice(best[end].from, end)) + 2.8 * (end - best[end].from - 1));
+        }
+      });
+      const size = { width, lines };
+      sizes.set(text, size);
+      return size;
     }
 
     function setMovingMarkerData(data, name, value) {
@@ -15549,6 +15138,7 @@
         const element = document.createElement("div");
         element.className = "mobile-moving-biography-mapbox-icon";
         element.innerHTML = mobileMovingBiographyHtml(item);
+        peopleLooks().then(looks => looks.dress(element, item.slug)).catch(() => {});
         const initialMotion = mobileBiographyMotionFor(item, performance.now());
         const marker = new mapboxgl.Marker({ element, anchor: "center", offset: item.displayOffset || [0, 0] })
           .setLngLat(initialMotion.coordinates)
@@ -15954,6 +15544,12 @@
         showBanner("This knowledgebase article is not available yet.");
         return;
       }
+      // Old category pages ("wiki/history") open the category that replaced them.
+      const topic = ROUTE_UTILS.legacyWikiTopic?.(slug);
+      if (topic) {
+        await openAppPage("knowledgebase", options);
+        return openMobileKnowledgebaseCategory(topic, options);
+      }
       if (state.selectedWikiSlug !== slug || options.mapCenter?.every?.(Number.isFinite)) {
         state.mobileBiographyFollowUserStoppedSlug = "";
       }
@@ -15984,16 +15580,18 @@
           }
         }, 360);
       }
+      // At its address as soon as its name shows, as a place is (openSite).
+      setMobileContentRoute({ wiki: slug, event: options.timelineEventId || "" }, options);
       article = await fetchWikiDetail(article || slug);
+      if (state.selectedWikiSlug !== slug) return;
       if (!article) {
-        detailBodyEl.innerHTML = `<p class="summary">This knowledgebase article is not available in this view yet.</p>`;
+        detailBodyEl.innerHTML = `<p class="summary">This article couldn't be opened. Check your connection, or look for it in the search.</p>`;
         return;
       }
       // Show the primary biography/article as soon as its detail record is
       // ready. The targeted timeline request is supplemental and hydrates the
       // journey in place instead of holding a text-only article behind it.
       const timelinePromise = ensureTimelineDetailsForSource("wiki", article.id, article.slug);
-      if (state.selectedWikiSlug !== slug) return;
       const event = options.timelineEventId
         ? (state.timelineById.get(String(options.timelineEventId)) || options.timelineEvent || state.timelineEvents.find(item => String(item.id) === String(options.timelineEventId)))
         : null;
@@ -16004,7 +15602,8 @@
       const articleTimelineHtml = articleText && !article.content.includes('class="biography-narrative"')
         ? sectionTimelineHtml(cleanHtml(articleText)) : "";
       const rawArticleContentHtml = articleText ? (articleTimelineHtml || cleanHtml(articleText)) : "";
-      const dedupedArticleContentHtml = removeRepeatedContent(removeFirstContentImageFromHtml(rawArticleContentHtml, contentImage));
+      const textUnderHeader = MEDIA_UTILS.withoutHeaderPicture(rawArticleContentHtml, () => contentImage);
+      const dedupedArticleContentHtml = removeRepeatedContent(textUnderHeader.html);
       const linked = new Set();
       const excludeHref = `#wiki/${article.slug}`;
       const articleContentHtml = cleanupBiographyArticleHtml(
@@ -16039,10 +15638,11 @@
         <h2>${escapeHtml(article.title)}</h2>
       `;
       detailBodyEl.innerHTML = `
-        ${image ? `<img class="hero article-sticky-hero${sourceMediaHero ? " source-media-hero" : ""}" src="${escapeHtml(image)}" alt="${escapeHtml(article.title)}" loading="lazy" decoding="async" onerror="${imageErrorAction("")}">` : ""}
+        ${image ? `<img class="hero article-sticky-hero${sourceMediaHero ? " source-media-hero" : ""}" src="${escapeHtml(image)}" alt="${escapeHtml(article.title)}"${HTML_UTILS.headerPictureShape(article.content)} loading="lazy" decoding="async" onerror="${imageErrorAction("")}">${textUnderHeader.caption}` : ""}
         ${showArticleSummary ? `<p class="summary">${autoLinkHtml(escapeHtml(publicCleanText(article.summary)), { used: linked, excludeHref })}</p>` : ""}
         ${articleContentHtml ? `<section class="${HTML_UTILS.articleTextClass(articleContentHtml)}"><div class="section-content">${HTML_UTILS.readingParts(MEDIA_UTILS.withModelCard(article.slug, withObjectButtons(articleContentHtml)))}</div></section>` : ""}
         <div data-mobile-wiki-biography-path>${mobileBiographyPathHtml(article, wikiMoments)}</div>
+        ${relatedSitesSection(null, `wiki/${article.slug}`)}
         ${whyThisMattersHtml(article, { used: linked, excludeHref })}
         ${sourcesEvidenceSection(article)}
         ${plantWikiObservationSitesHtml(article)}
@@ -16060,7 +15660,6 @@
       syncMobilePanelAccessibility();
       decorateCurrentDetailForQuoteComments("wiki", article);
       decorateCurrentDetailForLanguageQuiz("wiki", article);
-      setMobileContentRoute({ wiki: article.slug, event: options.timelineEventId || "" }, options);
       const detailScrollSnapshot = lifecycleSnapshot || (Number(options.preserveDetailScrollTop) > 0
         ? {
           content: { type: "wiki", slug },
@@ -16074,7 +15673,7 @@
           events: wikiMoments
         });
       }
-      void timelinePromise.then(() => {
+      HTML_UTILS.waitForMoments(detailBodyEl, timelinePromise.then(() => {
         if (state.selectedWikiSlug !== slug || !detailEl?.classList.contains("open")) return;
         const updatedMoments = timelineEventsForSource("wiki", article.id, article.slug);
         const pathSlot = detailBodyEl.querySelector("[data-mobile-wiki-biography-path]");
@@ -16088,7 +15687,7 @@
             events: updatedMoments
           });
         }
-      }).catch(() => {});
+      }));
       if (shouldFollowBiography) startMobileBiographyFollow(article.slug);
       if (event?.id) {
         window.setTimeout(() => focusMobileHistoricMoment(event.id), 120);
@@ -16103,20 +15702,25 @@
       });
     }
 
-    function openInfoPanel(title, meta, bodyHtml, quizContext = null) {
+    // A page that is no place and no person: what the last one left on the map goes (its path, the follower, its name).
+    function leaveOpenPlace() {
       cancelAndroidLifecycleDetailScrollRestore();
       stopMobileBiographyFollow();
       state.mobileBiographyFollowUserStoppedSlug = "";
       clearMobileBiographyPathOverlay();
+      state.selectedSlug = "";
+      state.selectedSite = null;
+      state.selectedWikiSlug = "";
+      clearActiveSiteMapLabel();
+    }
+
+    function openInfoPanel(title, meta, bodyHtml, quizContext = null) {
+      leaveOpenPlace();
       detailTitleEl.innerHTML = `
         <h2>${escapeHtml(title)}</h2>
         <p class="detail-meta">${escapeHtml(meta || "On This Site")}</p>
       `;
       detailBodyEl.innerHTML = removeRepeatedContent(bodyHtml);
-      state.selectedSlug = "";
-      state.selectedSite = null;
-      state.selectedWikiSlug = "";
-      clearActiveSiteMapLabel();
       document.querySelectorAll(".sheet.open").forEach(item => item.classList.remove("open"));
       document.querySelector(".mobile-more-menu[open]")?.removeAttribute("open");
       detailEl.classList.remove("plant-browse-mode");
@@ -16160,6 +15764,7 @@
       openInfoPanel("Native Plants", "Natural resources knowledgebase", `
         <section class="section">
           <p class="summary">This natural resources guide connects plant observations from site visitors with the Algonquian vocabulary already used in On This Site. Identifications are suggestions until reviewed, and the app should never be used as a harvesting or foraging guide.</p>
+          ${window.NLI_MEDIA_UTILS.gardenCardHtml()}
           <button class="action secondary" type="button" data-wiki-slug="native-plants">Open full knowledgebase article</button>
         </section>
         <section class="section">
@@ -16181,7 +15786,7 @@
           ${siteCardThumbHtml(site)}
           <span>
             <h2>${escapeHtml(site.title)}<span class="mobile-content-unread-badge" data-mobile-content-unread-badge hidden></span></h2>
-            <p>${escapeHtml(publicCleanText(site.summary || site.address_label || "Mapped place").slice(0, 150))}</p>
+            <p>${escapeHtml(HTML_UTILS.wholeWords(publicCleanText(site.summary || site.address_label || "Mapped place"), 150))}</p>
           </span>
         </button>
       `;
@@ -16289,46 +15894,65 @@
     }
 
     function openSupportPanel(options = {}) {
+      if (inIphoneApp) return openAboutPanel();
       const signedIn = currentContributorIdentity?.() || {};
       // "Contributor" is the signed-out placeholder, not a name to prefill.
       const identity = { ...signedIn, name: signedIn.name && signedIn.name !== "Contributor" ? signedIn.name : "" };
-      const adoption = options.adoption ? {
-        siteSlug: options.adoption.siteSlug || "",
-        siteTitle: options.adoption.siteTitle || "this place",
-        amount: Number(options.adoption.amount || 25),
-        displayName: identity.name || ""
-      } : null;
-      openInfoPanel("Support Project", "On This Site", SUPPORT_UTILS.supportFormHtml({
+      // The form to adopt a place, at its own address (&adopt=). A place that has its adopter opens where its page says so.
+      const site = state.siteBySlug.get(options.adopt);
+      if (site && SUPPORT_UTILS.adoptionOf(site)) {
+        SUPPORT_UTILS.leaveAdoptAddress(site.slug);
+        openSite(site.slug);
+        return SUPPORT_UTILS.revealAdoption(detailEl);
+      }
+      if (site) setMobileContentRoute({ page: "support", adopt: site.slug }, options);
+      const adoption = site && {
+        siteSlug: site.slug,
+        siteTitle: site.title,
+        about: SITE_UTILS.presentDayLocation(site),
+        picture: site.show_print_purchase && listingImage(site) ? MEDIA_UTILS.listingHoverImage(site, { directusAssetUrl, rewriteMediaUrl }) : "" // Jeremy's own photograph
+      };
+      openInfoPanel(site ? "Adopt a Place" : "Support Project", "On This Site", SUPPORT_UTILS.supportFormHtml({
           settings: state.supportSettings || {},
           adoption,
           prefill: {
             name: identity.name || "",
             email: identity.email || "",
-            publicDisplayName: identity.name || "",
-            frequency: adoption ? "monthly" : "once",
-            amount: adoption ? 25 : undefined
+            publicDisplayName: identity.name || ""
           },
           platform: "mobile",
           escapeHtml
         }));
       SUPPORT_UTILS.preparePlayBillingForm?.(detailBodyEl.querySelector("[data-support-form]"));
       SUPPORT_UTILS.renderPublicThankYous(detailBodyEl, { escapeHtml });
+      loadPrints().then(prints => prints.fillPrintSamples(detailBodyEl, { escapeHtml, rewrite: rewriteMediaUrl }), () => {});
+    }
+
+    const loadPrints = () => MEDIA_UTILS.loadNamedScript("nli-prints-runtime", "NLI_PRINT_SUPPORT_UTILS");
+
+    // Under a place's photograph, where it is sold as a print: the same line as on the website (printSupportPanel).
+    const printOfferHtml = (site, image) => image && site.show_print_purchase ? `<div class="print-panel"><button class="print-offer" type="button" data-print-place="${escapeHtml(site.slug)}"><strong>Order a print of this photograph</strong><span>From a $5 postcard to 40 × 60 inches</span></button></div>` : "";
+
+    // The photographs sold as prints, and the order of one: ?page=store&print=choose, and &print=<place>.
+    async function openPrintPanel(slug, options = {}) {
+      if (inIphoneApp) return openAboutPanel();
+      const [prints, place] = await Promise.all([loadPrints().catch(() => null), fetchSiteDetail(state.sites.find(site => site.slug === slug))]);
+      if (!prints) return showBanner("The prints can’t be shown just now. They need an internet connection.");
+      const print = prints.fillAppPanel(detailBodyEl, place, { escapeHtml, rewrite: rewriteMediaUrl, open: openInfoPanel, identity: currentContributorIdentity(), paid: options.paid });
+      setDetailDrawerState("expanded"); // A picture and its sizes need the height.
+      setMobileContentRoute({ page: "store", print }, options);
     }
 
     async function openSupportAdminPanel() {
-      if (!isAdminContributor()) {
-        showBanner("Log in with the project admin account to view supporter activity.");
+      if (!PROFILE_UTILS.hasContributorWriteSession(state.profile)) { // Whether they are the administrator, the payment server asks.
+        showBanner("Log in with the project admin account to see the donations.");
         openContributorAccountSheet();
         return;
       }
-      openInfoPanel("Supporter Activity", "Admin", `<p class="summary">Loading supporter activity...</p>`);
-      try {
-        const data = await SUPPORT_UTILS.fetchAdminSupportActivity(state.profile?.token || "");
-        detailBodyEl.innerHTML = SUPPORT_UTILS.supportAdminActivityHtml(data, { escapeHtml });
-      } catch (error) {
-        detailBodyEl.innerHTML = `<p class="form-status error">${escapeHtml(error.message || "Could not load supporter activity.")}</p>`;
-        showBanner(error.message || "Could not load supporter activity.");
-      }
+      openInfoPanel("Donations", "Admin", "<div data-donations></div>");
+      const box = detailBodyEl.querySelector("[data-donations]"), kit = await MEDIA_UTILS.loadNamedScript("nli-donations-runtime", "NLI_DONATIONS").catch(() => null);
+      if (kit) await kit.open(box, { request: directusClient.fetchAuthenticated, openPlace: openSite, save: false });
+      else box.textContent = "The donations can’t be shown just now. They need an internet connection.";
     }
 
     async function submitSupportPayment(section) {
@@ -16361,6 +15985,7 @@
           return;
         }
         if (checkoutResult?.embedded) {
+          if (window.NLI_PRINT_SUPPORT_UTILS?.showPrintPayment(section)) return;
           setStatus("Secure payment form is ready below.", "success");
           if (button) {
             button.disabled = true;
@@ -16376,20 +16001,29 @@
         // the web, a blocked navigation shouldn't leave the button stuck.
         window.setTimeout(restoreButton, inAndroidApp ? 1500 : 8000);
       } catch (error) {
-        setStatus(error.message || "Payment setup is not connected yet.", "error");
-        showBanner(error.message || "Payment setup is not connected yet.");
+        const message = error.message || "Payment setup is not connected yet.";
+        setStatus(message, "error");
+        section.dataset.printOrder ?? showBanner(message); // A print's order says it beside the button, which the banner would cover.
         restoreButton();
       }
     }
 
-    function openBrowsePanel() {
+    // The Site List, A to Z under its letters. Its first places are drawn at once and the rest follow in pieces, so a slow
+    // phone answers the press; on Back it is drawn whole, to stand where it was left.
+    function openBrowsePanel(whole = false) {
       markMobileActivityTabOpened("site-list");
-      const sites = [...state.sites].sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")));
+      const order = new Intl.Collator();
+      const sites = [...state.sites].sort((a, b) => order.compare(a.title || "", b.title || ""));
       const unreadSites = sites.filter(site => mobileContentUnreadCount("site", site.slug) > 0);
-      const unreadSlugs = new Set(unreadSites.map(site => site.slug));
-      const regularSites = sites.filter(site => !unreadSlugs.has(site.slug));
+      const regularSites = sites.filter(site => !unreadSites.includes(site));
+      let letter = "";
+      const nextSites = count => regularSites.splice(0, count).map(site => {
+        const first = /^[a-z]/i.test(site.title) ? site.title[0].toUpperCase() : "#";
+        const heading = first === letter ? "" : `<h3 class="mobile-site-list-letter">${first}</h3>`;
+        letter = first;
+        return heading + siteCardButton(site);
+      }).join("");
       openInfoPanel("Site List", `${sites.length} mapped places`, `
-        <p class="summary">Choose a place to open it inside the app.</p>
         ${unreadSites.length ? `
           <section class="section compact-list mobile-site-list-new-content">
             <h3><span class="mobile-site-list-new-dot" aria-hidden="true"></span>New content</h3>
@@ -16403,10 +16037,17 @@
           </section>
         ` : ""}
         <section class="section compact-list mobile-site-list-regular">
-          ${regularSites.map(siteCardButton).join("") || (unreadSites.length ? "" : `<p class="summary">No sites are loaded yet.</p>`)}
+          ${nextSites(whole ? sites.length : 40) || (unreadSites.length ? "" : `<p class="summary">No sites are loaded yet.</p>`)}
         </section>
       `);
       refreshMobileContentUnreadBadges();
+      const listEl = detailBodyEl.querySelector(".mobile-site-list-regular");
+      const grow = () => {
+        if (!regularSites.length || !listEl?.isConnected) return;
+        listEl.insertAdjacentHTML("beforeend", nextSites(40));
+        window.setTimeout(grow, 30);
+      };
+      window.setTimeout(grow, 60);
     }
 
     const MOBILE_LEARNING_PATH_PROGRESS_KEY = "nli-mobile-learning-path-progress-v1";
@@ -16560,8 +16201,10 @@
         showBanner("That learning path is not available yet.");
         return;
       }
-      setMobileContentRoute({ path: path.slug }, options);
       const completed = completedMobileLearningPathStops(path.slug);
+      // The intro lesson has no plan before it: it opens where the reader left off.
+      if (path.intro) return openMobileLearningLesson(path.slug, path.stops.findIndex(stop => !completed.has(String(stop.id))), false, options);
+      setMobileContentRoute({ path: path.slug }, options);
       state.activeLearningPathSlug = path.slug;
       if (path.stops.length && path.stops.every(stop => completed.has(String(stop.id)))) void settleBeads({ learning_paths: [{ slug: path.slug, title: path.title }] });
       openInfoPanel(path.title, `Lesson plan · ${completed.size} of ${path.stops.length} stops complete`, `
@@ -16570,19 +16213,41 @@
       `);
     }
 
-    async function openMobileLearningLesson(pathSlug, index, complete = false) {
+    // The map goes along above the intro lesson's text: to the stop's place, or to the whole island, which stays in the
+    // middle of what the text leaves in view even where the map may not go out far enough to hold all of it.
+    function showIntroStopOnMap(duration = 900) {
+      const stop = state.introLessonStop;
+      if (stop?.site && stop.view !== "island") return focusSite(stop.site, { forPanel: true, duration });
+      state.mobilePanelFocus = null;
+      if (!state.map || nativeMapBridgeAvailable()) return fitAllLongIslandMapView("intro-lesson");
+      const padding = mobilePanelMapPadding(), [[west, south], [east, north]] = LONG_ISLAND_OVERVIEW_BOUNDS;
+      const zoom = state.map.cameraForBounds(LONG_ISLAND_OVERVIEW_BOUNDS, { padding: mapPaddingNotKept(padding) })?.zoom ?? 7;
+      state.map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom, padding, duration, essential: true });
+    }
+
+    async function openMobileLearningLesson(pathSlug, index, complete = false, options = {}) {
       if (!state.learningPathsLoaded) await loadMobileLearningPaths();
       const path = state.learningPathBySlug.get(pathSlug);
       if (!path?.stops.length) return;
-      index = Math.max(0, Math.min(path.stops.length - 1, Number(index) || 0));
+      // The intro lesson has one screen more: what to open next.
+      index = Math.max(0, Math.min(path.stops.length - (path.intro ? 0 : 1), Number(index) || 0));
       if (complete) {
         const stop = path.stops[index];
         if (!completedMobileLearningPathStops(pathSlug).has(String(stop.id))) toggleMobileLearningPathStop(pathSlug, stop.id);
-        if (index === path.stops.length - 1) return openMobileLearningPath(pathSlug);
+        if (index === path.stops.length - 1 && !path.intro) return openMobileLearningPath(pathSlug);
         index++;
       }
       state.activeLearningPathSlug = pathSlug;
-      setMobileContentRoute({ path: pathSlug, lesson: String(index + 1) });
+      setMobileContentRoute({ path: pathSlug, lesson: String(index + 1) }, options);
+      if (path.intro) {
+        const stop = path.stops[index];
+        if (!stop) void settleBeads({ learning_paths: [{ slug: path.slug, title: path.title }] });
+        openInfoPanel(stop?.title || "Where to next", `${stop ? `Stop ${index + 1} of ${path.stops.length}` : "The end"} · ${path.title}`, window.NLILearningGuide.mobileIntro(path, index));
+        setDetailDrawerState("half");
+        state.introLessonStop = stop;
+        window.requestAnimationFrame(() => showIntroStopOnMap());
+        return;
+      }
       openInfoPanel(path.stops[index].title, `Lesson · Stop ${index+1} of ${path.stops.length}`, window.NLILearningGuide.mobileLesson(path, index));
       detailBodyEl.querySelector(".learn-lesson-direction")?.scrollIntoView({ block: "start" });
     }
@@ -16678,7 +16343,7 @@
             <span class="thumb empty">${escapeHtml((entry.item.title || "K").slice(0, 1))}</span>
             <span>
               <h2>${escapeHtml(entry.item.title || "Knowledgebase article")}<span class="mobile-content-unread-badge" data-mobile-content-unread-badge hidden></span></h2>
-              <p>${escapeHtml(publicCleanText(entry.item.summary || "Open article").slice(0, 150))}</p>
+              <p>${escapeHtml(HTML_UTILS.wholeWords(publicCleanText(entry.item.summary || "Open article"), 150))}</p>
             </span>
           </button>`;
     }
@@ -16756,11 +16421,14 @@
     async function openKnowledgebasePanel(options = {}) {
       markMobileActivityTabOpened("knowledgebase");
       const previousScroll = detailBodyEl.scrollTop;
+      leaveOpenPlace();
       detailTitleEl.innerHTML = `<h2>Knowledgebase <span class="mobile-content-unread-badge" data-mobile-knowledgebase-unread-badge hidden></span></h2><p class="detail-meta">Articles</p>`;
       detailBodyEl.innerHTML = `<p class="summary">Loading knowledgebase articles...</p>`;
       detailEl.classList.add("open");
       syncMobilePanelAccessibility();
+      const loading = detailBodyEl.firstElementChild;
       await loadDeferredData();
+      if (!loading.isConnected) return; // Something else was opened meanwhile.
       const articles = [...state.wikiArticles];
       const categoryModels = orderedMobileKnowledgebaseCategories();
       const latest = [...articles]
@@ -16923,13 +16591,16 @@
       detailBodyEl.scrollTop = scroll;
     }
 
-    async function openMobileKnowledgebaseCategory(label) {
+    // Named by its label, or by its address (?topic=food-and-medicine, the desktop's own).
+    async function openMobileKnowledgebaseCategory(name, options = {}) {
       await loadDeferredData();
-      const category = KNOWLEDGEBASE_CATEGORIES.find(item => item.label === label);
+      const topicOf = value => String(value || "").toLowerCase().replace(/[^a-z]+/g, "-");
+      const category = KNOWLEDGEBASE_CATEGORIES.find(item => topicOf(item.label) === topicOf(name));
       if (!category) {
         showBanner("That knowledgebase category is not available.");
         return;
       }
+      setMobileContentRoute({ topic: topicOf(category.label) }, options);
       const model = mobileKnowledgebaseCategoryModel(category);
       const matches = [...model.matches].sort((a, b) => String(a.item?.title || "").localeCompare(String(b.item?.title || "")));
       detailTitleEl.innerHTML = `<h2>${escapeHtml(model.label)}</h2><p class="detail-meta">Knowledgebase category · ${matches.length} item${matches.length === 1 ? "" : "s"}</p>`;
@@ -16990,8 +16661,7 @@
         }
         state.blogPostsLoaded = true;
       }
-      // The iOS app keeps funding links out of its App Store release.
-      return state.blogPosts = /OnThisSite-iOS/.test(navigator.userAgent)
+      return state.blogPosts = inIphoneApp
         ? state.blogPosts.filter(post => !/patreon/i.test(JSON.stringify(post)))
         : state.blogPosts;
     }
@@ -17010,11 +16680,13 @@
     }
 
     async function openBlogPanel() {
+      leaveOpenPlace();
       detailTitleEl.innerHTML = `<h2>Stories & news</h2><p class="detail-meta">News, exhibitions & community</p>`;
       detailBodyEl.innerHTML = `<p class="summary">Loading stories...</p>`;
       detailEl.classList.add("open");
       syncMobilePanelAccessibility();
-      const posts = await fetchBlogPosts();
+      const loading = detailBodyEl.firstElementChild, posts = await fetchBlogPosts();
+      if (!loading.isConnected) return;
       detailBodyEl.innerHTML = `<section class="blog-feed">${posts.map((post, index) => {
         const item = {slug:post.slug,featured_image_url:post._embedded?.["wp:featuredmedia"]?.[0]?.source_url};
         const presentation = window.NLI_BLOG_PRESENTATION;
@@ -17104,7 +16776,10 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         return parts.text ? { lead: parts.lead, text: parts.text } : null;
       },
       // The Shinnecock monument's screens show the events page's events.
-      monumentEvents
+      monumentEvents,
+      // The stickers this person has, and the little wigwam that waits for them.
+      arPieces: () => PROFILE_UTILS.arPieces(isAdminContributor()),
+      arWigwam: PROFILE_UTILS.arWigwam
     });
 
     // Idle screensaver on the main map (shared-map-idle.js): left open and
@@ -17117,10 +16792,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     const googleSignIn = window.NLI_GOOGLE_SIGNIN?.create({
       directusUrl: DIRECTUS,
       registrationUrl: "https://nativelongisland.com/account-registration.php",
-      inApp: () => Boolean(window.AndroidApp) || /OnThisSite-iOS/.test(navigator.userAgent),
+      inApp: () => Boolean(window.AndroidApp) || inIphoneApp,
       loginSelector: "#login-submit, #register-submit",
       profileFor: (token, email) => contributorProfileForToken(token, email),
       signIn: (tokens, email) => finishContributorLogin(tokens, email),
+      authFetch: directusClient.fetchAuthenticated,
       notify: (message, tone) => {
         // A refused sign-in comes back to the map (Directus drops the page's
         // address), so the login sheet opens again with the reason in it.
@@ -17140,13 +16816,18 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         && !document.body.classList.contains("mobile-profile-map-mode")
         && !appEl?.classList.contains("mobile-search-results")
         && !appEl?.classList.contains("panel-maximized")
-        && !document.querySelector(".search-suggestions:not([hidden]), .mobile-layer-menu[open]")
+        && !document.querySelector(".search-suggestions:not([hidden]), .mobile-layer-menu[open], dialog[open]")
         && !mobileTimelineMotionCleanup
         && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ""),
       openSite: slug => void openSite(slug, { focus: true }),
+      onStart: hideMobileStartupSpotlight,
       escapeHtml,
       // In How The Land Was Lost the tour keeps to that mode's places and cards.
       landLoss: () => landHistoryEnabled() ? landHistoryController : null,
+      // For its stops at the app's own buttons (shared-map-tour-features.js).
+      features: { state, tips: () => FEATURE_TIPS, promo: mobilePromoPayload },
+      events: () => state.exhibits.filter(shouldShowExhibitMarker),
+      openEvent: openExhibit,
       // The card's "Present day: town · ancestral land" line, as on the site page.
       placeOf: site => ({
         presentDay: SITE_UTILS.presentDayLocation?.(site) || "",
@@ -17184,7 +16865,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       })) : [],
       project: {
         openAbout: () => openAboutPanel(),
-        openSupport: () => openSupportPanel(),
+        openSupport: inIphoneApp ? null : () => openSupportPanel(),
         // The beta invitation is for Android phones not already in the app.
         betaInviteUrl: /Android/i.test(navigator.userAgent || "") && !window.AndroidApp
           ? window.NLI_RESEARCH_QUESTION_UTILS?.ANDROID_BETA_EMAIL_URL || "" : ""
@@ -17224,7 +16905,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         openSite(siteRoute, { skipRoute: true });
         return true;
       }
-      const wikiRoute = params.get("wiki");
+      const wikiRoute = ROUTE_UTILS.wikiRoute(params);
       if (wikiRoute) {
         openWikiArticle(wikiRoute, { skipRoute: true });
         return true;
@@ -17290,6 +16971,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const next = `${url.pathname}${url.search}${url.hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (next === current) return;
+      // How many pages Android's Back can return to: this one was opened from another (popstate reopens these kinds).
+      state.pagesUnder = /[?&](site|wiki|path|page|topic|tag|blog|calendar)=/.test(window.location.search) ? (state.pagesUnder || 0) + 1 : 0;
       window.history.pushState({ nliContentPanel: true }, "", url);
     }
 
@@ -17324,7 +17007,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         if (state.selectedSlug) return { type: "site", slug: state.selectedSlug };
         if (state.selectedWikiSlug) return { type: "wiki", slug: state.selectedWikiSlug };
         if (params.get("site")) return { type: "site", slug: params.get("site") };
-        if (params.get("wiki")) return { type: "wiki", slug: params.get("wiki") };
+        if (ROUTE_UTILS.wikiRoute(params)) return { type: "wiki", slug: ROUTE_UTILS.wikiRoute(params) };
         if (params.get("page")) return { type: "page", page: params.get("page") };
       }
       const openSheet = document.querySelector(".sheet.open");
@@ -17543,26 +17226,33 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       url.search = "";
       url.hash = "";
       if (mapMode) url.searchParams.set("mode", mapMode);
+      state.pagesUnder = 0;
       window.history.replaceState(null, "", url);
     }
 
     async function openAppPage(page, options = {}) {
       cancelAndroidLifecycleDetailScrollRestore();
       document.querySelector(".mobile-more-menu[open]")?.removeAttribute("open");
-      const routePage = String(page || "").replace(/^page-/, "");
+      // The store's address can name a print: opened by a link, by Back, or after paying on Stripe's own page.
+      const here = new URLSearchParams(window.location.search), print = /^(page-)?(store|shop)$/.test(page) && here.get("print");
+      if (print) return openPrintPanel(print, { ...options, paid: here.get("paid") });
+      const routePage = String(page || "").replace(/^page-/, "").replace(/^(store|shop)$/, "support");
       if (["home", "about", "contact", "support", "support-admin", "browse", "learn", "knowledgebase", "blog", "native-plants"].includes(routePage)) {
+        // At its address before its list is there, as a place is (openSite). Learn sets its own, with its view, learner
+        // and section.
+        // The support form's address can name a place to adopt: opened by a link or by Back, not from the menu.
+        const adopt = routePage === "support" && (options.skipRoute || !detailEl.classList.contains("open")) && here.get("adopt");
+        if (routePage !== "learn") setMobileContentRoute({ page: routePage, adopt }, options);
         if (routePage === "home") openHomePanel();
         if (routePage === "about") openAboutPanel();
         if (routePage === "contact") openContactPanel();
-        if (routePage === "support") openSupportPanel();
+        if (routePage === "support") openSupportPanel({ adopt, skipRoute: true });
         if (routePage === "support-admin") await openSupportAdminPanel();
-        if (routePage === "browse") openBrowsePanel();
+        if (routePage === "browse") openBrowsePanel(options.back);
         if (routePage === "learn") await openMobileLearningPathsPanel(options);
         if (routePage === "knowledgebase") await openKnowledgebasePanel();
         if (routePage === "blog") await openBlogPanel();
         if (routePage === "native-plants") openNativePlantsGuide();
-        // Learn sets its own address, with its view, learner and section.
-        if (routePage !== "learn") setMobileContentRoute({ page: routePage }, options);
         return;
       }
       if (routePage === "events") return openSheet(eventsSheetEl, options);
@@ -17615,7 +17305,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         : mobileUnreadContentActivityItems("site", slug);
       markMobileContentActivitySeen("site", slug);
       let site = state.sites.find(item => item.slug === slug);
-      if (!site) return;
+      // (Later than the loading screen, which would cover it.)
+      if (!site) return void window.setTimeout(showBanner, 1500, "That page isn't here any more. Look for it in the search.");
       const selectedMapCenter = slug === WHALING_FEATURE_SLUG
         ? (options.mapCenter || mobileMovingWhaleCenter())
         : (options.mapCenter || site.center);
@@ -17642,7 +17333,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           duration: 520
         }));
       }
+      // At its address as soon as its name shows, not once its record is there: on a slow connection Back in between
+      // left the site (2026-12-24; qa/tools/slow-back.mjs).
+      setMobileContentRoute({ site: site.slug, event: options.timelineEventId || "" }, options);
       const detailPromise = fetchSiteDetail(site);
+      SUPPORT_UTILS.loadAdoptions?.();
       const timelinePromise = ensureTimelineDetailsForSource("site", site.id, site.slug);
       const sourceListPromise = Array.isArray(site.source_list)
         ? Promise.resolve(site.source_list)
@@ -17693,6 +17388,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       restoreDetailHeroToBody();
       detailBodyEl.innerHTML = `
         ${siteHeroCarouselHtml(site, image, imageFallback, header.captionHtml)}
+        ${printOfferHtml(site, image)}
         ${mobileLearningStopHeader(site)}
         ${introductionPresentation.leadSummary ? `<p class="summary" data-site-introduction="summary">${autoLinkHtml(escapeHtml(introductionPresentation.leadSummary), { used: linked, excludeHref })}</p>` : ""}
         ${siteTagsHtml(site)}
@@ -17702,7 +17398,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         ${window.NLI_LAND_HISTORY?.placementHtml(site, window.NLI_LAND_HISTORY_DATA) || ""}
         ${whyThisMattersHtml(site, { used: linked, excludeHref })}
         <div data-mobile-site-sources-slot>${sourcesEvidenceSection(site)}</div>
-        ${mobileAdoptPlaceCtaHtml(site)}
+        ${SUPPORT_UTILS.adoptionSectionHtml?.(site, adoptionOptions(site)) || ""}
         ${discussionHtml("site", site)}
         <div class="actions">
           <a class="action" href="${escapeHtml(googleMapsUrl(site))}" target="_blank" rel="noreferrer">Directions</a>
@@ -17729,7 +17425,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       syncSitePlantMarkers(site);
       decorateCurrentDetailForQuoteComments("site", site);
       decorateCurrentDetailForLanguageQuiz("site", site);
-      setMobileContentRoute({ site: site.slug, event: options.timelineEventId || "" }, options);
       const detailScrollSnapshot = lifecycleSnapshot || (Number(options.preserveDetailScrollTop) > 0
         ? {
           content: { type: "site", slug },
@@ -17743,7 +17438,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (contentUpdateItems.length && options.focusNewContent !== false && !options.timelineEventId) {
         window.setTimeout(() => revealMobileContentUpdate(site, contentUpdateItems), 180);
       }
-      void timelinePromise.then(() => {
+      HTML_UTILS.waitForMoments(detailBodyEl, timelinePromise.then(() => {
         if (state.selectedSlug !== slug || !detailEl?.classList.contains("open")) return;
         const updatedMoments = timelineEventsForSource("site", site.id, site.slug);
         const timelineSlot = detailBodyEl.querySelector("[data-mobile-site-timeline-slot]");
@@ -17752,7 +17447,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         if (options.timelineEventId) {
           window.requestAnimationFrame(() => focusMobileHistoricMoment(options.timelineEventId));
         } else showOpenedStoryPicture();
-      }).catch(() => {});
+      }));
       void sourceListPromise.then(sourceList => {
         if (!Array.isArray(sourceList) || !sourceList.length || state.selectedSlug !== slug || !detailEl?.classList.contains("open")) return;
         const sourcedSite = { ...site, source_list: sourceList };
@@ -17773,6 +17468,10 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     }
 
     function closeDetail(options = {}) {
+      // The intro lesson closed before its end: a note says where it can be taken up again.
+      if (state.introLessonStop && detailEl.classList.contains("open") && detailBodyEl.querySelector(".learn-intro")) {
+        window.setTimeout(() => { if (!document.querySelector(".detail.open, .sheet.open")) noteIntroLesson(); }, 400);
+      }
       cancelAndroidLifecycleDetailScrollRestore();
       stopMobileBiographyFollow();
       state.mobileBiographyFollowUserStoppedSlug = "";
@@ -17800,6 +17499,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       renderList();
       if (!options.skipRoute) clearMobileRoute();
       syncMobilePanelAccessibility();
+      releaseMobileMapPadding();
       if (returnToLongIslandView && options.restoreMapView !== false) {
         window.setTimeout(() => fitLongIslandMapView("mobile-startup-spotlight-article-closed"), 120);
       }
@@ -17814,7 +17514,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       } else {
         sheet.classList.remove("open");
         if (sheet === state.profileMapMode?.sheet) {
-          exitMobileProfileMapMode();
+          exitMobileProfileMapMode({ goBack: true });
         }
         if (sheet === profilesSheetEl) {
           state.expandedMobileProfileKey = "";
@@ -17823,6 +17523,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
       if (options.clearRoute !== false && mobileSheetRouteKey(sheet)) clearMobileRoute();
       syncMobilePanelAccessibility();
+      releaseMobileMapPadding();
       return true;
     }
 
@@ -17860,6 +17561,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       };
     }
 
+    // Where each page was being read when something in it was pressed: Back returns to that line.
+    const leftAt = {};
+    detailBodyEl?.addEventListener("click", () => { leftAt[window.location.search] = detailBodyEl.scrollTop; }, true);
     window.addEventListener("popstate", () => {
       if (contributorInvitationEl?.open) dismissContributorInvite();
       const openMoreMenu = document.querySelector(".mobile-more-menu[open]");
@@ -17870,27 +17574,36 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (openSheet) dismissMobileSheet(openSheet, { clearRoute: false });
       const params = new URLSearchParams(window.location.search);
       const siteRoute = params.get("site");
-      const wikiRoute = params.get("wiki");
+      const wikiRoute = ROUTE_UTILS.wikiRoute(params);
+      const left = leftAt[window.location.search];
+      const toLine = () => { if (left) window.requestAnimationFrame(() => { detailBodyEl.scrollTop = left; }); };
       if (siteRoute) {
-        openSite(siteRoute, { skipRoute: true, focus: false });
+        // Back to an earlier place brings the map back to it. The place already open, and the map modes, keep their view.
+        const samePlace = detailEl.classList.contains("open") && state.selectedSlug === siteRoute;
+        openSite(siteRoute, { skipRoute: true, focus: !samePlace && !landHistoryEnabled() && !storiesModeEnabled(), preserveDetailScrollTop: left });
         return;
       }
       if (wikiRoute) {
-        openWikiArticle(wikiRoute, { skipRoute: true });
+        const opened = openWikiArticle(wikiRoute, { skipRoute: true, preserveDetailScrollTop: left });
+        if (!params.get("wiki")) opened.then(toLine);
+        return;
+      }
+      // A tag's places, a news post, an event.
+      if (["tag", "blog", "calendar"].some(name => params.has(name))) {
+        openInitialRouteFromUrl().then(toLine);
         return;
       }
       const pathRoute = params.get("path");
       if (pathRoute) { if (params.has("lesson")) openMobileLearningLesson(pathRoute, Number(params.get("lesson"))-1); else openMobileLearningPath(pathRoute, { skipRoute: true }); return true; }
       const pageRoute = params.get("page");
-      if (pageRoute) {
-        openAppPage(pageRoute, { skipRoute: true });
-        return;
-      }
-      if (detailEl?.classList.contains("open")) closeDetail({ skipRoute: true });
+      if (pageRoute) openAppPage(pageRoute, { skipRoute: true, back: true }).then(toLine);
+      // Back to a sheet closes the page it came from too: left open under the sheet, the next Back showed it again.
+      if ((!pageRoute || document.querySelector(".sheet.open")) && detailEl?.classList.contains("open")) closeDetail({ skipRoute: true });
     });
 
     window.onAndroidBackPressed = function onAndroidBackPressed() {
       if (contributorInvitationEl?.open) { dismissContributorInvite(); return true; }
+      if (window.NLI_INTRO?.back() || window.NLI_WAMPUM?.back?.()) return true;
       if (storySavePanelEl?.classList.contains("open")) {
         storySavePanelEl.classList.remove("open");
         return true;
@@ -17924,11 +17637,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         window.getSelection?.()?.removeAllRanges?.();
         return true;
       }
-      if (mobileStartupSpotlightEl && !mobileStartupSpotlightEl.hidden) {
+      // Back is for what the person sees: an open page or sheet hides this card and the tip (mobile-app.css).
+      if (mobileStartupSpotlightEl?.getClientRects().length) {
         hideMobileStartupSpotlight();
         return true;
       }
-      if (featureTipEl && !featureTipEl.hidden) {
+      if (featureTipEl?.getClientRects().length) {
         hideFeatureTip();
         return true;
       }
@@ -17951,9 +17665,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         return true;
       }
       const activeSheet = document.querySelector(".sheet.open");
+      if (state.profileMapMode) return toggleMobileProfileMap(activeSheet);
       if (dismissMobileSheet(activeSheet)) return true;
       if (detailEl?.classList.contains("open")) {
-        closeDetail();
+        if (state.pagesUnder > 0) { state.pagesUnder -= 1; window.history.back(); }
+        else closeDetail();
         return true;
       }
       if (state.mobilePanelState !== "collapsed") {
@@ -18057,23 +17773,25 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     function syncMobileMapZoomLimits() {
       const map = state.map;
       const container = map?.getContainer?.();
-      if (!container || typeof map.setMinZoom !== "function" || typeof map.setMaxBounds !== "function") return;
+      if (!container || !map.setMaxBounds) return;
       const width = container.clientWidth;
       const height = container.clientHeight;
       if (width < 160 || height < 160) return;
       const whole = mobileWholeIslandView(width, height);
       if (!Number.isFinite(whole.zoom)) return;
-      const slack = 0.01;
+      // A progress map stands above its panel: the island may rise into that part, and grow small enough to fit there.
+      const slack = state.profileMapMode ? 3 : 0.01, minZoom = whole.zoom - (state.profileMapMode ? 1.5 : 0);
       const [[viewWest, viewSouth], [viewEast, viewNorth]] = LONG_ISLAND_VIEW_BOUNDS;
       const bounds = [
-        [Math.min(viewWest, whole.bounds[0][0] - slack), Math.min(viewSouth, whole.bounds[0][1] - slack)],
+        // (0.9 of a degree more to the south: the island rises clear of a card below it)
+        [Math.min(viewWest, whole.bounds[0][0] - slack), Math.min(viewSouth, whole.bounds[0][1] - slack - 0.9)],
         [Math.max(viewEast, whole.bounds[1][0] + slack), Math.max(viewNorth, whole.bounds[1][1] + slack)]
       ];
-      const key = `${whole.zoom.toFixed(3)}|${bounds.flat().map(value => value.toFixed(3)).join(",")}`;
+      const key = `${minZoom.toFixed(3)}|${bounds.flat().map(value => value.toFixed(3)).join(",")}`;
       if (key === state.mobileMapZoomLimitsKey) return;
       state.mobileMapZoomLimitsKey = key;
       map.setMaxBounds(bounds);
-      map.setMinZoom(whole.zoom);
+      map.setMinZoom(minZoom);
     }
 
     // The map keeps its Long Island view; only the message shows (Jeremy, 2026-07-28: "don't try to go to their
@@ -18623,6 +18341,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       saveSettings();
       renderCurrentTerritoryStatus();
       if (plantStorySheetEl?.classList.contains("open")) updatePlantStoryLocation();
+      // The first location, seconds after opening, moves the map only for someone who hasn't begun: a link to a place in
+      // Brooklyn ended in the visitor's own town (2026-12-23).
+      if (centerBounds && (state.mapTaken || document.body.matches(".mobile-content-open,.oral-stories-active,.land-history-active"))) centerMap = false;
       const mayCenter = !centerMap || !centerBounds || pointWithinBounds(nextLocation, centerBounds);
       syncUserLocationMarker({ centerMap: centerMap && mayCenter, zoom: mapZoom });
       if (centerMap && mayCenter) refreshAndroidMapAfterSettle("android-location-center");
@@ -18847,7 +18568,30 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       });
     }
 
+    // The first opening ever: a welcome that offers the intro lesson, one place, the map or the page about the project
+    // (NLI_INTRO in shared-learning-paths.js; Jeremy, 2026-12-24). No notice, tip or invitation comes on that opening.
+    let firstWelcome = null;
+    async function showFirstWelcome() {
+      state.mobileStartupSpotlightShown = true;
+      const places = (await TIMELINE_UTILS.loadPlacesToBegin().catch(() => [])).filter(card => card.slug !== "shinnecock-powwow-grounds");
+      const place = places[Math.floor(Math.random() * places.length)];
+      const chosen = await window.NLI_INTRO.welcome({ place });
+      if (chosen === "lesson") void openMobileLearningPath(window.NLI_INTRO.slug);
+      else if (chosen === "place") openMobileDailyCard(place);
+      else if (chosen === "about") openAppPage("about");
+      else noteIntroLesson();
+      return chosen;
+    }
+
+    const noteIntroLesson = () => window.NLI_INTRO?.note(document.querySelector(".mobile-more-menu > summary"), "the Menu");
+
     async function requestStartupLocation() {
+      // Asked after the welcome, once, and not over the lesson or the page it opened.
+      if (firstWelcome) {
+        if (firstWelcome.asked) return false;
+        firstWelcome.asked = true;
+        if (await firstWelcome !== "map") return false;
+      }
       const debugAudit = window.AndroidApp?.isDebugBuild?.() === true
         ? (window.NLI_STARTUP_LOCATION_AUDIT ||= { attempts: 0, lastResult: null })
         : null;
@@ -20185,7 +19929,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     function markAndroidMapGestureActive() {
       if (!isNativeAndroidApp()) return;
       // A finger on the native map ends the idle screensaver.
-      globalThis.__nliMapIdle?.wake();
+      globalThis.__nliMapIdle?.touch();
       stopMobileBiographyFollow({ user: true });
       state.androidMapGestureActive = true;
       if (state.androidMapGestureSettleTimer) {
@@ -20278,7 +20022,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (!loginOpenBtn) return;
       if (!state.profile) {
         loginOpenBtn.textContent = "Log in";
-        loginOpenBtn.title = "Login or register as a contributor";
+        loginOpenBtn.title = "Log in or create an account";
         return;
       }
       if (state.profile.pending) {
@@ -20291,33 +20035,24 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const pointsSyncing = !state.profileActivitySynced || resolvedStats.pointsSyncing;
       const points = mobileProfilePointTotal(resolvedStats);
       const displayName = activeProfile?.display_name || state.profile.display_name || state.profile.email || "Profile";
-      loginOpenBtn.textContent = `${displayName} (${points})`;
+      loginOpenBtn.innerHTML = PROFILE_UTILS.nameWithBeads(displayName, points);
       loginOpenBtn.title = pointsSyncing ? `${displayName}: refreshing profile points` : `${displayName}: ${points} profile ${points === 1 ? "point" : "points"}`;
       refreshVisibleDetailLanguageQuiz();
     }
 
     function mobileContributorTierProgressHtml(stats = {}) {
-      const points = mobileProfilePointTotal(stats);
-      const progress = PROFILE_UTILS.contributorProgressToNextTier(points);
-      const current = progress.current;
-      const next = progress.next;
-      const unlockText = next ? next.unlocks : current.unlocks;
-      const percent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+      return PROFILE_UTILS.levelHtml(mobileProfilePointTotal(stats));
+    }
+
+    // A person's level, numbers and badges in one card, with their progress and where the points come from folded in.
+    function mobileProfileLevelCardHtml(profile, stats, more = "") {
       return `
-        <section class="contributor-tier-card" aria-label="Contributor tier progress">
-          <div class="contributor-tier-heading">
-            <span>
-              <strong>${escapeHtml(current.label)}</strong>
-              <em>${escapeHtml(PROFILE_UTILS.contributorTierSummary(points))}</em>
-            </span>
-            <span class="contributor-tier-points">${points} / ${next ? Number(next.minPoints || 0) : points}</span>
-          </div>
-          <div class="contributor-tier-meter" role="progressbar" aria-valuemin="0" aria-valuemax="${next ? Number(next.minPoints || 0) : points}" aria-valuenow="${points}" title="${escapeHtml(unlockText)}">
-            <span style="width:${percent.toFixed(1)}%"></span>
-            ${next ? `<button type="button" class="contributor-tier-unlock" title="${escapeHtml(unlockText)}" aria-label="${escapeHtml(`At ${next.minPoints} points: ${unlockText}`)}">${escapeHtml(String(next.minPoints))}</button>` : `<button type="button" class="contributor-tier-unlock earned" title="${escapeHtml(current.unlocks)}" aria-label="${escapeHtml(current.unlocks)}">max</button>`}
-          </div>
-          <p>${next ? `${progress.remaining} point${progress.remaining === 1 ? "" : "s"} until ${next.label}. ${unlockText}.` : `Top tier unlocked: ${current.unlocks}.`}</p>
+        <section class="profile-part">
+          ${mobileContributorTierProgressHtml(stats)}
+          ${mobileProfileBadgesHtml(profile, stats, more)}
+          ${mobileProfilePointsBreakdownHtml(stats, profile, true)}
         </section>
+        ${mobileProfileLanguageHtml(profile, true)}
       `;
     }
 
@@ -20476,14 +20211,16 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       return true;
     };
 
+    function titleAccountSheet() {
+      if (accountSheetTitleEl) accountSheetTitleEl.textContent = state.profile ? currentContributorProfile()?.display_name || state.profile.display_name || "Contributor" : "Log in";
+    }
+
     function renderProfile() {
       if (state.profile) dismissContributorInvite(false);
       syncOnThisDateNotify();
       if (!profileCardEl) return;
       loginSheetEl?.classList.toggle("has-profile", !!state.profile);
-      if (accountSheetTitleEl) accountSheetTitleEl.textContent = state.profile
-        ? (state.profileMapMode?.sheet === loginSheetEl ? "Contributor Profile" : "Contributor Account")
-        : "Log in";
+      titleAccountSheet();
       if (mapStoryOpenBtn) mapStoryOpenBtn.hidden = !isApprovedContributor();
       if (mapStoryOpenMenuBtn) mapStoryOpenMenuBtn.hidden = !isApprovedContributor();
       if (!state.profile) {
@@ -20496,8 +20233,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         registerPanelEl.hidden = true;
         return;
       }
-      const profileSyncing = !state.profileActivitySynced;
-      if (profileSyncing && !state.mobileStartupRendering) {
+      // Not after a refresh that failed: until the next try there is nothing new, and drawing again would ask again, without
+      // end (2026-12-22: over 3,000 drawings in 14 seconds when one of the eight requests was refused).
+      if (!state.profileActivitySynced && !state.mobileStartupRendering && (state.profileActivitySyncPromise || !profileActivityRetryIsCoolingDown())) {
         ensureProfileStatsSynced().then(updated => {
           if (updated) renderProfile();
         });
@@ -20518,65 +20256,25 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const websiteUrl = profileWebsiteUrl(website);
       const donateUrl = safeExternalUrl(state.supportSettings?.donate_url);
       const userSinceLine = profileUserSinceLine(linkedProfile || state.profile);
-      const visits = mergedProfileVisits(linkedProfile);
-      const comments = profileActivity(linkedProfile || {}).comments || [];
       const activeProfile = linkedProfile || state.profile;
-      const languageWords = learnedLanguageWords(activeProfile);
       const showProgress = canShowContributorProgress(activeProfile);
       const stats = showProgress ? mobileProfileStats(activeProfile) : { points: 0, loginStreak: 0, loginDays: 0, commentUpvotes: 0, milestone: "New Learner" };
-      const languagePoints = showProgress ? languageCorrectAttemptCount(activeProfile) : 0;
-      const loginRewards = showProgress ? loginRewardStats(activeProfile) : { totalDays: 0, currentStreak: 0, bestStreak: 0, lastLoginDate: "" };
-      const publicSiteCount = PROFILE_UTILS.publicSiteTotal(state.sites);
-      const visitProgress = PROFILE_UTILS.visitProgressLabel(visits.length, publicSiteCount);
-      const totalPoints = mobileProfilePointTotal(stats);
       updateProfileMenuButton(stats);
-      const recentVisits = visits.slice(0, 3);
       const profileMapModel = linkedProfile ? mobileContributorProfileMapModel(linkedProfile) : null;
       profileCardEl.innerHTML = `
-        <strong>${escapeHtml(displayName || "Contributor")}</strong>
-        ${profileSyncing ? `<p class="detail-meta">Refreshing your latest activity...</p>` : ""}
-        <p class="detail-meta">${escapeHtml([roleLabel, locationLabel].filter(Boolean).join(" - "))}</p>
-        ${userSinceLine ? `<p class="detail-meta">${escapeHtml(userSinceLine)}</p>` : ""}
         ${state.profile.pending ? `<p class="detail-meta">Thank you for registering. Your account is waiting for review.</p>` : ""}
-        ${support ? `<p class="detail-meta">${escapeHtml(support)}</p>` : ""}
         ${profileMapModel ? mobileProfileProgressSummaryHtml(linkedProfile, profileMapModel, stats) : ""}
-        ${(headline || bio || websiteUrl) ? `
-          <div class="profile-preview">
-            ${headline ? `<strong>${escapeHtml(headline)}</strong>` : ""}
-            ${bio ? `<p class="summary">${escapeHtml(bio)}</p>` : ""}
-            ${websiteUrl ? `<a class="detail-meta" href="${escapeHtml(websiteUrl)}" target="_blank" rel="noreferrer">${escapeHtml(website)}</a>` : ""}
-          </div>
-        ` : `<p class="summary">Add a biography and website so people can learn more from your profile.</p>`}
-        <div class="profile-stats">
-          <button class="profile-stat" type="button" data-show-mobile-profile-progress aria-expanded="false"><strong>${escapeHtml(String(totalPoints))}</strong><span class="detail-meta">profile points</span></button>
-          <button class="profile-stat" type="button" data-show-mobile-profile-progress aria-expanded="false"><strong>${visits.length}</strong><span class="detail-meta">${escapeHtml(publicSiteCount ? `of ${publicSiteCount} places` : "places visited")}</span></button>
-          <button class="profile-stat" type="button" data-show-mobile-profile-comments aria-expanded="false"><strong>${comments.length}</strong><span class="detail-meta">community notes</span></button>
-          <button class="profile-stat" type="button" data-show-mobile-profile-progress aria-expanded="false"><strong>${loginRewards.currentStreak}</strong><span class="detail-meta">day streak</span></button>
-        </div>
-        ${stats.pointsSyncing ? `<p class="detail-meta">Refreshing latest point activity...</p>` : ""}
-        ${showProgress ? mobileContributorTierProgressHtml(stats) : ""}
-        ${mobileProfileBadgesHtml(activeProfile, stats)}
-        ${mobileProfileTrackersHtml(activeProfile, stats)}
-        <p class="detail-meta">${escapeHtml(visitProgress)}</p>
-        ${showProgress ? `<p class="detail-meta">Daily signed-in visit: +1 point after 24 hours${loginRewards.bestStreak ? ` - best streak ${loginRewards.bestStreak}` : ""}. Language points: ${languagePoints}.</p>` : `<p class="detail-meta">Points and streaks unlock after this contributor account is approved.</p>`}
-        ${showProgress ? mobileProfilePointsBreakdownHtml(stats, activeProfile, true) : ""}
-        ${mobileAccountInviteHtml(activeProfile)}
-        ${mobileProfileActivityFeedHtml(activeProfile)}
-        ${mobileProfileLanguageHtml(activeProfile, true)}
-        ${mobileProfileCommentsHtml(activeProfile, true)}
-        <div class="visit-preview">
-          <strong>Sites visited</strong>
-          ${recentVisits.length ? recentVisits.map(visit => `
-            <button class="visit-row" type="button" data-profile-site="${escapeHtml(visit.site_slug)}">
-              <span>${escapeHtml(visit.site_title || visit.site_slug || "Visited site")}</span>
-              <span class="detail-meta">${PROFILE_UTILS.hasSavedCheckinDistance(visit.distance_miles) ? "Checked in" : "Visited"} - ${escapeHtml(formatVisitDate(visit.visited_at))}</span>
-            </button>
-          `).join("") : `<p class="detail-meta">Mark places visited from a site page and they will appear here.</p>`}
-          <button class="action secondary" type="button" data-open-visits>View sites visited</button>
-        </div>
-        ${donateUrl ? `<a class="action secondary" href="${escapeHtml(donateUrl)}" target="_blank" rel="noopener noreferrer">Donate monthly</a>` : ""}
+        ${showProgress ? mobileProfileLevelCardHtml(activeProfile, stats, `<button type="button" data-open-visits>Places you visited</button>`) + mobileProfileCommentsHtml(activeProfile, true) + mobileProfileActivityFeedHtml(activeProfile) : `<p class="detail-meta">Beads and streaks begin once this contributor account is approved.</p>`}
+        <section class="profile-part">
+        <h3>Your account</h3>
+        <p>${escapeHtml([roleLabel, locationLabel, userSinceLine, support].filter(Boolean).join(" · "))}</p>
+        ${headline ? `<p>${escapeHtml(headline)}</p>` : ""}
+        ${bio ? `<p>${escapeHtml(bio)}</p>` : ""}
+        ${websiteUrl ? `<p><a href="${escapeHtml(websiteUrl)}" target="_blank" rel="noreferrer">${escapeHtml(website)}</a></p>` : ""}
+        ${headline || bio || websiteUrl ? "" : `<p>Add a biography and website so people can learn more from your profile.</p>`}
         ${onThisDateNotifyHtml()}
         ${nearbyNotifyHtml()}
+        ${mobileAccountInviteHtml(activeProfile)}
         <details class="community-extra" ${state.profile.pending ? "hidden" : ""}>
           <summary>Edit profile</summary>
           <div class="field">
@@ -20601,7 +20299,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           </div>
           <button class="action" type="button" data-save-profile>Save profile</button>
         </details>
-        <button class="action secondary" type="button" data-profile-logout>Logout</button>
+        <div class="contributor-account-actions">
+          ${donateUrl ? `<a class="action secondary" href="${escapeHtml(donateUrl)}" target="_blank" rel="noopener noreferrer">Donate monthly</a>` : ""}
+          <button class="action secondary" type="button" data-profile-logout>Log out</button>
+        </div>
+        </section>
       `;
       if (linkedProfile && state.profileMapMode?.sheet === loginSheetEl && state.profileMapMode.profileKey === String(linkedProfile.id || linkedProfile.slug || linkedProfile.username || "")) {
         state.profileMapMode.model = profileMapModel;
@@ -20720,7 +20422,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const mergedVisits = mergedProfileVisits();
       visitSummaryEl.innerHTML = `
         <strong>${mergedVisits.length} places visited</strong>
-        <p class="detail-meta">${state.profile ? "Your visited places and check-ins sync with your profile." : "Login to save visits and check-ins to your contributor profile."}</p>
+        <p class="detail-meta">${state.profile ? "Your visited places and check-ins sync with your profile." : "Log in to save visits and check-ins to your contributor profile."}</p>
         <div class="visit-list">
           ${mergedVisits.length ? mergedVisits.map(visit => `
             <button class="visit-row" type="button" data-profile-site="${escapeHtml(visit.site_slug)}">
@@ -20849,25 +20551,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     }
 
     function mobileProfileProgressSummaryHtml(profile, model = mobileContributorProfileMapModel(profile), stats = mobileProfileStats(profile, { syncRemote: false })) {
-      const rows = [
-        ["Total points", mobileProfilePointTotal(stats)],
-        ["Sites checked into", stats.checkinsCount],
-        ["Comments made", stats.commentsCount],
-        ["Language words learned", stats.languageLearned],
-        ["Quizzes completed", stats.quizzesCompleted],
-        ["Plant submissions", stats.plantSubmissions],
-        ["Stories posted", stats.storiesPosted],
-        ["Suggested sites", stats.suggestionsCount]
-      ];
       const chips = [["checkin", "Check-ins"], ["comment", "Comments"], ["story", "Photo stories"], ["plant", "Plant finds"], ["language", "Words learned"], ["quiz", "Word quizzes"], ["suggestion", "Suggested sites"]]
         .filter(([type]) => Number(model.counts[type] || 0));
       return `
-        ${PROFILE_UTILS.wampumHtml(stats, { own: PROFILE_UTILS.profilesShareIdentity(profile, currentContributorProfile()) })}
+        ${PROFILE_UTILS.wampumHtml(stats, { id: profile.id, own: PROFILE_UTILS.profilesShareIdentity(profile, currentContributorProfile()), words: learnedLanguageWords(profile) })}
         <section class="mobile-profile-progress-overview" data-mobile-profile-map-summary>
-          <div class="mobile-profile-progress-heading"><div><span>Personal learning path</span><strong>Progress map</strong></div><b>${model.groups.length} mapped</b></div>
+          <div class="mobile-profile-progress-heading"><strong>Map progress</strong><b>${model.groups.length} mapped</b></div>
           <p>Each numbered dot is a place, in the order it was first contributed to; its color shows the main kind of contribution. Tap a dot or a moment below.</p>
           ${model.empty ? `<div class="mobile-profile-progress-empty"><strong>Your map is still empty.</strong><p>Check in at a site, comment on a story, learn a language word, or complete a quiz to begin filling it in.</p></div>` : `<div class="mobile-profile-progress-chips">${chips.map(([type, label]) => `<span data-progress-type="${type}">${escapeHtml(label)} <b>${Number(model.counts[type] || 0)}</b></span>`).join("")}</div>`}
-          <div class="mobile-profile-progress-stats">${rows.map(([label, value]) => `<div><strong>${Number(value || 0).toLocaleString()}</strong><span>${escapeHtml(label)}</span></div>`).join("")}</div>
           ${PROFILE_UTILS.profileJourneyHtml(model)}
           ${model.unmappedCount ? `<p class="detail-meta">${model.unmappedCount} additional progress item${model.unmappedCount === 1 ? " is" : "s are"} counted but not mapped without reliable coordinates.</p>` : ""}
         </section>
@@ -20936,7 +20627,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       card.className = "mobile-profile-progress-card";
       card.setAttribute("role", "dialog");
       card.setAttribute("aria-label", `${group.title || "Contribution"} activity`);
-      card.innerHTML = `<button class="mobile-profile-progress-card-close" type="button" aria-label="Close activity card">x</button>${mobileProfileMapPopupHtml(group)}`;
+      card.innerHTML = `<button class="mobile-profile-progress-card-close" type="button" aria-label="Close activity card">×</button>${mobileProfileMapPopupHtml(group)}`;
       const popup = {
         element: card,
         timer: null,
@@ -21043,7 +20734,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
 
     function spreadMobileProfileProgressMarkers(mode = state.profileMapMode) {
       if (!mode || mode !== state.profileMapMode || !state.map || !Array.isArray(mode.domMarkers)) return;
-      const offsets = PROFILE_UTILS.spreadProfileStops(mode.domMarkers.map(marker => state.map.project(marker.getLngLat())));
+      const offsets = PROFILE_UTILS.spreadProfileStops(mode.domMarkers.map(marker => state.map.project(marker.getLngLat())), PROFILE_UTILS.profileStopGap(state.map.getZoom()));
       mode.domMarkers.forEach((marker, index) => marker.setOffset(offsets[index]));
       PROFILE_UTILS.layoutProfileStopLabels(mode.domMarkers.map((marker, index) => ({ group: mode.model.groups[index], marker: marker.getElement(), label: marker.getElement().lastChild })), { selected: mode.selectedStopNumber, windows: [mode.sheet, state.profileMapPopup?.element], container: state.map.getContainer(), zoom: state.map.getZoom() });
     }
@@ -21284,6 +20975,21 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       positionMobileProfileMapActivityCard();
     }
 
+    // A profile fills the screen; "Map progress" brings the map of what they did, and takes it away again (Jeremy, 2026-12-22).
+    function toggleMobileProfileMap(sheet) {
+      const profile = sheet === loginSheetEl ? currentContributorProfile()
+        : state.contributorProfiles.find(item => String(item.id || item.slug || item.display_name || "") === state.expandedMobileProfileKey);
+      if (state.profileMapMode) exitMobileProfileMapMode({ goBack: true });
+      else if (profile) {
+        enterMobileProfileMapMode(profile, { sheet });
+        syncMobileMapZoomLimits();
+        window.__nliSyncNativeMapViewport?.();
+        if (state.map) PROFILE_UTILS.showProfileStops(state.map, state.profileMapMode.model, sheet, nativeMapBridgeAvailable());
+      }
+      sheet.querySelector(".sheet-body").scrollTop = 0;
+      return true;
+    }
+
     function enterMobileProfileMapMode(profile, options = {}) {
       const profileKey = String(profile?.id || profile?.slug || profile?.username || "");
       const hostSheet = options.sheet || profilesSheetEl;
@@ -21299,7 +21005,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         profileKey,
         profile,
         sheet: hostSheet,
-        model: mobileContributorProfileMapModel(profile)
+        model: mobileContributorProfileMapModel(profile),
+        cameFrom: state.map ? { center: state.map.getCenter(), zoom: state.map.getZoom() } : null
       };
       const mode = state.profileMapMode;
       document.body.classList.add("mobile-profile-map-mode", "mobile-profile-map-pending");
@@ -21308,7 +21015,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       installMobileProfileSheetResizer(mode);
       const profileSheetBody = hostSheet?.querySelector(".sheet-body");
       if (profileSheetBody) profileSheetBody.scrollTop = 0;
-      hostSheet?.querySelector(".sheet-head h2")?.replaceChildren(document.createTextNode(hostSheet === loginSheetEl ? "Contributor Profile" : "Contributor Progress"));
       mode.resizeHandler = () => {
         window.clearTimeout(mode.resizeTimer);
         mode.resizeTimer = window.setTimeout(() => {
@@ -21324,7 +21030,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }, 260);
     }
 
-    function exitMobileProfileMapMode() {
+    function exitMobileProfileMapMode(options = {}) {
       const mode = state.profileMapMode;
       if (!mode) return;
       window.clearTimeout(mode.resizeTimer);
@@ -21339,38 +21045,23 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         mode.layerVisibility?.forEach((visibility, id) => { if (state.map.getLayer(id)) state.map.setLayoutProperty(id, "visibility", visibility); });
       }
       state.profileMapMode = null;
+      syncMobileMapZoomLimits();
       document.body.classList.remove("mobile-profile-map-mode", "mobile-profile-map-pending");
       resumeMobileMovingFeatureAnimation("profile", performance.now());
       mode.sheet?.classList.remove("profile-progress-active");
       profilesSheetEl?.classList.remove("profile-progress-active");
       loginSheetEl?.classList.remove("profile-progress-active");
-      profilesSheetEl?.querySelector(".sheet-head h2")?.replaceChildren(document.createTextNode("Contributors"));
-      if (accountSheetTitleEl) accountSheetTitleEl.textContent = state.profile ? "Contributor Account" : "Log in";
+      titleAccountSheet();
       restoreMobileMapLayers();
+      // Closed, not left for a place: the map stands where it was before, not on the whole island.
+      if (options.goBack && mode.cameFrom) state.map?.jumpTo?.({ ...mode.cameFrom, padding: NO_MAP_PADDING });
       scheduleNativeMapStateSync("profile-exit", 0);
       scheduleMobilePanelMapResize();
     }
 
-    function mobileProfileBadgesHtml(profile, providedStats = null) {
+    function mobileProfileBadgesHtml(profile, providedStats = null, more = "") {
       const stats = providedStats || mobileProfileStats(profile || {});
-      const badges = PROFILE_UTILS.profileBadgeSummariesFromStats(stats);
-      return badges.length ? `
-        <div class="profile-badges" aria-label="Profile badges">
-          ${badges.map(badge => badge.type === "language"
-            ? `<button class="profile-badge profile-badge-button" type="button" data-show-profile-language aria-expanded="false">${escapeHtml(badge.label)}</button>`
-            : `<button class="profile-badge profile-badge-button" type="button" data-show-mobile-profile-progress aria-expanded="false">${escapeHtml(badge.label)}</button>`).join("")}
-        </div>
-      ` : "";
-    }
-
-    function mobileProfileTrackersHtml(profile, providedStats = null) {
-      const stats = providedStats || mobileProfileStats(profile || {});
-      const rows = PROFILE_UTILS.profileTrackerRowsFromStats(stats);
-      return rows.length ? `
-        <div class="profile-trackers" aria-label="Profile trackers">
-          ${rows.map(row => `<button class="profile-tracker" type="button" data-show-mobile-profile-progress aria-expanded="false">${escapeHtml(row.text)}</button>`).join("")}
-        </div>
-      ` : "";
+      return PROFILE_UTILS.badgesHtml(stats, PROFILE_UTILS.visitProgressLabel(stats.visitsCount, PROFILE_UTILS.publicSiteTotal(state.sites)), "mobile-", more);
     }
 
     function mobileProfileLanguageHtml(profile, hidden = true) {
@@ -21411,19 +21102,19 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     function mobileProfileActivityFeedHtml(profile, limit = 14) {
       const items = mobileProfileActivityItems(profile, limit);
       return `
-        <section class="visit-preview profile-mini-feed">
-          <strong>Recent Activity</strong>
+        <section class="profile-mini-feed">
+          <h3>Recent Activity</h3>
           ${items.length ? items.map(item => `
             <article class="profile-feed-row${item.map_stop_number ? " is-map-linked" : ""}"${item.map_stop_number ? ` data-profile-map-stop="${Number(item.map_stop_number)}"` : ""}>
               ${item.map_stop_number ? `<button class="profile-feed-map-stop" type="button" data-profile-map-stop-button="${Number(item.map_stop_number)}" aria-label="Show stop ${Number(item.map_stop_number)} on map">${Number(item.map_stop_number)}</button>` : ""}
               <div>
-                <span class="detail-meta">${escapeHtml(item.type)} - ${escapeHtml(activityDateLabel(item.date))}</span>
                 ${item.site_slug ? `<button class="profile-feed-title" type="button" data-profile-site="${escapeHtml(item.site_slug)}">${escapeHtml(item.title)}</button>` : item.wiki_slug ? `<button class="profile-feed-title" type="button" data-profile-wiki="${escapeHtml(item.wiki_slug)}">${escapeHtml(item.title)}</button>` : `<strong>${escapeHtml(item.title)}</strong>`}
+                <span class="profile-activity-date">${escapeHtml(item.type)} · ${escapeHtml(ACTIVITY_UTILS.dateLabel(item.date))}</span>
                 ${item.detail ? `<p>${escapeHtml(item.detail)}</p>` : ""}
               </div>
-              ${Number(item.points) > 0 ? `<span class="profile-feed-points" aria-label="${Number(item.points)} points earned">+${Number(item.points)}</span>` : ""}
+              ${item.beads ? PROFILE_UTILS.beadCount(item.beads) : ""}
             </article>
-          `).join("") : `<p class="detail-meta">Activity will appear here after comments, visits, daily signed-in visits, or language quizzes.</p>`}
+          `).join("") : `<p>What you do here will show in this list, with the beads it brought.</p>`}
         </section>
       `;
     }
@@ -21446,9 +21137,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         ["Homelands explored", stats.homelandsCount, "Distinct ancestral homelands represented by visited places."]
       ];
       return `
-        <section class="visit-preview profile-points-detail" data-mobile-profile-progress ${hidden ? "hidden aria-hidden=\"true\"" : "aria-hidden=\"false\""}>
-          <strong>Progress details</strong>
-          <p class="detail-meta">Counts update from approved activity and saved account progress.</p>
+        <section class="profile-progress-details" data-mobile-profile-progress ${hidden ? "hidden aria-hidden=\"true\"" : "aria-hidden=\"false\""}>
+          <h4>Progress</h4>
           <div class="profile-progress-grid">
             ${details.map(([label, value, explanation, review]) => `
               <${review ? "button" : "div"} class="profile-progress-row" ${review ? `type="button" data-show-mobile-profile-${review === "helpful" ? "helpful" : "comments"}` : ""}>
@@ -21457,10 +21147,10 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
               </${review ? "button" : "div"}>
             `).join("")}
           </div>
-          <strong>Points</strong>
+          <h4>Points</h4>
           ${rows.length ? rows.map(([label, value]) => `<div class="points-breakdown-row"><span>${escapeHtml(label)}</span><strong>${Number(value) || 0}</strong></div>`).join("") : `<p class="detail-meta">Points appear after daily opens, visits, check-ins, language quizzes, and community activity.</p>`}
           <div class="points-breakdown-row"><span>Total</span><strong>${mobileProfilePointTotal(stats)}</strong></div>
-          <strong>Achievements</strong>
+          <h4>Achievements</h4>
           <div class="profile-achievement-list">
             ${achievements.map(achievement => {
               const review = achievement.metric === "commentsCount" ? "comments" : achievement.metric === "commentUpvotes" ? "helpful" : "";
@@ -21480,12 +21170,13 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const comments = profileActivity(profile || {}).comments.slice().reverse();
       return `
         <section class="visit-preview profile-comments-section" data-mobile-profile-comments ${hidden ? "hidden aria-hidden=\"true\"" : "aria-hidden=\"false\""}>
-          <strong>Approved Comments</strong>
+          <strong>Comments</strong>
           ${comments.length ? comments.map(comment => `
             <article class="profile-activity-item">
-              <span class="detail-meta">${escapeHtml(formatDate(comment.created_at || ""))}</span>
-              <button class="action secondary" type="button" data-profile-site="${escapeHtml(comment.site_slug || comment.source_slug || "")}">View on ${escapeHtml(comment.site_title || comment.source_title || "article")}</button>
+              <button class="profile-feed-title" type="button" data-profile-site="${escapeHtml(comment.site_slug || comment.source_slug || "")}">${escapeHtml(comment.site_title || comment.source_title || "An article")}</button>
+              <span class="profile-activity-date">${escapeHtml(formatDate(comment.created_at || ""))}</span>
               <p>${escapeHtml(comment.comment || "")}</p>
+              ${directusAssetUrl(comment.comment_image) ? `<img src="${escapeHtml(directusAssetUrl(comment.comment_image))}" alt="" loading="lazy" decoding="async">` : ""}
             </article>
           `).join("") : `<p class="detail-meta">No approved comments yet.</p>`}
         </section>
@@ -21554,7 +21245,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const me = currentContributorProfile();
       if (!me?.id || state.contributorSession?.pending) {
         openSheet(loginSheetEl);
-        showBanner("Login to follow contributors.");
+        showBanner("Log in to follow contributors.");
         return;
       }
       if (Number(me.id) === Number(profile.id)) {
@@ -21596,7 +21287,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (!followingListEl) return;
       const me = currentContributorProfile();
       if (!me?.id) {
-        followingListEl.innerHTML = `<p class="summary">Login to follow contributor activity.</p>`;
+        followingListEl.innerHTML = `<p class="summary">Log in to follow contributor activity.</p>`;
         return;
       }
       const profiles = followedProfiles();
@@ -21639,6 +21330,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const events = sortedExhibits().filter(isExhibitCurrentOrUpcoming);
       eventsListEl.innerHTML = `
         <p class="summary">Current and upcoming dated events and exhibits appear on the map and calendar list.</p>
+        <div data-events-calendar></div>
         ${events.map(exhibit => {
           const image = directusAssetUrl(exhibit.cover_image);
           return `
@@ -21655,6 +21347,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         }).join("") || `<p class="summary">No published events or exhibits yet.</p>`}
         ${isAdminContributor() ? `<a class="action secondary" href="${DIRECTUS}/admin/content/calendar_events/+" target="_blank" rel="noreferrer">Add event</a>` : ""}
       `;
+      void SUPPORT_UTILS.showCalendarOnEvents(eventsListEl);
     }
 
     // The Shinnecock monument's event slides in the Android app's AR: this events list's current
@@ -21703,21 +21396,22 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         .filter(comment => !COMMENT_UTILS.isModeratedDeleted(comment) && !contributionIsModerated(comment))
         .map(comment => {
           const deleted = COMMENT_UTILS.isModeratedDeleted(comment) || contributionIsModerated(comment);
+          const by = relationId(comment.member_profile);
           const profile = state.contributorProfiles.find(item => Number(item.id) === Number(comment.member_profile));
+          const authorName = deleted ? "[deleted]" : (profile?.display_name || comment.author_name || "Contributor");
           const plantFields = isPlantObservationComment(comment) ? plantObservationFields(comment) : null;
           const sourceType = normalizeCommentSourceType(comment) || "site";
           return {
             type: sourceType === "support" ? "support" : "comment",
             sourceType,
+            by,
             commentId: String(comment.id || ""),
             slug: comment.source_slug || comment.site_slug || "",
-            title: comment.site_title || comment.source_title || "Community note",
-            authorName: deleted ? "[deleted]" : (profile?.display_name || comment.author_name || "Contributor"),
-            label: ACTIVITY_UTILS.commentLabel(sourceType, {
-              plantObservation: Boolean(plantFields),
-              authorName: deleted ? "[deleted]" : (profile?.display_name || comment.author_name || "Contributor")
-            }),
-            preview: deleted ? "[deleted]" : (plantFields ? publicCleanText(`${plantFields.name} - ${plantFields.vocabulary || plantFields.identification}`) : publicCleanText(comment.comment)),
+            adoptedSlug: sourceType === "support" ? comment.site_slug : "",
+            title: (sourceType !== "support" && comment.site_title) || comment.source_title || "Community note",
+            authorName,
+            label: ACTIVITY_UTILS.commentLabel(sourceType, { plantObservation: Boolean(plantFields), authorName, adoption: Boolean(comment.site_slug) }),
+            preview: deleted ? "[deleted]" : publicCleanText(plantFields ? `${plantFields.name} - ${plantFields.vocabulary || plantFields.identification}` : comment.comment),
             date: comment.created_at,
             image: deleted ? "" : directusAssetUrl(comment.comment_image),
             imageFallback: ""
@@ -21731,6 +21425,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           const deleted = contributionIsModerated(suggestion, "author_profile");
           return ({
           type: "suggestion",
+          by: relationId(suggestion.author_profile),
           slug: String(suggestion.id || ""),
           title: suggestion.title || "Suggested site",
           label: ACTIVITY_UTILS.suggestionLabel(suggestion),
@@ -21797,6 +21492,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         const deleted = contributionIsModerated(story);
         return ({
         type: "map-story",
+        by: relationId(story.member_profile),
         plantObservationId: relationId(story.plant_observation),
         prompt_key: story.prompt_key,
         slug: String(story.id || ""),
@@ -21951,7 +21647,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const sourceType = type === "comment"
         ? normalizeCommentSourceType(comment || { source_type: item.sourceType })
         : item.sourceType || (type === "wiki" ? "wiki" : type === "site" ? "site" : "");
-      let canonicalTarget = mobileActivitySourceRecord(
+      let canonicalTarget = state.siteBySlug.get(item.adoptedSlug) || mobileActivitySourceRecord(
         sourceType,
         item.slug || comment?.source_slug || comment?.site_slug || moment?.source_slug || "",
         comment?.source_id || moment?.source_id || ""
@@ -22042,145 +21738,16 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       return fetchJson(`/items/mobile_account_registrations?limit=-1&sort=-created_at&fields=${ACCOUNT_REGISTRATION_FIELDS}`, { fresh: true });
     }
 
-    // Stories shared from AR (a photo or video), for the administrator to say whether On This Site's Instagram Story
-    // shares them (only the Story, never the feed). "Share to Instagram Stories" sets social_review to "approved"; the
-    // worker on our server (scripts/poster-ar-stories.mjs, every 30 s) converts it, makes a Poster post due now and
-    // records it on the story, and Poster publishes it within about a minute. The social_* fields are the
-    // Administrator's alone.
-    const AR_STORY_REVIEW_DAYS = 14;
-    function adminArStoryReviewsRequest() {
-      if (!isCurrentAdminReviewer()) return Promise.resolve({ data: [] });
-      const since = new Date(Date.now() - AR_STORY_REVIEW_DAYS * 86400000).toISOString().slice(0, 19);
-      const fields = `${MAP_STORY_FIELDS},social_review,social_post,social_note,social_reviewed_at`;
-      return fetchJson(`/items/mobile_map_stories?limit=40&sort=-created_at&fields=${fields}&filter[status][_neq]=rejected&filter[created_at][_gte]=${since}&filter[_or][0][location_source][_eq]=ar_photo_location&filter[_or][1][video][_nnull]=true`, { fresh: true })
-        .then(async response => {
-          const rows = response?.data || [];
-          const postIds = [...new Set(rows.map(row => Number(row.social_post)).filter(id => Number.isFinite(id) && id > 0))];
-          if (!postIds.length) return { data: rows };
-          const posts = await fetchJson(`/items/nli_social_posts?limit=-1&fields=id,status,scheduled_at,posted_at,last_error&filter[id][_in]=${postIds.join(",")}`, { fresh: true }).catch(() => ({ data: [] }));
-          const byId = new Map((posts?.data || []).map(post => [String(post.id), post]));
-          return { data: rows.map(row => ({ ...row, _socialPost: byId.get(String(row.social_post)) || null })) };
-        });
-    }
-
-    // Poster keeps its times in UTC without a zone; shown in New York time.
-    function arStoryPosterTime(value) {
-      const text = String(value || "");
-      if (!text) return "";
-      const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text}Z`);
-      if (Number.isNaN(date.getTime())) return "";
-      return date.toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-    }
-
-    function arStorySocialState(story) {
-      const review = String(story?.social_review || "").toLowerCase();
-      const post = story?._socialPost || null;
-      if (review === "queued" && post) {
-        const status = String(post.status || "").toLowerCase();
-        if (status === "posted") return "posted";
-        if (status === "scheduled" || status === "queued") return "queued";
-        if (status === "failed" || status === "needs_connection") return "post-failed";
-        return "taken-out";
-      }
-      return ["approved", "queued", "declined", "failed"].includes(review) ? review : "undecided";
-    }
-
-    const AR_STORY_SOCIAL_TITLES = {
-      undecided: "Shared from AR: post it to Instagram Stories?",
-      approved: "Getting it ready for Instagram Stories",
-      queued: "Posting to Instagram Stories",
-      posted: "Posted to Instagram Stories",
-      "post-failed": "Instagram Story didn't go out",
-      "taken-out": "Taken out before it was posted",
-      declined: "Not shared to Instagram Stories",
-      failed: "Couldn't post to Instagram Stories"
-    };
-    const AR_STORY_SOCIAL_BUTTONS = {
-      undecided: [["ar-share", "Share to Instagram Stories"], ["ar-decline", "Don't share"]],
-      approved: [["ar-decline", "Don't share"]],
-      queued: [["ar-unqueue", "Take it out of the queue"]],
-      "taken-out": [["ar-share", "Share after all"]],
-      declined: [["ar-share", "Share after all"]],
-      failed: [["ar-share", "Try again"], ["ar-decline", "Don't share"]]
-    };
-
-    function arStoryShareNotifications() {
-      if (!isCurrentAdminReviewer()) return [];
-      return (state.arStoryReviews || []).map(story => {
-        const socialState = arStorySocialState(story);
-        const post = story._socialPost || null;
-        const goesOut = arStoryPosterTime(post?.scheduled_at);
-        const postedAt = arStoryPosterTime(post?.posted_at);
-        const place = story.attached_site_title || story.ancestral_territory_title || "";
-        const photo = directusAssetUrl(story.photo);
-        return {
-          type: "ar-story-share",
-          slug: String(story.id || ""),
-          title: AR_STORY_SOCIAL_TITLES[socialState],
-          label: story.video ? "AR video story" : "AR photo story",
-          preview: activityPreview(story.caption || "Shared without words."),
-          date: story.created_at,
-          meta: `${story.author_name || "Contributor"}${place ? ` at ${place}` : ""}`,
-          image: photo ? `${photo}?width=240&quality=70` : "",
-          socialState,
-          socialStatus: {
-            undecided: "",
-            approved: "It goes up as an Instagram Story in a few minutes, credited to their name. Not on the feed.",
-            queued: goesOut ? `Going up now (due ${goesOut}).` : "Going up now.",
-            posted: postedAt ? `Posted ${postedAt}. A Story shows for 24 hours.` : "Posted. A Story shows for 24 hours.",
-            "post-failed": `Poster: ${post?.last_error || "it could not be published"}`,
-            "taken-out": "Taken out of Poster's queue.",
-            declined: "",
-            failed: story.social_note || "It could not be queued."
-          }[socialState]
-        };
-      });
-    }
-
-    function arStoryShareActionsHtml(item) {
-      const buttons = AR_STORY_SOCIAL_BUTTONS[item.socialState] || [];
-      return `${item.socialStatus ? `<p class="notification-status">${escapeHtml(item.socialStatus)}</p>` : ""}${buttons.length ? `<div class="notification-actions">${buttons.map(([action, label]) => `<button type="button" data-mobile-notification-action="${action}">${escapeHtml(label)}</button>`).join("")}</div>` : ""}`;
-    }
-
-    async function handleMobileArStoryShare(id, action) {
-      if (!isCurrentAdminReviewer()) return showBanner("Only an editor can share stories to Instagram.");
-      const story = (state.arStoryReviews || []).find(item => String(item.id) === String(id));
-      if (!story) return showBanner("That story is not loaded.");
-      const now = new Date().toISOString();
-      let patch = null;
-      let message = "";
-      try {
-        if (action === "ar-share") {
-          patch = { social_review: "approved", social_reviewed_at: now, social_post: null, social_note: null };
-          message = "It goes up as an Instagram Story in a few minutes.";
-        } else if (action === "ar-decline") {
-          patch = { social_review: "declined", social_reviewed_at: now };
-          message = "It won't be shared to Instagram.";
-        } else if (action === "ar-unqueue") {
-          // Only a post still waiting in Poster's queue comes out; one being sent or already sent stays.
-          const postId = story.social_post;
-          const fresh = postId ? await fetchJson(`/items/nli_social_posts/${encodeURIComponent(postId)}?fields=id,status,scheduled_at,posted_at,last_error`, { fresh: true }).catch(() => null) : null;
-          const status = String(fresh?.data?.status || "").toLowerCase();
-          if (status === "posted" || status === "queued") {
-            story._socialPost = fresh.data;
-            renderMobileNotificationsSheet();
-            return showBanner(status === "posted" ? "It was already posted." : "It is being posted right now.");
-          }
-          if (postId && (status === "scheduled" || status === "failed")) {
-            await patchDirectusItem("nli_social_posts", postId, { status: "archived", last_error: "", updated_at: now });
-          }
-          patch = { social_review: "declined", social_reviewed_at: now, social_note: "Taken out of Poster's queue in the app." };
-          message = "Taken out of Poster's queue.";
-        }
-        if (!patch) return;
-        await patchDirectusItem("mobile_map_stories", story.id, patch);
-        Object.assign(story, patch);
-        if (action === "ar-share") story._socialPost = null;
-        renderMobileNotificationsSheet();
-        showBanner(message);
-      } catch (error) {
-        showBanner("Could not save that. Try again.");
-      }
+    // Gifts, adopted places and what people share, for the administrator alone: to the stories, or not (shared-support-stories.js).
+    let giftStories = null;
+    function loadGiftStories() {
+      if (!isCurrentAdminReviewer()) return;
+      MEDIA_UTILS.loadNamedScript("nli-support-stories-runtime", "NLI_SUPPORT_STORIES").then(kit => {
+        const redraw = () => { renderMobileNotificationsSheet(); updateMobileNotificationUnreadBadge(); };
+        giftStories ||= kit.create({ fetchJson, patch: patchDirectusItem, say: showBanner, redraw, keepOnTop: MEDIA_UTILS.keepOnTop,
+          remove: (collection, id) => removeAdminContribution(collection, id, true), block: person => setContributorBanState(person, true, true) });
+        return giftStories.refresh();
+      }).catch(() => {});
     }
 
     function adminMobileSuggestionNotifications() {
@@ -22192,13 +21759,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           return {
             type: "suggestion-review",
             slug: String(item.id || ""),
-            title: feedback ? "Feedback needs review" : status === "pending" ? "Suggested site needs review" : "Site suggestion",
+            title: status !== "pending" ? feedback ? "Feedback" : "Site suggestion" : feedback ? "Feedback needs review" : "Suggested site needs review",
             label: `${feedback ? "Feedback" : "Suggested site"} - ${status}`,
             preview: activityPreview(item.introduction || item.review_note || "A contributor sent information for On This Site."),
             date: ACTIVITY_UTILS.suggestionDate(item),
             meta: `${item.author_name || item.author_email || "Contributor"}${item.suggested_image ? " - screenshot attached" : ""}`,
             image: directusAssetUrl(item.suggested_image),
-            pendingReview: status === "pending"
+            pendingReview: status === "pending",
+            answered: status !== "pending"
           };
         });
     }
@@ -22279,8 +21847,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         .filter(Boolean);
     }
 
-    function latestMobileNotifications(limit = 30) {
-      return ACTIVITY_UTILS.mergeRecentActivity([personalMobileNotificationItems(), adminMobileSuggestionNotifications(), pendingMobileAccountNotifications(), joinedMobileAccountNotifications(), arStoryShareNotifications()], { limit });
+    function latestMobileNotifications(limit = 200) {
+      return ACTIVITY_UTILS.mergeRecentActivity([personalMobileNotificationItems(), adminMobileSuggestionNotifications(), pendingMobileAccountNotifications(), joinedMobileAccountNotifications(), giftStories && isCurrentAdminReviewer() ? giftStories.items() : []], { limit });
     }
 
     function mobileNotificationLastSeenKey() {
@@ -22291,7 +21859,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
 
     function mobileUnreadNotificationCount() {
       const seen = ACTIVITY_UTILS.readSeen(mobileNotificationLastSeenKey());
-      return ACTIVITY_UTILS.unreadCount(latestMobileNotifications(), seen, { capAtNow: true });
+      return ACTIVITY_UTILS.unreadCount(latestMobileNotifications().filter(item => !item.answered), seen, { capAtNow: true });
     }
 
     function updateMobileNotificationUnreadBadge() {
@@ -22394,7 +21962,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       getBaseline: () => ACTIVITY_UTILS.readSeen(mobileActivityLastSeenKey()),
       getSeenStorageKey: mobileActivitySeenItemsKey,
       getSeenStorageKeys: mobileActivitySeenItemsStorageKeys,
-      getSessionSeenKeys: mobileActivitySessionSeenKeys
+      getSessionSeenKeys: mobileActivitySessionSeenKeys,
+      getOwnIds: profileIdentityIds
     });
 
     function mobileUnreadActivityItems() {
@@ -22733,8 +22302,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
             ${card.pinned ? `<div class="activity-pinned-media" data-mobile-activity-pinned-detail${pinnedExpanded ? "" : " hidden"}>${learningCardImageHtml(card, canOpen ? openAttributes : "", "", { eager: index < MOBILE_ACTIVITY_INITIAL_LIMIT, priority: index < 2, hideWhenMissing: true })}</div>` : learningCardImageHtml(card, canOpen ? openAttributes : "", "", { eager: index < MOBILE_ACTIVITY_INITIAL_LIMIT, priority: index < 2, hideWhenMissing: true })}
             <div class="learning-card-body">
               ${canOpen ? `<button class="learning-card-title" type="button" ${openAttributes}>${escapeHtml(card.title || "Archive activity")}</button>` : `<h3 class="learning-card-title-static">${escapeHtml(card.title || "Archive activity")}</h3>`}
-              <p class="learning-card-source">Source: <strong>${escapeHtml(sourceLabel || "On This Site")}</strong></p>
-               ${card.authorName ? `<p class="learning-card-author">By ${escapeHtml(card.authorName)}</p>` : ""}
+              ${isSupportActivity ? "" : `<p class="learning-card-source">Source: <strong>${escapeHtml(sourceLabel || "On This Site")}</strong></p>`}
+               ${card.authorName && !isSupportActivity ? `<p class="learning-card-author">By ${escapeHtml(card.authorName)}</p>` : ""}
               ${card.pinned ? `<button class="activity-pin-expand" type="button" data-mobile-activity-pin-expand aria-expanded="${pinnedExpanded ? "true" : "false"}" aria-controls="${escapeHtml(pinDetailsId)}">${pinnedExpanded ? "Collapse" : "Expand"}</button>` : ""}
               <div class="activity-pinned-details" id="${escapeHtml(pinDetailsId)}"${card.pinned ? " data-mobile-activity-pinned-detail" : ""}${card.pinned && !pinnedExpanded ? " hidden" : ""}>
                 ${mobileActivityUpdatesHtml(card)}
@@ -22883,30 +22452,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       return site ? mobileSiteThumbnailUrl(site) || listingImage(site) || "" : "";
     }
 
-    function revealMobileSocialComment(id, attempts = 0) {
-      const target = detailBodyEl?.querySelector(`[data-comment-card="${CSS.escape(`social-${id}`)}"]`);
-      if (!target) {
-        if (attempts < 40) window.setTimeout(() => revealMobileSocialComment(id, attempts + 1), 120);
-        return;
-      }
-      target.classList.add("quote-jump-highlight");
-      window.setTimeout(() => target.classList.remove("quote-jump-highlight"), 1600);
-      // The comment is brought to the top of the page's visible part: the part of the sheet on screen, not the whole
-      // screen or the middle of its scroll box. "Centre it" put it behind the map when the sheet was half open, and the
-      // page went on rendering after the scroll on slower phones (tablet A; on Jeremy's S25, logged in, it showed the
-      // comment form below the comments, 2026-11-28). Done again for 2.5 s, until the visitor touches the page.
-      let handsOn = false;
-      detailBodyEl?.addEventListener("pointerdown", () => { handsOn = true; }, { once: true, passive: true });
-      const keepInView = tries => {
-        const card = !handsOn && detailBodyEl?.querySelector(`[data-comment-card="social-${id}"]`);
-        if (card) {
-          const box = card.getBoundingClientRect(), view = detailBodyEl.getBoundingClientRect();
-          const top = Math.max(view.top, 0), bottom = Math.min(view.bottom, innerHeight);
-          if (box.top < top + 8 || box.top > bottom - 80) detailBodyEl.scrollTop += box.top - top - Math.min(100, (bottom - top) / 4);
-        }
-        if (!handsOn && tries < 5) setTimeout(() => keepInView(tries + 1), 500);
-      };
-      keepInView(-1);
+    function revealMobileComment(id) {
+      COMMENT_UTILS.revealComment(detailBodyEl, id, "quote-jump-highlight");
     }
 
     function openMobileSocialLatest(button) {
@@ -22922,7 +22469,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         if (!state.siteBySlug.has(slug)) return;
         openSite(slug);
       }
-      revealMobileSocialComment(id);
+      revealMobileComment(`social-${id}`);
     }
 
     function renderMobileActivitySheet(options = {}) {
@@ -22956,12 +22503,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
       const preservedScrollTop = mobileActivityListEl.scrollTop;
       mobileActivityListEl.innerHTML = `
-        <p class="summary">Recent public activity from the archive. Open a title or image for the full source; use the actions to respond in place.</p>
+        <p class="summary">Recent public activity from the archive.</p>
+        <div data-calendar-feature></div>
         ${COMMENT_UTILS.social.latestPostHtml(state.socialLatestPost, { imageUrl: id => socialImageUrl(id, 192) })}
         ${COMMENT_UTILS.social.latestHtml(state.socialLatest, { limit: 5, thumbFor: mobileSocialLatestThumb })}
         ${cards.slice(0, renderLimit).map(mobileActivityCardHtml).join("") || `<p class="summary">No public activity has loaded yet.</p>`}
         ${renderLimit < cards.length ? `<button class="learning-card-load-more" type="button" data-mobile-activity-show-more>Load ${Math.min(MOBILE_ACTIVITY_INCREMENT, cards.length - renderLimit)} more updates</button>` : ""}
       `;
+      SUPPORT_UTILS.showCalendarFeature(mobileActivityListEl);
       state.mobileActivityRenderedSignature = signature;
       mobileActivityListEl.scrollTop = Math.min(preservedScrollTop, Math.max(0, mobileActivityListEl.scrollHeight - mobileActivityListEl.clientHeight));
       observeVisibleMobileActivityCards();
@@ -22979,11 +22528,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
 
     function renderMobileNotificationsSheet() {
       if (!mobileNotificationsListEl) return;
-      const items = latestMobileNotifications();
-      mobileNotificationsListEl.innerHTML = `
-        <p class="summary">Replies, plant notes, scan updates, and review items.</p>
-        ${items.map((item, index) => `
-          <article class="activity-feed-item" data-mobile-notification-index="${index}" data-mobile-notification-type="${escapeHtml(item.type)}" data-mobile-notification-slug="${escapeHtml(item.slug || "")}" data-mobile-notification-source-type="${escapeHtml(item.sourceType || "")}" data-mobile-notification-comment-id="${escapeHtml(item.commentId || "")}">
+      const signedIn = Boolean(state.profile?.email || currentContributorProfile()), { waiting, archive } = ACTIVITY_UTILS.notificationParts(latestMobileNotifications(), item => `
+          <article class="activity-feed-item" data-mobile-notification-type="${escapeHtml(item.type)}" data-mobile-notification-slug="${escapeHtml(item.slug || "")}" data-mobile-notification-source-type="${escapeHtml(item.sourceType || "")}" data-mobile-notification-comment-id="${escapeHtml(item.commentId || "")}">
             <button class="notification-main" type="button" data-open-mobile-notification>
               ${item.image ? `<span class="notification-thumb"><img src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.notification-thumb')?.remove();"></span>` : ""}
               <span class="detail-meta">${escapeHtml(item.label)}${item.meta ? ` - ${escapeHtml(item.meta)}` : ""}</span>
@@ -22996,9 +22542,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
               <button type="button" data-mobile-notification-action="decline">Deny</button>
               <button type="button" data-mobile-notification-action="delete">Delete</button>
             </div>` : ""}
-            ${item.type === "ar-story-share" ? arStoryShareActionsHtml(item) : ""}
+            ${giftStories?.actionsHtml(item, "data-mobile-notification-action") || ""}
           </article>
-        `).join("") || `<p class="summary">No notifications right now.</p>`}
+        `);
+      mobileNotificationsListEl.innerHTML = `
+        <p class="summary">${signedIn ? "Replies to your comments and notes about your plants show here." : "Registered users see replies to their comments here."}</p>
+        ${signedIn ? "" : `<div class="notification-actions"><button type="button" data-open-login>Log in or create a free account</button></div>`}
+        ${waiting || (signedIn ? `<p class="summary">${archive ? "Nothing waits for you right now." : "No notifications right now."}</p>` : "")}
+        ${archive}
       `;
     }
 
@@ -23041,6 +22592,13 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
       renderMobileNotificationsSheet();
       markMobileNotificationsSeen();
+      // What came since the app was opened: new replies for a member, new gifts for the administrator.
+      loadGiftStories();
+      const known = state.publicComments, comments = await COMMENT_UTILS.withNewReplies(known, profileIdentityIds(), fetchJson, PUBLIC_COMMENT_FIELDS).catch(() => known);
+      if (comments.length === known.length) return;
+      state.publicComments = comments;
+      renderMobileNotificationsSheet();
+      markMobileNotificationsSeen();
     }
 
     function openMobileActivityTarget(button) {
@@ -23081,7 +22639,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           openWikiArticle(slug, { timelineEventId: activityId, timelineEvent: event, contentUpdateItems });
         } else if (slug) openSite(slug, { timelineEventId: activityId, contentUpdateItems });
       } else if (type === "support" || sourceType === "support") {
-        openSupportPanel();
+        if (!activityItem?.adoptedSlug) return openSupportPanel();
+        openSite(activityItem.adoptedSlug);
+        SUPPORT_UTILS.revealAdoption(detailEl);
       } else if (type === "wiki" && slug) openWikiArticle(slug, { contentUpdateItems });
       else if (type === "event" && slug) {
         if (state.siteBySlug.has(slug)) return openSite(slug, { contentUpdateItems });
@@ -23118,6 +22678,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     function openMobileNotificationTarget(card) {
       const type = card?.dataset.mobileNotificationType || "";
       const slug = card?.dataset.mobileNotificationSlug || "";
+      if (type === "gift-story") return giftStories?.open(slug);
       notificationsSheetEl?.classList.remove("open");
       if (type === "suggestion-review") {
         const suggestion = state.siteSuggestions.find(item => String(item.id) === String(slug));
@@ -23125,16 +22686,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           ? suggestion.geojson.coordinates
           : [Number(suggestion?.longitude), Number(suggestion?.latitude)];
         if (coords.every(Number.isFinite)) state.map?.flyTo?.({ center: coords, zoom: Math.max(state.map.getZoom?.() || 9, 13), duration: 850 });
-        return;
-      }
-      if (type === "ar-story-share") {
-        // The story itself (its photo or video and words); on the map too while it is still there.
-        const story = state.mapStories.find(item => String(item.id) === String(slug))
-          || (state.arStoryReviews || []).find(item => String(item.id) === String(slug));
-        if (story) {
-          if (MAP_STORY_UTILS.isActive(story, state.mapStoryVotes, MAP_STORY_RULES)) focusMapStory(story, { duration: 950 });
-          openMapStory(story);
-        }
         return;
       }
       if (type === "account-review" || type === "account-joined") {
@@ -23145,9 +22696,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         return;
       }
       if (type === "comment") {
-        const sourceType = card.dataset.mobileNotificationSourceType || "";
+        const sourceType = card.dataset.mobileNotificationSourceType || "site";
+        // Asked past the CMS's five-minute cache, or a new reply is missing on the page it opens.
+        refreshDiscussionSourceData(sourceType, (sourceType === "wiki" ? state.wikiBySlug : state.siteBySlug).get(slug), { fresh: true });
         if (sourceType === "wiki" && slug) openWikiArticle(slug);
         else if (slug) openSite(slug);
+        revealMobileComment(card.dataset.mobileNotificationCommentId);
       }
       syncMobilePanelAccessibility();
     }
@@ -23214,7 +22768,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (accountReviewNeverActivated(registration)) actions.push(button("delete", "Delete request", "danger"));
       return `<article class="account-review-card" data-account-review-card="${escapeHtml(id)}" aria-label="Account request">`
         + `<div class="account-review-head"><span class="detail-meta">${reviewState === "active" ? "Contributor account" : "Account request"}</span>`
-        + `<button class="account-review-close" type="button" data-account-review-close aria-label="Close account request">x</button></div>`
+        + `<button class="account-review-close" type="button" data-account-review-close aria-label="Close account request">×</button></div>`
         + `<strong class="account-review-name">${escapeHtml(name)}</strong>`
         + (email ? `<span>${escapeHtml(email)}</span>` : "")
         + `<p class="account-review-state">${escapeHtml(stateLine)}</p>`
@@ -23382,22 +22936,13 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     function renderProfiles() {
       if (!profilesListEl) return;
       if (profilesSortEl) profilesSortEl.value = state.contributorSortMode || "alpha";
-      const rows = contributorDirectoryProfiles().map(profile => {
-        const activity = profileActivity(profile);
-        const languageWords = learnedLanguageWords(profile);
-        const stats = mobileProfileStats(profile, { syncRemote: false });
-        return { profile, activity, languageWords, stats };
-      }).sort((a, b) => {
-        if (state.contributorSortMode === "recent") return PROFILE_UTILS.compareNewestJoined(a.profile, b.profile);
-        if (state.contributorSortMode === "points") {
-          return Number(b.stats.points || 0) - Number(a.stats.points || 0)
-            || String(a.profile.display_name || a.profile.username || "").localeCompare(String(b.profile.display_name || b.profile.username || ""));
-        }
-        return String(a.profile.display_name || a.profile.username || "").localeCompare(String(b.profile.display_name || b.profile.username || ""));
-      });
-      profilesListEl.innerHTML = mobileAccountReviewCardHtml() + (rows.length ? rows.map(({ profile, activity, languageWords, stats }) => {
-        // Point records are private, so signed-out visitors would only see "0 points".
-        const totalPoints = state.profile ? `${mobileProfilePointTotal(stats)} points` : "";
+      const rows = PROFILE_UTILS.sortContributors(contributorDirectoryProfiles(), state.contributorSortMode, {
+        pointsOf: profile => PROFILE_UTILS.beadsNow(profile, state.profilePointEvents, mobileProfileStats(profile, { syncRemote: false }).points).points,
+        activityOf: profileActivity
+      }).map(profile => ({ profile, activity: profileActivity(profile), stats: mobileProfileStats(profile, { syncRemote: false }) }));
+      const shown = rows.find(({ profile }) => state.expandedMobileProfileKey === String(profile.id || profile.slug || profile.display_name || ""))?.profile;
+      profilesSheetEl.querySelector("h2").textContent = shown?.display_name || shown?.username || "Contributors";
+      profilesListEl.innerHTML = mobileAccountReviewCardHtml() + (rows.length ? rows.map(({ profile, activity, stats }) => {
         const avatar = directusAssetUrl(profile.avatar);
         const profileKey = String(profile.id || profile.slug || profile.display_name || "");
         const profileAnchor = `mobile-profile-${profileKey.replace(/[^a-z0-9_-]/gi, "-")}`;
@@ -23411,12 +22956,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
             <button class="contributor-summary" type="button" data-toggle-mobile-profile="${escapeHtml(profileKey)}" aria-expanded="${expanded ? "true" : "false"}">
               ${avatar ? `<img class="thumb" src="${escapeHtml(avatar)}" alt="">` : `<span class="thumb empty">${escapeHtml(name.slice(0, 1) || "?")}</span>`}
               <span class="contributor-summary-text">
-                <strong>${escapeHtml(name)}</strong>
+                ${expanded ? "" : `<strong>${escapeHtml(name)}</strong>`}
                 ${banned ? `<span>Banned - public contributions show as [deleted]</span>` : ""}
                 <span>${escapeHtml(profile.role_label || "Contributor")}${profile.location_label ? ` - ${escapeHtml(profile.location_label)}` : ""}</span>
-                <span>${totalPoints ? `${escapeHtml(totalPoints)} - ` : ""}${activity.comments.length} comments - ${activity.visits.length} visits</span>
+                <span>${[PROFILE_UTILS.beadsNow(profile, state.profilePointEvents, mobileProfilePointTotal(stats)).html,
+                  ...[["comment", activity.comments], ["visit", activity.visits]].map(([word, items]) => items.length && `${items.length} ${word}${items.length === 1 ? "" : "s"}`)
+                ].filter(Boolean).join(" · ")}</span>
               </span>
-              <span class="contributor-chevron" aria-hidden="true">${expanded ? "Hide" : "Open"}</span>
+              <span class="contributor-chevron" aria-hidden="true">${expanded ? "All contributors" : "Open"}</span>
             </button>
             ${isCurrentAdminReviewer() && !protectedRole ? `<button class="action ${banned ? "secondary" : "danger"}" type="button" data-contributor-ban="${escapeHtml(profileKey)}" data-ban-state="${banned ? "unban" : "ban"}">${banned ? "Unban user" : "Ban user"}</button>` : ""}
             <div class="contributor-body" ${expanded ? "" : "hidden"}>
@@ -23424,26 +22971,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
               ${userSinceLine ? `<p class="detail-meta">${escapeHtml(userSinceLine)}</p>` : ""}
               ${profile.headline ? `<p class="summary">${escapeHtml(profile.headline)}</p>` : ""}
               ${profile.bio ? `<p>${escapeHtml(profile.bio)}</p>` : ""}
-              <div class="profile-stats profile-stats-compact">
-                <button class="profile-stat" type="button" data-show-mobile-profile-progress aria-expanded="false"><strong>${activity.comments.length}</strong><span class="detail-meta">comments</span></button>
-                <button class="profile-stat" type="button" data-show-mobile-profile-progress aria-expanded="false"><strong>${activity.visits.length}</strong><span class="detail-meta">visits</span></button>
-                <button class="profile-stat" type="button" data-show-profile-language aria-expanded="false"><strong>${languageWords.length}</strong><span class="detail-meta">language words</span></button>
-                <button class="profile-stat" type="button" data-show-mobile-profile-progress aria-expanded="false"><strong>${stats.loginStreak}</strong><span class="detail-meta">day streak</span></button>
-              </div>
-              <button class="profile-total-points" type="button" data-show-mobile-profile-progress aria-expanded="false">${totalPoints ? `${escapeHtml(totalPoints)} - view details` : "View details"}</button>
-              <p class="detail-meta">${escapeHtml(milestoneText(profile))}</p>
               ${supporterLine(profile) ? `<p class="detail-meta">${escapeHtml(supporterLine(profile))}</p>` : ""}
-              ${mobileProfileBadgesHtml(profile)}
-              ${mobileProfileTrackersHtml(profile, stats)}
-              ${mobileProfilePointsBreakdownHtml(stats, profile, true)}
-              ${mobileProfileActivityFeedHtml(profile, 6)}
-              ${mobileProfileLanguageHtml(profile, true)}
+              ${expanded ? mobileProfileLevelCardHtml(profile, stats) + mobileProfileActivityFeedHtml(profile, 6) + (activity.comments.length ? mobileProfileCommentsHtml(profile, false) : "") : ""}
               ${currentProfileId() && Number(currentProfileId()) !== Number(profile.id) ? `<button class="action secondary" type="button" data-follow-profile="${escapeHtml(profile.id)}">${isFriend(profile.id) ? "Friend" : isFollowing(profile.id) ? "Following" : "Follow"}</button>` : ""}
-              ${activity.comments.length ? `<section class="section"><h3>Comments</h3>${activity.comments.map(comment => `
-                <button class="action secondary" type="button" data-profile-site="${escapeHtml(comment.site_slug || "")}">${escapeHtml(comment.site_title || "Site")}</button>
-                <p>${escapeHtml(comment.comment || "")}</p>
-                ${directusAssetUrl(comment.comment_image) ? `<img class="hero" src="${escapeHtml(directusAssetUrl(comment.comment_image))}" alt="" loading="lazy" decoding="async">` : ""}
-              `).join("")}</section>` : ""}
               ${activity.visits.length ? `<section class="section"><h3>Visited</h3>${activity.visits.map(visit => `
                 <button class="action secondary" type="button" data-profile-site="${escapeHtml(visit.site_slug || "")}">${escapeHtml(visit.site_title || "Visited site")}</button>
               `).join("")}</section>` : ""}
@@ -23470,20 +23000,17 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         return;
       }
       const resolvedProfileKey = String(profile.id || profile.slug || profile.display_name || "");
-      const mapProfileKey = String(profile.id || profile.slug || profile.username || "");
-      if (profilesSheetEl?.classList.contains("open")
-        && state.expandedMobileProfileKey === resolvedProfileKey
-        && state.profileMapMode?.profileKey === mapProfileKey) {
+      if (profilesSheetEl?.classList.contains("open") && state.expandedMobileProfileKey === resolvedProfileKey) {
         dismissMobileSheet(profilesSheetEl);
         return;
       }
       state.expandedMobileProfileKey = resolvedProfileKey;
       openSheet(profilesSheetEl);
-      enterMobileProfileMapMode(profile);
       ensurePublicProfileActivity(profile).then(updated => {
         if (!updated || state.expandedMobileProfileKey !== String(profile.id || profile.slug || profile.display_name || "")) return;
-        if (!profilesSheetEl?.classList.contains("open") || state.profileMapMode?.profileKey !== String(profile.id || profile.slug || profile.username || "contributor")) return;
+        if (!profilesSheetEl?.classList.contains("open")) return;
         renderProfiles();
+        if (!state.profileMapMode) return;
         state.profileMapMode.model = mobileContributorProfileMapModel(profile);
         settleMobileProfileProgressMap();
       }).catch(() => {});
@@ -23518,7 +23045,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const routeKey = mobileSheetRouteKey(sheet);
       if (routeKey) setMobileContentRoute({ page: routeKey }, options);
       if (sheet === rewardsSheetEl) renderRewards();
-      if (sheet === profilesSheetEl) renderProfiles();
+      if (sheet === profilesSheetEl) {
+        renderProfiles();
+        PROFILE_UTILS.askBeads(ENGAGEMENT_ACTION_ENDPOINT, () => {
+          state.profilePointEvents = PROFILE_UTILS.freshTotals(state.profilePointEvents);
+          state.profileActivityCache = null;
+          if (profilesSheetEl.classList.contains("open")) renderProfiles();
+        });
+      }
       if (sheet === followingSheetEl) renderFollowing();
       if (sheet === eventsSheetEl) renderEventsList();
       if (sheet === activitySheetEl) renderMobileActivitySheet();
@@ -23548,7 +23082,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     }
 
     function openContributorAccountSheet() {
-      if (loginSheetEl?.classList.contains("open") && state.profileMapMode?.sheet === loginSheetEl) {
+      if (state.profile && loginSheetEl?.classList.contains("open")) {
         dismissMobileSheet(loginSheetEl);
         return;
       }
@@ -23566,8 +23100,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         loginSheetEl?.classList.add("open");
         syncMobilePanelAccessibility();
       }
-      const linkedProfile = currentContributorProfile();
-      if (linkedProfile) enterMobileProfileMapMode(linkedProfile, { sheet: loginSheetEl });
       if (state.profile) {
         ensureProfileStatsSynced()
           .then(() => renderProfile())
@@ -23686,6 +23218,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       // The 3D button is the fourth: under AR in the upright column, at the end of the sideways row. It waits until the
       // map has room for it.
       appEl?.classList.toggle("mobile-map-3d-no-room", mapRect.bottom - safeTop < (compactRow ? 50 : 210));
+      // The fifth is a digital wigwam kept for later (.stored-wigwam in wampum.css): beside the first where five don't fit.
+      appEl?.classList.toggle("mobile-map-no-fifth", mapRect.bottom - safeTop < 262);
       document.documentElement.style.setProperty("--mobile-map-actions-top", `${Math.round(safeTop)}px`);
       document.documentElement.style.setProperty("--mobile-map-prompt-bottom", `${Math.round(Math.max(10, window.innerHeight - mapRect.bottom + 10))}px`);
     }
@@ -24222,6 +23756,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         attributionControl: false,
         maplibreLogo: false
       });
+      const fitBounds = state.map.fitBounds.bind(state.map);
+      state.map.fitBounds = (bounds, options = {}, data) => fitBounds(bounds, { ...options, padding: mapPaddingNotKept(options.padding) }, data);
       state.mobileMapZoomLimitsKey = "";
       syncMobileMapZoomLimits();
       state.map.on("resize", syncMobileMapZoomLimits);
@@ -24462,6 +23998,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         input.checked = configuredEras[input.value] !== false;
         input.disabled = false;
       });
+      mobileLayerAdoptionInputs.forEach(input => { input.checked = state.settings.adoption?.[input.value] !== false; });
       if (mobileLayerMenu) {
         const primaryStates = [
           state.settings.exhibits !== false,
@@ -24473,8 +24010,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         ];
         const primaryCount = primaryStates.filter(Boolean).length;
         const categoryCount = mobileLayerCategoryInputs.filter(input => input.checked).length;
-        const eraCount = mobileLayerEraInputs.filter(input => input.checked).length;
-        const totalLayerCount = primaryStates.length + mobileLayerCategoryInputs.length + mobileLayerEraInputs.length;
+        const eraCount = [...mobileLayerEraInputs, ...mobileLayerAdoptionInputs].filter(input => input.checked).length;
+        const totalLayerCount = primaryStates.length + mobileLayerCategoryInputs.length + mobileLayerEraInputs.length + mobileLayerAdoptionInputs.length;
         const activeLayerCount = primaryCount + categoryCount + eraCount;
         const allOn = activeLayerCount === totalLayerCount;
         const bulkActionsReady = !mobileLayerMenu.open || Date.now() >= mobileLayerBulkReadyAt;
@@ -24527,7 +24064,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       };
       mobileLayerMenu.querySelectorAll(".mobile-layer-option").forEach(option => {
         const input = option.querySelector("input");
-        const key = input?.classList.contains("mobile-layer-era") ? "" : (input?.value && input.value !== "on" ? input.value : input?.id.replace("mobile-layer-", ""));
+        const key = input?.matches(".mobile-layer-era, .mobile-layer-adoption") ? "" : (input?.value && input.value !== "on" ? input.value : input?.id.replace("mobile-layer-", ""));
         if (!key) return;
         const icon = icons[key] || top(key) || "dot";
         let mark = option.querySelector(".mobile-layer-icon");
@@ -24571,13 +24108,22 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           state.settings.eraCategories[input.value] = input.checked;
         });
       }
+      if (kind === "adoption") state.settings.adoption = Object.fromEntries(mobileLayerAdoptionInputs.map(input => [input.value, input.checked]));
       saveSettings();
+      redrawMobileLayers();
+      if (kind === "era") renderMobileTimelineIfOpen();
+    }
+
+    // The press shows first; the map is drawn again (its paths too) right after that frame, once for presses close together.
+    let layerRedraw = 0;
+    function redrawMobileLayers() {
       invalidateMapSourceCache();
       syncMobileLayerButtons();
-      syncMobileBiographyPathLayers();
-      syncMarkers();
-      ensureMobileMovingBiographyMarkers();
-      if (kind === "era") renderMobileTimelineIfOpen();
+      cancelAnimationFrame(layerRedraw);
+      layerRedraw = requestAnimationFrame(() => setTimeout(() => {
+        syncMarkers();
+        ensureMobileMovingBiographyMarkers();
+      }));
     }
 
     function setAllMobileLayerVisibility(visible) {
@@ -24602,12 +24148,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       mobileLayerEraInputs.forEach(input => {
         state.settings.eraCategories[input.value] = nextVisible;
       });
+      state.settings.adoption = Object.fromEntries(mobileLayerAdoptionInputs.map(input => [input.value, nextVisible]));
       saveSettings();
-      invalidateMapSourceCache();
-      syncMobileLayerButtons();
-      syncMobileBiographyPathLayers();
-      syncMarkers();
-      ensureMobileMovingBiographyMarkers();
+      redrawMobileLayers();
       renderMobileTimelineIfOpen();
     }
 
@@ -24806,7 +24349,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     // inside that one's marker, cut to its box, and there a tap opens the place. Names, dates and the visitor's own dot stay
     // above (mobile-app.css, nli-3d-stack). Looked at every 200 ms while the camera moves, every 300 ms while something
     // walks. qa/tools/app-depth-order-3d.mjs counts the pairs in the wrong order.
-    const MOBILE_STANDING = ".mobile-moving-biography-mapbox-icon, .mobile-moving-dog-mapbox-icon, .mobile-moving-whale-mapbox-icon, .mobile-moving-amethyst-ship-mapbox-icon, .native-animal-map-icon, .mobile-site-thumb-marker, .mobile-story-marker, .plant-observation-map-marker, .mobile-approved-suggestion-marker";
+    const MOBILE_STANDING = ".mobile-moving-biography-mapbox-icon, .mobile-moving-dog-mapbox-icon, .mobile-moving-whale-mapbox-icon, .mobile-moving-amethyst-ship-mapbox-icon, .native-animal-map-icon, .mobile-site-thumb-marker, .mobile-story-marker, .plant-observation-map-marker, .mobile-approved-suggestion-marker, .wampum-hidden.is-wigwam";
     const mobileStack = { markers: new Set(), timer: 0, data: null, pins: [], pictures: new Map() };
 
     // A place on the screen: {x, y, near}, near being MapLibre's own shrinking with distance (1 at the view's centre), or
@@ -25113,13 +24656,16 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     // The animals and the walking people in three dimensions (map-animals-3d.js, as on the desktop; Jeremy, 2026-12-19),
     // once the land is drawn. The flat ones stay until each has its figure, and where its script can't be had (offline).
     function addMobileFigures3d() {
+      showHiddenFinds();
       state.mobileFigures3d ||= waitForMobileMapIdle(state.map, 6000)
+        .then(() => peopleLooks().catch(() => {}))
         .then(() => MEDIA_UTILS.loadNamedScript("nli-map-animals-runtime", "NLI_MAP_ANIMALS_3D"))
         .then(kit => state.mobileTerrainOn && kit.attachTo(state.map, mobileStack.markers))
         .catch(error => console.warn("The animals stay flat.", error));
     }
 
     function removeMobileFigures3d() {
+      showHiddenFinds();
       state.mobileFigures3d?.then(figures => figures?.end?.());
       state.mobileFigures3d = null;
     }
@@ -25575,19 +25121,20 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         event?.preventDefault?.();
         event?.stopPropagation?.();
         const wikiSlug = searchSuggestion.dataset.searchWiki;
-        if (wikiSlug || searchSuggestion.dataset.searchSite) {
-          clearMobileSearchForResultOpen();
-          searchEl?.blur?.();
-          if (wikiSlug) openWikiArticle(wikiSlug);
-          else openNearbySiteWithMapPreview(searchSuggestion.dataset.searchSite, { fromSearch: true });
-          return true;
-        }
-        searchEl.value = searchSuggestion.dataset.searchSuggestion || "";
-        searchSuggestionsEl?.replaceChildren();
-        if (searchSuggestionsEl) searchSuggestionsEl.hidden = true;
-        searchEl.setAttribute("aria-expanded", "false");
-        scheduleSearchSync();
-        searchEl.focus();
+        clearMobileSearchForResultOpen();
+        searchEl?.blur?.();
+        if (wikiSlug) openWikiArticle(wikiSlug);
+        else openNearbySiteWithMapPreview(searchSuggestion.dataset.searchSite, { fromSearch: true });
+        return true;
+      }
+      const found = target?.closest?.(".search-moments a");
+      if (found) {
+        event?.preventDefault?.();
+        event?.stopPropagation?.();
+        clearMobileSearchForResultOpen();
+        const id = found.dataset.searchMoment;
+        if (id) openMobileTimelineEvent(state.timelineEvents.find(item => String(item.id) === id));
+        else openInternalAppLink(found.getAttribute("href"));
         return true;
       }
       const more = target?.closest?.("[data-nearby-show-more]");
@@ -25704,10 +25251,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
       activateMobileListTarget(event.target, event);
     });
-    searchSuggestionsEl?.addEventListener("pointerdown", event => {
-      // Keep the keyboard and search focus stable while choosing a suggestion.
-      event.preventDefault();
-    });
+    // Keeps the keyboard and the field's focus while choosing. Not on pointerdown: WebKit then sent no click at all.
+    searchSuggestionsEl?.addEventListener("mousedown", event => event.preventDefault());
     searchSuggestionsEl?.addEventListener("click", event => {
       activateMobileListTarget(event.target, event);
     });
@@ -25741,19 +25286,10 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const toggle = event.target.closest("[data-toggle-mobile-profile]");
       if (toggle?.dataset.toggleMobileProfile) {
         const key = toggle.dataset.toggleMobileProfile;
-        if (state.expandedMobileProfileKey === key
-          && state.profileMapMode?.profileKey === key
-          && profilesSheetEl?.classList.contains("open")) {
-          dismissMobileSheet(profilesSheetEl);
-          return;
-        }
+        exitMobileProfileMapMode();
         state.expandedMobileProfileKey = state.expandedMobileProfileKey === key ? "" : key;
         renderProfiles();
-        if (state.expandedMobileProfileKey) {
-          const profile = state.contributorProfiles.find(item => String(item.id || item.slug || item.display_name || "") === key);
-          if (profile) enterMobileProfileMapMode(profile);
-          profilesListEl.querySelector(`[data-mobile-profile-card="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        } else exitMobileProfileMapMode();
+        profilesListEl.querySelector(`[data-mobile-profile-card="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" });
         return;
       }
       const languageToggle = event.target.closest("[data-show-profile-language]");
@@ -25769,6 +25305,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         }
         return;
       }
+      const said = event.target.closest("[data-show-mobile-profile-comments], [data-show-mobile-profile-helpful]");
+      if (said) return showMobileProfileReview(said.closest("[data-mobile-profile-card]"), "comments");
       const progressToggle = event.target.closest("[data-show-mobile-profile-progress]");
       if (progressToggle) {
         const scope = progressToggle.closest("[data-mobile-profile-card]") || profilesListEl;
@@ -25805,9 +25343,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
     });
     document.addEventListener("click", event => {
+      const mapToggle = event.target.closest("[data-profile-map-toggle]");
+      if (mapToggle) return void toggleMobileProfileMap(mapToggle.closest(".sheet"));
       const stopRow = event.target.closest(".profile-feed-row[data-profile-map-stop], .profile-journey [data-profile-map-stop]");
       if (stopRow && !event.target.closest("[data-profile-site], [data-profile-wiki]")) {
         event.preventDefault();
+        if (!state.profileMapMode) toggleMobileProfileMap(stopRow.closest(".sheet"));
         focusMobileProfileStop(stopRow.dataset.profileMapStop, { moveMap: true, openCard: true, revealActivity: false });
         return;
       }
@@ -26000,8 +25541,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     mobileNotificationsListEl?.addEventListener("click", event => {
       const actionButton = event.target.closest("[data-mobile-notification-action]");
       const item = event.target.closest("[data-mobile-notification-type]");
+      if (event.target.closest("[data-open-login]")) return openSheet(loginSheetEl);
       if (actionButton && item) {
-        if (item.dataset.mobileNotificationType === "ar-story-share") handleMobileArStoryShare(item.dataset.mobileNotificationSlug, actionButton.dataset.mobileNotificationAction);
+        if (item.dataset.mobileNotificationType === "gift-story") giftStories?.press(item.dataset.mobileNotificationSlug, actionButton.dataset.mobileNotificationAction);
         else handleMobileSuggestionReview(item.dataset.mobileNotificationSlug, actionButton.dataset.mobileNotificationAction);
         return;
       }
@@ -26105,6 +25647,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         void openMobileObjectViewer(turnObject.dataset.turnObject, turnObject);
         return;
       }
+      const print = event.target.closest("[data-print-place]");
+      if (print) {
+        event.preventDefault();
+        void openPrintPanel(print.dataset.printPlace);
+        return;
+      }
       const knowledgebaseCategory = event.target.closest("[data-mobile-kb-category]");
       if (knowledgebaseCategory?.dataset.mobileKbCategory) {
         event.preventDefault();
@@ -26113,7 +25661,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
       if (event.target.closest("[data-mobile-kb-back]")) {
         event.preventDefault();
-        openKnowledgebasePanel();
+        openAppPage("knowledgebase");
         return;
       }
       const materialType = event.target.closest("[data-mobile-material-type]");
@@ -26126,6 +25674,15 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (materialView) {
         state.materialCultureView = materialView.dataset.mobileMaterialView;
         rerenderMobileMaterialCulture();
+        return;
+      }
+      const introNext = event.target.closest("[data-intro-next]")?.dataset.introNext;
+      if (introNext) {
+        event.preventDefault();
+        if (introNext === "learn") return void openAppPage("learn");
+        if (introNext === "about") return void openAppPage("about");
+        closeDetail();
+        if (introNext !== "map") document.getElementById(introNext === "land" ? "land-history-toggle" : "oral-stories-toggle")?.click();
         return;
       }
       const lessonControl = event.target.closest("[data-learning-lesson]");
@@ -26226,6 +25783,12 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         toggleTimelineSourceReference(sourceButton, item);
         return;
       }
+      const picture = MEDIA_UTILS.pressedPicture(event.target, detailTitleEl.textContent);
+      if (picture) {
+        event.preventDefault();
+        openPlantPhotoViewer(...picture);
+        return;
+      }
       const linkedRoute = event.target.closest("a[href]");
       if (linkedRoute) {
         const internal = internalHref(linkedRoute.getAttribute("href"));
@@ -26265,13 +25828,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const adoptPlaceButton = event.target.closest("[data-mobile-adopt-place]");
       if (adoptPlaceButton) {
         event.preventDefault();
-        openSupportPanel({
-          adoption: {
-            siteSlug: adoptPlaceButton.dataset.adoptPlaceSlug || state.selectedSite?.slug || "",
-            siteTitle: adoptPlaceButton.dataset.adoptPlaceTitle || state.selectedSite?.title || "this place",
-            amount: 25
-          }
-        });
+        openSupportPanel({ adopt: adoptPlaceButton.dataset.adoptPlaceSlug });
         return;
       }
       const supportForm = event.target.closest("[data-support-form]");
@@ -26712,10 +26269,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     }, { capture: true });
     collapseListBtn.addEventListener("click", event => {
       blockPanelControlMapTap(event);
-      const next = state.mobilePanelState === "collapsed"
-        ? state.mobilePanelPreviousOpenState || "normal"
-        : "collapsed";
-      setMobileBottomPanelState(next);
+      setMobileBottomPanelState("collapsed");
     });
     mobilePanelSizeBtn?.addEventListener("click", event => {
       blockPanelControlMapTap(event);
@@ -26854,12 +26408,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       openSheet(suggestSiteSheetEl);
     });
     document.addEventListener("click", event => {
-      if (event.target.closest("[data-clear-address]")) {
-        clearAddressSearch();
-        renderList();
-        showBanner("Search pin cleared.");
-        return;
-      }
       const dismissSiteUpdate = event.target.closest("[data-mobile-dismiss-site-update]");
       if (dismissSiteUpdate) {
         event.preventDefault();
@@ -27264,6 +26812,15 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     mobileLayerMovingAnimalsInput?.addEventListener("change", () => setMobileLayerVisibility("movingAnimals", mobileLayerMovingAnimalsInput.checked));
     mobileLayerCategoryInputs.forEach(input => input.addEventListener("change", () => setMobileLayerVisibility("category", true)));
     mobileLayerEraInputs.forEach(input => input.addEventListener("change", () => setMobileLayerVisibility("era", true)));
+    mobileLayerAdoptionInputs.forEach(input => input.addEventListener("change", () => {
+      setMobileLayerVisibility("adoption", true);
+      // Adopted places alone, and none of them in view: the whole island, where they stand.
+      void SUPPORT_UTILS.loadAdoptions().then(() => {
+        const on = activeMobileLabels(mobileLayerAdoptionInputs, state.settings.adoption), view = state.map?.getBounds?.();
+        const places = on.size === 1 && on.has("adopted") ? state.sites.filter(site => SUPPORT_UTILS.adoptionOf(site)) : [];
+        if (places.length && !places.some(site => view?.contains(siteCamera(site, 0).slice(0, 2)))) fitAllLongIslandMapView("adopted-places");
+      });
+    }));
     function runMobileLayerBulkAction(visible) {
       if (mobileLayerMenu?.open && Date.now() < mobileLayerBulkReadyAt) return;
       setAllMobileLayerVisibility(visible);
@@ -27281,6 +26838,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         touchHandledAt = Date.now();
         action();
       });
+      // The card is gone by now, and the browser's click for this same tap would open the person or place behind it.
+      button.addEventListener("touchend", event => { if (event.cancelable) event.preventDefault(); }, { passive: false });
       button.addEventListener("click", event => {
         if (Date.now() - touchHandledAt < 700) {
           event.preventDefault();
@@ -27312,6 +26871,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       window.clearTimeout(panelRefocusTimer);
       panelRefocusTimer = window.setTimeout(function refocusPanelPlace() {
         const focus = state.mobilePanelFocus;
+        if (detailEl?.classList.contains("open") && detailBodyEl.querySelector(".learn-intro")) return showIntroStopOnMap(300);
         if (!focus || nativeMapBridgeAvailable() || state.mobileFollowedBiographySlug || state.mobileFollowedRoamer) return;
         if (!detailEl?.classList.contains("open") || state.selectedSite?.slug !== focus.site.slug) return;
         focusSite(focus.site, { ...focus.options, duration: 300 });
@@ -27629,6 +27189,10 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
               || document.querySelector("#plant-photo-viewer:not([hidden])")
             )
           }) || null;
+        }
+        const cameByLink = routeAlreadyOpened || /[?&](site|wiki|path|page|topic|tag|blog|calendar|event|print|question)=/.test(window.location.search);
+        if (window.NLI_INTRO?.first && !cameByLink && !storyCameraResumed && !androidLifecycleResumeSnapshot && !state.passwordResetToken && !isOfflineTextMode() && !mapModeEnabled()) {
+          firstWelcome = showFirstWelcome().catch(error => { console.warn("The first welcome could not be shown.", error); return "map"; });
         }
         await publicFaqReady;
         syncMobilePromoDock();

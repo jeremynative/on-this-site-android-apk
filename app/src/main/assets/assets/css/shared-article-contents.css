@@ -1,18 +1,18 @@
 /* Scoped reader navigation, shared by desktop and app readers. */
 .article-contents[hidden], .article-contents [hidden] { display: none !important; }
 .article-contents { color:#284d3d; font-family:inherit; min-width:0; z-index:9; }
-.article-contents.is-floating { position:fixed; width:216px; display:flex; flex-direction:column; border:1px solid #d1ded5; border-radius:14px; background:rgba(250,252,248,.97); box-shadow:0 8px 30px #183c2721; overflow:hidden; }
+.article-contents.is-floating { position:fixed; width:200px; display:flex; flex-direction:column; border:solid #d1ded5; border-width:0 1px 1px 0; border-radius:0 0 12px 0; background:rgba(250,252,248,.97); box-shadow:0 4px 14px #183c2714; overflow:hidden; }
 .article-contents .article-contents-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:8px 12px; border:0; border-radius:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .article-contents .article-contents-caption { flex:1; min-width:0; display:flex; align-items:center; gap:8px; }
 .article-contents-label { font-size:11px; font-weight:800; white-space:nowrap; }
 .is-floating .article-contents-caption { display:grid; gap:3px; }
 .is-floating .article-contents-label { text-transform:uppercase; letter-spacing:.09em; font-size:10px; }
-.is-floating .article-contents-toggle { padding:13px 14px; }
+.is-floating .article-contents-toggle { min-height:38px; padding:8px 12px; }
 .article-contents-symbol { font-size:16px; line-height:1; opacity:.7; }
 /* A drawn chevron: the "⌄" character sat low, like a stray "v". */
 .article-contents-chevron { display:inline-block; flex:0 0 auto; width:8px; height:8px; margin:0 6px 4px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; font-size:0; transform:rotate(45deg); transition:transform .15s ease; }
 .is-expanded .article-contents-chevron { transform:translateY(4px) rotate(225deg); }
-.article-contents .article-contents-list { margin:0; padding:6px; list-style:none; overflow:auto; max-height:var(--contents-list-height,240px); min-height:0; overscroll-behavior:contain; scrollbar-width:thin; border-top:1px solid #dbe4dd; }
+.article-contents .article-contents-list { margin:0; padding:6px; list-style:none; overflow:auto; max-height:var(--contents-list-height,240px); min-height:0; overscroll-behavior:contain; --bar:10px; border-top:1px solid #dbe4dd; }
 .article-contents-list li { margin:0; padding:0; }
 .article-contents .article-contents-link { display:block; position:relative; width:100%; min-height:36px; padding:8px 10px 8px calc(12px + var(--contents-depth,0)*10px); border:0; border-left:2px solid transparent; border-radius:4px; background:transparent; color:#52665a; font:inherit; font-size:12px; font-weight:500; line-height:1.4; text-align:left; white-space:normal; overflow-wrap:normal; word-break:normal; cursor:pointer; }
 .article-contents .article-contents-link:hover { background:#eef3ed; color:#254b39; }

@@ -1,5 +1,45 @@
 /* Public guided routes shared by desktop and mobile. */
 window.NLI_GUIDED_LEARNING_PATH_SEEDS = [
+      // The intro lesson (Jeremy, 2026-12-24: "an essentials of Long Island's native history, what happened here, things
+      // that people need to know"). First in Learn, and what the first-ever visit is offered (shared-first-visit.js). Its
+      // screens are plain reading, one picture and a few sentences each, without the classroom tasks of the other paths
+      // (intro in shared-learning-guide.js). Every fact stands with its sources on the page its stop links to. It is not in
+      // the CMS: a path there with this slug would take its place.
+      {
+        title: "Start Here: Native Long Island",
+        slug: "start-here",
+        intro: true,
+        short_description: "Who the Native people of Long Island are, what happened here, and where they are today.",
+        theme: "start",
+        estimated_time_minutes: 5,
+        badge_name: "Start Here Completed",
+        key_questions: [],
+        sensitivity_level: "general",
+        sort_order: 0.5,
+        stops: [
+          { site_slug: "montaukett-ancestral-land", title: "Long Island is Native land", view: "island",
+            why: "Long before there were towns and highways, Native people lived all over this island. They fished its bays, planted its fields and gave its places names, and many of those names are still on the road signs. They have always lived here, and they still do.",
+            picture: "assets/images/learn/start-montauk.webp", caption: "Montauk, Montaukett land. Photo: Jeremy Dennis" },
+          { site_slug: "matinecock", title: "Many peoples, one island", view: "island",
+            why: "There was never one single tribe here. Families lived in many villages, and each village ran its own affairs. Marriage and the water tied them together. You may already know some of their names from today's map: Canarsie, Rockaway, Massapequa, Matinecock, Setauket, Shinnecock, Montauk. Shinnecock, Unkechaug, Montaukett, Setalcott and Matinecock people, tribal members and descendants, are still here today.",
+            picture: "assets/images/on-this-date/matinecock-way-corner.webp", caption: "Matinecock Way in Little Neck, Queens. Photo: Jeremy Dennis" },
+          { site_slug: "fort-corchaug", title: "Living with the water",
+            why: "In the warm months families lived by the water. They fished, gathered clams and oysters, and grew corn, beans and squash. In winter they moved into the shelter of the woods and hunted deer. From purple and white shell they made wampum, beads that sealed agreements between nations and helped people remember what was said. Some were made here, at Fort Corchaug.",
+            picture: "assets/images/learn/start-fort-corchaug.webp", caption: "Fort Corchaug in Cutchogue. Photo: Jeremy Dennis" },
+          { site_slug: "conscience-point", title: "The English arrive",
+            why: "English families came ashore in 1640, by local memory at this very spot. It was Shinnecock land. They began the town of Southampton here, and more towns followed. The English wrote papers that said the land was sold. In the paper for East Hampton, in 1648, Native leaders kept the right to fish, to hunt and to gather shells for wampum. But the towns grew, and Native families were left with less and less of their land.",
+            picture: "assets/images/learn/start-conscience-point.webp", caption: "Conscience Point in Southampton. Photo: Jeremy Dennis" },
+          { site_slug: "shinnecock-hills-golf-club", title: "How the Shinnecock Hills were taken",
+            why: "In 1703 the town of Southampton leased these hills to the Shinnecock for a thousand years. In 1859 men of the town asked New York State to end the lease, and sent a paper with Shinnecock names on it. Shinnecock people answered that names had been forged. The State ended the lease anyway, and two years later the hills were sold for about $2 an acre. A world-famous golf course stands on them now. Shinnecock men helped build it.",
+            picture: "assets/images/learn/start-shinnecock-hills.webp", caption: "Shinnecock Hills Golf Club. Photo: Jeremy Dennis" },
+          { site_slug: "indian-fields", title: "Told they no longer existed",
+            why: "In 1879 a rich man from Brooklyn bought Montauk, with Montaukett families still living on it. They were promised yearly money and summers back home if they moved away. Then their houses were burned. They went to court to get their land back. In 1910, with some 300 Montaukett people in the courtroom, a judge said that their tribe was gone. They are still here, and they are still asking New York State to put it right.",
+            picture: "assets/images/learn/start-indian-fields.webp", caption: "Indian Fields in Montauk. Photo: Jeremy Dennis" },
+          { site_slug: "shinnecock-powwow-grounds", title: "Still here",
+            why: "Native people live all over Long Island today. The Shinnecock in Southampton and the Unkechaug in Mastic govern their own land. Montaukett, Matinecock and Setalcott families live across the island. Every Labor Day weekend the Shinnecock hold a powwow here, four days of dance and song, and everyone is welcome.",
+            picture: "assets/images/on-this-date/powwow-grounds-night.webp", caption: "A fire at the Shinnecock powwow grounds. Photo: Jeremy Dennis" }
+        ]
+      },
       {
         title: "Sovereignty and Tribal Governance",
         slug: "sovereignty-tribal-governance",
@@ -215,3 +255,31 @@ window.NLI_GUIDED_LEARNING_PATH_SEEDS = [
         ]
       }
     ];
+
+// The first visit ever, to the site or to the app (Jeremy, 2026-12-24: "if their browser or their app has never been opened
+// before, give them a first impression experience that's much more guided"): a welcome that offers the intro lesson above
+// (shared-first-visit.js), until it has been answered once. Here is only whether it is due, asked before anything else of
+// this visit is kept: a browser that holds something of ours has been here before. ?welcome=1 shows it at any time.
+(function () {
+  const KEY = "nli-first-visit";
+  let due = false;
+  try {
+    const kept = window.localStorage, told = kept.getItem(KEY);
+    due = told ? told === "due" : !Object.keys(kept).some(name => name.startsWith("nli"));
+    if (!told) kept.setItem(KEY, due ? "due" : "done");
+  } catch { /* Nothing can be kept: it would come at every visit. */ }
+  const kit = () => window.NLI_MEDIA_UTILS.loadNamedScript("nli-first-visit-runtime", "NLI_FIRST_VISIT");
+  window.NLI_INTRO = {
+    slug: "start-here",
+    first: due || /[?&]welcome=1\b/.test(window.location?.search || ""),
+    // Shows it and answers with what was chosen: "lesson", "place", "about" or "map".
+    async welcome(options) {
+      const chosen = await (await kit()).open(options);
+      try { window.localStorage.setItem(KEY, "done"); } catch {}
+      return chosen;
+    },
+    // Where the lesson is, said beneath the button that leads to it. menu: that button's name, when it is not Learn itself.
+    note: (button, menu = "") => void kit().then(made => made.note(button, menu)).catch(() => {}),
+    back: () => Boolean(window.NLI_FIRST_VISIT?.back())
+  };
+})();

@@ -1,3 +1,9 @@
+/* The letter ꝏ of the Native languages here, for devices without it: every iPhone showed an empty box (2026-12-24).
+   Two letters cut from DejaVu Sans (free; assets/fonts/LETTERS-LICENSE.txt), asked for only where they are missing. */
+@font-face { font-family: "On This Site Letters"; src: url("data:font/woff2;base64,d09GMgABAAAAAAMAAAsAAAAABjwAAAK0AAJZmQAAAAAAAAAAAAAAAAAAAAAAAAAAH4F2BlYAWAqCXIIeATYCJAMMCwgABCAFg0oHIBsxBSgehXEzfUQ+OpWdyhpEKEfNJjkald5wd1D5sCqAFZe2NSRR0uKbJ7Hkku5guCAMb0VBQJlGHutB8PN/M8CWYC+cyHEge4mHX4vCLZRgvATCcWd3dgcyNoS7IPPcaq1raWQRBLDlKW+pM22sHgHUIjADAIv7AMAgjbGM6O26Mj7FEdQ0rF6FIr2gC4A03wuhSWuAygZ+rwfyAQAQTcEWAAHEOMoGLMAizWInSGB4C/3QsHQFlJ2l1tZGKROMHVndVQxh+Wpaai3d/7nLLqux8gIIAKABDfgDbIF8EgL4kwkGGAwCLbX//6Olxp9Rj70IAPYA+AMABFpqgJZaAAFAA2AJWAIDASsBAAMAaLSfra2dnf/stV1Pl5wte+iw9pVa9NJ+TbczpaeK742J10vffFrzUi16tfaNXvx7XzV71b1F9+1WP5SFD5wX0G1117aYjriHJNwCbFd1a49tjb4XZr7Wi9+kTv2ae/T2y/j4e8du5+VObxw00Hm5eZC4mx939+gdedGMhnMzGj0bDqkqP19VdYiq8cuRan0H/vtkS8frTe2vt27ueHPpYsfbew3ctPvrit1Vvr5VvvfbV5csdzeX7K/fVuxRbc88PudsN3fnLABAANVz54zx09v6O+X/sg6yBuD2PMeXgDedA0uJ/gvbURZfwRoAELAa+y8AsH1kovCEhADABtDmumH45IokwjWppBrBhiwoJSHGBiQZAEKIjmRC4Sg98iY9ZUtCYxgbgVAlZjGYUqhGVYcGenqGEFdBa5ZUIhUjjKcFbflUHWjF5UK3h2ZCt0sSJJYjmg7lNzT5Nx+YnMcW8BnQGmP+vfxyxMa8ZJDKxPgMJIGYGEEWHwplOJdFhTQBD2PxKdTyoQeTJYHuLCmCDkgqRWKJG2LIuJjYmV+UJUtCCeP6P48f") format("woff2"); unicode-range: U+A74E-A74F; size-adjust: 94%; }
+/* The same for the names on the map, which are drawn in these two (MapLibre writes its letters itself). */
+@font-face { font-family: "Open Sans Semibold"; src: url("data:font/woff2;base64,d09GMgABAAAAAAMAAAsAAAAABjwAAAK0AAJZmQAAAAAAAAAAAAAAAAAAAAAAAAAAH4F2BlYAWAqCXIIeATYCJAMMCwgABCAFg0oHIBsxBSgehXEzfUQ+OpWdyhpEKEfNJjkald5wd1D5sCqAFZe2NSRR0uKbJ7Hkku5guCAMb0VBQJlGHutB8PN/M8CWYC+cyHEge4mHX4vCLZRgvATCcWd3dgcyNoS7IPPcaq1raWQRBLDlKW+pM22sHgHUIjADAIv7AMAgjbGM6O26Mj7FEdQ0rF6FIr2gC4A03wuhSWuAygZ+rwfyAQAQTcEWAAHEOMoGLMAizWInSGB4C/3QsHQFlJ2l1tZGKROMHVndVQxh+Wpaai3d/7nLLqux8gIIAKABDfgDbIF8EgL4kwkGGAwCLbX//6Olxp9Rj70IAPYA+AMABFpqgJZaAAFAA2AJWAIDASsBAAMAaLSfra2dnf/stV1Pl5wte+iw9pVa9NJ+TbczpaeK742J10vffFrzUi16tfaNXvx7XzV71b1F9+1WP5SFD5wX0G1117aYjriHJNwCbFd1a49tjb4XZr7Wi9+kTv2ae/T2y/j4e8du5+VObxw00Hm5eZC4mx939+gdedGMhnMzGj0bDqkqP19VdYiq8cuRan0H/vtkS8frTe2vt27ueHPpYsfbew3ctPvrit1Vvr5VvvfbV5csdzeX7K/fVuxRbc88PudsN3fnLABAANVz54zx09v6O+X/sg6yBuD2PMeXgDedA0uJ/gvbURZfwRoAELAa+y8AsH1kovCEhADABtDmumH45IokwjWppBrBhiwoJSHGBiQZAEKIjmRC4Sg98iY9ZUtCYxgbgVAlZjGYUqhGVYcGenqGEFdBa5ZUIhUjjKcFbflUHWjF5UK3h2ZCt0sSJJYjmg7lNzT5Nx+YnMcW8BnQGmP+vfxyxMa8ZJDKxPgMJIGYGEEWHwplOJdFhTQBD2PxKdTyoQeTJYHuLCmCDkgqRWKJG2LIuJjYmV+UJUtCCeP6P48f") format("woff2"); unicode-range: U+A74E-A74F; size-adjust: 94%; }
+@font-face { font-family: "Open Sans Regular"; src: url("data:font/woff2;base64,d09GMgABAAAAAAMAAAsAAAAABjwAAAK0AAJZmQAAAAAAAAAAAAAAAAAAAAAAAAAAH4F2BlYAWAqCXIIeATYCJAMMCwgABCAFg0oHIBsxBSgehXEzfUQ+OpWdyhpEKEfNJjkald5wd1D5sCqAFZe2NSRR0uKbJ7Hkku5guCAMb0VBQJlGHutB8PN/M8CWYC+cyHEge4mHX4vCLZRgvATCcWd3dgcyNoS7IPPcaq1raWQRBLDlKW+pM22sHgHUIjADAIv7AMAgjbGM6O26Mj7FEdQ0rF6FIr2gC4A03wuhSWuAygZ+rwfyAQAQTcEWAAHEOMoGLMAizWInSGB4C/3QsHQFlJ2l1tZGKROMHVndVQxh+Wpaai3d/7nLLqux8gIIAKABDfgDbIF8EgL4kwkGGAwCLbX//6Olxp9Rj70IAPYA+AMABFpqgJZaAAFAA2AJWAIDASsBAAMAaLSfra2dnf/stV1Pl5wte+iw9pVa9NJ+TbczpaeK742J10vffFrzUi16tfaNXvx7XzV71b1F9+1WP5SFD5wX0G1117aYjriHJNwCbFd1a49tjb4XZr7Wi9+kTv2ae/T2y/j4e8du5+VObxw00Hm5eZC4mx939+gdedGMhnMzGj0bDqkqP19VdYiq8cuRan0H/vtkS8frTe2vt27ueHPpYsfbew3ctPvrit1Vvr5VvvfbV5csdzeX7K/fVuxRbc88PudsN3fnLABAANVz54zx09v6O+X/sg6yBuD2PMeXgDedA0uJ/gvbURZfwRoAELAa+y8AsH1kovCEhADABtDmumH45IokwjWppBrBhiwoJSHGBiQZAEKIjmRC4Sg98iY9ZUtCYxgbgVAlZjGYUqhGVYcGenqGEFdBa5ZUIhUjjKcFbflUHWjF5UK3h2ZCt0sSJJYjmg7lNzT5Nx+YnMcW8BnQGmP+vfxyxMa8ZJDKxPgMJIGYGEEWHwplOJdFhTQBD2PxKdTyoQeTJYHuLCmCDkgqRWKJG2LIuJjYmV+UJUtCCeP6P48f") format("woff2"); unicode-range: U+A74E-A74F; size-adjust: 94%; }
     :root {
       --ink: #172119;
       --muted: #68736a;
@@ -43,8 +49,13 @@
       overflow: hidden;
       color: var(--ink);
       background: #eef3ed;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "On This Site Letters", sans-serif;
       letter-spacing: 0;
+    }
+
+    /* Events, About and a moment's place showed the browser's own blue. */
+    a {
+      color: var(--accent-strong);
     }
 
     html.android-device {
@@ -259,22 +270,12 @@
       pointer-events: none;
     }
 
-    .user-location-dot:not(.address-location-dot)::after {
+    .user-location-dot::after {
       width: 6px;
       height: 6px;
       border-radius: 50%;
       background: #2f80ed;
       content: "";
-    }
-
-    .address-location-dot {
-      display: block;
-      width: 14px;
-      height: 14px;
-      border: 2px solid #ffffff;
-      background: #245fdd;
-      box-shadow: 0 0 0 4px rgba(36, 95, 221, 0.16);
-      pointer-events: auto;
     }
 
     .selected-site-map-label {
@@ -449,7 +450,7 @@
 
     .mobile-view-tabs {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 80px 76px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 44px;
       gap: 6px;
       padding: 8px 12px;
       border-top: 1px solid rgba(31, 39, 31, 0.12);
@@ -475,14 +476,29 @@
       color: white;
     }
 
-    .mobile-panel-hide {
-      border-color: var(--accent-strong);
-      background: #eef5f0;
+    /* Closed, the panel is its two names, neither of them chosen. */
+    .app.panel-collapsed .mobile-view-tabs {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .app.panel-collapsed .mobile-view-tab {
+      border-color: #c9d3c8;
+      background: white;
       color: var(--accent-strong);
     }
 
+    /* The X: last on the right, in every size of the panel. */
+    .mobile-panel-hide {
+      padding: 0;
+      border-color: transparent;
+      background: none;
+      font-size: 27px;
+      font-weight: 400;
+      line-height: 1;
+    }
+
     .mobile-panel-size {
-      padding-inline: 4px;
+      padding-inline: 10px;
       border-color: #b7c8ba;
       background: #f8faf7;
       color: var(--accent-strong);
@@ -970,10 +986,10 @@
 
     .app.panel-maximized .mobile-ar-button,
     .app.mobile-map-actions-hidden .mobile-ar-button,
-    .app.mobile-search-results .mobile-ar-button,
-    body:has(.search-suggestions:not([hidden])) .mobile-ar-button,
-    body:has(.mobile-more-menu[open]) .mobile-ar-button,
-    body:has(.mobile-layer-menu[open]) .mobile-ar-button,
+    /* These classes come from mirrorOpenPieces in shared-html-utils.js. Never body:has(…): with it every pin that moves
+       makes the browser style the whole page again (2,200 ms in the app's first ten seconds on a slow phone, 490 without). */
+    body:is(.has-open-search.has-open-search, .has-open-menu.has-open-menu) .app-invite-card,
+    body:is(.has-open-search.has-open-search, .has-open-menu.has-open-menu) .mobile-ar-button,
     body.mobile-content-open .mobile-ar-button {
       display: none;
     }
@@ -1030,13 +1046,8 @@
     .app.panel-maximized .mobile-notification-button,
     .app.mobile-map-actions-hidden .mobile-activity-button,
     .app.mobile-map-actions-hidden .mobile-notification-button,
-    .app.mobile-search-results .mobile-notification-button,
-    body:has(.search-suggestions:not([hidden])) .mobile-activity-button,
-    body:has(.search-suggestions:not([hidden])) .mobile-notification-button,
-    body:has(.mobile-more-menu[open]) .mobile-activity-button,
-    body:has(.mobile-more-menu[open]) .mobile-notification-button,
-    body:has(.mobile-layer-menu[open]) .mobile-activity-button,
-    body:has(.mobile-layer-menu[open]) .mobile-notification-button,
+    body:is(.has-open-search.has-open-search, .has-open-menu.has-open-menu) .mobile-activity-button,
+    body:is(.has-open-search.has-open-search, .has-open-menu.has-open-menu) .mobile-notification-button,
     body.mobile-content-open .mobile-activity-button,
     body.mobile-content-open .mobile-notification-button {
       display: none;
@@ -1151,6 +1162,50 @@
       align-items: start;
     }
 
+    /* Small rows under their letters: 534 places in a third of the scrolling. */
+    .mobile-site-list-letter {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      margin: 10px 0 4px;
+      padding: 5px 2px;
+      background: #fbfcfa;
+      color: var(--accent-strong);
+      font-size: 13px;
+    }
+
+    .mobile-site-list-letter:first-child { margin-top: 0; }
+
+    /* A rule stands between two sections; the first one on a page has nothing above it. */
+    .detail-body > .section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+    .detail-body :is(.mobile-site-list-regular, .mobile-site-list-new-row, .mobile-tag-places) .site-card {
+      grid-template-columns: 52px minmax(0, 1fr);
+      align-items: center;
+      min-height: 68px;
+      margin: 0 0 6px;
+      box-shadow: none;
+    }
+
+    .detail-body :is(.mobile-site-list-regular, .mobile-site-list-new-row, .mobile-tag-places) .thumb { width: 52px; height: 52px; }
+
+    .detail-body :is(.mobile-site-list-regular, .mobile-site-list-new-row, .mobile-tag-places) .site-card h2 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.25;
+    }
+
+    .detail-body :is(.mobile-site-list-regular, .mobile-site-list-new-row, .mobile-tag-places) .site-card p {
+      display: -webkit-box;
+      margin: 2px 0 0;
+      overflow: hidden;
+      color: #445148;
+      font-size: 13.5px;
+      line-height: 1.4;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
     .mobile-site-list-dismiss {
       min-height: 36px;
       padding: 7px 10px;
@@ -1208,13 +1263,12 @@
       font-weight: 850;
     }
 
-    .notification-actions button[data-mobile-notification-action="approve"],
-    .notification-actions button[data-mobile-notification-action="ar-share"] {
+    .notification-actions button[data-mobile-notification-action="approve"] {
       background: var(--accent-strong);
       color: #fff;
     }
 
-    /* An AR story's social media state under its card ("Goes out Wed, Dec 9, 8:00 PM."). */
+    /* A story's state under its card ("It goes out today at 3:00 PM."). */
     .notification-status {
       margin: 8px 0 0;
       color: #2f4a3a;
@@ -1533,7 +1587,9 @@
 
     /* 3D: what stands on the ground is stacked by distance (mobile-app.js, "Nearer things in front"), in a stack of the
        map's own; names, dates and the visitor's dot above it. */
-    .nli-3d-stack .maplibregl-canvas-container {
+    .nli-3d-stack .maplibregl-canvas-container,
+    /* and in the flat map too: a person, an animal or an event's date never stands on the zoom buttons. */
+    #map .maplibregl-canvas-container {
       isolation: isolate;
     }
 
@@ -1637,7 +1693,7 @@
       }
     }
 
-    body:has(.research-question-shell-mobile .research-question-prompt:not([hidden])) .mobile-map-locate {
+    body.has-research-question-prompt.has-research-question-prompt .mobile-map-locate {
       bottom: 136px;
     }
 
@@ -1731,8 +1787,8 @@
       pointer-events: none;
     }
 
-    body:has(.mobile-startup-spotlight:not([hidden])) .mobile-promo-dock,
-    body:has(.mobile-startup-spotlight:not([hidden])) .mobile-map-locate {
+    body.has-startup-spotlight.has-startup-spotlight .mobile-promo-dock,
+    body.has-startup-spotlight.has-startup-spotlight .mobile-map-locate {
       visibility: hidden;
       pointer-events: none;
     }
@@ -1815,10 +1871,7 @@
     .app.panel-maximized .mobile-3d-button,
     .app.mobile-map-actions-hidden .mobile-3d-button,
     .app.mobile-map-3d-no-room .mobile-3d-button,
-    .app.mobile-search-results .mobile-3d-button,
-    body:has(.search-suggestions:not([hidden])) .mobile-3d-button,
-    body:has(.mobile-more-menu[open]) .mobile-3d-button,
-    body:has(.mobile-layer-menu[open]) .mobile-3d-button,
+    body:is(.has-open-search.has-open-search, .has-open-menu.has-open-menu) .mobile-3d-button,
     body.mobile-content-open .mobile-3d-button {
       display: none;
     }
@@ -2165,7 +2218,7 @@
       border-bottom: 0;
     }
 
-    .feature-tip-target {
+    body:not(.mobile-content-open) .feature-tip-target {
       box-shadow: 0 0 0 3px rgba(214, 164, 31, 0.9), 0 0 0 8px rgba(214, 164, 31, 0.28) !important;
     }
 
@@ -2440,19 +2493,19 @@
       transform: translateX(0);
     }
 
-    body:has(.app.panel-maximized) .mobile-startup-spotlight,
-    body:has(.app.panel-maximized) #mobile-quote-selection-popup {
+    .app.panel-maximized .mobile-startup-spotlight,
+    .app.panel-maximized ~ #mobile-quote-selection-popup {
       display: none !important;
       pointer-events: none !important;
     }
 
+    /* The page of a lesson already ends above the phone's bar: its row of buttons needs no second gap. */
+    #detail .learn-lesson-nav { padding-bottom: 12px; }
+
+    /* The open list starts at the screen's top: its row of names stands clear of the phone's own bar, on iPhones too. */
     .app.panel-maximized .mobile-view-tabs {
       position: relative;
       z-index: 24;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 96px;
-    }
-
-    body.native-android-app .app.panel-maximized .mobile-view-tabs {
       padding-top: max(8px, var(--app-top-safe));
     }
 
@@ -3036,6 +3089,12 @@
       object-fit: contain;
     }
 
+    .model-card.is-garden img {
+      border-radius: 8px;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+    }
+
     .model-card b,
     .model-card span span {
       display: block;
@@ -3370,7 +3429,7 @@
     }
 
     .app:not(.panel-maximized) .nearby-feed-card.has-thumbnail {
-      grid-template-columns: minmax(0, 1fr) 52px;
+      grid-template-columns: minmax(0, 1fr) 61px;
     }
 
     .app:not(.panel-maximized) .nearby-feed-card .learning-card-body {
@@ -3393,6 +3452,10 @@
       aspect-ratio: 1;
       border-radius: 7px;
     }
+
+    /* The picture fills its frame by position: a picture that may come in two sizes has no height of its own to give. */
+    .nearby-feed-card .learning-card-media { position: relative; }
+    .nearby-feed-card .learning-card-image { position: absolute; inset: 0; object-position: 50% 0; }
 
     /* Landscape tablets: photo beside the text, so a full-width card doesn't
        crop its photo to a thin strip of sky. */
@@ -3960,6 +4023,7 @@
     .account-sheet #password-reset-panel { margin-top: 10px; }
 
     .account-sheet .account-continue { margin-top: 14px; }
+    .account-sheet:not(.has-profile) .headset-login { display: none; }
 
     .account-sheet #profile-card:empty { display: none; }
 
@@ -4208,274 +4272,12 @@
       margin: 0;
     }
 
-    .profile-stats {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .profile-stat {
-      padding: 9px;
-      border: 1px solid #e0e7de;
-      border-radius: 8px;
-      background: white;
-    }
-
-    button.profile-stat {
-      min-width: 0;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    button.profile-stat:focus-visible,
-    button.profile-stat[aria-expanded="true"] {
-      border-color: #8daf94;
-      background: #eef5ef;
-      outline: 2px solid rgba(73, 111, 93, 0.18);
-      outline-offset: 2px;
-    }
-
-    .profile-stat strong {
-      display: block;
-      color: var(--accent-strong);
-      font-size: 20px;
-      line-height: 1.1;
-    }
-
-    .contributor-tier-card {
-      display: grid;
-      gap: 8px;
-      padding: 12px;
-      border: 1px solid #d8e4d6;
-      border-radius: 8px;
-      background: #f7fbf5;
-    }
-
-    .contributor-tier-heading {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .contributor-tier-heading strong,
-    .contributor-tier-heading em {
-      display: block;
-      line-height: 1.25;
-    }
-
-    .contributor-tier-heading strong {
-      color: var(--accent-strong);
-      font-size: 15px;
-    }
-
-    .contributor-tier-heading em,
-    .contributor-tier-card p,
-    .contributor-limit-note {
-      color: var(--muted);
-      font-size: 12px;
-      font-style: normal;
-      line-height: 1.35;
-    }
-
-    .contributor-tier-points {
-      color: #4f3b00;
-      font-size: 12px;
-      font-weight: 900;
-      white-space: nowrap;
-    }
-
-    .contributor-tier-meter {
-      position: relative;
-      height: 16px;
-      border: 1px solid #cad9c9;
-      border-radius: 999px;
-      background: #e8efe7;
-    }
-
-    .contributor-tier-meter > span {
-      display: block;
-      height: 100%;
-      min-width: 8px;
-      border-radius: inherit;
-      background: linear-gradient(90deg, #496f5d, #f0b935);
-    }
-
-    .contributor-tier-unlock {
-      position: absolute;
-      top: 50%;
-      right: -1px;
-      transform: translateY(-50%);
-      min-width: 38px;
-      height: 28px;
-      padding: 0 8px;
-      border: 1px solid rgba(240, 185, 53, 0.7);
-      border-radius: 999px;
-      background: #fff8db;
-      color: #4f3b00;
-      font: inherit;
-      font-size: 11px;
-      font-weight: 900;
-    }
-
-    .contributor-tier-unlock.earned {
-      border-color: #b8cdb7;
-      background: #eef5ef;
-      color: var(--accent-strong);
-    }
-
     .contributor-limit-note {
       margin: 0;
-      font-weight: 800;
-    }
-
-    .profile-points-detail {
-      gap: 8px;
-    }
-
-    .profile-points-detail > strong {
-      display: block;
-      margin-bottom: 2px;
-    }
-
-    .points-breakdown-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 14px;
-      padding: 6px 0;
-      border-top: 1px solid #e5ece3;
-    }
-
-    .points-breakdown-row span {
-      min-width: 0;
       color: var(--muted);
-      overflow-wrap: anywhere;
-    }
-
-    .points-breakdown-row strong {
-      min-width: 3ch;
-      text-align: right;
-      color: var(--accent-strong);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .profile-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-
-    .profile-badge {
-      display: inline-flex;
-      align-items: center;
-      min-height: 28px;
-      padding: 5px 10px;
-      border: 1px solid #d7e4d8;
-      border-radius: 999px;
-      background: #eef5ef;
-      color: var(--accent-strong);
       font-size: 12px;
-      font-weight: 900;
-    }
-
-    .profile-badge-button {
-      font: inherit;
-      cursor: pointer;
-    }
-
-    .profile-badge-button[aria-expanded="true"] {
-      background: #dfece1;
-      border-color: #b9d0bd;
-    }
-
-    .profile-trackers {
-      display: grid;
-      gap: 7px;
-    }
-
-    .profile-tracker {
-      display: block;
-      padding: 9px 10px;
-      border: 1px solid #d7e4d8;
-      border-radius: 12px;
-      background: #f4faf4;
-      color: var(--accent-strong);
-      font-size: 13px;
       font-weight: 800;
-      line-height: 1.3;
-    }
-
-    button.profile-tracker {
-      width: 100%;
-      font-family: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    button.profile-tracker:focus-visible,
-    button.profile-tracker[aria-expanded="true"] {
-      border-color: #a7c1ac;
-      background: #e7f2e9;
-      outline: 2px solid rgba(73, 111, 93, 0.16);
-      outline-offset: 2px;
-    }
-
-    .profile-total-points {
-      width: 100%;
-      padding: 9px 10px;
-      border: 1px solid #d7e4d8;
-      border-radius: 8px;
-      background: #fff;
-      color: var(--accent-strong);
-      font: inherit;
-      font-weight: 900;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .profile-total-points[aria-expanded="true"] {
-      background: #eef5ef;
-    }
-
-    .profile-points-detail[hidden] {
-      display: none;
-    }
-
-    .profile-progress-grid,
-    .profile-achievement-list {
-      display: grid;
-      gap: 7px;
-      margin: 8px 0 14px;
-    }
-
-    .profile-progress-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 10px;
-      align-items: center;
-      padding: 9px 10px;
-      border: 1px solid #dce7dc;
-      border-radius: 8px;
-      background: #fff;
-    }
-
-    .profile-progress-row > span {
-      display: grid;
-      gap: 2px;
-    }
-
-    .profile-progress-row small {
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 500;
-      line-height: 1.3;
-    }
-
-    .profile-progress-row.earned {
-      background: #eef6ef;
+      line-height: 1.35;
     }
 
     .map-story-card select,
@@ -4578,78 +4380,6 @@
 
     .profile-language-section[hidden] {
       display: none;
-    }
-
-    .profile-mini-feed {
-      gap: 8px;
-    }
-
-    .profile-feed-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 10px;
-      align-items: start;
-      padding: 9px;
-      border: 1px solid #e0e7de;
-      border-radius: 8px;
-      background: white;
-    }
-
-    .profile-feed-row p {
-      margin: 2px 0 0;
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.28;
-    }
-
-    .profile-feed-row.is-map-linked {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      cursor: pointer;
-    }
-
-    .profile-feed-row.is-map-linked:is(:hover, :focus-visible, .is-map-selected) {
-      border-color: rgba(49, 92, 72, 0.62);
-      box-shadow: 0 0 0 3px rgba(49, 92, 72, 0.12);
-      outline: none;
-    }
-
-    .profile-feed-map-stop {
-      display: grid;
-      place-items: center;
-      width: 30px;
-      height: 30px;
-      padding: 0;
-      border: 2px solid #fff;
-      border-radius: 50%;
-      background: #315c48;
-      box-shadow: 0 1px 5px rgba(18, 46, 34, 0.28);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 900;
-    }
-
-    .profile-feed-title {
-      display: inline;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--accent-strong);
-      font: inherit;
-      font-weight: 900;
-      text-align: left;
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-
-    .profile-feed-points {
-      min-width: 40px;
-      padding: 5px 8px;
-      border-radius: 999px;
-      background: #eef5ef;
-      color: var(--accent-strong);
-      text-align: center;
-      font-size: 12px;
-      font-weight: 900;
     }
 
     .language-quiz-term {
@@ -4889,6 +4619,8 @@
 
     .contributor-chevron {
       padding: 5px 8px;
+      max-width: 128px;
+      text-align: center;
       border: 1px solid rgba(73, 111, 93, 0.2);
       border-radius: 999px;
       color: var(--accent-strong);
@@ -4906,6 +4638,32 @@
     .contributor-body[hidden] {
       display: none;
     }
+
+    /* A contributor's profile takes the whole screen, with the X at its top right, until "Map progress" is pressed
+       (Jeremy, 2026-12-22). */
+    .sheet-head .profile-map-toggle { display: none; margin-left: auto; }
+    :is(#login-sheet.has-profile, #profiles-sheet:has(.contributor-card.is-expanded)) .profile-map-toggle { display: block; }
+
+    :is(#login-sheet.open.has-profile, #profiles-sheet.open:has(.contributor-card.is-expanded)):not(.profile-progress-active) {
+      inset: 0;
+      z-index: 5000;
+      box-sizing: border-box;
+      width: auto;
+      height: 100dvh;
+      max-height: none;
+      padding: var(--app-top-safe) var(--app-right-safe) 0 var(--app-left-safe);
+      border-radius: 0;
+      background: #fff;
+    }
+    :is(#login-sheet.open.has-profile, #profiles-sheet.open:has(.contributor-card.is-expanded)):not(.profile-progress-active) > .sheet-head { padding: 6px 12px; }
+    :is(#login-sheet.open.has-profile, #profiles-sheet.open:has(.contributor-card.is-expanded)):not(.profile-progress-active) > .sheet-head h2 { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+    :is(#login-sheet.open.has-profile, #profiles-sheet.open:has(.contributor-card.is-expanded)):not(.profile-progress-active) > .sheet-body { padding: 12px 12px calc(28px + var(--app-bottom-safe)); overflow-y: scroll; background: #e8f0ec; }
+    :is(#login-sheet.open.has-profile, #profiles-sheet.open:has(.contributor-card.is-expanded)):not(.profile-progress-active) :is(.profile-sort-controls, .account-review-card, [data-mobile-profile-card]:not(.is-expanded)) { display: none; }
+    :is(#login-sheet.open.has-profile, #profiles-sheet.open:has(.contributor-card.is-expanded)):not(.profile-progress-active) :is(#profile-card, #profiles-list, .contributor-card) { gap: 14px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+    :is(#login-sheet.open.has-profile, #profiles-sheet.open:has(.contributor-card.is-expanded)):not(.profile-progress-active) .contributor-card .contributor-body { gap: 14px; padding: 0; }
+
+    /* With the map: the path and its stops, nothing else. */
+    body.mobile-profile-map-mode :is(#profile-card, .contributor-body) > :not(.mobile-profile-progress-overview, .profile-mini-feed) { display: none; }
 
     #profiles-sheet.profile-progress-active,
     #login-sheet.profile-progress-active {
@@ -5034,13 +4792,15 @@
       font: 850 9px/1 system-ui, sans-serif;
       cursor: pointer;
       touch-action: manipulation;
-      scale: var(--profile-map-scale, 1);
+      /* Its own size, never the scale property, which also shrinks where the map puts it (the stops stood off their places, far out). */
+      --stop-size: calc(20px * var(--profile-map-scale, 1));
+      width: var(--stop-size);
+      height: var(--stop-size);
     }
 
     /* Zoomed far out: small plain dots; numbers return closer in. */
     .profile-map-far .mobile-profile-progress-marker:not(.is-active) {
-      width: 14px;
-      height: 14px;
+      --stop-size: calc(14px * var(--profile-map-scale, 1));
       font-size: 0;
     }
 
@@ -5081,6 +4841,8 @@
       left: auto;
       right: calc(100% + 5px);
     }
+
+    .profile-map-far .mobile-profile-progress-marker .profile-stop-label { padding: 1px 6px 2px; font-size: 10.5px; }
 
     .mobile-profile-progress-marker .profile-stop-label.is-hidden {
       visibility: hidden;
@@ -5848,11 +5610,9 @@
     #map .mobile-story-marker:is(.maplibregl-marker, .mapboxgl-marker) { position: absolute; }
     .mobile-story-marker > svg { display: block; width: 100%; height: 100%; }
 
-    /* A story with a photo: the photo in a white circle inside a gold ring, with a short gold
-       tail down and left to where it was posted, and a count when stories share the spot. */
+    /* A story with a photo: the round photo, no ring or edge (Jeremy, 2026-12-23), with a gold triangle pointing down
+       and left to where it was posted, and a count when stories share the spot. */
     .mobile-story-marker.has-photo {
-      width: 44px;
-      height: 44px;
       padding: 0;
       border: 0;
       border-radius: 50%;
@@ -5865,42 +5625,43 @@
     /* Smaller as the map zooms out (--story-photo-scale, set by syncMapStoryMarkers): about a site dot's size with
        the island in view, full size close in. The picture shrinks from its top left, so its tail stays on the story. */
     .mobile-story-marker.has-photo {
-      width: calc(44px * var(--story-photo-scale, 1));
-      height: calc(44px * var(--story-photo-scale, 1));
+      width: calc(33px * var(--story-photo-scale, 1));
+      height: calc(33px * var(--story-photo-scale, 1));
     }
     .mobile-story-marker.has-photo > .story-photo-marker {
       transform: scale(var(--story-photo-scale, 1));
       transform-origin: 0 0;
     }
+    /* The map gives the point 24 px up and right of the story (the installed apps count on it); this photo's middle
+       stands 18 px away, so that its triangle's tip is on the story. */
+    .mobile-story-marker.has-photo:not(.is-beside) > .story-photo-marker {
+      translate: calc(-6px * var(--story-photo-scale, 1)) calc(6px * var(--story-photo-scale, 1));
+    }
     .story-photos-small .mobile-story-marker.has-photo .story-photo-count { display: none; }
     .story-photo-marker {
       position: relative;
       display: block;
-      width: 44px;
-      height: 44px;
-      box-sizing: border-box;
-      padding: 2.5px;
-      border-radius: 50%;
-      background: #f2c446;
-      box-shadow: 0 0 0 1px rgba(120, 88, 12, 0.32), 0 3px 9px rgba(22, 33, 26, 0.3);
+      width: 33px;
+      height: 33px;
+      filter: drop-shadow(0 1px 2px rgba(22, 33, 26, 0.4));
     }
     .story-photo-marker::before {
       content: "";
       position: absolute;
-      left: -2px;
-      bottom: -2px;
-      width: 15px;
-      height: 15px;
+      left: -1.5px;
+      bottom: -1.5px;
+      width: 13px;
+      height: 13px;
       background: #f2c446;
-      clip-path: polygon(0 100%, 30% 12%, 88% 70%);
+      clip-path: polygon(0 100%, 35% 5%, 95% 65%);
     }
     /* Beside a place's pin (to its right, so the place's name stays put): the tail points left at the pin. */
     .mobile-story-marker.is-beside .story-photo-marker::before {
-      left: -8px;
-      top: 8px;
+      left: -6px;
+      top: 6px;
       bottom: auto;
-      width: 14px;
-      height: 14px;
+      width: 12px;
+      height: 10px;
       clip-path: polygon(0 50%, 100% 0, 100% 100%);
     }
     .story-photo-marker img {
@@ -5909,8 +5670,6 @@
       display: block;
       width: 100%;
       height: 100%;
-      box-sizing: border-box;
-      border: 2px solid #fff;
       border-radius: 50%;
       object-fit: cover;
       background: #dfe8e1;
@@ -5920,15 +5679,14 @@
       z-index: 2;
       top: -5px;
       right: -6px;
-      min-width: 19px;
-      height: 19px;
+      min-width: 16px;
+      height: 16px;
       box-sizing: border-box;
-      padding: 0 5px;
-      border: 1.5px solid #fff;
-      border-radius: 10px;
+      padding: 0 4px;
+      border-radius: 8px;
       background: #bc302b;
       color: #fff;
-      font: 700 11px/16px Arial, sans-serif;
+      font: 700 10px/16px Arial, sans-serif;
       text-align: center;
     }
 
@@ -5938,18 +5696,17 @@
       z-index: 2;
       top: 50%;
       left: 50%;
-      width: 18px;
-      height: 18px;
-      margin: -9px 0 0 -9px;
+      width: 16px;
+      height: 16px;
+      margin: -8px 0 0 -8px;
       border-radius: 50%;
       background: rgba(0, 0, 0, 0.55);
-      box-shadow: 0 0 0 1.5px #fff;
     }
     .story-photo-play::after {
       content: "";
       position: absolute;
-      top: 5px;
-      left: 7px;
+      top: 4px;
+      left: 6px;
       border-top: 4px solid transparent;
       border-bottom: 4px solid transparent;
       border-left: 7px solid #fff;
@@ -6033,18 +5790,18 @@
       outline-offset: 3px;
     }
 
+    /* One picture over the whole screen, its words under it. Two fingers look closer (shared-media-utils.js). */
     .plant-photo-viewer {
       position: fixed;
       inset: 0;
       z-index: 1200;
       display: grid;
-      place-items: center;
-      padding:
-        calc(var(--app-top-safe) + 18px)
-        calc(var(--app-right-safe) + 18px)
-        calc(var(--app-bottom-safe) + 18px)
-        calc(var(--app-left-safe) + 18px);
-      background: rgba(15, 24, 18, 0.88);
+      grid-template-rows: minmax(0, 1fr) auto;
+      padding: var(--app-top-safe) var(--app-right-safe) var(--app-bottom-safe) var(--app-left-safe);
+      overflow: hidden;
+      background: rgba(12, 18, 14, 0.96);
+      touch-action: none;
+      user-select: none;
     }
 
     .plant-photo-viewer[hidden] {
@@ -6052,39 +5809,42 @@
     }
 
     .plant-photo-viewer img {
-      max-width: 100%;
-      max-height: 82dvh;
-      border-radius: 16px;
+      width: 100%;
+      height: 100%;
       object-fit: contain;
-      background: #111;
-      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.42);
     }
 
     .plant-photo-viewer-caption {
-      position: fixed;
-      left: calc(var(--app-left-safe) + 18px);
-      right: calc(var(--app-right-safe) + 18px);
-      bottom: calc(var(--app-bottom-safe) + 18px);
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-      border-radius: 14px;
-      padding: 10px 12px;
-      background: rgba(255, 255, 255, 0.94);
-      color: var(--ink);
-      font-size: 13px;
-      font-weight: 900;
+      z-index: 1;
+      max-height: 34dvh;
+      margin: 0;
+      padding: 12px 18px 16px;
+      overflow: auto;
+      background: rgba(12, 18, 14, 0.9);
+      color: #fff;
+      font-size: 14px;
+      line-height: 1.45;
+      text-align: center;
+      touch-action: pan-y;
     }
 
-    .plant-photo-viewer-caption button {
-      min-width: 54px;
-      border: 1px solid rgba(73, 111, 93, 0.28);
-      border-radius: 12px;
-      padding: 8px 10px;
-      background: #fff;
-      color: var(--accent-strong);
-      font: inherit;
+    .plant-photo-viewer-caption:empty {
+      display: none;
+    }
+
+    .plant-photo-viewer button {
+      position: absolute;
+      top: calc(var(--app-top-safe) + 14px);
+      right: calc(var(--app-right-safe) + 14px);
+      z-index: 2;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--ink);
+      font-size: 22px;
+      line-height: 1;
       cursor: pointer;
     }
 
@@ -6910,8 +6670,32 @@
       color: white;
     }
 
+    /* Only the X of the sheet's own head, over the picture's top right corner. */
     #story-sheet .sheet-head {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 4;
+      width: auto;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    #story-sheet .sheet-head h2 {
       display: none;
+    }
+
+    #story-sheet .sheet-head .close {
+      width: 44px;
+      min-width: 44px;
+      height: 44px;
+      min-height: 44px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.5);
+      color: #fff;
     }
 
     #story-sheet .sheet-body {
@@ -7028,15 +6812,16 @@
     .story-mode {
       position: absolute;
       top: 14px;
-      left: 50%;
+      right: 68px;
+      left: 14px;
       z-index: 3;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      width: min(calc(100% - 28px), 360px);
+      max-width: 360px;
+      margin: 0 auto;
       padding: 3px;
       border-radius: 999px;
       background: rgba(0, 0, 0, 0.5);
-      transform: translateX(-50%);
     }
 
     .story-mode button {
@@ -7407,9 +7192,7 @@
         align-content: start;
       }
 
-      body.android-device.tablet-landscape:has(.mobile-more-menu[open]) .landscape-panel-resizer,
-      body.android-device.tablet-landscape:has(.mobile-layer-menu[open]) .landscape-panel-resizer,
-      body.android-device.tablet-landscape:has(.sheet.open) .landscape-panel-resizer {
+      body.android-device.tablet-landscape:is(.has-open-menu, .mobile-sheet-open) .landscape-panel-resizer {
         visibility: hidden;
         pointer-events: none;
       }
@@ -7553,14 +7336,11 @@
 
       body.android-device.tablet-landscape .mobile-view-tabs {
         grid-column: 2;
-        grid-row: 3;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 64px 58px;
-        align-self: end;
+        grid-row: 1;
+        align-self: start;
         gap: 4px;
-        padding: 5px 8px max(5px, var(--app-bottom-safe));
-        border-top: 1px solid rgba(31, 39, 31, 0.12);
-        border-bottom: 0;
-        box-shadow: 0 -6px 16px rgba(20, 31, 23, 0.08);
+        padding: max(5px, var(--app-top-safe)) 8px 5px;
+        border-top: 0;
       }
 
       body.android-device.tablet-landscape .mobile-view-tab {
@@ -7568,14 +7348,16 @@
         font-size: 11px;
       }
 
+      body.android-device.tablet-landscape .mobile-panel-hide { font-size: 27px; }
+
       body.android-device.tablet-landscape .mobile-timeline,
       body.android-device.tablet-landscape .list-panel {
         grid-column: 2;
-        grid-row: 1 / 3;
+        grid-row: 1 / 4;
         min-height: 0;
         max-height: none;
         box-sizing: border-box;
-        padding-top: var(--app-top-safe);
+        padding-top: calc(max(5px, var(--app-top-safe)) + 46px);
         border-radius: 0;
       }
 
@@ -7679,18 +7461,19 @@
          they are designed as, not squeezed into the side panel (whose dock
          position combined with their centring shifted them off screen). */
       body.android-device.tablet-landscape .detail.open:has(:is(.learning-hub, .mobile-learning-path-stops)) {
+        /* Between the phone's own bars: its top stood under the clock, its foot under the buttons (2026-12-24). */
         inset: auto;
-        top: 50%;
-        left: 50%;
-        width: min(1480px, calc(100vw - 32px));
-        max-width: calc(100vw - 32px);
-        height: calc(100dvh - 24px);
-        max-height: calc(100dvh - 24px);
+        top: calc(50% + (var(--app-top-safe) - var(--app-bottom-safe)) / 2);
+        left: calc(50% + (var(--app-left-safe) - var(--app-right-safe)) / 2);
+        width: min(1480px, calc(100vw - 32px - var(--app-left-safe) - var(--app-right-safe)));
+        max-width: calc(100vw - 32px - var(--app-left-safe) - var(--app-right-safe));
+        height: calc(100dvh - 24px - var(--app-top-safe) - var(--app-bottom-safe));
+        max-height: calc(100dvh - 24px - var(--app-top-safe) - var(--app-bottom-safe));
         translate: -50% -50%;
         border-radius: 18px;
       }
 
-      body.android-device.tablet-landscape:has(.detail.open :is(.learning-hub, .mobile-learning-path-stops)) .landscape-panel-resizer {
+      body.android-device.tablet-landscape.mobile-detail-open.has-learning-panel .landscape-panel-resizer {
         visibility: hidden;
         pointer-events: none;
       }
@@ -7733,7 +7516,7 @@
 
       body.android-device.tablet-landscape .app.panel-maximized {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
       }
 
       body.android-device.tablet-landscape .app.panel-maximized > header,
@@ -7748,13 +7531,13 @@
 
       body.android-device.tablet-landscape .app.panel-maximized > .mobile-view-tabs {
         grid-column: 1;
-        grid-row: 2;
       }
 
       body.android-device.tablet-landscape .app.panel-maximized > .mobile-timeline,
       body.android-device.tablet-landscape .app.panel-maximized > .list-panel {
         grid-column: 1;
-        grid-row: 1;
+        grid-row: 2;
+        padding-top: 0;
       }
 
       /* A site opened from the full-width Timeline or list: show the map and
@@ -7816,7 +7599,7 @@
 
       body.android-device.tablet-landscape .app.panel-collapsed > header { grid-row: 1; }
       body.android-device.tablet-landscape .app.panel-collapsed > .mobile-map-shell { grid-row: 2; }
-      body.android-device.tablet-landscape .app.panel-collapsed > .mobile-view-tabs { grid-row: 3; }
+      body.android-device.tablet-landscape .app.panel-collapsed > .mobile-view-tabs { grid-row: 3; padding-block: 5px max(5px, var(--app-bottom-safe)); }
       body.android-device.tablet-landscape .app.panel-collapsed > .mobile-timeline,
       body.android-device.tablet-landscape .app.panel-collapsed > .list-panel { grid-row: 4; }
 
@@ -7886,6 +7669,9 @@
       display: block;
     }
 
+    .account-data-links { text-align: center; }
+    .account-data-links a { color: #2b5b45; }
+
     .detail .close,
     .sheet .close {
       touch-action: manipulation;
@@ -7900,10 +7686,9 @@
       align-self: center;
       justify-self: end;
       font-family: Arial, sans-serif;
-      font-size: 16px;
+      font-size: 24px;
       font-weight: 400;
       line-height: 1;
-      text-transform: lowercase;
     }
 
     .comment.deleted .comment-bubble {
@@ -7984,7 +7769,7 @@
     }
 
     .source-reference-card a {
-      color: var(--green);
+      color: var(--accent-strong);
       text-decoration-thickness: 1px;
       text-underline-offset: 2px;
     }
@@ -7992,7 +7777,7 @@
     .source-reference-card span {
       display: block;
       margin-top: 3px;
-      color: var(--green);
+      color: var(--accent-strong);
       font-size: 10.5px;
       font-weight: 760;
       text-transform: uppercase;
@@ -8010,7 +7795,7 @@
       padding: 0;
       border: 0;
       background: transparent;
-      color: var(--green);
+      color: var(--accent-strong);
       font: inherit;
       font-size: 13px;
       font-weight: 800;
@@ -8173,7 +7958,8 @@
       border: 1px solid #c9d2c8;
       border-radius: 8px;
       background: white;
-      font-size: 18px;
+      font-size: 24px;
+      line-height: 1;
     }
 
     .detail-body {
@@ -8201,7 +7987,7 @@
 
     .hero.source-media-hero {
       height: auto;
-      aspect-ratio: auto 4 / 5;
+      aspect-ratio: auto var(--site-hero-ratio, 4 / 5);
       max-height: min(62vh, 520px);
       object-fit: contain;
       background: #f4f0e7;
@@ -8211,7 +7997,7 @@
        (Jeremy, 2026-12-09). A tall picture stops at most of the screen and sits centred. */
     img.hero.article-sticky-hero:not(.is-compact):not(.source-media-hero) {
       height: auto;
-      aspect-ratio: auto 3 / 2;
+      aspect-ratio: auto var(--site-hero-ratio, 3 / 2);
       max-height: min(52vh, 520px);
       object-fit: contain;
       background: #eef2ec;
@@ -8508,9 +8294,27 @@
     .support-more-ways .support-ways { display: grid; gap: 10px; }
     .support-more-ways .support-way { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid rgba(40, 93, 72, 0.2); border-radius: 8px; background: rgba(255, 255, 255, 0.65); }
     .support-more-ways .support-way img { flex: none; width: 80px; height: 80px; object-fit: cover; border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+    [data-wall-calendar] .support-way { flex-direction: column; }
+    [data-wall-calendar] .support-way > * { width: 100%; }
+    [data-wall-calendar] .support-way .actions { margin-top: 12px; }
+    [data-wall-calendar] .support-way img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; box-shadow: none; }
     .support-more-ways .support-way div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .support-more-ways .support-way span { font-size: 14px; line-height: 1.4; }
-    .support-more-ways .support-way a { align-self: flex-start; font-weight: 700; }
+    .support-more-ways .support-way .button { align-self: flex-start; width: auto; font-size: 15px; font-weight: 700; }
+    .calendar-lulu { margin-top: 8px; font-size: 14px; line-height: 1.4; }
+    .calendar-lulu summary { padding: 12px 0; color: #285d48; cursor: pointer; }
+    .calendar-lulu p { margin: 0 0 12px; }
+    .calendar-lulu .button { width: auto; font-size: 15px; font-weight: 700; white-space: nowrap; }
+    .calendar-order { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(40, 93, 72, 0.2); }
+    .calendar-order label { display: block; font-size: 14px; font-weight: 400; line-height: 1.4; }
+    [data-wall-calendar] .calendar-order .calendar-order-row { display: flex; flex-direction: row; gap: 8px; margin-top: 8px; }
+    .calendar-order input { flex: 1 1 0; width: 0; min-width: 0; min-height: 44px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+    [data-wall-calendar] .calendar-order .calendar-order-row .button { flex: none; width: auto; margin: 0; align-self: stretch; }
+    .events-calendar { display: flex; gap: 12px; align-items: center; margin: 10px 0 14px; padding: 12px; border: 1px solid rgba(40, 93, 72, 0.2); border-radius: 8px; background: rgba(255, 255, 255, 0.65); }
+    .events-calendar img { flex: none; width: 38%; max-width: 220px; height: auto; border-radius: 4px; }
+    .events-calendar div { display: flex; flex: 1; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; font-size: 14px; line-height: 1.4; }
+    .events-calendar strong { font-size: 16px; }
+    .events-calendar .button { width: auto; font-size: 15px; font-weight: 700; }
 
     .ots-support-strip,
     .section-content .ots-support-strip {
@@ -8710,105 +8514,6 @@
 
     .support-thank-you strong {
       color: var(--accent-strong);
-    }
-
-    .support-admin-dashboard {
-      display: grid;
-      gap: 12px;
-    }
-
-    .support-admin-heading {
-      display: grid;
-      gap: 5px;
-    }
-
-    .support-admin-heading h3 {
-      margin: 0;
-      color: var(--ink);
-      font-size: 20px;
-      line-height: 1.2;
-    }
-
-    .support-admin-freshness {
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .support-admin-summary-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .support-admin-stat,
-    .support-admin-donation {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: #fff;
-      box-shadow: 0 8px 18px rgba(23, 31, 25, 0.06);
-    }
-
-    .support-admin-stat {
-      display: grid;
-      gap: 3px;
-      padding: 10px;
-    }
-
-    .support-admin-stat span,
-    .support-admin-meta dt,
-    .support-admin-amount span,
-    .support-admin-donation-main span {
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 850;
-    }
-
-    .support-admin-stat strong,
-    .support-admin-amount strong {
-      color: var(--accent-strong);
-      font-size: 17px;
-      line-height: 1.15;
-    }
-
-    .support-admin-list {
-      display: grid;
-      gap: 10px;
-    }
-
-    .support-admin-donation {
-      display: grid;
-      gap: 12px;
-      padding: 12px;
-    }
-
-    .support-admin-donation-main,
-    .support-admin-meta,
-    .support-admin-meta div {
-      display: grid;
-      gap: 4px;
-      min-width: 0;
-    }
-
-    .support-admin-donation-main strong,
-    .support-admin-meta dd {
-      overflow-wrap: anywhere;
-    }
-
-    .support-admin-meta {
-      grid-template-columns: 1fr;
-      margin: 0;
-    }
-
-    .support-admin-meta dd {
-      margin: 0;
-      color: var(--ink);
-    }
-
-    @media (max-width: 390px) {
-      .support-admin-summary-grid {
-        grid-template-columns: 1fr;
-      }
     }
 
     .section {
@@ -9099,6 +8804,19 @@
     .activity-learning-card.is-pinned:not(.is-pin-expanded) .learning-card-layout {
       display: block;
     }
+
+    /* A pinned event is one line until it is opened, so the stories under it come up sooner (Jeremy, 2026-12-23). */
+    .activity-learning-card.is-pinned:not(.is-pin-expanded) .learning-card-header { display: none; }
+    .activity-learning-card.is-pinned:not(.is-pin-expanded) .learning-card-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 11px; }
+    .activity-learning-card.is-pinned.is-unread:not(.is-pin-expanded) .learning-card-body { padding-right: 30px; }
+    .activity-learning-card.is-pinned:not(.is-pin-expanded) :is(.learning-card-title, .learning-card-title-static) { font-size: 15px; }
+
+    /* The 2027 calendar, until the end of February (showCalendarFeature). */
+    .activity-calendar { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 12px; padding: 9px; border: 1px solid rgba(218, 161, 43, 0.62); border-radius: 10px; background: #fffaf0; color: var(--ink); text-decoration: none; }
+    .activity-calendar-picture { grid-row: 1 / span 2; overflow: hidden; aspect-ratio: 520 / 402; border-radius: 5px; background: #dfe9dc; }
+    .activity-calendar-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .activity-calendar strong { align-self: end; font-size: 16px; line-height: 1.25; }
+    .activity-calendar-buy { color: var(--accent-strong); font-size: 14px; font-weight: 700; line-height: 1.35; }
 
     .activity-learning-card.is-pinned:not(.is-pin-expanded) .learning-card-source,
     .activity-learning-card.is-pinned:not(.is-pin-expanded) .learning-card-author,
@@ -9778,6 +9496,13 @@
       display: block;
     }
 
+    /* A name comes up softly; without room for its caption (mobileWalkerNameRoom) it stands alone, over its person. */
+    .mobile-moving-biography-marker[data-show-label="true"] .mobile-moving-biography-label {
+      animation: mobile-walker-name 400ms ease;
+    }
+
+    @keyframes mobile-walker-name { from { opacity: 0; } }
+
     .mobile-moving-biography-name,
     .mobile-moving-biography-status {
       display: block;
@@ -9798,6 +9523,10 @@
       font-weight: 700;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
+    }
+
+    .mobile-moving-biography-marker[data-caption="false"] .mobile-moving-biography-status {
+      display: none;
     }
 
     .mobile-moving-dog-mapbox-icon {
@@ -10279,7 +10008,7 @@ body.mobile-profile-map-mode .native-animal-map-icon { visibility:hidden!importa
       width: 66px;
     }
 
-    .mobile-moving-biography-shell { scale: var(--biography-icon-scale, 1); transform-origin: center; }
+    .mobile-moving-biography-shell { scale: var(--person-icon-scale, 1); transform-origin: center; }
     /* Keep map positioning and touch targets on the unscaled outer marker. */
     #map :is(.mobile-moving-dog-shell, .mobile-moving-whale-shell, .mobile-moving-amethyst-ship-shell, .native-animal-shell, .mobile-exhibit-artwork) {
       scale: var(--biography-icon-scale, 1);
@@ -10348,16 +10077,24 @@ sup.article-footnote a { padding: .25em; font-weight: 600; text-decoration: none
 
 #detail .event-promo-hero { display:block; width:100%; height:auto; max-height:55vh; object-fit:contain; background:#f4f6f2; border-radius:8px; margin-bottom:12px; }
 
-/* Search markers must not inherit generic button minimum sizes or padding. */
+/* A searched place: the thumbtack (SEARCH_PIN in shared-search-utils.js) and the bubble that names it. Search markers must
+   not inherit generic button minimum sizes or padding. */
 #map .address-location-dot {
-  width: 18px !important;
-  height: 18px !important;
+  width: 44px !important;
+  height: 44px !important;
   min-width: 0 !important;
   min-height: 0 !important;
   padding: 0 !important;
-  border-radius: 50%;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
 }
-.place-search-result { display: grid; gap: 4px; padding: 14px; text-align: left; }
+.address-location-dot svg { display: block; width: 100%; height: 100%; }
+.address-location-dot span { position: absolute; bottom: 43px; left: 24px; width: max-content; max-width: 200px; padding: 5px 10px 6px; border-radius: 9px; background: #fff; box-shadow: 0 2px 8px #1421183d; color: #173528; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: center; transform: translateX(-50%); }
+.address-location-dot span::after { position: absolute; top: 100%; left: 50%; margin-left: -5px; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; content: ""; }
+.address-location-dot small { display: block; color: #55665b; font-size: 11px; font-weight: 500; }
+.site-card.place-search-result { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 2px; padding: 12px 14px; font-family: inherit; text-align: left; }
 .place-search-result span, .place-search-attribution { color: var(--muted); font-size: 12px; }
 .place-search-heading { margin: 12px 0 4px; font-size: 15px; }
 .place-search-attribution { display: block; padding: 6px 12px; }
@@ -10422,6 +10159,8 @@ sup.article-footnote a { padding: .25em; font-weight: 600; text-decoration: none
 .mobile-land-history-notice p { margin:8px 0; }
 .mobile-land-history-notice button { min-height:36px; padding:5px 12px; border:1px solid #789081; border-radius:6px; background:white; color:#203e30; font:inherit; }
 .mobile-land-history-notice[hidden], body.mobile-content-open .mobile-land-history-notice { display:none; }
+/* In a short window the note stands where the chapters are: they come when it is closed (by itself after 10 seconds). */
+@media (max-height:820px) { .mobile-map-shell:has(> .mobile-land-history-notice:not([hidden])) > .land-history-guide { visibility:hidden; } }
 
 /* Land-history explanations yield to the map focus and content tray. */
 .land-context-card {position:absolute;z-index:450;box-sizing:border-box;width:260px;padding:14px;background:#fffdf5;color:#23382e;border:1px solid #d7cfbb;border-radius:12px;box-shadow:0 3px 16px #20382f25;font:13px/1.45 system-ui,sans-serif;pointer-events:auto;}

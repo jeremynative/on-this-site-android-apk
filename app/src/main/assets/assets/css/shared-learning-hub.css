@@ -1,4 +1,4 @@
-/* Scoped classroom browser; no map animation or external media dependencies. */
+/* Learn */
 .learning-hub { color:#243b32; background:#f5f7f2; font:15px/1.55 Inter,Arial,sans-serif; container-type:inline-size; }
 .learning-hub *, .learning-hub *::before, .learning-hub *::after { box-sizing:border-box; }
 .learning-hub h2,.learning-hub h3,.learning-hub h4,.learning-hub p { margin:0; }
@@ -30,12 +30,13 @@
 .learn-view-tabs { position:sticky; top:0; z-index:1; display:flex; gap:8px; padding:12px 72px 10px 24px; border-bottom:1px solid #dbe2d7; background:#f5f7f2; overflow-x:auto; scrollbar-width:none; }
 .learning-hub .learn-view-tabs button { flex:none; white-space:nowrap; }
 .learn-view-tabs [data-learn-view="lab"] { display:none; }
-/* On a phone the close button is in the tab row, which stays at the top, at its right end; the one in the heading scrolls away with it. */
+/* On a phone the tab row has the X once the one in the heading has scrolled away. */
 .learning-hub .learn-tabs-close { display:none; }
 @container (max-width:540px) {
  .learning-hub .learn-close { position:absolute; }
  .learn-view-tabs { padding-right:0; }
  .learning-hub .learn-view-tabs .learn-tabs-close { display:block; position:sticky; right:0; flex:none; width:52px; min-width:52px; margin-left:auto; padding:0; border:0; border-radius:0; color:#fff; background:#204c3e; font-size:26px; line-height:1; box-shadow:-10px 0 10px -2px #f5f7f2; }
+ .learn-x-seen .learn-tabs-close { visibility:hidden; }
 }
 .learn-workspace:not([data-learn-viewing="things"]) > .learn-things,.learn-workspace:not([data-learn-viewing="part"]) > .learn-part,.learn-workspace:not([data-learn-viewing="activities"]) > .learn-activities,.learn-workspace:not([data-learn-viewing="reading"]) > .learn-reading,.learn-workspace:is([data-learn-viewing="things"],[data-learn-viewing="part"],[data-learn-viewing="activities"],[data-learn-viewing="reading"]) > .learn-library { display:none; }
 .learn-workspace > :is(.learn-things,.learn-part,.learn-activities,.learn-reading) { grid-column:2; grid-row:1 / span 2; min-width:0; }
@@ -96,7 +97,7 @@
 .learning-hub .learn-start:hover { background:#214935; }
 .learn-empty { grid-column:1/-1; padding:28px; border:1px dashed #adbfad; border-radius:14px; }
 .learn-empty p { margin:8px 0 16px; }
-/* Desktop picker has its own large reading surface; active-path controls keep their dock. */
+/* Desktop */
 .guided-paths-shell.is-expanded:not(.is-active) { top:50%; bottom:auto; left:50%; transform:translate(-50%,-50%); width:min(1480px,calc(100vw - 48px)); max-width:calc(100vw - 24px); height:min(820px,calc(100dvh - 80px)); max-height:calc(100dvh - 80px); min-height:0; z-index:11000; border-radius:18px; background:#f5f7f2; box-shadow:0 12px 65px #152e3b55; }
 .guided-paths-shell.is-expanded:not(.is-active) .guided-paths-drawer { padding:0; border:0; max-height:100%; min-height:0; height:100%; flex:1 1 0; overflow-y:auto; scrollbar-gutter:stable; }
 .detail.open:has(:is(.learning-hub,.mobile-learning-path-stops)) { width:min(1220px,calc(100vw - 24px)); max-width:calc(100vw - 24px); left:50%; right:auto; margin-left:0; translate:-50% 0; top:max(12px,var(--app-top-safe,0px)); bottom:max(12px,var(--app-bottom-safe,0px)); height:auto; max-height:none; --detail-drawer-height:calc(100dvh - 24px); }
@@ -119,12 +120,15 @@
 @container (min-width:1150px) { .learn-path-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @container (max-width:900px) { .learn-view-tabs { padding-left:18px; } .learn-view-tabs [data-learn-view="lab"] { display:block; } .learning-hub .learn-workspace { grid-template-columns:1fr; } .learn-lab { display:grid; grid-template-columns:1fr; } .learn-workspace:not([data-learn-viewing="lab"]) > .learn-lab,.learn-workspace[data-learn-viewing="lab"] > .learn-library { display:none; } .learn-workspace > :is(.learn-things,.learn-part,.learn-activities,.learn-reading) { grid-column:1; grid-row:1; } .learn-lab > [data-learn-lab] { display:grid; grid-template-columns:1fr 1fr; gap:22px; } .learn-challenge { margin:0; } .learn-teacher { margin-top:18px; } }
 @container (max-width:540px) { .learn-hero { padding:18px; gap:12px; } .learn-hero h2 { font-size:24px; } .learning-hub .learn-hero-model { margin:38px 0 0; padding:4px 8px 8px; font-size:12px; } .learn-hero-model img { width:78px; height:66px; } .learn-grade-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .learn-grade-grid button:first-child { grid-column:1/-1; } .learn-levels { padding:16px 18px; } .learn-workspace { padding:22px 18px; gap:22px; } .learn-lab > [data-learn-lab] { grid-template-columns:1fr; } .learn-path-grid { grid-template-columns:1fr; } .learn-hero .learn-eyebrow { padding-right:34px; } }
-@media (max-width:600px) { .guided-paths-shell.is-expanded:not(.is-active) { top:env(safe-area-inset-top,0px); bottom:env(safe-area-inset-bottom,0px); transform:translateX(-50%); height:auto; width:100%; max-width:100%; max-height:100dvh; border-radius:0; } .detail.open:has(:is(.learning-hub,.mobile-learning-path-stops)) { width:100%; max-width:100%; left:0; translate:0; top:var(--app-top-safe,0px); bottom:var(--app-bottom-safe,0px); border-radius:16px 16px 0 0; } }
+@media (max-width:600px) { .guided-paths-shell.is-expanded:not(.is-active) { top:var(--app-top-safe, env(safe-area-inset-top, 0px)); bottom:var(--app-bottom-safe, env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); height:auto; width:100%; max-width:100%; max-height:100dvh; border-radius:0; } .detail.open:has(:is(.learning-hub,.mobile-learning-path-stops)) { width:100%; max-width:100%; left:0; translate:0; top:var(--app-top-safe,0px); bottom:var(--app-bottom-safe,0px); border-radius:16px 16px 0 0; } }
+/* Desktop: between the window's bar and strip. The transform keeps the fixed close button inside. */
+@media (min-width:861px) { .guided-paths-shell.is-expanded:not(.is-active) { inset:var(--topbar-clearance) 0 var(--foot, 30px); transform:translate(0); width:auto; max-width:none; height:auto; max-height:none; border:0; border-radius:0; box-shadow:none; } 
+  .guided-paths-shell .learning-hub :is(.learn-hero, .learn-levels, .learn-view-tabs, .learn-workspace) { padding-inline:max(24px, calc((100% - 1480px) / 2)); } }
 @media (prefers-reduced-motion:reduce) { .detail:has(.learning-hub),.guided-paths-shell.is-expanded { transition:none!important; } }
 
 @media (min-width:760px) { .detail .mobile-learning-path-stops { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; } }
 
-/* Scoped reading support keeps inline terms distinct from map-navigation links. */
+/* Words explained in the text */
 .learn-stop-guide { font-size:15px; line-height:1.65; color:#263d35; overflow-wrap:anywhere; }
 .learn-stop-guide [hidden] { display:none!important; }
 .learn-stop-guide section { margin:16px 0; padding:0; border:0; background:none; box-shadow:none; }
@@ -148,7 +152,7 @@
 .learn-term-definition { position:fixed; z-index:2147483000; box-sizing:border-box; padding:14px 16px; border:1px solid #99b5a4; border-radius:10px; background:#fffef5; color:#233b30; box-shadow:0 6px 24px #16362730; font:14px/1.55 system-ui,sans-serif; overflow-wrap:anywhere; max-height:calc(100dvh - 24px); overflow:auto; }
 @media (max-width:600px) { .learn-stop-guide { font-size:15px; } .learn-stop-tools { align-items:start; } .learn-stop-tools label { flex:1 1 100%; } .learn-stop-guide .learn-stop-task { padding:12px; } }
 
-/* Archive photos reserve their space before lazy loading to avoid jumping cards. */
+/* Photos keep their space before they load. */
 .learning-hub .learn-photo { margin:0; background:#e4ebe3; overflow:hidden; }
 .learn-photo img { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; }
 .learn-photo figcaption { padding:6px 12px; font-size:11px; line-height:1.4; color:#42574a; background:#edf2eb; }
@@ -161,7 +165,8 @@
 .learn-plan-sources { font-size:12px; }
 .learn-lesson-start { width:100%; margin:12px 0; min-height:48px; }
 .learn-lesson-direction { margin:0 0 14px; padding:12px; background:#e6efdf; border-radius:8px; font-weight:650; }
-.learn-lesson-nav { position:sticky; bottom:0; display:flex; flex-wrap:wrap; gap:8px; padding:12px 0 max(12px,env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #cad9ce; z-index:2; }
+.learn-lesson-nav { position:sticky; bottom:0; display:flex; flex-wrap:wrap; gap:8px; padding:12px 0 max(12px,var(--app-bottom-safe, env(safe-area-inset-bottom, 0px))); background:#fff; border-top:1px solid #cad9ce; z-index:2; }
+#detail-body .learn-lesson-nav { bottom:calc(-24px - var(--app-bottom-safe, 0px)); }
 .learn-lesson-nav button { flex:1; min-height:48px; }
 .learn-lesson-nav [data-lesson-complete] { flex-basis:100%; }
 .mobile-learning-path-stops:has(> ol) { display:block; }
@@ -175,7 +180,7 @@
   .learn-curriculum + .learn-lab { grid-row:3; }
 }
 @media (max-width:600px) {
- .detail.open:has(.learn-lesson-screen) { width:100%; max-width:100%; left:0; right:0; translate:0; top:var(--app-top-safe,0px); bottom:var(--app-bottom-safe,0px); height:auto; max-height:none; }
+ .detail.open:has(.learn-lesson-screen:not(.learn-intro)) { width:100%; max-width:100%; left:0; right:0; translate:0; top:var(--app-top-safe,0px); bottom:var(--app-bottom-safe,0px); height:auto; max-height:none; }
  .detail:has(.learn-lesson-screen) #detail-title h2 { font-size:21px; line-height:1.2; }
  .learn-stop-tools { padding-top:0; }
  .learn-stop-tools > span { font-size:12px; }
@@ -204,4 +209,42 @@
  .learning-hub .learn-card-copy h4 { font-size:16px; }
  .learn-card-copy > p { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
  .learn-path-card .learn-preview { display:none; }
+}
+/* The intro lesson, "Start Here" (introStop and introEnd in shared-learning-guide.js): a picture and a few sentences at a
+   time, on the site and in the app. */
+.intro-picture { margin:0; }
+.intro-picture img { display:block; width:100%; height:clamp(130px, 26vh, 290px); object-fit:cover; border-radius:10px; background:#e7ece6; }
+.intro-picture figcaption { margin-top:5px; color:#5b6d61; font-size:12px; line-height:1.4; }
+.intro-text { margin:0; font-size:17px; line-height:1.6; text-wrap:pretty; }
+.intro-more { margin:0; font-size:14px; line-height:1.5; }
+.intro-more :is(a, button) { padding:0; border:0; background:none; color:#1f5a43; font:inherit; font-weight:700; text-align:left; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.intro-next { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.intro-next button { display:block; width:100%; padding:10px 14px; border:1px solid #cbd9d2; border-radius:10px; background:#fff; color:#1d3328; font:inherit; text-align:left; cursor:pointer; }
+.intro-next button:is(:hover, :focus-visible) { border-color:#1f5a43; background:#f4f8f3; }
+.intro-next strong { display:block; font-size:16px; line-height:1.3; }
+.intro-next span { display:block; margin-top:2px; color:#4b5f53; font-size:14px; line-height:1.4; }
+.learn-intro { display:grid; gap:12px; padding-top:10px; }
+.learn-intro .intro-picture img { height:clamp(120px, 20vh, 230px); }
+.learn-intro .learn-lesson-nav { margin-top:2px; background:#fbfcfa; }
+.learn-intro .learn-lesson-nav .action.secondary { flex:0 0 auto; min-width:92px; }
+.learn-intro .learn-lesson-nav [data-lesson-complete] { flex-basis:0; }
+.learn-intro .intro-more button { min-height:40px; }
+.learn-path-card:first-child .learn-card-copy > p { -webkit-line-clamp:4; }
+/* The map stays in view above it, at the place being read about. */
+@media (orientation:portrait) { .detail.open.drawer-half:has(.learn-intro) { height:min(68dvh, 640px); } }
+@media (max-width:600px) {
+ .intro-text { font-size:16px; line-height:1.55; }
+ .intro-picture img { height:clamp(96px, 17dvh, 170px); }
+ .learn-intro .intro-picture img { height:clamp(90px, 14dvh, 160px); }
+}
+/* A phone held sideways: the words first. The picture stands beside them on the site, and after them in the app's narrow panel. */
+@media (orientation:landscape) and (max-height:480px) {
+ .intro-text { font-size:15px; line-height:1.5; }
+ .path-intro:has(.intro-picture) { grid-template-columns:minmax(0,1fr) 38%; align-items:start; gap:10px 14px; }
+ .path-intro .intro-picture { grid-column:2; grid-row:1 / span 2; }
+ .path-intro .intro-picture img { height:104px; }
+ .path-intro:has(.intro-picture) :is(.intro-text, .intro-more) { grid-column:1; }
+ .learn-intro .intro-picture { order:1; }
+ .learn-intro .intro-more { order:2; }
+ .learn-intro .learn-lesson-nav { order:3; padding:8px 0; }
 }

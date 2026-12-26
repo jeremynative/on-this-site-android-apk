@@ -1,6 +1,7 @@
-/* Wampum beads (shared-wampum.js), for the website and the app page: the strands, the belts and the pop-up. The beads are one
+/* Wampum beads (shared-wampum.js), for the website and the app page: the belt on its loom, the finished belts and the pop-up. The beads are one
    picture, 7 purple and 5 white side by side; the shell was drawn for this project. */
 .wampum-bead { display:block; flex:none; width:var(--bead); aspect-ratio:48 / 66; background:url("../images/wampum-beads.webp") 0 0 / 1200% 100% no-repeat; }
+.wampum-bead.is-near { background-image:url("../images/wampum-beads-near.webp"); }
 .wampum-bead.p1 { background-position-x:9.0909%; }
 .wampum-bead.p2 { background-position-x:18.1818%; }
 .wampum-bead.p3 { background-position-x:27.2727%; }
@@ -13,58 +14,327 @@
 .wampum-bead.w3 { background-position-x:90.909%; }
 .wampum-bead.w4 { background-position-x:100%; }
 
-.wampum { container-type:inline-size; margin:0 0 18px; padding:14px; border-radius:14px; background:linear-gradient(#b3d1d5, #8dbabf); color:#0f2c30; }
-.wampum-head { display:flex; flex-wrap:wrap; gap:2px 16px; align-items:baseline; justify-content:space-between; margin:0 0 12px; }
-.wampum .wampum-head h3 { margin:0; color:inherit; font-size:20px; line-height:1.25; }
-.wampum .wampum-head p, .wampum .wampum-goal { margin:0; color:inherit; font-size:15px; line-height:1.45; }
-.wampum-head b { font-size:20px; font-variant-numeric:tabular-nums; }
-.wampum-loom { --bead:clamp(9px, 2.35cqw, 15px); position:relative; display:grid; grid-template-columns:repeat(20, minmax(0, 1fr)); padding-top:8px; }
-.wampum-loom::before { content:""; position:absolute; inset:0 -6px auto; height:9px; border-radius:5px; background:linear-gradient(#a4714a, #6b4226); box-shadow:0 2px 4px #0f2c3040; }
-.wampum-strand { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; box-sizing:border-box; height:calc(var(--longest) * (var(--bead) * 1.375 + .5px) + 30px); padding-bottom:8px; }
-.wampum-strand::before { content:""; position:absolute; top:0; bottom:3px; left:calc(50% - .75px); width:1.5px; background:#f3ead6; }
-.wampum-strand::after { content:""; position:absolute; bottom:0; left:calc(50% - 3px); width:6px; height:6px; border-radius:50%; background:#f3ead6; }
-.wampum-strand.is-bare { opacity:.6; }
-.wampum .wampum-deed { position:relative; display:flex; flex-direction:column; align-items:center; width:100%; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:4px; background:none; box-shadow:none; cursor:pointer; }
-.wampum-deed .wampum-bead { filter:drop-shadow(1px 1px 1px #0f2c3050); }
-.wampum .wampum-deed.is-lit { background:#ffffff80; }
-.wampum .wampum-deed:focus-visible { outline:3px solid #b46c16; outline-offset:1px; }
-.wampum-months { display:grid; grid-template-columns:repeat(20, minmax(0, 1fr)); height:18px; margin-top:5px; font-size:12px; font-weight:600; line-height:18px; }
-.wampum-months span { overflow:visible; text-align:center; white-space:nowrap; }
-.wampum-note { display:grid; gap:1px; align-content:center; min-height:62px; margin:8px 0 10px; padding:9px 12px; border-radius:10px; background:#fff; color:#22302a; }
-.wampum-note strong { font-size:16px; line-height:1.3; }
-.wampum-note span { color:#4f5f55; font-size:14px; line-height:1.35; }
-.wampum-belts { margin-top:14px; padding-top:12px; border-top:1px solid #0f2c3030; }
-.wampum .wampum-belts h4 { margin:0 0 8px; color:inherit; font-size:16px; }
-.wampum-belt-figure { margin:0 0 12px; }
-.wampum-belt { --bead:min(calc((100cqw - 20px) / var(--cols)), 15px); display:grid; grid-template-rows:repeat(7, auto); width:max-content; max-width:100%; box-sizing:border-box; padding:2px 0; border-inline:7px solid #8a6a48; border-radius:5px; background:repeating-linear-gradient(#e6d8bd 0 1px, transparent 1px 6px); }
-.wampum-belt .wampum-bead { cursor:help; }
-.wampum-belt .is-lit { outline:2px solid #ffb84d; outline-offset:-1px; }
-.wampum-belt-figure.is-given .wampum-belt { opacity:.78; }
-.wampum-belt-figure figcaption { min-height:20px; margin-top:5px; font-size:14px; line-height:1.4; }
+/* A person's profile in beads (Jeremy, 2026-12-22): what they have and the belt it makes, what is new, today's three,
+   what they did and learned, and how to earn more. Two columns where there is room. */
+.wampum { container-type:inline-size; margin:0; color:#22302a; }
+.wampum-page { display:grid; grid-template-columns:minmax(0, 1fr); gap:14px; }
+.wampum section { box-sizing:border-box; min-width:0; margin:0; }
+.wampum .wampum-card { padding:16px; border:1px solid #d9e3de; border-radius:14px; background:#fff; }
+.wampum .wampum-card > h3 { margin:0 0 12px; color:inherit; font-size:20px; font-weight:750; line-height:1.25; }
+.wampum .wampum-card h4 { margin:18px 0 10px; color:inherit; font-size:16px; font-weight:700; line-height:1.3; }
+.wampum .wampum-card ul { margin:0; padding:0; list-style:none; }
+.wampum .wampum-card li { margin:0; }
+.wampum .wampum-card p { margin:10px 0 0; color:#4f5f55; font-size:15px; line-height:1.4; }
 
-.wampum-pop { --bead:30px; position:fixed; z-index:2147482000; left:50%; bottom:calc(52px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); display:grid; grid-template-columns:136px minmax(0, 1fr); gap:6px 18px; align-items:center; box-sizing:border-box; width:min(540px, calc(100vw - 24px)); margin:0; padding:20px 46px 20px 18px; border:2px solid #5b3a7e; border-radius:20px; background:#fffefa; color:#22302a; font:inherit; font-size:14px; line-height:1.35; text-align:left; box-shadow:0 18px 54px #0f2c3073; cursor:pointer; }
-.wampum-pop.is-small { --bead:24px; grid-template-columns:auto minmax(0, 1fr); width:auto; max-width:min(440px, calc(100vw - 24px)); padding:14px 44px 14px 16px; }
-.wampum-pop-shell { grid-row:1 / 4; width:136px; aspect-ratio:480 / 400; background:url("../images/wampum-shell.webp") center / contain no-repeat; }
-.wampum-pop-beads { display:flex; flex-wrap:wrap; gap:3px; min-height:41px; }
-.is-small .wampum-pop-beads { min-height:33px; }
-.wampum-pop-close { position:absolute; top:8px; right:14px; color:#4f5f55; font-size:24px; font-style:normal; line-height:1; }
-.is-small .wampum-pop-beads { grid-row:1 / 3; }
-.wampum-pop strong { font-size:24px; line-height:1.2; }
-.is-small strong { font-size:18px; }
-.wampum-pop small { color:#3f4f46; font-size:16.5px; line-height:1.4; }
-.wampum-pop:focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
-.wampum-pop.wampum-found { cursor:default; }
-.wampum-found .wampum-pop-shell { grid-row:1 / 5; align-self:start; }
-.wampum-found-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
-.wampum-found-actions button { min-height:44px; margin:0; padding:8px 14px; border:1px solid #245f44; border-radius:9px; background:#fff; color:#245f44; font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
-.wampum-found-actions button:first-child { background:#245f44; color:#fff; }
-@media (max-width:480px) {
-  .wampum-found .wampum-pop-shell { grid-row:1 / 4; }
-  .wampum-found-actions { grid-column:1 / -1; margin-right:-32px; }
-  .wampum-found-actions button { flex:1 1 auto; }
+.wampum .wampum-hero { display:grid; gap:4px 28px; padding:18px 18px 16px; border-radius:16px; background:radial-gradient(120% 160% at 100% 0, #7a55a0 0, #4d2f70 46%, #301b4b 100%); color:#fff; }
+.wampum .wampum-hero p { margin:0; color:inherit; }
+.wampum-count { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 10px; font-size:17px; line-height:1.3; }
+.wampum-count b { font-size:clamp(46px, 13cqw, 66px); font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1; }
+.wampum .wampum-next { color:#eadff7; font-size:16px; line-height:1.4; }
+.wampum-next b { color:#fff; }
+.wampum .wampum-hero .wampum-button { justify-self:start; border-color:#fff; background:#fff; color:#43286a; }
+.wampum .wampum-hero .wampum-belt-figure { min-width:0; margin:12px 0 0; }
+
+/* What came since the last look is one slim line, however little it is (Jeremy, 2026-12-25: "this huge box on the left for
+   just one bead"). */
+.wampum .wampum-fresh { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:8px 16px; border-color:#e3b65a; background:#fff8e6; }
+.wampum .wampum-fresh > h3 { margin:0; font-size:16px; }
+.wampum-fresh ul { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; min-width:0; }
+.wampum .wampum-fresh li { min-width:0; font-size:15px; }
+.wampum .wampum-fresh li button { --bead:11px; display:flex; gap:8px; align-items:center; width:auto; max-width:100%; min-height:36px; margin:0; padding:5px 11px; border:1px solid #ecd9a6; border-radius:9px; background:#fff; box-shadow:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.wampum .wampum-fresh li button:hover { border-color:#c08a1e; }
+.wampum-fresh li button > span { display:flex; flex:none; gap:1px; }
+.wampum-fresh li strong { font-size:15px; font-weight:600; line-height:1.25; overflow-wrap:anywhere; }
+
+.wampum .wampum-finished { display:grid; grid-template-columns:minmax(0, 1fr); gap:14px 24px; padding:16px; border-radius:14px; background:linear-gradient(#b3d1d5, #8dbabf); color:#0f2c30; }
+.wampum .wampum-finished h3 { margin:0; color:inherit; font-size:20px; font-weight:750; line-height:1.25; }
+
+.wampum-done ul { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap:10px; }
+.wampum .wampum-done li { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:0 7px; align-items:baseline; align-content:start; padding:10px 12px; border-radius:10px; background:#f3eff8; }
+.wampum-done li b { font-size:30px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.15; color:#43286a; }
+.wampum-done li span { font-size:15px; line-height:1.25; }
+.wampum .wampum-done :is(.wampum-meter, small) { grid-column:1 / -1; }
+.wampum .wampum-done .wampum-meter { --bead:min(11px, 8cqw); margin-top:6px; }
+.wampum-done small { min-height:19px; color:#4f5f55; font-size:14px; }
+
+.wampum-words { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap:8px; }
+.wampum .wampum-words li { display:grid; gap:1px; padding:9px 12px; border-left:4px solid #6a4590; border-radius:4px 10px 10px 4px; background:#f3eff8; }
+.wampum-words b { font-size:17px; line-height:1.25; overflow-wrap:anywhere; }
+.wampum-words span { color:#4f5f55; font-size:15px; line-height:1.3; }
+.wampum .wampum-learned dl { display:grid; gap:9px; margin:0; }
+.wampum .wampum-words + dl { margin-top:14px; }
+.wampum .wampum-learned dt { margin:0; font-size:15px; font-weight:700; }
+.wampum .wampum-learned dd { margin:0; color:#4f5f55; font-size:15px; line-height:1.4; }
+
+.wampum .wampum-ways li { display:grid; grid-template-columns:62px minmax(0, 1fr) auto; gap:1px 12px; align-items:center; align-content:center; padding:11px 0; border-top:1px solid #e3ebe6; }
+.wampum .wampum-ways li:last-child { padding-bottom:0; }
+/* (each group under the beads it brings; the color the belt needs next comes first) */
+.wampum .wampum-ways h4 { display:flex; flex-wrap:wrap; gap:2px 8px; align-items:center; margin:20px 0 0; padding:7px 12px; border-radius:8px; background:#f3eff8; }
+.wampum .wampum-ways h3 + div h4 { margin-top:0; }
+.wampum-ways h4 span { --bead:13px; display:flex; gap:2px; }
+.wampum .wampum-ways h4 em { margin-left:auto; padding:2px 10px; border-radius:99px; background:#6a4590; color:#fff; font-style:normal; font-weight:600; }
+.wampum .wampum-ways h4 + ul li:first-child { border-top:0; }
+.wampum-pile { --bead:12px; display:flex; flex-wrap:wrap; grid-row:1 / 4; gap:1px; }
+.wampum-ways li strong { font-size:16px; line-height:1.3; }
+.wampum .wampum-ways .wampum-wigwam-picture { grid-column:1; grid-row:1 / 4; justify-self:center; width:44px; }
+.wampum .wampum-ways-group > .wampum-small { margin:4px 0 0; }
+.wampum-ways li > span:not(.wampum-pile, .wampum-wigwam-picture) { grid-column:2; color:#4f5f55; font-size:15px; line-height:1.35; }
+.wampum-ways li em { grid-column:2; color:#6a4590; font-size:14px; font-style:normal; font-weight:650; }
+.wampum .wampum-ways .wampum-button { grid-column:3; grid-row:1 / 4; margin:0; padding:8px 12px; }
+@container (max-width:460px) {
+  .wampum .wampum-done li:last-child:nth-child(odd) { grid-column:1 / -1; }
+  .wampum .wampum-ways li { grid-template-columns:auto minmax(0, 1fr) auto; gap:2px 9px; padding:10px 0; }
+  .wampum .wampum-ways li > :is(strong, span:not(.wampum-pile, .wampum-wigwam-picture)) { grid-column:1 / -1; }
+  .wampum .wampum-ways li > :is(.wampum-pile, .wampum-wigwam-picture, em, .wampum-button) { grid-row:3; }
+  .wampum .wampum-ways .wampum-wigwam-picture { width:32px; }
+  .wampum .wampum-ways .wampum-pile { flex-wrap:nowrap; }
+  .wampum .wampum-ways h4 em { margin-left:0; }
 }
-.wampum-found .wampum-found-close { position:absolute; top:4px; right:4px; width:40px; height:40px; min-height:0; margin:0; padding:0; border:0; background:none; color:#4f5f55; font-size:24px; line-height:1; cursor:pointer; }
-.wampum-found button:focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
+
+.wampum-rail { position:absolute; z-index:2; width:var(--bar); background:linear-gradient(90deg, #0000 calc(50% - 1px), #9c8759 calc(50% - 1px) calc(50% + 1px), #0000 calc(50% + 1px)) #5f7a6b24; touch-action:none; }
+.wampum-rail[hidden] { display:none; }
+.wampum-railed { scrollbar-width:none !important; }
+.wampum-rail span { position:absolute; top:calc(var(--at) * (100% - max(calc(var(--bar) * 3), var(--long)))); right:calc(var(--bar) * .15); left:calc(var(--bar) * .15); height:max(calc(var(--bar) * 3), var(--long)); border-radius:calc(var(--bar) * .35) / calc(var(--bar) * .25); background:radial-gradient(ellipse calc(var(--bar) * .17) calc(var(--bar) * .085) at center, #10061c 88%, #10061c00) 50% calc(var(--bar) * .125) / 100% calc(var(--bar) * .25) no-repeat, radial-gradient(ellipse calc(var(--bar) * .35) calc(var(--bar) * .25) at center, #a98bcb 60%, #7a58a3 94%, #7a58a300) 50% 0 / 100% calc(var(--bar) * .5) no-repeat, linear-gradient(#0000 calc(100% - var(--bar) * .45), #12071f80), radial-gradient(ellipse calc(var(--bar) * .25) 16% at 36% 34%, #c3a9dd66, #c3a9dd00), radial-gradient(ellipse calc(var(--bar) * .2) 12% at 62% 66%, #1c0d3080, #1c0d3000), linear-gradient(90deg, #2a1445, #6b4692 30%, #7d59a6 42%, #4b2d70 70%, #22103a); }
+.wampum-rail span:hover { filter:brightness(1.2); }
+@container (min-width:660px) {
+  /* The words in one line and the belt under them, as long as the card is wide. */
+  .wampum .wampum-hero { grid-template-columns:auto minmax(0, 1fr) auto; align-items:center; padding:16px 26px 14px; }
+  .wampum .wampum-hero .wampum-next { grid-column:2; max-width:430px; }
+  .wampum .wampum-hero .wampum-button { grid-column:3; margin:0; }
+  .wampum .wampum-hero .wampum-belt-figure { grid-column:1 / -1; margin-top:14px; }
+  .wampum .wampum-hero .wampum-belt { --bead:calc((100cqw - 72px) / var(--cols)); }
+  .wampum .wampum-hero .is-near .wampum-belt { margin-inline:-26px; }
+}
+@container (min-width:860px) {
+  .wampum-page { grid-template-columns:minmax(0, 1.45fr) minmax(0, 1fr); gap:16px; }
+  .wampum-page > * { grid-column:1 / -1; }
+  .wampum .wampum-done ul { grid-template-columns:repeat(var(--across), minmax(0, 1fr)); }
+  /* (no card stands beside a half-empty place or holds one: what is alone in its row fills it, Jeremy, 2026-12-25) */
+  .wampum .wampum-tasks { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:24px; }
+  .wampum .wampum-ways ul { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 34px; }
+  .wampum .wampum-ways h4 + ul li:nth-child(2) { border-top:0; }
+  .wampum .wampum-ways li:last-child:nth-child(odd) { grid-column:1 / -1; }
+  .wampum .wampum-learned dl { grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px 34px; }
+}
+/* The loom: shared-wampum.js draws its posts, threads and beads. The picture is larger than its place, for beads on their way
+   down and for a belt that is pulled. */
+.wampum-belt-figure { min-width:0; margin:0; }
+.wampum-belt { --bead:calc((100cqw - 54px) / var(--cols)); position:relative; box-sizing:border-box; width:calc(var(--bead) * var(--cols) + 16px); max-width:100%; height:calc(var(--bead) * var(--rise)); border-radius:6px; cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
+.wampum-belt[role="img"] { cursor:default; }
+.wampum-belt canvas { position:absolute; top:calc(var(--bead) * -4); left:-6px; width:calc(100% + 12px); height:calc(100% + var(--bead) * 6.5); pointer-events:none; }
+.wampum-belt-run { display:contents; }
+/* Near (shared-wampum.js, hang()): the belt runs to the edges of its card and slides under a finger, its days above it. The
+   button is there for fingers and small windows; a large window's belt is large. */
+.wampum-belt-tools { display:none; justify-content:flex-end; margin:0 0 10px; }
+.wampum-belt-zoom { min-height:44px; margin:0; padding:0 18px; border:1px solid currentColor; border-radius:10px; background:#ffffff1f; box-shadow:none; color:inherit; font:inherit; font-size:16px; font-weight:650; line-height:1.2; cursor:pointer; }
+.is-near .wampum-belt-tools { display:flex; }
+.wampum-belt-figure.is-near .wampum-belt { width:auto; max-width:none; margin-inline:-18px; border-radius:0; overflow:auto hidden; overscroll-behavior-x:contain; cursor:grab; touch-action:pan-x pan-y; }
+.wampum .wampum-finished .is-near .wampum-belt { margin-inline:-16px; }
+.is-near .wampum-belt-run { display:block; height:100%; }
+.is-near .wampum-belt canvas { position:sticky; top:0; left:0; display:block; height:100%; }
+@media (hover:none), (max-width:767px) { .wampum-belt-tools { display:flex; } }
+/* (on a phone it stands beside "Choose a gift", not in a row of its own) */
+@container (min-width:320px) and (max-width:659px) {
+  .wampum-hero:has(> .wampum-button) .wampum-belt-tools { margin-top:-60px; pointer-events:none; }
+  .wampum-belt-tools > button { pointer-events:auto; }
+}
+.wampum-belt:focus-visible { outline:3px solid #ffb84d; outline-offset:6px; }
+/* The words have a place of their own size: a long deed may not move the belt (Jeremy, 2026-12-22: "jumps around a lot if the
+   text beneath describing it is longer than expected"). Two lines for the deed and one for its day. */
+.wampum-belt-figure figcaption { display:block; box-sizing:border-box; width:0; min-width:100%; height:62px; margin-top:14px; overflow:hidden; }
+.wampum-belt-figure figcaption strong { display:-webkit-box; overflow:hidden; font-size:16px; line-height:1.3; overflow-wrap:anywhere; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.wampum-belt-figure figcaption span { display:block; overflow:hidden; font-size:14px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
+.wampum-belt-figure figcaption .is-long { white-space:normal; }
+@container (max-width:659px) { .wampum-belt-figure figcaption { height:80px; } .wampum-belt-figure figcaption span { white-space:normal; } }
+.wampum .wampum-hero figcaption span { color:#e0d3ef; }
+.wampum-belt-figure.is-given .wampum-belt { opacity:.78; }
+
+/* A small note, no larger than its few words: the shell with its beads, what was earned, for what, and how near a gift is. */
+.wampum-pop { --bead:13px; position:fixed; z-index:2147482000; left:50%; bottom:calc(52px + var(--app-bottom-safe, env(safe-area-inset-bottom, 0px))); transform:translateX(-50%); box-sizing:border-box; width:max-content; max-width:min(350px, calc(100vw - 24px)); margin:0; border:1px solid #cfc3dc; border-radius:14px; background:#fffefa; color:#22302a; font-size:14px; line-height:1.35; text-align:left; box-shadow:0 6px 22px #0f2c3040; }
+.wampum-pop > .wampum-pop-open { display:grid; grid-template-columns:50px minmax(0, 1fr); gap:1px 12px; align-items:center; box-sizing:border-box; width:100%; min-height:0; margin:0; padding:10px 42px 10px 12px; border:0; border-radius:14px; background:none; box-shadow:none; color:inherit; font:inherit; text-align:left; }
+.wampum-pop > button.wampum-pop-open { cursor:pointer; }
+.wampum-pop-shell { position:relative; grid-row:1 / 5; width:50px; aspect-ratio:480 / 400; background:url("../images/wampum-shell.webp") center / contain no-repeat; }
+.wampum-pop-shell .wampum-bead { position:absolute; right:calc(var(--turn, 0) * 12px - 3px); bottom:-3px; filter:drop-shadow(0 1px 1px #0f2c3080); }
+.wampum-pop strong { font-size:15px; line-height:1.3; }
+.wampum-pop small { color:#3f4f46; font-size:14px; line-height:1.35; overflow-wrap:anywhere; }
+.wampum-pop .wampum-pop-toward { color:#5b3a7e; font-weight:600; }
+.wampum-pop > .wampum-pop-close { position:absolute; top:0; right:0; width:40px; height:40px; min-width:0; min-height:0; margin:0; padding:0; border:0; background:none; box-shadow:none; color:#4f5f55; font-size:20px; line-height:1; cursor:pointer; }
+.wampum-pop button:focus-visible { outline:3px solid #b46c16; outline-offset:-2px; }
+.wampum-found { display:grid; grid-template-columns:50px minmax(0, 1fr); gap:3px 12px; padding:12px 42px 12px 12px; }
+.wampum-found .wampum-pop-shell { align-self:start; }
+.wampum-found-actions { display:flex; flex-wrap:wrap; gap:8px; margin:7px -30px 0 0; }
+.wampum-found-actions button { min-height:44px; margin:0; padding:8px 12px; border:1px solid #245f44; border-radius:9px; background:#fff; color:#245f44; font:inherit; font-weight:700; cursor:pointer; }
+.wampum-found-actions button:first-child { background:#245f44; color:#fff; }
+/* The small "i" beside the beads, wherever they show: what wampum is (about() in shared-wampum.js). A ring as large as the
+   words beside it, in a square large enough for a finger. */
+.wampum-about, .wampum .wampum-about { display:inline-grid; place-items:center; flex:none; align-self:center; vertical-align:middle; box-sizing:border-box; width:36px; min-width:0; height:36px; min-height:0; margin:-8px 0 -8px 2px; padding:0; border:0; border-radius:50%; background:none; box-shadow:none; color:inherit; font:inherit; cursor:pointer; }
+.wampum-about::before { content:"i"; display:grid; place-items:center; box-sizing:border-box; width:20px; height:20px; border:1.5px solid currentColor; border-radius:50%; font:700 13px/1 Georgia, "Times New Roman", serif; }
+.wampum-about:hover::before { background:#6a4590; border-color:#6a4590; color:#fff; }
+.wampum-about:focus-visible { outline:3px solid #b46c16; outline-offset:-3px; }
+:is(.wampum-pop, .wampum-today, .wampum-gifts, .wampum-sheet) .wampum-about { color:#5b3a7e; }
+.wampum .wampum-hero .wampum-about { color:#fff; }
+.wampum .wampum-hero .wampum-about:hover::before { background:#fff; border-color:#fff; color:#43286a; }
+.wampum-pop > .wampum-about { position:absolute; right:2px; bottom:3px; margin:0; }
+.wampum-found.is-wigwam { width:min(412px, calc(100vw - 24px)); }
+.wampum-found.is-wigwam > .wampum-found-actions { margin-right:0; }
+.wampum-about-beads { --bead:15px; display:flex; gap:1px; margin:4px 0 14px; }
+.wampum-cover.is-over { z-index:2147482100; }
+.is-over .wampum-sheet a.wampum-button { margin-top:16px; }
+.wampum-cover.is-over > .wampum-sheet { width:min(440px, 100%); }
+@media (max-height:480px) { .wampum-about-beads { display:none; } .wampum-cover.is-over > .wampum-sheet { width:min(640px, 100%); padding:18px 24px 16px; } .is-over .wampum-sheet p { margin-bottom:8px; } .is-over .wampum-sheet a.wampum-button { margin-top:8px; } }
+.wampum-sheet a.wampum-button { display:inline-flex; align-items:center; box-sizing:border-box; text-decoration:none; }
+@media (max-width:860px), (pointer:coarse) { .wampum-about, .wampum .wampum-about { width:44px; height:44px; margin:-12px 0; } .wampum-about::before { width:22px; height:22px; font-size:14px; } }
+/* On a phone and in the app the note stands in the middle, the page faded behind it, until its cross is pressed (middle() in
+   shared-wampum.js). */
+.wampum-pop-cover { position:fixed; z-index:2147482000; inset:0; display:grid; place-items:center; box-sizing:border-box; padding:calc(12px + var(--app-top-safe, env(safe-area-inset-top, 0px))) 24px calc(12px + var(--app-bottom-safe, env(safe-area-inset-bottom, 0px))); background:#0f2c3099; }
+.wampum-pop-cover:focus { outline:none; }
+.wampum-pop-cover > .wampum-pop { --bead:19px; position:relative; bottom:auto; left:auto; display:grid; grid-template-columns:minmax(0, 1fr); justify-items:center; gap:5px; width:min(300px, 100%); max-width:none; max-height:100%; overflow:auto; overscroll-behavior:contain; padding:26px 22px 20px; border-radius:18px; box-shadow:0 18px 50px #0f2c3066; text-align:center; transform:none; }
+.wampum-pop-words { display:grid; justify-items:center; gap:4px; }
+.wampum-pop-cover .wampum-pop-shell { grid-row:auto; width:88px; margin:0 0 18px; }
+.wampum-pop-cover .wampum-pop-shell .wampum-bead { right:calc(var(--turn, 0) * 18px - 6px); bottom:-6px; }
+.wampum-pop-cover .wampum-pop strong { font-size:18px; line-height:1.25; text-wrap:balance; }
+.wampum-pop-cover .wampum-pop small { font-size:15px; line-height:1.4; }
+.wampum-pop-cover .wampum-pop-go { width:100%; min-height:44px; margin:12px 0 0; padding:8px 14px; border:1px solid #6a4590; border-radius:10px; background:#6a4590; box-shadow:none; color:#fff; font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+.wampum-pop-cover .wampum-pop-close { top:4px; right:4px; width:44px; height:44px; background:radial-gradient(circle, #efe9f5 17px, #efe9f500 17.6px); color:#33283f; font-size:23px; }
+.wampum-pop-cover .wampum-pop > .wampum-about { top:4px; right:auto; bottom:auto; left:4px; }
+.wampum-pop-cover .wampum-found-actions { display:grid; width:100%; margin:12px 0 0; }
+@media (max-height:480px) { .wampum-pop-cover > .wampum-pop { width:min(420px, 100%); padding:16px 22px 14px; } .wampum-pop-cover .wampum-pop-shell { width:64px; margin-bottom:12px; } }
+
+/* Gifts: the four cards on a person's own profile, what they asked for, and the sheet that takes a request. One, two or four
+   to a row; in a row their pictures stand in places of one height, and their beads and buttons end on one line. */
+.wampum .wampum-gifts > p { margin:-6px 0 14px; }
+.wampum-gift-cards { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; margin-bottom:8px; }
+.wampum-gift { display:flex; flex-direction:column; gap:4px; margin:0; padding:14px; border-radius:12px; background:#eef4f1; color:#22302a; }
+.wampum-gift-picture { display:grid; place-items:center; height:132px; margin-bottom:6px; }
+@container (min-width:560px) { .wampum-gift-cards { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@container (min-width:960px) { .wampum-gift-cards { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+/* The print is a loose sheet with its white border; the calendar lies flat; the book stands, with its spine and its pages;
+   the map is a long, low plate. */
+.wampum-gift-print { box-sizing:border-box; display:block; width:136px; aspect-ratio:10 / 8; padding:8px; background:#fff; box-shadow:0 0 0 1px #0f2c3026, 2px 6px 11px #0f2c304d; transform:rotate(-4deg); }
+:is(.wampum, .wampum-sheet) .wampum-gift-print img { display:block; width:100%; height:100%; margin:0; border-radius:0; object-fit:cover; object-position:80% 50%; }
+.wampum-gift-calendar { display:block; width:150px; transform:rotate(2deg); }
+.wampum-gift-map { display:block; width:min(100%, 420px); }
+:is(.wampum, .wampum-sheet) :is(.wampum-gift-calendar, .wampum-gift-map) img { display:block; width:100%; height:auto; margin:0; border-radius:2px; box-shadow:0 0 0 1px #0f2c3026, 2px 6px 11px #0f2c304d; }
+.wampum-sheet .wampum-gift-large { display:grid; gap:12px; justify-items:center; margin:8px 0 16px; padding:20px; border-radius:12px; background:#eef4f1; }
+.wampum-gift-large .wampum-gift-map { width:100%; }
+.wampum-gift-large small { color:#4f5f55; font-size:14px; }
+.wampum-gift-book { position:relative; display:block; width:112px; aspect-ratio:1; transform-style:preserve-3d; transform:perspective(420px) rotateY(-30deg) rotateX(4deg); }
+:is(.wampum, .wampum-sheet) .wampum-gift-book img { position:absolute; inset:0; width:100%; height:100%; margin:0; border-radius:1px 3px 3px 1px; object-fit:cover; box-shadow:-2px 9px 12px #0f2c3059; transform:translateZ(8px); }
+.wampum-gift-book::before { content:""; position:absolute; top:2px; bottom:2px; right:-8px; width:16px; background:repeating-linear-gradient(90deg, #fffdf6 0 1px, #d9d2c3 1px 2px); transform:rotateY(90deg); }
+.wampum-gift-book::after { content:""; position:absolute; inset:0; border-radius:1px 3px 3px 1px; background:linear-gradient(90deg, #0006 0, #fff5 4%, #0004 8%, #0000 14%); transform:translateZ(8.5px); }
+.wampum-gift > div { display:grid; gap:4px; margin-top:auto; padding-top:6px; }
+.wampum-gift .wampum-meter { --bead:15px; }
+.wampum-gift strong, .wampum-asked strong { font-size:16px; line-height:1.3; }
+.wampum-gift > span:not(.wampum-gift-picture), .wampum-gift div > span:not(.wampum-meter), .wampum-asked span { color:#4f5f55; font-size:14.5px; line-height:1.4; }
+.wampum .wampum-asked { display:grid; gap:8px; margin:0 0 12px; padding:0; list-style:none; }
+.wampum .wampum-asked li { display:grid; gap:2px; justify-items:start; margin:0; padding:10px 12px; border-radius:10px; background:#eef4f1; color:#22302a; }
+.wampum-meter { --bead:13px; display:flex; gap:2px; margin:3px 0 1px; }
+.wampum-meter [data-bare] { opacity:.2; filter:grayscale(1); }
+:is(.wampum, .wampum-sheet) .wampum-button { width:auto; min-height:44px; margin:6px 0 0; padding:8px 16px; border:1px solid #245f44; border-radius:9px; background:#245f44; box-shadow:none; color:#fff; font:inherit; font-size:15px; font-weight:700; line-height:1.25; cursor:pointer; }
+:is(.wampum, .wampum-sheet) .wampum-button.is-quiet { background:#fff; color:#245f44; }
+:is(.wampum, .wampum-sheet) .wampum-button:disabled { opacity:.6; cursor:default; }
+:is(.wampum, .wampum-sheet) .wampum-link { min-height:44px; margin:0; padding:4px 0; border:0; background:none; box-shadow:none; color:inherit; font:inherit; font-size:15px; font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+:is(.wampum, .wampum-sheet) :is(.wampum-button, .wampum-link, .wampum-sheet-close):focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
+
+.wampum-cover { position:fixed; z-index:2147481000; inset:0; display:grid; place-items:center; padding:calc(12px + var(--app-top-safe, env(safe-area-inset-top, 0px))) 12px calc(12px + var(--app-bottom-safe, env(safe-area-inset-bottom, 0px))); background:#0f2c3099; }
+.wampum-sheet { position:relative; box-sizing:border-box; width:min(680px, 100%); max-height:100%; overflow:auto; overscroll-behavior:contain; padding:24px 24px 22px; border-radius:16px; background:#fff; box-shadow:0 24px 70px #0f2c3066; color:#22302a; font-size:16px; line-height:1.5; }
+.wampum-sheet:focus { outline:none; }
+.wampum-sheet h3 { margin:0 40px 6px 0; color:inherit; font-size:23px; line-height:1.25; }
+.wampum-sheet h4 { margin:18px 0 6px; color:inherit; font-size:18px; }
+.wampum-sheet p { margin:0 0 12px; }
+.wampum-sheet ul { margin:0 0 14px; padding-left:20px; }
+.wampum-sheet li { margin:0 0 6px; }
+.wampum-sheet .wampum-sheet-close { position:sticky; z-index:1; top:-14px; float:right; width:44px; height:44px; min-height:0; margin:-12px -12px 0 0; padding:0; border:0; border-radius:50%; background:#fff; box-shadow:none; color:#4f5f55; font:26px/1 sans-serif; cursor:pointer; }
+.wampum-sheet table { width:100%; margin:0 0 14px; border-collapse:collapse; font-size:15px; }
+.wampum-sheet :is(th, td) { padding:7px 10px 7px 0; border:0; border-bottom:1px solid #dfe6e1; background:none; color:inherit; text-align:left; vertical-align:top; }
+.wampum-sheet .wampum-meter { --bead:20px; margin:4px 0 10px; }
+.wampum-sheet fieldset { min-width:0; margin:0 0 16px; padding:0; border:0; }
+.wampum-sheet legend { margin:0 0 8px; padding:0; font-size:17px; font-weight:700; }
+.wampum-places { display:grid; grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:10px; max-height:min(372px, 46vh); overflow:auto; padding:4px; }
+.wampum-places label { position:relative; display:grid; gap:4px; align-content:start; cursor:pointer; }
+.wampum-places input { position:absolute; opacity:0; pointer-events:none; }
+.wampum-places img { width:100%; aspect-ratio:5 / 4; border-radius:6px; background:#e7eeea; object-fit:cover; }
+.wampum-places span { font-size:14px; line-height:1.3; }
+.wampum-places :checked + img { outline:4px solid #6a4590; outline-offset:-1px; }
+.wampum-places :checked ~ span { font-weight:700; }
+.wampum-places :focus-visible + img { outline:4px solid #b46c16; }
+.wampum-choice { display:grid; grid-template-columns:22px minmax(0, 1fr); gap:10px; align-items:start; min-height:40px; padding:6px 0; cursor:pointer; }
+.wampum-choice input { width:20px; height:20px; min-height:0; margin:2px 0 0; accent-color:#6a4590; }
+.wampum-fields { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+.wampum-fields[hidden] { display:none; }
+.wampum-fields .is-wide { grid-column:1 / -1; }
+.wampum-fields > label { display:grid; gap:4px; font-size:15px; font-weight:600; }
+.wampum-fields :is(input, select, textarea) { box-sizing:border-box; width:100%; min-height:44px; margin:0; padding:9px 11px; border:1px solid #9fb0a6; border-radius:8px; background:#fff; color:#22302a; font:inherit; font-size:16px; font-weight:400; }
+.wampum-fields :is(input, select, textarea):focus-visible { outline:3px solid #b46c16; outline-offset:1px; }
+.wampum-sheet form > .wampum-button { margin-top:14px; }
+.wampum-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.wampum-sheet .wampum-steps { display:grid; gap:4px; margin:6px 0 12px; padding-left:24px; }
+.wampum-sheet .wampum-error { margin:10px 0 0; padding:10px 12px; border-radius:8px; background:#fbeaea; color:#8d1d1d; }
+.wampum-sheet .wampum-small { margin:10px 0 0; color:#4f5f55; font-size:14px; }
+@media (max-width:480px) { .wampum-sheet { padding:18px 16px; } .wampum-places { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+
+/* The day's three beads: the card that hangs from them in the menu, and the same list on a person's own profile. */
+.wampum-today { --bar:10px; position:fixed; z-index:2147480900; box-sizing:border-box; width:min(372px, calc(100vw - 24px)); max-height:calc(100dvh - 24px - var(--app-top-safe, 0px) - var(--app-bottom-safe, 0px)); overflow:auto; overscroll-behavior:contain; padding:16px 18px 14px; border:1px solid #d3c8e2; border-radius:14px; background:#fff; box-shadow:0 14px 38px #0f2c3040; color:#22302a; font-size:15px; line-height:1.4; text-align:left; }
+.wampum-today:focus { outline:none; }
+.wampum-today h3 { margin:0 34px 12px 0; color:inherit; font-size:18px; line-height:1.3; }
+.wampum-tasks { display:grid; gap:14px; margin:0; padding:0; list-style:none; }
+.wampum-tasks li { display:grid; grid-template-columns:22px minmax(0, 1fr); gap:12px; align-items:start; margin:0; }
+.wampum-today li.is-pointed { margin:-8px -10px; padding:8px 10px; border-radius:10px; background:#f3eff8; }
+.wampum-tasks li strong { display:block; font-size:16px; line-height:1.3; }
+.wampum-tasks em { margin-left:5px; color:#6a4590; font-size:14px; font-style:normal; font-weight:600; }
+.wampum-tasks li span { display:block; color:#4f5f55; font-size:15px; line-height:1.4; }
+.wampum-tasks li span b { color:#22302a; }
+:is(.wampum-today, .wampum .wampum-tasks) p { display:flex; flex-wrap:wrap; gap:6px; margin:7px 0 0; }
+:is(.wampum-today, .wampum-tasks) p button:not(.wampum-link) { width:auto; min-height:36px; margin:0; padding:5px 12px; border:1px solid #b9a9cf; border-radius:8px; background:#fff; box-shadow:none; color:#4b2d70; font:inherit; font-weight:600; cursor:pointer; overflow-wrap:anywhere; }
+:is(.wampum-today, .wampum-tasks) p button:not(.wampum-link):hover { border-color:#6a4590; background:#f6f2fb; }
+:is(.wampum-today, .wampum-tasks) p button:disabled { border-color:#dfe3e0; background:#f3f5f4; color:#7a877f; text-decoration:line-through; cursor:default; }
+.wampum-today p button.is-main:not(.wampum-link) { border-color:#6a4590; background:#6a4590; color:#fff; }
+.wampum-today p button.is-main:not(.wampum-link):hover { background:#573679; }
+.wampum-today p.wampum-today-foot { display:block; margin-top:14px; padding-top:11px; border-top:1px solid #e4dfec; color:#4f5f55; }
+.wampum-today .wampum-link { width:auto; min-height:0; margin:0; padding:0; border:0; background:none; box-shadow:none; color:#4b2d70; font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+:is(.wampum-today, .wampum-tasks, .wampum-fresh) button:focus-visible { outline:3px solid #b46c16; outline-offset:1px; }
+.wampum-today .wampum-today-close { position:absolute; top:6px; right:6px; width:40px; height:40px; min-height:0; margin:0; padding:0; border:0; border-radius:50%; background:none; box-shadow:none; color:#4f5f55; font:24px/1 sans-serif; cursor:pointer; }
+@media (max-width:860px) { :is(.wampum-today, .wampum-tasks) p button:not(.wampum-link) { min-height:44px; min-width:44px; } }
+/* On a phone and in the app: in the middle of the faded page, each task a card of its own. */
+.wampum-pop-cover.is-day { padding-right:14px; padding-left:14px; }
+.is-day > .wampum-today { position:relative; width:min(400px, 100%); max-height:100%; padding:18px 16px 16px; border:0; border-radius:18px; box-shadow:0 18px 50px #0f2c3066; }
+.is-day > .wampum-today h3 { margin:0 38px 14px 2px; font-size:18px; }
+.is-day h3 .wampum-about { margin-right:-12px; margin-left:-5px; }
+.is-day .wampum-today-close { top:8px; right:8px; width:44px; height:44px; background:radial-gradient(circle, #efe9f5 17px, #efe9f500 17.6px); color:#33283f; font-size:23px; }
+.is-day .wampum-tasks { gap:10px; }
+.is-day .wampum-tasks li { position:relative; grid-template-columns:26px minmax(0, 1fr); gap:13px; align-items:center; padding:11px 30px 11px 14px; border:1px solid #ddd3ea; border-radius:13px; background:#f6f2fb; }
+.is-day .wampum-today-bead { width:26px; height:35.75px; }
+.is-day .wampum-tasks li strong { font-size:17px; }
+.is-day .wampum-tasks li span { color:#3f4f46; }
+/* The whole card is its button. */
+.is-day .wampum-task-go { width:auto; min-height:0; margin:0; padding:0; border:0; background:none; box-shadow:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.is-day .wampum-task-go::before { content:""; position:absolute; top:50%; right:14px; width:8px; height:8px; border:solid #6a4590; border-width:2px 2px 0 0; transform:translateY(-50%) rotate(45deg); }
+.is-day .wampum-task-go::after { content:""; position:absolute; inset:0; border-radius:13px; }
+.is-day .wampum-task-go:focus-visible { outline:none; }
+.is-day .wampum-task-go:focus-visible::after { outline:3px solid #b46c16; outline-offset:1px; }
+.is-day li:has([aria-expanded="true"]) { align-items:start; padding-right:14px; }
+.is-day .wampum-task-go[aria-expanded="true"]::before { top:22px; transform:rotate(135deg); }
+.is-day .wampum-tasks p { position:relative; z-index:1; margin-left:-39px; }
+.is-day .wampum-tasks p { gap:8px; margin-top:10px; }
+.is-day p button:not(.wampum-link) { min-height:44px; }
+.is-day p.wampum-today-foot { margin:12px 2px 0; padding:0; border:0; }
+@media (max-height:480px) and (min-width:600px) { .is-day > .wampum-today { width:min(900px, 100%); padding:14px 14px 12px; } .is-day > .wampum-today h3 { margin-bottom:10px; } .is-day .wampum-today-close { top:4px; right:4px; } .is-day .wampum-tasks { grid-template-columns:repeat(3, minmax(0, 1fr)); } .is-day .wampum-tasks li { align-items:start; padding:10px 28px 10px 12px; } .is-day li:has([aria-expanded="true"]) { padding-right:10px; } .is-day .wampum-tasks li span { font-size:14px; } .is-day .wampum-tasks p { margin-top:7px; gap:6px; } .is-day p.wampum-today-foot { margin-top:8px; } .is-day .wampum-task-go::before { top:25px; } }
+
+.wampum-guide { position:relative; z-index:1; display:grid; grid-template-columns:20px minmax(0, 1fr) 40px; gap:0 10px; align-items:start; box-sizing:border-box; width:100%; margin:0 0 14px; padding:10px 2px 11px 12px; border:1px solid #b9a9cf; border-radius:12px; background:#f3eff8; color:#22302a; font:400 15px/1.35 "Inter", system-ui, sans-serif; text-align:left; }
+.wampum-guide[hidden] { display:none; }
+/* A small point toward the thing it speaks of. */
+.wampum-guide:not(.is-floating)::after { content:""; position:absolute; bottom:-7px; left:26px; width:12px; height:12px; border:solid #b9a9cf; border-width:0 1px 1px 0; background:#f3eff8; transform:rotate(45deg); }
+.wampum-guide.is-floating { position:fixed; z-index:119; top:calc(var(--topbar-clearance, 60px) + 8px); right:12px; left:12px; width:auto; max-width:430px; margin:0 auto; background:#fffefa; box-shadow:0 6px 22px #0f2c3040; visibility:hidden; }
+.wampum-guide.is-floating.is-in { visibility:visible; }
+.wampum-guide strong { display:block; font-size:16px; line-height:1.3; }
+.wampum-guide strong small { display:inline; margin:0 8px 0 0; color:#5b3a7e; font-size:13px; font-weight:700; }
+.wampum-guide span { display:block; margin-top:1px; }
+.wampum-guide button { width:auto; min-width:0; margin:0; border:0; background:none; box-shadow:none; color:#4b2d70; font:inherit; cursor:pointer; }
+.wampum-guide .wampum-guide-go { min-height:40px; margin-top:8px; padding:7px 14px; border-radius:9px; background:#6a4590; color:#fff; font-weight:600; }
+.wampum-guide .wampum-guide-close { width:40px; height:40px; min-height:0; margin:-7px 0 0; padding:0; color:#4f5f55; font:24px/1 sans-serif; }
+.wampum-guide button:focus-visible { outline:3px solid #b46c16; outline-offset:1px; }
+[data-research-question-form] > .wampum-guide { grid-column:1 / -1; }
+.oral-stories-guide > .wampum-guide { width:auto; margin:0 10px 10px; }
 
 /* The bead hidden on the map: small beside a walker (24 pixels), with room around it for a finger. */
 .wampum-hidden-icon { border:0; background:none; }
@@ -77,17 +347,95 @@
 body:is(.land-history-active, .oral-stories-active, .learning-path-open, .profile-progress-map-mode, .mobile-profile-map-mode) .wampum-hidden { display:none; }
 
 /* On a phone the bottom holds the buttons and cards one is reaching for: the pop-up comes in at the top. */
-@media (max-width:767px) { .wampum-pop { top:calc(10px + var(--app-top-safe, env(safe-area-inset-top, 0px))); bottom:auto; } }
-@media (max-width:480px) {
-  .wampum-pop:not(.is-small) { grid-template-columns:104px minmax(0, 1fr); gap:5px 14px; padding:16px 40px 16px 14px; }
-  .wampum-pop-shell { width:104px; }
-  .wampum-pop:not(.is-small) strong { font-size:21px; }
-  .wampum-pop small { font-size:16px; }
-}
 @media (prefers-reduced-motion:no-preference) {
-  .wampum-pop { animation:wampum-pop-in .45s cubic-bezier(.2, .8, .3, 1.15) both, wampum-glow 1.5s ease-out .5s 2; }
-  .wampum-pop:not(.is-small) .wampum-bead { animation:wampum-made .7s cubic-bezier(.2, .7, .3, 1) both; animation-delay:calc(.35s + var(--turn) * .1s); }
-  @keyframes wampum-pop-in { from { opacity:0; transform:translate(-50%, 26px) scale(.94); } }
-  @keyframes wampum-glow { 40% { box-shadow:0 18px 54px #0f2c3073, 0 0 0 9px #7a55a559; } }
-  @keyframes wampum-made { from { opacity:0; transform:translate(-90px, 22px) rotate(-140deg) scale(.4); } 35% { opacity:1; } }
+  body > .wampum-pop { animation:wampum-pop-in .35s ease-out both; }
+  .wampum-pop-cover { animation:wampum-pop-fade .3s ease-out; }
+  @keyframes wampum-pop-fade { from { opacity:0; } }
+  .wampum-pop-shell .wampum-bead { animation:wampum-made .6s cubic-bezier(.2, .7, .3, 1) both; animation-delay:calc(.35s + var(--turn, 0) * .15s); }
+  @keyframes wampum-pop-in { from { opacity:0; transform:translate(-50%, 12px); } }
+  @keyframes wampum-made { from { opacity:0; transform:translate(-14px, -14px) rotate(-120deg) scale(.4); } }
 }
+
+/* Stickers for AR (stickers() in shared-wampum.js): some of those a draw can bring, all of them, one by itself, and a person's own. */
+.wampum-sheet .wampum-stickers { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin:0 0 14px; padding:0; list-style:none; }
+.wampum-sheet .wampum-stickers.is-all { grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); }
+.wampum-stickers > li { margin:0; }
+.wampum-sticker { display:grid; align-content:start; gap:2px; box-sizing:border-box; width:100%; height:100%; min-height:0; margin:0; padding:8px 8px 10px; border:1px solid #cfc3dc; border-radius:12px; background:#fff; box-shadow:none; color:#22302a; font:inherit; text-align:left; cursor:pointer; }
+.wampum-sticker:hover { border-color:#6a4590; }
+.wampum-sticker:focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
+.wampum-sticker strong { margin-top:5px; font-size:15px; line-height:1.25; overflow-wrap:anywhere; }
+.wampum-sticker small { color:#4f5f55; font-size:14px; line-height:1.3; }
+.wampum-sticker em { align-self:end; color:#5b3a7e; font-size:14px; font-style:normal; font-weight:700; }
+.wampum-sticker-picture { display:grid; place-items:center; box-sizing:border-box; aspect-ratio:5 / 4; padding:8px; border-radius:8px; background:#eef4f1; }
+.wampum-sticker-picture.is-dark { background:#33403a; }
+:is(.wampum, .wampum-sheet) .wampum-sticker-picture img { display:block; width:100%; height:100%; min-width:0; min-height:0; margin:0; border-radius:0; object-fit:contain; }
+.wampum-sticker-one { display:grid; grid-template-columns:minmax(0, 220px) minmax(0, 1fr); gap:18px; align-items:center; margin:0 0 14px; }
+.wampum-sticker-one p:last-child { margin-bottom:0; }
+.wampum-keep { white-space:nowrap; }
+.wampum-sheet .wampum-have { margin-top:14px; font-weight:600; }
+.wampum .wampum-mine ul { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin-bottom:10px; }
+@container (min-width:660px) { .wampum .wampum-mine ul { grid-template-columns:repeat(6, minmax(0, 1fr)); } }
+.wampum .wampum-mine > p { max-width:75ch; margin:-6px 0 0; }
+.wampum .wampum-mine strong { font-size:14px; font-weight:600; }
+.wampum-wigwam { display:grid; grid-template-columns:84px minmax(0, 1fr); gap:14px; align-items:center; }
+.wampum .wampum-wigwam h3 { margin:0; }
+.wampum .wampum-wigwam p { margin:4px 0 0; }
+@media (max-width:480px) { .wampum-sheet .wampum-sticker-one h3 { margin-right:22px; font-size:19px; } .wampum-sheet .wampum-stickers:not(.is-all) { gap:7px; } .wampum-stickers:not(.is-all) .wampum-sticker { padding:6px 6px 8px; } .wampum-sticker strong { font-size:14px; } .wampum-sticker-one { grid-template-columns:minmax(0, 118px) minmax(0, 1fr); gap:14px; } }
+
+/* The digital wigwam on the map: as large as the bead, for it is there to be found (Jeremy, 2026-12-26: "make them 70% of
+   their current size ... a little bit harder to find"), and it stands still. */
+.wampum-wigwam-picture { display:block; aspect-ratio:1; background:url("../images/little-wigwam.webp") center / contain no-repeat; }
+.wampum-hidden.is-wigwam { position:relative; border-radius:9px; }
+.wampum-hidden .wampum-wigwam-picture { width:14.7px; scale:max(.8, var(--biography-icon-scale, 1)); filter:drop-shadow(0 1px 1px #0f2c3059); }
+#map .is-3d > .wampum-wigwam-picture { visibility:hidden; }
+/* Under the pointer: a question mark in a white box, on a white line as the lands' boxes have. */
+.wampum-asks { position:absolute; bottom:18px; left:18px; width:52px; height:46px; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .12s, visibility .12s; }
+.wampum-asks svg { position:absolute; bottom:0; left:0; width:26px; height:26px; fill:none; stroke:#fff; stroke-width:1.8; stroke-linecap:round; }
+.wampum-asks .is-shade { stroke:#1c392b; stroke-width:3.2; stroke-opacity:.35; }
+.wampum-asks b { position:absolute; top:0; right:0; display:grid; place-items:center; box-sizing:border-box; width:32px; height:32px; border:1px solid rgba(31, 39, 31, .16); border-radius:6px; background:#fff; box-shadow:0 6px 14px rgba(23, 31, 25, .2); color:#1f3d2f; font:700 18px/1 system-ui, sans-serif; }
+.wampum-hidden:focus-visible > .wampum-asks { opacity:1; visibility:visible; }
+@media (hover:hover) { .wampum-hidden:hover > .wampum-asks { opacity:1; visibility:visible; } }
+.leaflet-marker-icon.wampum-hidden-icon:hover { z-index:9000 !important; }
+/* The week's wigwams: a button of the map's own (storeButton in shared-wampum.js), whole while one waits, an outline with a
+   question mark while one hides on the map, and an empty outline once one has been in both. On the website it stands in the bar after the newspaper and the bell, on a phone's browser under them. */
+.stored-wigwam { position:fixed; top:var(--desktop-shortcut-top); left:calc(var(--desktop-shortcut-left) + 2 * (var(--desktop-shortcut-size) + var(--desktop-shortcut-gap))); z-index:3401; display:grid; place-items:center; width:var(--desktop-shortcut-size); height:var(--desktop-shortcut-size); margin:0; padding:0; border:1px solid transparent; border-radius:8px; background:transparent; color:#1f3d2f; cursor:pointer; }
+.stored-wigwam:is(:hover, :focus-visible) { background:#eaf1e6; }
+.stored-wigwam:focus-visible { outline:3px solid rgba(47, 93, 74, .4); outline-offset:2px; }
+.stored-wigwam .wampum-wigwam-picture { width:26px; }
+.stored-wigwam svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.stored-wigwam .is-mark { stroke-width:2; }
+.stored-wigwam[data-state="empty"] svg { opacity:.62; }
+.stored-wigwam-count { position:absolute; top:-3px; right:-3px; display:grid; place-items:center; min-width:18px; height:18px; border-radius:9px; background:#245f44; color:#fff; font:700 11px/1 system-ui, sans-serif; }
+.stored-wigwam::after { content:"It waits here"; position:absolute; top:50%; left:calc(100% + 10px); padding:7px 11px; border-radius:9px; background:#1f3d2f; color:#fff; font:650 14px/1.2 system-ui, sans-serif; white-space:nowrap; opacity:0; visibility:hidden; transform:translateY(-50%); pointer-events:none; transition:opacity .3s ease, visibility .3s; }
+.stored-wigwam.is-fresh::after { opacity:1; visibility:visible; }
+.stored-wigwam.is-fresh .wampum-wigwam-picture { animation:stored-wigwam 1.1s ease-out; }
+@keyframes stored-wigwam { from { transform:scale(.4); opacity:0; } 55% { transform:scale(1.14); } }
+@media (max-width:860px) {
+  .stored-wigwam:not(.is-app) { top:204px; left:8px; z-index:890; width:44px; height:44px; border-color:rgba(31, 39, 31, .15); border-radius:10px; background:rgba(255, 255, 255, .96); box-shadow:0 8px 22px rgba(23, 31, 25, .16); }
+  /* (sideways there is no room for a third one under the bell: it stands beside the newspaper) */
+  @media (max-height:480px) { .stored-wigwam:not(.is-app) { top:104px; left:60px; } }
+  @media (max-width:640px) {
+    .stored-wigwam:not(.is-app) { top:calc(var(--brand-clearance, 88px) + 100px); grid-auto-flow:column; justify-content:start; gap:8px; width:104px; height:40px; padding:0 12px 0 9px; font:700 12px/1 system-ui, sans-serif; }
+    .stored-wigwam:not(.is-app) :is(.wampum-wigwam-picture, svg) { width:22px; height:22px; }
+    .stored-wigwam:not(.is-app)::before { content:"Wigwam"; order:1; }
+  }
+  body:is(.article-panel-open, .has-activity-panel-open, .has-notification-panel-open, .has-timeline-dock-open, .timeline-tall) .stored-wigwam:not(.is-app) { visibility:hidden; }
+}
+body.profile-progress-map-mode .stored-wigwam { visibility:hidden; }
+/* In the app it is the last of the buttons at the top left: under 3D or in one row with it, and beside the first where the
+   map is too low for five (mobile-map-no-fifth, positionMobileMapActionButtons in mobile-app.js). */
+.stored-wigwam.is-app { --first:var(--mobile-map-actions-top, calc(var(--app-top-safe) + 190px)); --edge:max(12px, var(--app-left-safe)); top:calc(var(--first) + 208px); left:var(--edge); z-index:18; width:44px; height:44px; border-color:#c9d3c8; background:rgba(251, 252, 250, .96); box-shadow:0 8px 20px rgba(20, 31, 23, .16); touch-action:manipulation; -webkit-touch-callout:none; user-select:none; }
+:is(.mobile-3d-button[hidden], .mobile-ar-button[hidden] + .mobile-3d-button) + .stored-wigwam.is-app { top:calc(var(--first) + 156px); }
+.mobile-ar-button[hidden] + .mobile-3d-button[hidden] + .stored-wigwam.is-app { top:calc(var(--first) + 104px); }
+.app.mobile-map-no-fifth .stored-wigwam.stored-wigwam.is-app { top:var(--first); left:calc(var(--edge) + 52px); }
+.app:is(.panel-maximized, .mobile-map-actions-hidden) .stored-wigwam.stored-wigwam.is-app, body:is(.has-open-search, .has-open-menu, .mobile-content-open) .stored-wigwam.stored-wigwam.is-app { display:none; }
+body.oral-stories-list-open .stored-wigwam { visibility:hidden; }
+/* A phone on its side in the Android app: the buttons are a row at the right, and this one is under the bell. */
+@media (max-height:560px) { body.native-android-app .app .stored-wigwam.stored-wigwam.is-app { top:calc(var(--first) + 52px); right:max(92px, var(--app-right-safe)); left:auto; } body.native-android-app .stored-wigwam.is-app::after { right:calc(100% + 10px); left:auto; } }
+/* A phone or a tablet on its side: one row, of which AR and 3D may be missing, and offline the first two. */
+body.android-device.tablet-landscape .app .stored-wigwam.stored-wigwam.is-app { --before:220px; top:var(--first); right:auto; left:max(var(--before), calc(var(--app-left-safe) + var(--before))); }
+body.android-device.tablet-landscape .app :is(.mobile-3d-button[hidden], .mobile-ar-button[hidden] + .mobile-3d-button) + .stored-wigwam.stored-wigwam.is-app { --before:168px; }
+body.android-device.tablet-landscape .app .mobile-ar-button[hidden] + .mobile-3d-button[hidden] + .stored-wigwam.stored-wigwam.is-app, body.android-device.tablet-landscape.offline-text-mode .app .stored-wigwam.stored-wigwam.is-app { --before:116px; }
+body.android-device.tablet-landscape .app .stored-wigwam.is-app::after { top:calc(100% + 24px); right:auto; left:0; }
+.wampum-found.is-wigwam > .wampum-wigwam-picture { grid-row:1 / 4; align-self:start; width:50px; }
+.wampum-pop-cover .wampum-found.is-wigwam > .wampum-wigwam-picture { grid-row:auto; width:96px; margin:0 0 8px; }
