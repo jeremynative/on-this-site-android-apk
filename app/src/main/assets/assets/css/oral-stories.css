@@ -40,6 +40,10 @@ body.oral-stories-active #map.leaflet-container:not(.nli-terrain-on) { backgroun
 body.oral-stories-active :is(.daily-card-stack, .daily-card-restore-dock, .monthly-support-goal, .research-question-shell, .timeline-dock, .event-map-callouts, .leaflet-polygon-label.detail, .mobile-startup-spotlight) { display:none !important; }
 body.oral-stories-active :is(.leaflet-biography-person-icon, .leaflet-biography-person-label, .leaflet-biography-person-quote, .mapbox-amethyst-ship-icon, .leaflet-amethyst-ship-icon, .mapbox-whaling-whale-icon, .leaflet-whaling-whale-icon, .mapbox-moving-dog-icon, .leaflet-moving-dog-icon, .native-animal-map-icon, .mobile-moving-biography-mapbox-icon, .mobile-moving-dog-mapbox-icon, .mobile-moving-whale-mapbox-icon, .mobile-moving-amethyst-ship-mapbox-icon) { display:none !important; }
 
+/* A desktop window: the list stands in the corner, on the strip at the window's foot. */
+@media (min-width:861px) {
+  :not(.mobile-map-shell) > .oral-stories-guide { right:0; bottom:var(--foot, 30px); border-width:1px 0 0 1px; border-radius:12px 0 0 0; }
+}
 /* In the sea south of the East End, where Long Island leaves the window free: two beside two, so it stays low. */
 @media (min-width:1001px) {
   .oral-stories-guide[open] { width:600px; }

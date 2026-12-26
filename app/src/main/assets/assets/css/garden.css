@@ -1,0 +1,397 @@
+/* The window of the three sisters garden (assets/js/garden.js). Loaded with it, on the first press. */
+.garden-open {
+  overflow: hidden;
+}
+
+.garden {
+  box-sizing: border-box;
+  width: min(1120px, calc(100vw - 40px));
+  height: min(700px, calc(100dvh - 40px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: #fffdf8;
+  color: #1f271f;
+  font-size: 16px;
+  line-height: 1.5;
+  box-shadow: 0 24px 70px rgba(10, 16, 12, 0.45);
+}
+
+.garden[open] {
+  display: grid;
+  grid-template: "stage words" minmax(0, 1fr) "stage steps" auto / minmax(0, 1fr) 368px;
+}
+
+/* Held on top by the browser (showModal); should it ever let go, it still stands whole above the page */
+.garden:not(:modal) {
+  position: fixed;
+  z-index: 2147482500;
+  inset: 0;
+  box-shadow: 0 0 0 100vmax rgba(17, 22, 18, 0.72);
+}
+
+.garden::backdrop {
+  background: rgba(17, 22, 18, 0.72);
+}
+
+.garden-stage {
+  position: relative;
+  grid-area: stage;
+  min-width: 0;
+  min-height: 0;
+  background: linear-gradient(#a9c4d6, #e8ede6 58%, #a7ad74 58%);
+}
+
+.garden-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: opacity 0.35s ease;
+}
+
+.garden.is-ready .garden-stage canvas {
+  opacity: 1;
+}
+
+.garden-stage canvas.is-over {
+  cursor: pointer;
+}
+
+.garden .garden-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(255, 253, 248, 0.92);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.garden .garden-status:empty {
+  display: none;
+}
+
+.garden-words {
+  display: flex;
+  grid-area: words;
+  flex-direction: column;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.garden-words p {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.garden-words .garden-when {
+  margin: 0 44px 4px 0;
+  color: #4f5f55;
+  font-size: 14px;
+}
+
+.garden-words h2 {
+  margin: 0 44px 12px 0;
+  color: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  outline: none;
+}
+
+.garden-words .garden-word {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 10px;
+  align-items: baseline;
+  margin: 16px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #eef4ee;
+}
+
+.garden-word b {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.garden-word small {
+  grid-column: 1 / -1;
+  color: #4f5f55;
+  font-size: 13.5px;
+}
+
+.garden-task {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid #d9e3de;
+}
+
+.garden-task:empty {
+  display: none;
+}
+
+.garden-words .garden-go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.garden-count {
+  color: #4f5f55;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.garden-button {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px solid #245f44;
+  border-radius: 9px;
+  background: #245f44;
+  box-shadow: none;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.garden-button.is-quiet {
+  background: #fff;
+  color: #245f44;
+}
+
+.garden-words .garden-read {
+  margin: 4px 0 0;
+}
+
+.garden-read a {
+  color: #245f44;
+  text-underline-offset: 3px;
+}
+
+/* The thirteen steps, one dot each, and the way back and on */
+.garden-steps {
+  display: grid;
+  grid-area: steps;
+  gap: 10px;
+  padding: 12px 24px 20px;
+  border-top: 1px solid #d9e3de;
+}
+
+.garden-steps .garden-turn {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+}
+
+.garden-turn .garden-button {
+  flex: 1;
+}
+
+.garden-turn .garden-button:disabled {
+  border-color: #c6d3cb;
+  background: #fff;
+  color: #6b7a71;
+  cursor: default;
+}
+
+.garden-days {
+  display: flex;
+  justify-content: space-between;
+  order: -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.garden-days li {
+  margin: 0;
+}
+
+.garden-days button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.garden-days button::before {
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 1.5px solid #7f9789;
+  border-radius: 50%;
+  content: "";
+}
+
+.garden-days .is-done button::before {
+  border-color: #245f44;
+  background: #245f44;
+}
+
+.garden-days .is-now button::before {
+  border-color: #245f44;
+  box-shadow: 0 0 0 3px #d5e6da;
+}
+
+.garden-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fffdf8;
+  box-shadow: none;
+  color: #1f271f;
+  font: 26px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+/* Only where something can hover: a finger would leave the colour behind */
+@media (hover: hover) {
+  .garden-button:hover {
+    background: #1c4c36;
+  }
+
+  .garden-button.is-quiet:not(:disabled):hover {
+    background: #eef4ee;
+  }
+
+  .garden-days button:hover::before {
+    border-color: #245f44;
+    background: #d5e6da;
+  }
+
+  .garden-close:hover {
+    background: #eef4ee;
+  }
+}
+
+.garden :is(button, a):focus-visible {
+  outline: 3px solid #b46c16;
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .garden {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .garden[open] {
+    grid-template: "stage" minmax(0, 1fr) "words" auto "steps" auto / minmax(0, 1fr);
+  }
+
+  .garden-words {
+    max-height: 46dvh;
+    padding: 16px 18px 12px;
+  }
+
+  .garden-steps {
+    gap: 8px;
+    padding: 8px 18px calc(12px + var(--app-bottom-safe, env(safe-area-inset-bottom, 0px)));
+  }
+
+  .garden-words :is(h2, .garden-when) {
+    margin-right: 0;
+  }
+
+  .garden-words h2 {
+    margin-bottom: 8px;
+    font-size: 22px;
+  }
+
+  .garden-words p {
+    margin-bottom: 10px;
+  }
+
+  .garden-words .garden-word {
+    margin: 10px 0;
+    padding: 8px 12px;
+  }
+
+  .garden-task {
+    padding-top: 12px;
+  }
+
+  .garden-close {
+    top: calc(10px + var(--app-top-safe, env(safe-area-inset-top, 0px)));
+    right: 10px;
+    box-shadow: 0 1px 6px rgba(10, 16, 12, 0.3);
+  }
+}
+
+/* A phone on its side: the picture beside the words again */
+@media (max-height: 520px) and (min-width: 560px) {
+  .garden {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .garden[open] {
+    grid-template: "stage words" minmax(0, 1fr) "steps words" auto / minmax(0, 1fr) 46%;
+  }
+
+  .garden-words {
+    max-height: none;
+    padding: 12px 16px calc(12px + var(--app-bottom-safe, env(safe-area-inset-bottom, 0px)));
+  }
+
+  .garden-steps {
+    padding: 8px 16px calc(8px + var(--app-bottom-safe, env(safe-area-inset-bottom, 0px)));
+    border-top: 0;
+  }
+
+  .garden-days {
+    display: none;
+  }
+
+  .garden-words :is(h2, .garden-when) {
+    margin-right: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-stage canvas {
+    transition: none;
+  }
+}

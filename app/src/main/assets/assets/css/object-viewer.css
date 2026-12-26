@@ -25,6 +25,14 @@
   grid-template: "stage words" minmax(0, 1fr) "drawer drawer" auto / minmax(0, 1fr) 340px;
 }
 
+/* Held on top by the browser (showModal); should it ever let go, it still stands whole above the page */
+.object-viewer:not(:modal) {
+  position: fixed;
+  z-index: 2147482500;
+  inset: 0;
+  box-shadow: 0 0 0 100vmax rgba(17, 22, 18, 0.78);
+}
+
 .object-viewer::backdrop {
   background: rgba(17, 22, 18, 0.78);
 }
@@ -489,5 +497,156 @@
 
   .object-viewer-drawer {
     display: none;
+  }
+}
+
+/* The little wigwam found on the map (bringReward): the stage fills the window, and one card says what to do. */
+.object-viewer.is-reward[open] {
+  grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.object-viewer.is-reward :is(.object-viewer-words, .object-viewer-drawer, .object-viewer-tools, .object-viewer-hint) {
+  display: none;
+}
+
+.object-viewer-gain {
+  position: absolute;
+  right: 0;
+  bottom: max(18px, var(--app-bottom-safe, env(safe-area-inset-bottom, 0px)));
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(420px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 12px 18px 14px;
+  border-radius: 12px;
+  background: #fffdf8;
+  box-shadow: 0 6px 24px rgba(10, 16, 12, 0.3);
+  text-align: center;
+  line-height: 1.4;
+}
+
+.object-viewer-gain[hidden] {
+  display: none;
+}
+
+.object-viewer-gain strong {
+  font-size: 18px;
+}
+
+.object-viewer-gain span {
+  text-wrap: balance;
+}
+
+.object-viewer-gain :is(strong, span):empty,
+.object-viewer-gain .object-viewer-gain-x {
+  display: none;
+}
+
+/* What was in it, a third of the way down, with the beads hung over it, the view dimmed behind and one cross to press. */
+.object-viewer-gain[data-kind="won"] {
+  top: 34%;
+  bottom: auto;
+  padding: 40px 24px 20px;
+  box-shadow: 0 0 0 100vmax rgba(10, 16, 12, 0.5);
+}
+
+.object-viewer-stage .object-viewer-strands {
+  right: auto;
+  bottom: auto;
+  pointer-events: none;
+}
+
+.object-viewer-stage canvas.press {
+  cursor: pointer;
+}
+
+.object-viewer-gain[data-kind="won"] .object-viewer-gain-x {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: block;
+  width: 44px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.object-viewer.won .object-viewer-close {
+  visibility: hidden;
+}
+
+/* Afterwards, only the way out at the foot. */
+.object-viewer-gain[data-kind="leave"] {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  text-shadow: 0 1px 4px #000;
+}
+
+.object-viewer-gain[data-kind="leave"] button {
+  min-width: 150px;
+  text-shadow: none;
+}
+
+.object-viewer-gain button {
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 9px 20px;
+  border: 0;
+  border-radius: 9px;
+  background: #4d3570;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.object-viewer-gain button[hidden] {
+  display: none;
+}
+
+.object-viewer-gain button:focus-visible {
+  outline: 3px solid #b46c16;
+  outline-offset: 2px;
+}
+
+/* On a phone held sideways its button stands beside the words, so the wigwam stays in view. */
+@media (max-height: 500px) {
+  .object-viewer-gain:not([data-kind="won"]) {
+    grid-template-columns: auto auto;
+    column-gap: 18px;
+    align-items: center;
+    max-width: min(620px, calc(100% - 32px));
+    text-align: left;
+  }
+
+  .object-viewer-gain:not([data-kind="won"]) :is(strong, span) {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .object-viewer-gain:not([data-kind="won"]) button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin-top: 0;
+  }
+
+  /* No room over the card: the beads hang beside it. */
+  .object-viewer-gain[data-kind="won"] {
+    top: 0;
+    bottom: 0;
+    left: auto;
+    right: 24px;
+    height: fit-content;
+    max-width: 46%;
+    margin: auto 0;
   }
 }

@@ -68,6 +68,25 @@
 .reading-page .related-site-reason { display: inline; margin: 0; padding: 0; background: none; color: inherit; font: inherit; text-transform: none; }
 .reading-page .place-adoption-byline { font-weight: 600; }
 
+[data-adopt-place-section] { scroll-margin-top: 104px; }
+[data-support-form] .support-check span { font-weight: 500; }
+.support-complete button { margin-top: 12px; }
+/* The form to adopt a place: what it is each month. */
+[data-adoption] .support-each-month { margin-bottom: 6px; }
+[data-adoption] .support-amount-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Who adopted the place, under its name: the mouse or the keyboard on it shows what an adoption is, a press goes to its part of
+   the page (shared-support-utils.js). */
+.place-adoption-byline { position: relative; font-style: italic; }
+.place-adoption-byline [data-adoption-reveal] { display: inline; min-height: 0; margin: 0; padding: 4px 0; border: 0; border-radius: 3px; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.adoption-tip { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; display: none; width: max-content; max-width: min(300px, 100%); padding: 10px 12px; border: 1px solid rgba(40, 93, 72, 0.24); border-radius: 8px; background: #fff; box-shadow: 0 6px 20px rgba(20, 40, 30, 0.18); color: #25352d; font-size: 13.5px; font-style: normal; font-weight: 400; line-height: 1.45; }
+.adoption-tip strong { display: block; margin-bottom: 2px; color: #24503f; font-weight: 700; }
+.place-adoption-byline [data-adoption-reveal]:focus-visible + .adoption-tip { display: block; }
+@media (hover: hover) {
+  .place-adoption-byline [data-adoption-reveal]:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .place-adoption-byline [data-adoption-reveal]:hover + .adoption-tip { display: block; }
+}
+
 /* Tags: quiet labels under the name, all the same height. */
 .reading-page :is(.site-tag-actions, .tag-list) { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
 .reading-page .tag-list-label { display: none; }
@@ -128,17 +147,17 @@
 }
 /* The page's first section starts under its picture or summary, with no line. */
 .reading-page :is(.article-body, .detail-body) > .section:not(.article-text, .related-sites-section, .section ~ .section),
-.reading-page :is(.article-body, .detail-body) > .section.article-text:not(.section ~ .section) > .reading-part:first-child { padding-top: 8px; border-top: 0; }
+.reading-page :is(.article-body, .detail-body) > .section.article-text:not(.section ~ .section) > .section-content > .reading-part:first-child { padding-top: 8px; border-top: 0; }
 .reading-page .section .section { margin-top: 24px; }
 .reading-page .section .site-plant-grid { margin-top: 20px; padding: 0; border-top: 0; }
 /* The header picture's caption, where an article opens with it, stands under the picture. */
-.reading-page .section-content > figure.content-caption:first-child { margin: 0 0 14px; padding: 0 var(--read-pad); }
-.reading-page .section-content > figure.content-caption:first-child figcaption { max-width: none; margin: 0; }
+.reading-page .article-text > .section-content > figure.content-caption:first-child { margin: 0 0 14px; padding: 0 var(--read-pad); }
+.reading-page .article-text > .section-content > figure.content-caption:first-child figcaption { max-width: none; margin: 0; }
 /* Why the place matters: the one tinted part, with room around it instead of lines. */
 .reading-page .section.why-matters-section:not(.article-text, .related-sites-section, .section .section),
 .reading-page .reading-part.is-why { margin: 14px 0; padding: 22px var(--read-pad) 24px; border-top: 0; border-radius: 12px; background: #eaf2eb; }
 .reading-page :is(.why-matters-section, .is-why) + :is(.section, .reading-part),
-.reading-page .article-text:has(> .reading-part.is-why:last-child) + .section { border-top: 0; }
+.reading-page .article-text:has(> .section-content > .reading-part.is-why:last-child) + .section { border-top: 0; }
 /* In a wide panel the header picture keeps to the text's column, with rounded corners. */
 @container reading (min-width: 775px) {
   .reading-page .article-body > :is(.hero-image, .site-hero-carousel):not(.is-compact) { width: 100%; margin: 14px 0 12px; border-radius: 14px; overflow: hidden; }
@@ -147,6 +166,10 @@
   .reading-page :is(.article-summary, .section-content, .section > p, .timeline-body, .historic-moment-body) { font-size: 17px; }
   .reading-page .related-site-card { font-size: 16px; }
 }
+/* An old gallery's squares (shared-html-utils.js, arrangeGalleries): three in a row, more in a wide panel. */
+.reading-page .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; margin: 12px 0 0; }
+.reading-page .gallery-grid .gallery-item { margin: 0; }
+.reading-page .gallery-grid .gallery-item img { display: block; width: 100%; height: auto; margin: 0; aspect-ratio: 1; object-fit: cover; border-radius: 6px; }
 /* A tall drawing or portrait does not fill the screen in a wide panel. */
 @container reading (min-width: 620px) {
   .reading-page :is(.section-content, .timeline-body, .historic-moment-body) figure:not([class*="grid"], [class*="gallery"]) img:only-of-type { width: auto; max-width: 100%; height: auto; max-height: 520px; }
@@ -192,6 +215,7 @@
 .reading-page .section-content :is(h1, h2, h3, h4) + :is(h3, h4, h5, h6) { margin-top: 6px; }
 .reading-page .reading-part > :is(h1, h2):first-child + :is(h3, h4), .reading-page .section > h3 + .section-content > :is(h3, h4):first-child { margin-top: 12px; }
 .reading-page .reading-part > :first-child,
+.reading-page .reading-part:first-child > .biography-narrative:first-child > :first-child,
 .reading-page .section-content > :first-child:not(h3 + .section-content > :is(h3, h4)),
 .reading-page :is(.timeline-body, .historic-moment-body) > :first-child { margin-top: 0; }
 
@@ -334,6 +358,8 @@
   border-radius: 8px;
   background: #fdf6dc;
 }
+/* In a long list the space after a moment is its own margin: the picked-out one lay against the next one's date. */
+.reading-page .moment-period > :is(.historic-moment.active, .timeline-item.timeline-reading-focus) { margin-bottom: 16px; }
 .reading-page :is(.historic-moment, .timeline-item) > :is(.article-actions, .actions) { margin-top: 8px; padding: 0; }
 
 .reading-page .timeline-source-info {
@@ -374,6 +400,8 @@
 .reading-page .source-reference-card:focus { outline: none; background: #fdf6dc; box-shadow: 0 0 0 8px #fdf6dc; border-radius: 4px; }
 .reading-page .timeline-source-popover { border-color: #d5ddd4; font-size: 13.5px; font-weight: 400; line-height: 1.5; }
 .reading-page .historic-moment > .timeline-source-popover { top: 28px; right: 0; bottom: auto; }
+/* The app's moments: the note opens under its button too, over the words, not below the moment's last line. */
+.reading-page .timeline-item > .timeline-source-popover { position: absolute; z-index: 3; top: 30px; right: 0; width: max-content; max-width: min(100%, 420px); box-sizing: border-box; box-shadow: 0 8px 22px rgba(21, 43, 32, .18); }
 .reading-page .section.has-source > .timeline-source-popover { right: auto; bottom: 44px; left: var(--read-pad); }
 .reading-page .timeline-source-copy-hint { border-top: 0; padding-top: 0; color: var(--read-quiet); font-size: 12.5px; font-weight: 400; }
 
@@ -385,19 +413,41 @@
 .reading-page :is(.biography-timeline-entry, .mobile-biography-timeline-entry).is-map-focused { margin: -10px -12px; padding: 10px 12px; border-radius: 8px; background: var(--read-tint); box-shadow: none; }
 
 /* The offer of a print: one quiet line under the picture. */
-.reading-page .print-panel { width: auto; margin: -2px 0 0; padding: 0 var(--read-pad); border: 0; background: none; box-shadow: none; }
-.reading-page .print-panel summary {
-  width: fit-content;
-  padding: 2px 0;
-  color: var(--read-green);
-  font-size: 13.5px;
-  font-weight: 400;
+/* Under a place's photograph: one line that opens its order (printSupportPanel in shared-print-support-utils.js). */
+.print-panel {
+  margin: 8px 0 0;
+}
+
+.print-offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #244d3d;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.print-offer strong {
+  font-weight: 650;
   text-decoration: underline;
-  text-decoration-color: rgba(47, 90, 73, 0.45);
+  text-decoration-color: rgba(36, 77, 61, 0.35);
   text-underline-offset: 3px;
 }
-.reading-page .print-panel[open] { margin: 0; padding: 14px var(--read-pad) 16px; border: 1px solid var(--read-rule); border-radius: 12px; background: #fff; }
-.reading-page .print-panel[open] summary { padding: 0 0 10px; font-weight: 600; text-decoration: none; }
+
+.print-offer:is(:hover, :focus-visible) strong { text-decoration-color: currentColor; }
+.print-offer span { color: var(--muted); }
+@media (max-width: 860px) { .print-offer { min-height: 44px; } }
+.reading-page .print-panel { margin: -2px 0 0; padding: 0 var(--read-pad); }
+.reading-page .print-offer { font-size: 13.5px; }
+.reading-page .print-offer strong { color: var(--read-green); }
 
 /* Visiting, check-ins and the conversation under a page are sections like any other. */
 .reading-page .respect-note { padding: 0; border: 0; background: none; }
@@ -461,7 +511,7 @@
 .reading-page .site-plant-card-action { padding: 6px 12px; border-color: #c9d6cb; font-size: 13.5px; font-weight: 600; }
 
 /* A news post's picture. */
-.reading-page .blog-hero { margin: 16px 0; border-radius: 0; background: none; }
+.reading-page .blog-hero { margin: 16px 0; padding: 0 var(--read-pad); border-radius: 0; background: none; }
 .reading-page .blog-hero > img { border-radius: 8px; background: none; }
 .reading-page .blog-hero figcaption { padding: 7px 0 0; background: none; color: var(--read-quiet); font-size: 13.5px; line-height: 1.45; }
 
@@ -546,6 +596,10 @@
 .reading-page .adopt-place-sign p { color: var(--read-ink); font-size: 15px; line-height: 1.5; }
 .reading-page .adopt-place-sign .adopt-place-note { color: var(--read-quiet); font-size: 13.5px; }
 .reading-page .adopt-place-button { border-color: var(--read-green); background: var(--read-green); color: #fff; }
+.reading-page .adopt-place-sign .adopt-place-message { font-size: 17px; font-style: italic; }
+.reading-page .adopt-place-sign .adopt-place-near { margin-top: 6px; font-weight: 600; }
+.reading-page .adopt-place-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.reading-page .adopt-place-choices .adopt-place-button { margin: 0; border: 1px solid var(--read-green); background: none; color: var(--read-green); }
 
 /* Questions and other folded parts. */
 .reading-page .public-faq-section { gap: 8px; margin-top: 0; padding-top: 0; border-top: 0; }
@@ -588,7 +642,7 @@
 #detail.reading-page .detail-head { padding-right: 26px; padding-left: 26px; border-bottom: 0; background: #fff; }
 #detail.reading-page .detail-body { padding-right: 10px; padding-left: 10px; }
 #detail.reading-page .detail-body > :is(.hero, .site-hero-carousel):not(.is-compact) { display: block; width: calc(100% + 20px); margin: 0 -10px 12px; border-radius: 0; }
-#detail.reading-page .detail-body > :is(.tag-list, .site-tag-actions, .actions) { margin-top: 14px; padding: 0 var(--read-pad); }
+#detail.reading-page .detail-body > :is(.tag-list, .site-tag-actions, .actions) { margin: 14px 0; padding: 0 var(--read-pad); }
 #detail.reading-page .detail-meta:empty { display: none; }
 
 /* PBS's player takes the smallest copy of a film wider than itself, and its two smallest run at 10 and 15 frames a second:
@@ -620,3 +674,117 @@
 @supports not (transform: scale(calc(100cqw / 496px))) {
   .wide-player > iframe[src] { width: 100%; transform: none; }
 }
+
+/* How far along something is, as a strand of wampum beads: purple as far as it has come, grey for the rest. The strips hold
+   ten purple and ten grey beads of the project's own (wampum-beads.webp), lying and hanging. */
+:is(.support-meter, .monthly-support-progress, .learn-path-progress progress, .mobile-learning-path-intro progress) { height:12px; border:0; border-radius:0; background:url("../images/wampum-strand.webp") 0 100% / auto 200% repeat-x; }
+:is(.support-meter, .monthly-support-progress) > span { min-width:0; border-radius:0; background:url("../images/wampum-strand.webp") 0 0 / auto 200% repeat-x; }
+:is(.learn-path-progress, .mobile-learning-path-intro) progress { appearance:none; }
+:is(.learn-path-progress, .mobile-learning-path-intro) progress::-webkit-progress-bar { background:none; }
+:is(.learn-path-progress, .mobile-learning-path-intro) progress::-webkit-progress-value { background:url("../images/wampum-strand.webp") 0 0 / auto 200% repeat-x; }
+:is(.learn-path-progress, .mobile-learning-path-intro) progress::-moz-progress-bar { background:url("../images/wampum-strand.webp") 0 0 / auto 200% repeat-x; }
+.monthly-support-thermometer { display:block; flex:none; width:36px; height:12px; background:url("../images/wampum-strand.webp") 0 100% / auto 200% repeat-x; }
+.monthly-support-thermometer > span { display:block; height:100%; background:url("../images/wampum-strand.webp") 0 0 / auto 200% repeat-x; }
+@media (max-width:1279px) { .monthly-support-thermometer { display:none; } }
+/* One of the day's three beads: whole while it can be earned, its outline once it is (showDaily in shared-profile-utils.js). */
+/* A contributor's profile fills the screen, and this button brings the map of what they did. Which of its two names shows
+   follows the page. On the map the beads step aside. */
+.profile-map-toggle { flex:none; width:auto; min-height:44px; margin:0; padding:8px 15px; border:1px solid #4b2d70; border-radius:10px; background:#4b2d70; box-shadow:none; color:#fff; font:inherit; font-size:15px; font-weight:700; line-height:1.2; white-space:nowrap; cursor:pointer; }
+.profile-map-toggle:hover { background:#3a2158; }
+.profile-map-toggle:focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
+body:is(.profile-progress-map-mode, .mobile-profile-map-mode) .profile-map-toggle span:first-child, body:not(.profile-progress-map-mode, .mobile-profile-map-mode) .profile-map-toggle span:last-child { display:none; }
+body:is(.profile-progress-map-mode, .mobile-profile-map-mode) .wampum { display:none; }
+body:not(.profile-progress-map-mode) .profile-progress-overview, body:not(.mobile-profile-map-mode) .mobile-profile-progress-overview { display:none; }
+[data-daily-bead]::before, .wampum-today-bead { content:""; display:block; width:22px; height:30.25px; background:url("../images/wampum-beads.webp") 0 0 / 1200% 100% no-repeat; }
+[data-daily-bead]:nth-of-type(2)::before, li:nth-child(2) > .wampum-today-bead { background-position-x:27.2727%; }
+[data-daily-bead]:nth-of-type(3)::before, li:nth-child(3) > .wampum-today-bead { background-position-x:45.4545%; }
+[data-daily-bead].is-done::before, .is-done > .wampum-today-bead { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 66' fill='none' stroke='%236a4590' stroke-width='3.4'%3E%3Cellipse cx='24' cy='11' rx='19' ry='7.5'/%3E%3Cellipse cx='24' cy='11' rx='5' ry='2'/%3E%3Cpath d='M5 11v44c0 4 8 8 19 8s19-4 19-8V11'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+[data-daily-bead]:hover::before { transform:translateY(-1px); }
+[data-daily-bead]:focus-visible { outline:3px solid #b46c16; outline-offset:-2px; }
+.profile-beads { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.profile-beads::before { content:""; display:inline-block; width:10px; height:13.75px; margin:0 4px 0 3px; vertical-align:-2px; background:url("../images/wampum-strand-hanging.webp") 0 0 / 200% auto no-repeat; }
+.profile-beads.is-white::before { background:url("../images/wampum-beads.webp") 72.7273% 0 / 1200% 100% no-repeat; }
+.bead-count { white-space:nowrap; }
+.bead-count > * + * { margin-left:7px; }
+/* Under the beads, alike on the website and in the app: white parts on the pale page. What was done and the beads it brought,
+   the level in a sentence, the badges, the account (levelHtml, badgesHtml in shared-profile-utils.js;
+   Jeremy, 2026-12-25: "everything below that seems pretty messy and needs to be redesigned"). */
+.profile-part, .profile-mini-feed { display:grid; align-content:start; gap:12px; box-sizing:border-box; min-width:0; margin:0; padding:16px; border:1px solid #d9e3de; border-radius:14px; background:#fff; color:#33453c; font-size:15px; line-height:1.45; }
+.profile-mini-feed { row-gap:0; }
+.profile-part :is(h3, h4, p), .profile-mini-feed :is(h3, p) { margin:0; }
+:is(.profile-part, .profile-mini-feed) h3 { color:#1c3b2e; font-size:20px; line-height:1.25; }
+.profile-mini-feed > h3 { margin-bottom:8px; }
+.profile-part h4 { color:#1c3b2e; font-size:16px; }
+.contributor-tier-card p { margin-top:4px; }
+.profile-badges { display:flex; flex-wrap:wrap; gap:6px; }
+.profile-badges span { padding:4px 10px; border-radius:999px; background:#f3eff8; color:#43286a; font-size:13px; line-height:1.3; }
+.profile-more { display:flex; flex-wrap:wrap; gap:0 20px; }
+.profile-more button, .profile-feed-title { display:inline; margin:0; padding:0; border:0; background:none; box-shadow:none; color:#24513f; font:inherit; text-align:left; text-decoration:underline; text-decoration-color:#9fb8ab; text-underline-offset:3px; cursor:pointer; }
+.profile-more button { min-height:44px; }
+:is(.profile-more button, .profile-feed-title):hover { text-decoration-color:currentColor; }
+:is(.profile-more button, .profile-feed-title):focus-visible { outline:3px solid #b46c16; outline-offset:2px; }
+.profile-feed-row { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:12px; align-items:start; padding:10px 0; border-top:1px solid #e3eae6; }
+.profile-feed-row :is(strong, .profile-feed-title), .profile-activity-item .profile-feed-title { color:#24513f; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+.profile-feed-row strong { display:block; color:#24332c; }
+.profile-activity-date { display:block; color:#5b6b63; font-size:13px; }
+.profile-feed-row p { margin-top:2px; font-size:14px; line-height:1.4; }
+.profile-feed-row .bead-count { padding-top:1px; color:#24332c; font-weight:600; }
+.profile-activity-item { display:grid; justify-items:start; gap:4px; padding:10px 0; border-top:1px solid #e3eae6; }
+.profile-activity-item img { max-width:100%; }
+/* A moment's number on the map stands in the list only beside the map. */
+body:not(.profile-progress-map-mode, .mobile-profile-map-mode) .profile-feed-map-stop { display:none; }
+.profile-feed-map-stop { display:grid; place-items:center; width:28px; height:28px; padding:0; border:0; border-radius:50%; background:#315c48; color:#fff; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+body:is(.profile-progress-map-mode, .mobile-profile-map-mode) .profile-feed-row.is-map-linked { grid-template-columns:auto minmax(0, 1fr) auto; cursor:pointer; }
+.profile-feed-row.is-map-linked:is(:focus-visible, .is-map-selected), body:is(.profile-progress-map-mode, .mobile-profile-map-mode) .profile-feed-row.is-map-linked:hover { background:#eff5f1; box-shadow:0 0 0 4px #eff5f1; outline:none; }
+:is(.profile-progress-details, .points-breakdown):not([hidden]) { display:grid; gap:8px; }
+:is(.profile-progress-details, .points-breakdown)[hidden] { display:none; }
+.profile-progress-grid, .profile-achievement-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap:0 24px; margin-bottom:8px; }
+.profile-progress-row { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:12px; align-items:start; min-height:44px; padding:8px 0; border:0; border-top:1px solid #e3eae6; background:none; color:#33453c; font:inherit; text-align:left; }
+.profile-progress-row small { display:block; color:#5b6b63; font-size:13px; font-weight:400; line-height:1.35; }
+.profile-progress-row strong { font-weight:600; }
+.points-breakdown-row { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:12px; max-width:420px; }
+.points-breakdown-row strong { font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
+.contributor-account-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.contributor-account-actions > .headset-login { display:contents; }
+.contributor-account-actions .headset-code { flex:1 0 100%; }
+.contributor-account-actions :is(.button, .action) { flex:1 1 130px; min-height:44px; box-sizing:border-box; font-size:14px; font-weight:600; }
+.profile-part details { margin:0; }
+/* Historic moments among the search results, on the website and in the app: a date and a title each. */
+.search-moments { margin: 14px 0; padding: 4px 16px 8px; border: 1px solid #d7ded9; border-radius: 12px; background: #fff; }
+.search-moments h3 { margin: 10px 0 4px; color: #24513f; font-size: 16px; }
+.search-moments a { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid #e6ebe8; color: #1f2d27; font-size: 15px; line-height: 1.35; text-decoration: none; }
+.search-moments > a:first-child { border-top: 0; }
+.search-moments a:is(:hover, :focus-visible) { color: #2f6b52; text-decoration: underline; }
+.search-moments span { color: #5b6b63; font-size: 13px; }
+/* On paper: the open page alone and whole, with its references, without the map, the menus and the buttons. Until
+   2026-12-23 a printed article was one sheet of map and menu with none of its text. */
+@media print {
+  html:has(body > .reading-page.open), body:has(> .reading-page.open) { position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+  body:has(> .reading-page.open) > :not(.reading-page.open) { display: none !important; }
+  body > .reading-page.open { position: static !important; display: block !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; transform: none !important; border: 0 !important; box-shadow: none !important; background: #fff !important; container-type: normal; }
+  .reading-page.open :is(.article-head, .article-body, .detail-head, .detail-body) { position: static !important; display: block !important; height: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #fff !important; }
+  .reading-page.open :is(button:not(.article-meta-link), iframe, video, audio, .article-contents, .article-hero-dock, .detail-hero-dock, .article-resize, .detail-drawer-handle, .site-tag-actions, .tag-list, .detail-territory-link, .print-panel, .adopt-place-section, .discussion-section, .checkin-history-section, .actions) { display: none !important; }
+  .reading-page.open :is(.section, .reading-part, .timeline-item, .historic-moment) { margin: 0 0 14px !important; padding: 0 !important; border-color: #ccc !important; box-shadow: none !important; background: none !important; }
+  .reading-page.open :is(h2, h3, h4) { break-after: avoid; }
+  .reading-page.open :is(figure, img, blockquote, .gallery-item) { break-inside: avoid; }
+  .reading-page.open img { max-height: 4.5in !important; width: auto !important; max-width: 100% !important; object-fit: contain !important; }
+  .reading-page.open .gallery-grid img { width: 100% !important; max-height: none !important; }
+  .reading-page.open details::details-content { display: block; height: auto; content-visibility: visible; }
+  .reading-page.open summary::after, .reading-page.open .article-footnote-return { display: none !important; }
+  .reading-page.open :is(.article-meta, .article-summary, .summary, .detail-facts, .detail-meta, .respect-note, .site-hero-image-credit) { margin-left: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+  .reading-page.open::before { display: block; content: "On This Site · nativelongisland.com"; margin: 0 0 6px; color: #555; font-size: 12px; }
+  .reading-page.open :is(.article-head, .detail-head) h2 { font-size: 25px !important; }
+  /* The Learn page: its lists of books and activities are what a teacher prints. */
+  html:has(body > .guided-paths-shell.is-expanded), body:has(> .guided-paths-shell.is-expanded) { position: static !important; height: auto !important; overflow: visible !important; }
+  body:has(> .guided-paths-shell.is-expanded) > :not(.guided-paths-shell) { display: none !important; }
+  .guided-paths-shell.is-expanded, .guided-paths-shell.is-expanded .guided-paths-drawer { position: static !important; transform: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: none !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; overflow: visible !important; }
+  .guided-paths-shell.is-expanded :is(.learn-view-tabs, .learn-levels, .learn-close, .learn-hero-model, button, form) { display: none !important; }
+  .guided-paths-shell.is-expanded :is(article, li) { break-inside: avoid; }
+  .guided-paths-shell.is-expanded .learn-hero, .guided-paths-shell.is-expanded .learn-hero * { color: #1f4a3c !important; background: none !important; }
+}
+
+/* What stands below a page's dated moments waits for them (waitForMoments), so nothing is pushed off the screen. */
+.moments-coming > :is([data-desktop-wiki-timeline-slot], [data-desktop-site-timeline-slot], [data-mobile-wiki-biography-path], [data-mobile-site-timeline-slot]) ~ * { visibility: hidden; }
+
+/* A press whose work draws the map again (answerFirst). */
+.is-answering { opacity: .7; }

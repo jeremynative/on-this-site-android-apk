@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The app's own copy of the map, for when you have no connection, is up to date: the newest places, stories and people.
+  Test: Turn on airplane mode and open the app: the map comes up with its places. Press a place: its page opens to read, without pictures. Then turn airplane mode off.
 - George Lewis Fowler Sr. and Anthony Beaman are drawn from their photograph with Eliza Fowler Beaman: a dark suit, and a light jacket.
   Test: On the flat map, turn on Biographies in Labels and look for the two men: one in a dark suit and tie, one in a light jacket over dark trousers.
 - People on the map have their own look: hair, hats, clothes and glasses drawn from the picture on their page, and their own skin color. People of the 1600s without a picture wear a plain mantle.
@@ -34,11 +36,11 @@ works out by itself which lines are new (`scripts/release-notes.js`).
   Test: Open AR, press Place and open "Native plants (3D)". Choose the strawberry in fruit, tap the ground: it grows there with its name beside it. Walk around it: it stays put. In your profile, the plants are among the stickers your beads bring.
 - Five more things made by hand in AR: three more Shinnecock baskets, the Fowler family's splint basket and Caroline Brewer's beaded purse of 1845.
   Test: Open AR, press Place and open "Made by hand (3D)". The five are there beside the first basket, the Fowler bowl and the pocketbook, each with its picture. Set the tall basket down: it stands on the floor at its real size, and its card tells its story. The Fowler basket is among the Montauk stickers.
-- In the little wigwam, the message about your beads now shows every one of them, hanging on strings, and a purple light glows from the door.
-  Test: Find the little wigwam on the map and press "Set it down in AR". Tap the floor: purple light shines out of the door. Walk in and go up to the purple orb. The message comes with all your beads hanging over it, and the camera buttons are gone. Press "Look around", then tap the beads on the stump: the message comes back, and no beads are given twice.
-- In the little wigwam you found, a glowing orb now floats over a tree stump. Walk up to it, and your wampum beads pour out.
-  Test: Find the little wigwam on the map and press "Set it down in AR". Only the wigwam, its white ring and the X are on the screen. Tap the floor, walk in and go up to the stump. The orb opens, the beads fall onto the stump, and a note says how many you were given. Press "Look around": Photo, Video and Close stay at the bottom, and Close leaves AR.
-- A little wigwam is hidden on the map every week. Find it, set it down in AR and walk in: the shells inside become beads on your wampum belt.
+- In the digital wigwam, the message about your beads now shows every one of them, hanging on strings, and a purple light glows from the door.
+  Test: Find the digital wigwam on the map and press "Set it down in AR". Tap the floor: purple light shines out of the door. Walk in and go up to the purple orb. The message comes with all your beads hanging over it, and the camera buttons are gone. Press "Look around", then tap the beads on the stump: the message comes back, and no beads are given twice.
+- In the digital wigwam you found, a glowing orb now floats over a tree stump. Walk up to it, and your wampum beads pour out.
+  Test: Find the digital wigwam on the map and press "Set it down in AR". Only the wigwam, its white ring and the X are on the screen. Tap the floor, walk in and go up to the stump. The orb opens, the beads fall onto the stump, and a note says how many you were given. Press "Look around": Photo, Video and Close stay at the bottom, and Close leaves AR.
+- A digital wigwam is hidden on the map every week. Find it, set it down in AR and walk in: the shells inside become beads on your wampum belt.
   Test: Log in and look around the map for a wigwam smaller than the other pictures. Press it, then "Set it down in AR". Outdoors, tap open ground and walk in through the door. Shells come out one after another, then a card says how many, and your profile counts them.
 - Stickers for AR are now earned with your beads, and the ones offered belong to the Native land you are on.
   Test: Open AR, press Place, then "Choose a sticker". Give points for one and open AR again: it is under Place.

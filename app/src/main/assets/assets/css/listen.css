@@ -1,0 +1,44 @@
+/* The small player at the foot of the app (shared-listen.js): what plays goes on while the visitor moves about. */
+.listen { position:fixed; z-index:212; left:0; right:0; bottom:0; box-sizing:border-box; padding:0 max(0px, env(safe-area-inset-right), var(--app-right-safe)) max(var(--app-bottom-safe, env(safe-area-inset-bottom, 0px)), var(--viewport-bottom-safe), var(--native-bottom-safe), var(--listen-edge, 0px)) max(0px, env(safe-area-inset-left), var(--app-left-safe)); background:#153c2c; color:#fff; --listen-floats:0; }
+.listen-bar { display:grid; grid-template-columns:auto minmax(0, 1fr) 44px; align-items:center; gap:10px; min-height:56px; padding:0 6px 0 12px; }
+.listen button { margin:0; border:0; color:inherit; font:inherit; cursor:pointer; touch-action:manipulation; }
+.listen-toggle { min-width:68px; min-height:40px; padding:0 12px; border-radius:20px; background:#fff; color:#153c2c !important; font-size:14px !important; font-weight:750 !important; }
+.listen-name { min-width:0; min-height:48px; padding:0; background:none; text-align:left; }
+.listen-name strong, .listen-name small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.listen-name strong { font-size:14px; line-height:1.3; font-weight:700; }
+.listen-name small { font-size:12px; line-height:1.35; color:#d5e5db; font-variant-numeric:tabular-nums; }
+.listen-close { width:44px; height:44px; padding:0; border-radius:8px; background:none; font-size:18px !important; line-height:1; }
+.listen button:focus-visible { outline:3px solid #f2c446; outline-offset:-3px; }
+.listen-line { height:3px; background:#ffffff2e; }
+.listen-line i { display:block; height:100%; background:#f2c446; transform:scaleX(0); transform-origin:0 50%; }
+/* A recording is heard: its own player waits out of sight, and the bar has its buttons. */
+.listen.is-sound .listen-stage { position:absolute; width:1px; height:1px; overflow:hidden; opacity:.01; pointer-events:none; }
+/* A film is seen, whole, with nothing over it and no smaller than YouTube allows (200 pixels). */
+.listen:not(.is-sound) .listen-stage { display:grid; place-items:center; background:#000; }
+.listen:not(.is-sound) .listen-stage > iframe { display:block; width:min(100%, 356px) !important; height:200px !important; min-height:200px; margin:0; border:0; transform:none; }
+.listen:not(.is-sound) .listen-line { display:none; }
+/* PBS's player takes no orders from the page: its own button stops it. */
+.listen.is-silent .listen-bar { grid-template-columns:minmax(0, 1fr) 44px; }
+.listen.is-silent .listen-toggle { display:none; }
+/* A phone held sideways has no height to give: a film floats in the corner instead, and the bar is lower. */
+@media (max-height:560px) and (min-width:560px) {
+  .listen-bar { min-height:46px; }
+  .listen-name { min-height:44px; }
+  .listen-toggle { min-height:36px; }
+  .listen:not(.is-sound) { --listen-floats:1; left:auto; right:max(8px, var(--app-right-safe)); bottom:max(8px, var(--app-bottom-safe, env(safe-area-inset-bottom, 0px)), var(--native-bottom-safe)); width:320px; padding:0; border-radius:10px; overflow:hidden; box-shadow:0 6px 24px #0007; }
+}
+/* On a tablet held sideways it stands in the corner too. */
+@media (min-width:700px) and (min-height:561px) and (orientation:landscape) {
+  .listen:not(.is-sound) { --listen-floats:1; left:auto; right:12px; bottom:calc(var(--app-bottom-safe) + 12px); width:356px; padding:0; border-radius:10px; overflow:hidden; box-shadow:0 6px 24px #0007; }
+}
+/* (sideways the two tabs keep clear of the screen's foot by themselves: the player already does) */
+html.listen-room body.android-device.tablet-landscape .app > .mobile-view-tabs { padding-bottom:5px; }
+/* A page opens at the right there: the film stands at the left then, over the map, not over what is read. */
+@media (min-width:560px) and (orientation:landscape) {
+  body.mobile-content-open.mobile-content-open .listen:not(.is-sound) { left:max(12px, var(--app-left-safe)); right:auto; }
+}
+/* Android's small window over the phone's other apps: the film alone. */
+html.listen-small .listen { z-index:2147483000; inset:0; width:auto; padding:0; border-radius:0; background:#000; }
+html.listen-small :is(.listen-bar, .listen-line) { display:none; }
+html.listen-small .listen .listen-stage { position:absolute; inset:0; }
+html.listen-small .listen .listen-stage > iframe { width:100% !important; height:100% !important; min-height:0; }

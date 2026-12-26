@@ -1,0 +1,75 @@
+/* The welcome of someone's first visit ever, and the note beneath Learn (shared-first-visit.js), on the site and in the app. */
+.first-visit {
+  --side: 26px;
+  box-sizing: border-box;
+  width: min(900px, calc(100% - 32px - var(--app-left-safe, 0px) - var(--app-right-safe, 0px)));
+  max-height: calc(100dvh - 24px - var(--app-top-safe, env(safe-area-inset-top, 0px)) - var(--app-bottom-safe, env(safe-area-inset-bottom, 0px)));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 16px;
+  background: #fffefa;
+  color: #1d3328;
+  box-shadow: 0 24px 70px rgba(12, 30, 22, .38);
+}
+.first-visit[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+.first-visit:focus { outline: none; }
+.first-visit::backdrop { background: rgba(18, 35, 27, .55); }
+.first-visit button { box-sizing: border-box; margin: 0; font-family: inherit; letter-spacing: 0; cursor: pointer; touch-action: manipulation; }
+.first-visit :is(button, .first-visit-place):focus-visible { outline: 3px solid #c99a2e; outline-offset: 2px; }
+.first-visit-close { position: absolute; top: 10px; right: 10px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #1d3328; font-size: 26px; line-height: 1; }
+.first-visit-close:hover { background: #e9efe8; }
+.first-visit-picture { display: flex; flex-direction: column; min-width: 0; margin: 0; background: #0c1512; }
+.first-visit-picture img { flex: 1; display: block; width: 100%; min-height: 0; height: 100%; object-fit: cover; object-position: 34% 60%; }
+.first-visit-picture figcaption { padding: 8px 14px 9px; color: #dfe7e0; font-size: 12px; line-height: 1.4; }
+.first-visit-words { display: grid; align-content: center; gap: 12px; padding: 30px var(--side) 22px; font-size: 16px; line-height: 1.5; }
+.first-visit-words h2 { margin: 0 34px 0 0; font-size: 28px; line-height: 1.15; text-wrap: balance; }
+.first-visit-words p { margin: 0; }
+.first-visit-start { display: grid; gap: 2px; width: 100%; min-height: 60px; margin-top: 4px !important; padding: 10px 18px; border: 0; border-radius: 10px; background: #1f5a43; color: #fff; text-align: left; }
+.first-visit-start:hover { background: #17483a; }
+.first-visit-start strong { font-size: 18px; line-height: 1.25; }
+.first-visit-start span { font-size: 14px; line-height: 1.3; }
+.first-visit-place { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 6px; border: 1px solid #cfdacf; border-radius: 10px; background: #fff; color: inherit; text-align: left; }
+.first-visit-place:hover { border-color: #1f5a43; }
+.first-visit-place img { display: block; width: 72px; height: 54px; border-radius: 6px; object-fit: cover; }
+.first-visit-place small { display: block; color: #55685c; font-size: 13px; line-height: 1.3; }
+.first-visit-place strong { display: block; font-size: 15px; line-height: 1.3; }
+.first-visit-others { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.first-visit-others button { min-height: 44px; padding: 8px 10px; border: 1px solid #b8cdc0; border-radius: 10px; background: transparent; color: #1f4f3c; font-size: 15px; font-weight: 700; line-height: 1.2; }
+.first-visit-others button:hover { background: #eef4ed; }
+
+/* An upright phone: the picture across the top. */
+@media (max-width: 700px) and (orientation: portrait) {
+  .first-visit { --side: 18px; }
+  .first-visit[open] { grid-template-columns: minmax(0, 1fr); }
+  .first-visit-picture img { flex: none; height: clamp(110px, 24dvh, 220px); object-position: 50% 72%; }
+  .first-visit-picture figcaption { padding: 6px var(--side) 7px; }
+  .first-visit-close { background: rgba(255, 254, 250, .92); }
+  .first-visit-words { gap: 10px; padding: 16px var(--side) 16px; }
+  .first-visit-words h2 { margin: 0; font-size: 24px; }
+}
+/* A phone held sideways. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .first-visit { --side: 16px; }
+  .first-visit[open] { grid-template-columns: minmax(0, .62fr) minmax(0, 1fr); }
+  .first-visit-words { gap: 7px; padding: 12px var(--side); font-size: 14px; line-height: 1.4; }
+  .first-visit-words h2 { font-size: 20px; }
+  .first-visit-start { min-height: 48px; margin-top: 0 !important; padding: 6px 14px; }
+  .first-visit-start strong { font-size: 16px; }
+  .first-visit-start span { font-size: 13px; }
+  .first-visit-place { padding: 4px; }
+  .first-visit-place img { height: 40px; }
+  .first-visit-place small { font-size: 12px; }
+  .first-visit-place strong { font-size: 14px; }
+  .first-visit-others button { min-height: 40px; padding: 4px 10px; font-size: 14px; }
+}
+
+.first-visit-note { position: fixed; z-index: 12000; box-sizing: border-box; display: flex; align-items: flex-start; gap: 4px; width: max-content; max-width: min(300px, calc(100vw - 20px)); padding: 11px 4px 11px 14px; border: 1px solid #c99a2e; border-radius: 10px; background: #fffcec; color: #1d3328; box-shadow: 0 10px 26px rgba(20, 31, 23, .24); font-size: 14px; line-height: 1.45; animation: first-visit-note .25s ease-out; }
+.first-visit-note p { margin: 0; }
+.first-visit-note > i { position: absolute; top: -7px; left: var(--point, 50%); width: 12px; height: 12px; margin-left: -6px; box-sizing: border-box; transform: rotate(45deg); border: 1px solid #c99a2e; border-right: 0; border-bottom: 0; background: #fffcec; }
+.first-visit-note button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; margin: -9px 0 -9px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font-family: inherit; font-size: 22px; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.first-visit-note button:hover { background: #f3ead0; }
+@keyframes first-visit-note { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .first-visit-note { animation: none; } }

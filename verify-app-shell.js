@@ -114,12 +114,15 @@ const mapLibreCss = fs.readFileSync(mapLibreCssPath, "utf8");
 const mapLibreLicense = fs.readFileSync(mapLibreLicensePath, "utf8");
 const bundledLiveRuntime = `${bundledLiveApp}\n${bundledMobileJs}\n${bundledMobileCss}`;
 
-if (!bundledMobileJs.includes('{ label: "Unkechaug homeland",')
-    || !bundledMobileJs.includes('place: "Poospatuck Reservation", coordinates: [-72.83454, 40.78913]')
-    || !bundledMobileJs.includes('"chief-harry-wallace-of-the-unkechaug"')
-    || !bundledMobileJs.includes('"ninigret-eastern-niantic-sachem"')
-    || !bundledMobileJs.includes('"samson-occom"')
-    || !bundledMobileJs.includes('"cockenoe"')
+// People's stops stand in one list for the website and the app (shared-biography-data, packaged under its hashed name).
+const bundledBiographyData = fs.readFileSync(bundledMobileJsPath.replace(/[^/]+$/, (bundledLiveApp.match(/shared-biography-data\.[a-f0-9]{12}\.js/) || ["shared-biography-data.missing.js"])[0]), "utf8");
+if (!/label:\s*"Unkechaug homeland"/.test(bundledBiographyData)
+    || !/place:\s*"Poospatuck Reservation \(Unkechaug Nation\)",\s*coordinates:\s*\[-72\.83454,\s*40\.78913\]/.test(bundledBiographyData)
+    || !bundledBiographyData.includes("chief-harry-wallace-of-the-unkechaug")
+    || !bundledBiographyData.includes("ninigret-eastern-niantic-sachem")
+    || !bundledBiographyData.includes("samson-occom")
+    || !bundledBiographyData.includes("cockenoe")
+    || !bundledMobileJs.includes("...window.NLI_BIOGRAPHY_PATH_DATA,")
     || !bundledMobileJs.includes("function mobileBiographyUniqueRoute(route = [])")
     || !bundledMobileJs.includes("function mobileBiographyDisplayOffsets(items = [])")
     || !bundledMobileJs.includes("function mobileBiographySiteAwareOffset(slug, coordinates, offset = [0, 0])")
@@ -214,7 +217,7 @@ if (!mapLibreJs.includes("MapLibre GL JS")
 if (!bundledMobileCss.includes("background: rgba(255, 255, 255, 0.58);")
     || !bundledMobileCss.includes(".app:not(.panel-maximized) .nearby-feed-card.has-thumbnail")
     || !bundledMobileCss.includes("grid-template-columns: minmax(0, 1fr) 52px;")
-    || !bundledMobileJs.includes('element.className = "user-location-dot address-location-dot";')
+    || !bundledMobileJs.includes('element.className = "address-location-dot";')
     || !bundledMobileJs.includes('card.imageUrl ? " has-thumbnail" : ""')) {
   throw new Error("Android mobile UI must use a soft user-location target and compact nearby-result thumbnails outside Full view.");
 }
@@ -574,7 +577,7 @@ if (!bundledSharedSearchUtils.includes("function prepareEntry(entry = {}, option
     || !bundledSharedSearchUtils.includes("function didYouMeanEntry(entries = [], value, matches = [], options = {})")
     || !bundledApp.includes("function initSharedSearchUtils")
     || !bundledMobileJs.includes("state.mobileSearchIndex = [...state.sites, ...wikiSearchEntries]")
-    || !bundledMobileJs.includes("SEARCH_UTILS.rankEntries(")
+    || !bundledMobileJs.includes("SEARCH_UTILS.searchEntries(")
     || !bundledMobileJs.includes("const distances = state.userLocation")) {
   throw new Error("APK search and Nearby must package the shared prepared index, single-score ranking, bounded results, and distance snapshot.");
 }
@@ -623,7 +626,7 @@ if (!bundledSharedProfileUtils.includes("function profileMapActivityModel(profil
   throw new Error("APK contributor profiles must include the shared normalized progress-map activity model.");
 }
 if (!bundledMobileJs.includes("function enterMobileProfileMapMode(profile, options = {})")
-    || !bundledMobileJs.includes("function exitMobileProfileMapMode()")
+    || !bundledMobileJs.includes("function exitMobileProfileMapMode(options = {})")
     || !bundledMobileJs.includes('document.body.classList.add("mobile-profile-map-mode", "mobile-profile-map-pending")')
     || !bundledMobileJs.includes("function mobileProfileAncestralLandFeatures()")
     || !bundledMobileJs.includes("mobile-profile-progress-context")
@@ -639,9 +642,9 @@ if (!bundledMobileJs.includes("function enterMobileProfileMapMode(profile, optio
 if (!/function openMobileMapTap\(event\)\s*\{\s*if \(state\.profileMapMode\) return false;/.test(bundledMobileJs)) {
   throw new Error("APK public-map taps must not pass through contributor progress-map mode.");
 }
-if (!bundledMobileJs.includes('loginSheetEl?.classList.contains("open") && state.profileMapMode?.sheet === loginSheetEl')
+if (!bundledMobileJs.includes('if (state.profile && loginSheetEl?.classList.contains("open")) {')
     || !bundledMobileJs.includes("dismissMobileSheet(loginSheetEl)")
-    || !bundledMobileJs.includes("state.profileMapMode?.profileKey === mapProfileKey")
+    || !bundledMobileJs.includes('profilesSheetEl?.classList.contains("open") && state.expandedMobileProfileKey === resolvedProfileKey')
     || !bundledMobileJs.includes("dismissMobileSheet(profilesSheetEl)")) {
   throw new Error("APK contributor/account profile controls must toggle the same open profile closed.");
 }
@@ -714,7 +717,7 @@ if (!bundledMobileJs.includes("LOCATION_CONTROL_LONG_PRESS_MS = 600")
 
 if (!bundledMobileJs.includes('document.addEventListener("click", closeMobileSheetFromControl, true);')
     || !bundledMobileJs.includes('if (!sheet?.classList.contains("open")) return;')
-    || !bundledMobileJs.includes('if (sheet === state.profileMapMode?.sheet) {\n          exitMobileProfileMapMode();\n        }')
+    || !bundledMobileJs.includes('if (sheet === state.profileMapMode?.sheet) {\n          exitMobileProfileMapMode({ goBack: true });\n        }')
     || !bundledMobileJs.includes('if (sheet === profilesSheetEl) {\n          state.expandedMobileProfileKey = "";')
     || bundledMobileJs.includes('document.addEventListener("pointerdown", closeMobileSheetFromControl, true);')
     || bundledMobileJs.includes('document.addEventListener("pointerup", closeMobileSheetFromControl);')) {
@@ -1088,7 +1091,7 @@ for (const [needle, message] of [
     : bundledMobileJs;
   if (!haystack.includes(needle)) throw new Error(message);
 }
-if (!bundledMobileCss.includes(".profile-feed-map-stop") || !bundledMobileCss.includes(".mobile-profile-sheet-resizer")) {
+if (!fs.readFileSync("app/src/main/assets/assets/css/shared-reading.css", "utf8").includes(".profile-feed-map-stop {") || !bundledMobileCss.includes(".mobile-profile-sheet-resizer")) {
   throw new Error("Android contributor profiles must style numbered activity stops and the adjustable sheet handle.");
 }
 for (const [needle, message] of [
@@ -1098,7 +1101,7 @@ for (const [needle, message] of [
   ['showMobileSearchResultMapHighlight(site)', "Android search results must visibly highlight the selected site."],
   ['search_result_highlight: state.mobileSearchResultHighlightSlug === state.selectedSite.slug', "Android search result glow must be passed to the native map."],
   ['scheduleNativeMapStateSync("search-result-highlight", 0)', "Android search result glow must refresh the native map immediately."],
-  ['window.AndroidApp.focusNativeSearchResult(', "Android search results must directly focus the native map when the compatibility map is unavailable."],
+  ['window.AndroidApp.focusNativeSearchResult?.(', "Android search results must directly focus the native map when the compatibility map is unavailable."],
   ['window.__nliMobileMapCameraSnapshot = () =>', "Android physical QA must be able to read the selected search camera without changing it."],
   ['openNearbySiteWithMapPreview(cardTarget.slug, { fromSearch: fromSearchResults })', "Android search result cards must use the search-aware map opening path."]
 ]) {
@@ -1573,7 +1576,7 @@ if (!openSiteImplementation
     || openSiteImplementation.includes("renderList();")
     || !openSiteImplementation.includes("syncNearbySelectedCard(slug);")
     || !openSiteImplementation.includes("site = await detailPromise;")
-    || !openSiteImplementation.includes("void timelinePromise.then(() =>")
+    || !openSiteImplementation.includes("HTML_UTILS.waitForMoments(detailBodyEl, timelinePromise.then(() =>")
     || !openSiteImplementation.includes("void sourceListPromise.then(sourceList =>")
     || !openSiteImplementation.includes("void Promise.all([\n          refreshRemoteSiteVisitsForProfileSite")) {
   throw new Error("Bundled Android site opening must avoid feed rebuilds and run detail work concurrently without blocking on contributor refreshes.");
@@ -1817,7 +1820,7 @@ if (!bundledMobileJs.includes("const text = isOfflineTextMode()")) {
   throw new Error("The live Android shell must not label every Android WebView as an APK snapshot.");
 }
 // (Read in the packaged script alone: mobile-app.html is left out of the APK and keeps its October text.)
-if (!bundledLiveRuntime.includes("connectedSitesFor(site, { limit: 3 })")) throw new Error("APK related sites must be capped at three.");
+if (!/connectedSitesFor\(\w+, \{ limit: 3 \}\)/.test(bundledLiveRuntime)) throw new Error("APK related sites must be capped at three.");
 for (const [needle, message] of [
   ["--mobile-map-actions-top", "APK activity controls must track the visible map top."],
   ["body.mobile-content-open .mobile-notification-button", "APK floating controls must hide while content panels are open."],
@@ -1836,7 +1839,7 @@ for (const [needle, message] of [
   ["mobileMapLocateBtn?.addEventListener", "APK current-location control must be interactive."],
   ["async function locateMapUser()", "APK current-location control must reuse the map location flow."],
   ["function renderOfflineMapIndex()", "APK fallback must provide a browsable text-only place index."],
-  ["Offline archive:", "APK fallback must clearly identify saved offline content."],
+  ["<strong>Offline place index</strong>", "APK fallback must clearly identify saved offline content."],
   ["data-offline-region=\"west\"", "APK fallback must allow browsing saved sites by Long Island area."],
   [".offline-text-mode img", "APK fallback must suppress media while offline."]
 ]) {
@@ -1857,7 +1860,7 @@ if (bundledLiveRuntime.includes("fit=inside&format=webp") || bundledApp.includes
   throw new Error("APK map markers must not use Directus WebP transforms that add dark edge bars.");
 }
 if (!bundledLiveRuntime.includes("if (isApkSnapshotMode()) {")
-    || !bundledLiveRuntime.includes("const localIcon = APK_LOCAL_MAP_ICON_OVERRIDES")) {
+    || !bundledLiveRuntime.includes("const iconUrl = APK_LOCAL_MAP_ICON_OVERRIDES[rawIcon] || MEDIA_UTILS.siteMapIconUrl(site, { directusAssetUrl })")) {
   throw new Error("The live Android shell must allow VPS-hosted icon URLs outside offline snapshot mode.");
 }
 if (!manifest.includes("android.permission.POST_NOTIFICATIONS")) {
@@ -2526,7 +2529,7 @@ for (const [label, html] of [
     throw new Error(`Bundled Android ${label} must count all mobile layer controls instead of the old 2/3 summary.`);
   }
   if (!html.includes("`Labels ${activeLayerCount}/${totalLayerCount}`") ||
-      !html.includes("const totalLayerCount = primaryStates.length + mobileLayerCategoryInputs.length + mobileLayerEraInputs.length;")) {
+      !/const totalLayerCount = primaryStates\.length \+ mobileLayerCategoryInputs\.length \+ mobileLayerEraInputs\.length( \+ mobileLayerAdoptionInputs\.length)?;/.test(html)) {
     throw new Error(`Bundled Android ${label} must summarize all visible mobile layer controls.`);
   }
   if (html.includes("Math.min(288") ||
@@ -2955,7 +2958,7 @@ for (const [label, runtime] of [["modular", bundledMobileJs], ["full offline", b
       || !runtime.includes("openWikiArticle(state.wikiBySlug.get(slug) || movingArticle || slug, {")) {
     throw new Error(`Android ${label} moving biographies must open before the deferred knowledge-base index is ready.`);
   }
-  if (!runtime.includes('"elliott-alphonso-kellis": {')) {
+  if (!/"elliott-alphonso-kellis":\s*\{/.test(label === "modular" ? bundledBiographyData : runtime)) {
     throw new Error(`Android ${label} runtime must retain the Elliott Alphonso Kellis moving biography route.`);
   }
 }

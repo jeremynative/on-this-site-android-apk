@@ -1,0 +1,508 @@
+/* Prints, for the website and the app page: the photographs sold and the order of one (shared-print-support-utils.js). The
+   app fetches this sheet with that script, the first time it is asked for (nli-prints-runtime). */
+
+/* A print's order: the print as it will look, its size and paper, the sum, then Stripe's own form. */
+.print-order {
+  display: block;
+  container-type: inline-size;
+}
+
+.print-order [hidden] { display: none !important; }
+.print-order :is(p, ul, dl, dd, fieldset) { margin: 0; }
+
+.print-stage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  background: linear-gradient(#eceae4, #e2dfd7);
+}
+
+.print-room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.print-stage.is-wall .print-room { opacity: 1; }
+
+.print-sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(30, 34, 30, 0.3), 0 10px 24px rgba(30, 34, 30, 0.22);
+  transition: width 0.25s, top 0.25s;
+}
+
+.print-stage.is-wall .print-sheet { box-shadow: 0 1px 2px rgba(30, 34, 30, 0.35), 0 3px 6px rgba(30, 34, 30, 0.2); }
+.print-sheet.is-metal { border-radius: 1.5px; }
+
+.print-sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+  cursor: zoom-in;
+}
+
+.print-sheet.is-whole img {
+  padding: 4.5%;
+  box-sizing: border-box;
+  object-fit: contain;
+}
+
+.print-under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 0 0;
+}
+
+.print-under p {
+  flex: 1 1 190px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.print-views {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(40, 93, 72, 0.1);
+}
+
+.print-views button {
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.print-views button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(30, 34, 30, 0.18);
+}
+
+.print-order-form { padding-top: 14px; }
+
+.print-order fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.print-order fieldset + fieldset { margin-top: 18px; }
+
+.print-order :is(legend, .print-more label) {
+  margin: 0 0 7px;
+  padding: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.print-sizes > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.print-pairs > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.print-choice {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.print-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.print-choice > span {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  height: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid #cdd6ce;
+  border-radius: 9px;
+  background: #fff;
+  line-height: 1.25;
+}
+
+.print-sizes .print-choice > span {
+  grid-template-rows: 28px auto auto;
+  padding: 9px 6px 8px;
+  text-align: center;
+}
+
+.print-choice i {
+  place-self: center;
+  box-sizing: border-box;
+  border: 1.5px solid #8a9a8f;
+  border-radius: 1.5px;
+  background: #f1f4ef;
+}
+
+.print-choice b {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.print-choice small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.print-choice:hover > span { border-color: #7f9a8b; }
+
+.print-choice input:checked + span {
+  border-color: #285d48;
+  background: #f0f5f0;
+  box-shadow: inset 0 0 0 1px #285d48;
+}
+
+.print-choice input:checked + span i { border-color: #285d48; background: #cfe0d3; }
+.print-choice input:focus-visible + span { outline: 3px solid rgba(40, 93, 72, 0.45); outline-offset: 2px; }
+
+.print-more {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.print-more .field { margin: 0; align-content: start; }
+
+.print-more :is(select, input) {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #cdd6ce;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.print-sum {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px !important;
+  padding-top: 14px;
+  border-top: 1px solid rgba(40, 93, 72, 0.18);
+  font-size: 15px;
+}
+
+.print-sum > div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.print-sum :is(dt, dd) { color: var(--ink); font-weight: 400; }
+.print-sum dd { font-variant-numeric: tabular-nums; }
+.print-sum > div:last-child :is(dt, dd) { font-size: 18px; font-weight: 750; }
+
+.print-beads {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.print-pay {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
+  margin: 8px -6px 0;
+  padding: 10px 6px 14px;
+  background: linear-gradient(rgba(251, 252, 249, 0), #fbfcf9 10px);
+}
+
+.print-order .print-pay .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.print-safe {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* The beads' own "i" (assets/css/wampum.css), which that file draws only once beads are shown. */
+.print-beads .wampum-about {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  margin: -8px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #5b3a7e;
+  cursor: pointer;
+}
+
+.print-beads .wampum-about::before {
+  content: "i";
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: 700 13px/1 Georgia, "Times New Roman", serif;
+}
+
+.print-for-beads {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #4b2d70;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.print-tail a:not(.print-for-beads), .print-order .support-complete a:not(.button) { color: #285d48; }
+
+/* The print, its choices, what a buyer is promised and where to ask: one under the other in the narrow panel, where the
+   print and the promises (one box in the page, so that both stand still beside the choices when there is room) part. */
+.print-desk { display: flex; flex-direction: column; }
+.print-order-view { display: contents; }
+.print-facts { order: 1; }
+.print-tail { order: 2; display: grid; justify-items: start; font-size: 14px; line-height: 1.45; }
+.print-order:is(.is-paying, .is-done) :is(.print-tail, .print-facts) { display: none; }
+.print-pay .form-status { margin: 0 0 8px; }
+
+.print-facts {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0 8px !important;
+  padding: 14px 0 0;
+  border-top: 1px solid rgba(40, 93, 72, 0.18);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  list-style: none;
+}
+
+.print-order-review {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.print-order-review p { flex: 1 1 150px; }
+.print-order-review img { flex: none; width: 72px; height: 54px; border-radius: 4px; object-fit: cover; }
+.print-order-review strong { font-size: 18px; }
+
+/* While paying, the print stands small beside its sum. */
+.print-order.is-paying .print-order-view, .print-order.is-done .print-under { display: none; }
+.print-order.is-done { display: flex; flex-direction: column; gap: 14px; }
+.print-order.is-done .support-complete { order: -1; margin: 0; }
+
+/* A choice reached with the Tab key stops above the button that stays in view, and below the head. */
+.print-order :is(input, select, button, .print-choice) { scroll-margin: 130px 0 96px; }
+
+.print-order .support-complete {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-top: 14px;
+}
+
+/* A tablet held upright, just short of two columns: the print shares its row with its own line and the wall, so that the
+   sizes come into view above the button. */
+@container (min-width: 440px) and (max-width: 559.98px) {
+  .print-order:not(.is-paying, .is-done) .print-desk { flex-flow: row wrap; column-gap: 18px; }
+  .print-order:not(.is-paying, .is-done) .print-desk > :not(.print-order-view), .print-facts { flex: 0 0 100%; }
+  .print-order:not(.is-paying, .is-done) .print-stage { flex: 0 0 56%; }
+  .print-order:not(.is-paying, .is-done) .print-under { flex: 1 1 0; flex-flow: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 0; }
+  .print-under p { flex: none; }
+}
+
+/* With room for two columns the print stands on the left, with the promises under it, while its choices are made on the
+   right. */
+@container (min-width: 560px) {
+  .print-order:not(.is-paying, .is-done) .print-desk { display: grid; grid-template-columns: 45fr 55fr; grid-template-rows: auto 1fr; column-gap: 24px; }
+  .print-order:not(.is-paying, .is-done) .print-order-view { display: block; position: sticky; top: 0; grid-row: 1 / 3; align-self: start; }
+  .print-order-form { padding-top: 0; }
+  .print-tail { margin-top: 10px; }
+}
+
+@container (min-width: 680px) {
+  .print-order:not(.is-paying, .is-done) .print-desk { grid-template-columns: 54fr 46fr; column-gap: 28px; }
+}
+
+/* On a desktop window both open at that width; a width dragged by hand still wins (it is set on the panel itself). */
+@media (min-width: 1101px) {
+  .article:has(.print-order, .print-chooser) { width: min(var(--article-width, 760px), calc(100vw - 28px)); }
+  .article.expanded:has(.print-order, .print-chooser) { width: min(1040px, 76vw); }
+}
+
+@media (max-width: 860px) {
+  .print-pay { bottom: -10px; }
+  .print-views button { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .print-sheet, .print-room { transition: none; }
+}
+
+/* In the app the panel ends above the phone's own buttons and keeps a wide foot: the order's button stands at its very end. */
+.detail-body .print-pay { bottom: calc(-24px - var(--app-bottom-safe, 0px)); }
+.detail-body > :is(.print-order, .print-chooser):first-child { margin-top: 0; padding-top: 4px; border-top: 0; }
+
+/* The round "Ask a question" stood on the order's button. */
+@media (max-width: 860px) {
+  /* (Never body:has(…): every pin on the map would make the browser style the whole page again.) */
+  .article.open:has([data-print-order]) ~ .research-question-shell .research-question-restore { display: none !important; }
+}
+
+/* The store's photographs, to choose a print from (printChooserHtml). */
+.print-chooser-search {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.print-chooser-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.print-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px 12px;
+  margin-top: 10px;
+}
+
+.print-place {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.print-place[hidden] { display: none; }
+
+.print-place img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  background: rgba(40, 93, 72, 0.1);
+  object-fit: cover;
+}
+
+.print-place:is(:hover, :focus-visible) span { text-decoration: underline; }
+
+@media (max-width: 860px) {
+  :is(.print-order, .print-chooser) .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .print-order :is(input, select) { min-height: 44px; }
+}
+
+.support-more-ways .support-prints { flex-direction: column; }
+.support-more-ways .support-prints > * { width: 100%; }
+
+/* Four of the photographs over the prints' card (fillPrintSamples); their room is kept before they come. */
+.support-more-ways .support-prints .print-samples {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  aspect-ratio: 5.5;
+}
+
+.support-more-ways .print-samples:empty { border-radius: 4px; background: rgba(40, 93, 72, 0.08); }
+
+.support-more-ways .support-way .print-samples img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+}
