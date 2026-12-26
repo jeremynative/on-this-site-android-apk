@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- People on the map stand with their feet on their path, and over a town they take less room, so the places around them can be seen.
+  Test: In Labels turn on Biography icons and Biography paths, press a person and close their page: the dashed line runs under their feet, not through them. Zoom from the whole island down to a street: they grow slowly over a town and are largest near the ground.
 - The app's icon is ocean blue now, so it is brighter and easier to find on your home screen.
   Test: Look at the icon on your home screen: Long Island in its colors on a bright blue square.
 - People on the map get smaller as you zoom out and larger as you zoom in, so their hair, hats and clothes can be seen up close. Their names stand over their heads and no longer cover their faces.
