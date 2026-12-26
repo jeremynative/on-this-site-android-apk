@@ -5828,7 +5828,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         title.setGravity(Gravity.CENTER);
         title.setTextColor(Color.rgb(242, 214, 150));
         card.addView(title);
-        TextView words = text(15, false, "From Ice Age fluted points to the small triangles of the bow and arrow: more than 10,000 years "
+        TextView words = text(15, false, "From Ice Age fluted points to the triangle points of the bow and arrow: more than 10,000 years "
             + "of Native toolmaking on Long Island.");
         words.setGravity(Gravity.CENTER);
         words.setTextColor(Color.rgb(222, 226, 228));
