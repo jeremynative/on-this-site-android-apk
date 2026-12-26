@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- AR's stone points no longer call the points small: their cards describe each kind's shape and give its length where it is known.
+  Test: In AR, find a stone point and open the Triangle point (Levanna): it begins "Triangles with no stem or notches", and its mark says Light, made for an arrow.
 - AR's sticker drawer says how stickers come now: every 100 points of beads bring one you don't have yet.
   Test: Open AR and press Place: the note under your stickers says "Every 100 points of beads bring a sticker you don't have yet" and its button says Get a sticker.
 - AR's words no longer call Native baskets, beads, gardens or places small or tiny: they say what each thing is and give its measure.

@@ -218,17 +218,17 @@ final class ArPoints {
                 return blade;
             },
             new Mark("Slender blade", null, 0.62f, true),
-            new Mark("Small shoulders", null, 0.33f, true),
+            new Mark("Shoulders", "where the blade meets the stem", 0.33f, true),
             new Mark("Narrow stem", null, 0.12f, true)),
         new Type("wading-river", "LATE ARCHAIC AND LATER", "Wading River point",
             "Named for the Wading River site on Long Island (Pahquahkossit), where William Ritchie first dug up a group of tools "
-                + "led by this small, narrow-stemmed point.",
+                + "led by this narrow-stemmed point.",
             "Most Wading River points are made of quartz pebbles, shaped by striking them directly (percussion chipping). The few "
                 + "made of other stone, flint above all, are thinner, more even and better made. Long Island has no natural chert, "
                 + "and its toolmakers worked the island's hard quartz and quartzite beach cobbles with great skill.\n\n"
                 + "The type is much associated with the Late Archaic, but it was made into the Contact period. It is a common point "
                 + "on Long Island, abundant along the Connecticut coast near Shelter Island, and found across New England and south "
-                + "through eastern Pennsylvania. Small Squibnocket points, stemmed and triangular, are found with it at Wading River.\n\n"
+                + "through eastern Pennsylvania. Squibnocket points, stemmed and triangular (the triangles 3/4 to 1-1/2 inches long), are found with it at Wading River.\n\n"
                 + "The point here is a model, larger than life, in white quartz.",
             RITCHIE + ", pp. 126, 131; William A. Ritchie (1959), pp. 78-88; Lucianne Lavin (1984), p. 31; Edward S. Rutsch, "
                 + "\"An Analysis of the Lithic Materials Used in the Manufacture of Projectile Points in Coastal New York\" (1970), in "
@@ -241,7 +241,7 @@ final class ArPoints {
                 if (t < 0.4f) return 0.16f + 0.08f * smooth(0.3f, 0.4f, t);
                 return taper(t, 0.4f, 0.24f, 0.72f);
             },
-            new Mark("Small and narrow", null, 0.62f, true),
+            new Mark("Narrow blade", null, 0.62f, true),
             new Mark("Short stem", null, 0.14f, true),
             new Mark("White quartz", "chipped by striking", 0.42f, false)),
         new Type("orient-fishtail", "ORIENT (TRANSITIONAL) · 1300-1000 BC", "Orient Fishtail point",
@@ -254,7 +254,7 @@ final class ArPoints {
                 + "The Orient culture takes its name from sites on the North Fork and reached its height on Long Island. Hard and "
                 + "soft clams, oysters, scallops and other shellfish gave much of its food, and deer were hunted with the javelin, a "
                 + "short throwing spear tipped with this point and hurled with an atlatl weighted with a bannerstone. Its people "
-                + "cooked in stone pots and made a little pottery in the same shape.\n\n"
+                + "cooked in stone pots and made some pottery in the same shape.\n\n"
                 + "The point here is a model, larger than life, in quartzite.",
             RITCHIE + ", p. 39; William A. Ritchie, Indian History of New York State, Part I: Pre-Iroquoian Cultures (1969). "
                 + "Picture: an Orient Fishtail point, from Ritchie (1961), p. 39.",
@@ -269,12 +269,12 @@ final class ArPoints {
             new Mark("Narrow neck", null, 0.13f, true),
             new Mark("Fishtail stem", "flares out at the base", 0.02f, true)),
         new Type("levanna", "WOODLAND · ABOUT 1000 BC TO THE 1600s", "Triangle point (Levanna)",
-            "Small triangles with no stem or notches are the points most often linked with the bow and arrow, which came into use "
+            "Triangles with no stem or notches are the points most often linked with the bow and arrow, which came into use "
                 + "in the Woodland period.",
             "In the Woodland period, from about 3,000 years ago, Long Island communities made pottery, grew corn, beans and "
                 + "squash, hunted, fished and gathered coastal foods, and came to use the bow and arrow. Triangles like the Levanna "
                 + "type are among the Woodland period's points.\n\n"
-                + "Small triangles were made earlier too: Squibnocket Triangle points, 3/4 to 1-1/2 inches long, are found with "
+                + "Triangle points were made earlier too: Squibnocket Triangle points, 3/4 to 1-1/2 inches long, are found with "
                 + "Wading River points at the Wading River site.\n\n"
                 + "In the Contact period that followed, trade with European settlers slowly brought European styles, goods and "
                 + "materials into use.\n\n"
@@ -286,7 +286,7 @@ final class ArPoints {
             0.125f, PALE_FLINT, 0.042f, 0.045f, 0f,
             t -> 0.36f * (1f - t) * (1f + 0.04f * (float) Math.sin(Math.PI * t)),
             new Mark("A flat triangle", null, 0.5f, true),
-            new Mark("Small and light", "for an arrow", 0.86f, true),
+            new Mark("Light", "made for an arrow", 0.86f, true),
             new Mark("No stem or notches", null, 0.02f, true)),
     };
 
