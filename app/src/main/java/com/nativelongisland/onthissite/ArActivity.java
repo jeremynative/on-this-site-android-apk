@@ -10132,7 +10132,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         placeSearch.setVisibility(many ? View.VISIBLE : View.GONE);
         if (waits) addRewardRow();
         if (none) {
-            addStickerNote("You have no stickers yet. Learn, visit places and share here to earn beads, then choose stickers for the land you are on.", "Choose a sticker");
+            addStickerNote("You have no stickers yet. Learn, visit places and share here to earn beads. Every 100 points bring a sticker you don't have yet.", "Get a sticker");
             return;
         }
         float tileDp = 100f;
@@ -10180,7 +10180,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             communitiesHeaded = true;
             addCommunityRow(group.getKey(), group.getValue(), perRow);
         }
-        if (!scene.allPieces) addStickerNote("Your beads bring you more.", "Choose a sticker");
+        if (!scene.allPieces) addStickerNote("Every 100 points of beads bring a sticker you don't have yet.", "Get a sticker");
     }
 
     /** The found wigwam, first in the drawer while it waits: what it is, and setting it down. */
