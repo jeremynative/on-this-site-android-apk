@@ -73,6 +73,7 @@ import static org.maplibre.android.style.layers.PropertyFactory.fillColor;
 import static org.maplibre.android.style.layers.PropertyFactory.fillOpacity;
 import static org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap;
 import static org.maplibre.android.style.layers.PropertyFactory.iconAnchor;
+import static org.maplibre.android.style.layers.PropertyFactory.iconOffset;
 import static org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement;
 import static org.maplibre.android.style.layers.PropertyFactory.iconImage;
 import static org.maplibre.android.style.layers.PropertyFactory.iconOpacity;
@@ -1690,7 +1691,7 @@ final class NativeMapController {
                 .withFilter(Expression.eq(Expression.get("moving_kind"), Expression.literal("biography")))
                 .withProperties(
                     iconImage(Expression.get("icon_key")),
-                    iconSize(personIconSize()),
+                    iconSize(personIconSize()), iconOffset(feetOnThePath()),
                     iconOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f))),
                     iconTranslate(Expression.array(Expression.get("display_offset"))),
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT),
@@ -1713,7 +1714,7 @@ final class NativeMapController {
                         Expression.switchCase(
                             Expression.eq(Expression.get("direction"), Expression.literal("left")),
                             Expression.literal("-left"), Expression.literal("")))),
-                    iconSize(personIconSize()),
+                    iconSize(personIconSize()), iconOffset(feetOnThePath()),
                     iconOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f))),
                     iconTranslate(Expression.array(Expression.get("display_offset"))),
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT),
@@ -1839,18 +1840,45 @@ final class NativeMapController {
     }
 
     // The people and their canoes: smaller far out and larger near the ground than the pins, since each is a drawing of its
-    // own (Jeremy, 2026-12-26). The website's rule is personIconScale in shared-map-utils.js.
+    // own (Jeremy, 2026-12-26). Over a town they stand close together, so they grow late ("in the middle they look too
+    // large", the same day). The website's rule is personIconScale in shared-map-utils.js. Zoom, size.
+    private static final float[][] PERSON_SIZES = { { 7, 0.34f }, { 8, 0.37f }, { 9, 0.4f }, { 10, 0.45f }, { 11, 0.5f },
+        { 12, 0.6f }, { 13, 0.77f }, { 14, 1f }, { 15, 1.28f }, { 16, 1.55f } };
+
     private static Expression personIconSize() {
-        return Expression.interpolate(Expression.linear(), Expression.zoom(),
-            Expression.stop(7, 0.34f), Expression.stop(8, 0.37f), Expression.stop(9, 0.46f), Expression.stop(10, 0.58f),
-            Expression.stop(11, 0.71f), Expression.stop(12, 0.87f), Expression.stop(14, 1.3f), Expression.stop(16, 1.55f));
+        Expression.Stop[] stops = new Expression.Stop[PERSON_SIZES.length];
+        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(PERSON_SIZES[at][0], PERSON_SIZES[at][1]);
+        return Expression.interpolate(Expression.linear(), Expression.zoom(), stops);
     }
 
-    // How far over their middle a name's last line ends. A person's goes up as the person grows, and stands clear of the head
+    // A person stands with their feet on their path, not their middle ("the path goes thru their box", the same day). The feet
+    // are 26 of the picture's pixels under its middle, and the canoe goes up with them.
+    private static final float PERSON_FEET = 26f;
+
+    private static Float[] feetOnThePath() {
+        return new Float[] { 0f, -PERSON_FEET / android.content.res.Resources.getSystem().getDisplayMetrics().density };
+    }
+
+    private static float personSizeAt(double zoom) {
+        for (int at = 1; at < PERSON_SIZES.length; at++) {
+            float[] low = PERSON_SIZES[at - 1], high = PERSON_SIZES[at];
+            if (zoom <= high[0]) return low[1] + (high[1] - low[1]) * Math.max(0f, (float) (zoom - low[0]) / (high[0] - low[0]));
+        }
+        return PERSON_SIZES[PERSON_SIZES.length - 1][1];
+    }
+
+    // The names go up with the heads, at the same zooms.
+    private static Expression movingLabelOffsets() {
+        Expression.Stop[] stops = new Expression.Stop[PERSON_SIZES.length];
+        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(PERSON_SIZES[at][0], movingLabelOffset(PERSON_SIZES[at][1]));
+        return Expression.interpolate(Expression.linear(), Expression.zoom(), stops);
+    }
+
+    // How far over their place a name's last line ends. A person's goes up as the person grows, and stands clear of the head
     // however many lines it has: written about its own middle, three lines lay over the face. The head is 33 of the
     // picture's pixels over its middle. A dog's stays where it is.
     private static Expression movingLabelOffset(float size) {
-        float head = 33f * size / android.content.res.Resources.getSystem().getDisplayMetrics().density;
+        float head = (PERSON_FEET + 33f) * size / android.content.res.Resources.getSystem().getDisplayMetrics().density;
         return Expression.switchCase(Expression.eq(Expression.get("moving_kind"), Expression.literal("biography")),
             Expression.literal(new Float[] { 0f, -(head + 2f) / 10f }), Expression.literal(new Float[] { 0f, -1.7f }));
     }
@@ -1862,9 +1890,7 @@ final class NativeMapController {
                 textField(Expression.get("label")), textFont(new String[] { "Noto Sans Regular" }), textSize(10f),
                 textColor("#1f2d25"), textHaloColor("rgba(255,255,255,0.96)"), textHaloWidth(1.25f),
                 textAnchor(Property.TEXT_ANCHOR_BOTTOM),
-                textOffset(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                    Expression.stop(7, movingLabelOffset(0.34f)), Expression.stop(12, movingLabelOffset(0.87f)), Expression.stop(14, movingLabelOffset(1.3f)),
-                    Expression.stop(16, movingLabelOffset(1.55f)))),
+                textOffset(movingLabelOffsets()),
                 textAllowOverlap(true), textIgnorePlacement(true),
                 textTranslate(Expression.coalesce(
                     Expression.array(Expression.get("display_offset")),
@@ -3661,6 +3687,10 @@ final class NativeMapController {
             if (feature.hasProperty("event_key") && eventPhotosLoaded.contains(feature.getStringProperty("event_key"))
                 && map.getCameraPosition().zoom >= SITE_THUMB_MIN_ZOOM) {
                 renderedPoint.offset(-dp(Math.round(eventPhotoReachDp((float) map.getCameraPosition().zoom))), 0f);
+            }
+            // A person stands over their place: measured from their middle.
+            if ("biography".equals(feature.hasProperty("moving_kind") ? feature.getStringProperty("moving_kind") : null)) {
+                renderedPoint.offset(0f, -PERSON_FEET * personSizeAt(map.getCameraPosition().zoom));
             }
             double x = renderedPoint.x - pressedPoint.x;
             double y = renderedPoint.y - pressedPoint.y;
