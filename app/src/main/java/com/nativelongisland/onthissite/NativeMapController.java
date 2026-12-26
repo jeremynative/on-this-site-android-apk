@@ -2331,11 +2331,14 @@ final class NativeMapController {
                 if (base.startsWith("animal-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT);
                 Canvas canvas = new Canvas(normalized);
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-                float scale = Math.min(56f / source.getWidth(), 56f / source.getHeight());
+                // Somebody's own look (the website's shared-people-looks.js) has room over the head for a hat or a feather:
+                // drawn a little larger, the figure is as tall as the plain one, and its feet stand where that one's do.
+                boolean dressed = base.startsWith("person-") && !"person-biography-marker".equals(base);
+                float most = dressed ? 61f : 56f, scale = Math.min(most / source.getWidth(), most / source.getHeight());
                 float width = source.getWidth() * scale;
                 float height = source.getHeight() * scale;
                 float left = (64f - width) / 2f;
-                float top = (64f - height) / 2f;
+                float top = (64f - height) / 2f - (dressed ? 2.5f : 0f);
                 canvas.drawBitmap(source, null, new RectF(left, top, left + width, top + height), paint);
                 style.addImage("nli-icon-" + base, normalized);
                 if ("dog-moving-icon".equals(base) || "whaling-moving-whale".equals(base) || base.startsWith("animal-")) {

@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- People on the map have their own look: hair, hats, clothes and glasses drawn from the picture on their page, and their own skin color. People of the 1600s without a picture wear a plain mantle.
+  Test: On the flat map, turn on Biographies in Labels and look for Princess Nowedonah in white with two braids, or Eliza Fowler Beaman in her Sunday hat.
+- The week's digital wigwams are drawn at 70% of their size on the map, so they take longer to find.
+  Test: On the flat map, press the wigwam button by the bell and then Look on the map; the wigwam you find is about two thirds as wide as before.
 - AR's stone points no longer call the points small: their cards describe each kind's shape and give its length where it is known.
   Test: In AR, find a stone point and open the Triangle point (Levanna): it begins "Triangles with no stem or notches", and its mark says Light, made for an arrow.
 - AR's sticker drawer says how stickers come now: every 100 points of beads bring one you don't have yet.
