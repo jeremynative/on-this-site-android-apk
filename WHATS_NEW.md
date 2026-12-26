@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- People on the map get smaller as you zoom out and larger as you zoom in, so their hair, hats and clothes can be seen up close. Their names stand over their heads and no longer cover their faces.
+  Test: On the flat map, turn on Biographies in Labels, zoom out until all of Long Island shows (each person takes about a quarter less room than before, so the places can be seen), then zoom in to the streets near Shinnecock: they grow to nearly twice the size of before, stay sharp, and every face can be seen under the name.
 - George Lewis Fowler Sr. and Anthony Beaman are drawn from their photograph with Eliza Fowler Beaman: a dark suit, and a light jacket.
   Test: On the flat map, turn on Biographies in Labels and look for the two men: one in a dark suit and tie, one in a light jacket over dark trousers.
 - People on the map have their own look: hair, hats, clothes and glasses drawn from the picture on their page, and their own skin color. People of the 1600s without a picture wear a plain mantle.

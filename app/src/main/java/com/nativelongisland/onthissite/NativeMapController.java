@@ -1037,6 +1037,14 @@ final class NativeMapController {
                 || !(id.startsWith(SITE_THUMB_IMAGE_PREFIX) || id.startsWith(STORY_PHOTO_IMAGE_PREFIX))) return;
             style.addImage(id, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888));
         });
+        // Over about 800 KB of pictures that a tile asked for before they were there, the map throws out those not on screen,
+        // and nobody brings them back. The people's finer pictures pass that: canoes stood empty on the tablet (2026-12-26).
+        // The app's own pictures stay; a place's photo may go, and is downloaded again when its place is next in view.
+        mapView.addOnCanRemoveUnusedStyleImageListener(id -> {
+            if (id == null || !id.startsWith(SITE_THUMB_IMAGE_PREFIX) || id.startsWith(EVENT_PHOTO_IMAGE_PREFIX)) return false;
+            siteThumbsLoaded.remove(id);
+            return true;
+        });
         loadNativeStyle(hasValidatedNetwork());
     }
 
@@ -1682,11 +1690,7 @@ final class NativeMapController {
                 .withFilter(Expression.eq(Expression.get("moving_kind"), Expression.literal("biography")))
                 .withProperties(
                     iconImage(Expression.get("icon_key")),
-                    iconSize(Expression.interpolate(
-                        Expression.linear(), Expression.zoom(),
-                        Expression.stop(7, 0.43f),
-                        Expression.stop(13, 0.86f)
-                    )),
+                    iconSize(personIconSize()),
                     iconOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f))),
                     iconTranslate(Expression.array(Expression.get("display_offset"))),
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT),
@@ -1709,11 +1713,7 @@ final class NativeMapController {
                         Expression.switchCase(
                             Expression.eq(Expression.get("direction"), Expression.literal("left")),
                             Expression.literal("-left"), Expression.literal("")))),
-                    iconSize(Expression.interpolate(
-                        Expression.linear(), Expression.zoom(),
-                        Expression.stop(7, 0.43f),
-                        Expression.stop(13, 0.86f)
-                    )),
+                    iconSize(personIconSize()),
                     iconOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f))),
                     iconTranslate(Expression.array(Expression.get("display_offset"))),
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT),
@@ -1838,13 +1838,34 @@ final class NativeMapController {
             );
     }
 
+    // The people and their canoes: smaller far out and larger near the ground than the pins, since each is a drawing of its
+    // own (Jeremy, 2026-12-26). The website's rule is personIconScale in shared-map-utils.js.
+    private static Expression personIconSize() {
+        return Expression.interpolate(Expression.linear(), Expression.zoom(),
+            Expression.stop(7, 0.34f), Expression.stop(8, 0.37f), Expression.stop(9, 0.46f), Expression.stop(10, 0.58f),
+            Expression.stop(11, 0.71f), Expression.stop(12, 0.87f), Expression.stop(14, 1.3f), Expression.stop(16, 1.55f));
+    }
+
+    // How far over their middle a name's last line ends. A person's goes up as the person grows, and stands clear of the head
+    // however many lines it has: written about its own middle, three lines lay over the face. The head is 33 of the
+    // picture's pixels over its middle. A dog's stays where it is.
+    private static Expression movingLabelOffset(float size) {
+        float head = 33f * size / android.content.res.Resources.getSystem().getDisplayMetrics().density;
+        return Expression.switchCase(Expression.eq(Expression.get("moving_kind"), Expression.literal("biography")),
+            Expression.literal(new Float[] { 0f, -(head + 2f) / 10f }), Expression.literal(new Float[] { 0f, -1.7f }));
+    }
+
     private static SymbolLayer movingLabelLayer(String id, String source) {
         return new SymbolLayer(id, source)
             .withFilter(Expression.eq(Expression.get("show_label"), Expression.literal(true)))
             .withProperties(
                 textField(Expression.get("label")), textFont(new String[] { "Noto Sans Regular" }), textSize(10f),
                 textColor("#1f2d25"), textHaloColor("rgba(255,255,255,0.96)"), textHaloWidth(1.25f),
-                textOffset(new Float[] { 0f, -2.3f }), textAllowOverlap(true), textIgnorePlacement(true),
+                textAnchor(Property.TEXT_ANCHOR_BOTTOM),
+                textOffset(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                    Expression.stop(7, movingLabelOffset(0.34f)), Expression.stop(12, movingLabelOffset(0.87f)), Expression.stop(14, movingLabelOffset(1.3f)),
+                    Expression.stop(16, movingLabelOffset(1.55f)))),
+                textAllowOverlap(true), textIgnorePlacement(true),
                 textTranslate(Expression.coalesce(
                     Expression.array(Expression.get("display_offset")),
                     Expression.literal(new Float[] { 0f, 0f })
@@ -2325,7 +2346,11 @@ final class NativeMapController {
             try (InputStream input = activity.getAssets().open("assets/map-icons/" + filename)) {
                 Bitmap source = BitmapFactory.decodeStream(input);
                 if (source == null || source.getWidth() < 1 || source.getHeight() < 1) continue;
-                Bitmap normalized = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+                // People are drawn at twice the pixels, which the map shows at the same size: near the ground they are larger
+                // than 64 pixels, and their clothes and hats stay sharp.
+                int fine = base.startsWith("person-") ? 2 : 1;
+                Bitmap normalized = Bitmap.createBitmap(64 * fine, 64 * fine, Bitmap.Config.ARGB_8888);
+                if (fine > 1) normalized.setDensity(normalized.getDensity() * fine);
                 // These are fixed-size sprites, not device-density photographs.
                 // Otherwise MapLibre divides their visible size by screen density.
                 if (base.startsWith("animal-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT);
@@ -2339,7 +2364,7 @@ final class NativeMapController {
                 float height = source.getHeight() * scale;
                 float left = (64f - width) / 2f;
                 float top = (64f - height) / 2f - (dressed ? 2.5f : 0f);
-                canvas.drawBitmap(source, null, new RectF(left, top, left + width, top + height), paint);
+                canvas.drawBitmap(source, null, new RectF(left * fine, top * fine, (left + width) * fine, (top + height) * fine), paint);
                 style.addImage("nli-icon-" + base, normalized);
                 if ("dog-moving-icon".equals(base) || "whaling-moving-whale".equals(base) || base.startsWith("animal-")) {
                     Matrix mirror = new Matrix();
