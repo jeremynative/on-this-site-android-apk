@@ -14732,7 +14732,7 @@
         features.push({type:"Feature",geometry:{type:"Point",coordinates:motion.coordinates},properties:{
           native_kind:"wiki",native_key:animal.slug,moving_kind:"animal",
           icon_key:nativeAnimalIconKey(animal,motion,motionNow),
-          title:animal.title,label:animal.title,show_label:false,direction:motion.direction,flying:motion.flying === true
+          title:animal.title,label:animal.title,show_label:false,direction:motion.direction,flying:motion.flying === true,away:motion.traveling === true
         }});
       }
       features.push({
@@ -14902,7 +14902,7 @@
     function mobileMovingBiographyHtml(item) {
       const name = item?.person || "Biography";
       return `
-        <button class="mobile-moving-biography-marker" type="button" data-on-water="false" data-biography-slug="${escapeHtml(item?.slug || "")}" aria-label="Open ${escapeHtml(name)}">
+        <button class="mobile-moving-biography-marker" type="button" data-on-water="false" data-biography-slug="${escapeHtml(item?.slug || "")}" style="--walk-from:${MAP_UTILS.walkFrom?.(item?.slug) || "0s"}" aria-label="Open ${escapeHtml(name)}">
           <span class="mobile-moving-biography-shell" aria-hidden="true">
             <span class="mobile-moving-biography-canoe"></span>
             <img src="${escapeHtml(BIOGRAPHY_PERSON_ICON_URL)}" alt="">
@@ -14926,6 +14926,7 @@
     function bindMobileMovingMarkerButton(button, open) {
       if (!button || button.dataset.bound === "true") return;
       button.dataset.bound = "true";
+      MAP_UTILS.watchOnscreen?.(button);
       button.addEventListener("pointerdown", event => claimMobileMovingMarkerInteraction(event));
       button.addEventListener("click", event => {
         claimMobileMovingMarkerInteraction(event, { preventDefault: true });
@@ -15006,8 +15007,8 @@
         if (!(motion.opacity > 0.05)) return null;
         const x = at.x + (Number(offset?.[0]) || 0), y = at.y + (Number(offset?.[1]) || 0);
         const person = item.person || "Biography", status = mobileMovingBiographyStatus(item, motion), first = item.slug === followed;
-        // The page's words end 26 px over the walker; the app writes its own about a point 23 px over them.
-        const box = (width, tall) => ({ left: x - width / 2, right: x + width / 2, top: native ? y - 23 - tall / 2 : y - 26 - tall, bottom: native ? y - 23 + tall / 2 : y - 26 });
+        // The words end over the head: 38 px over the walker's feet on this page, about as far in the app.
+        const box = (width, tall) => ({ left: x - width / 2, right: x + width / 2, top: y - 38 - tall, bottom: y - 38 });
         let name, all = null;
         if (native) {
           const alone = nativeWalkerWords(person), both = status && nativeWalkerWords(`${person}\n${status}`);
@@ -15085,12 +15086,14 @@
       if (data[name] !== text) data[name] = text;
     }
 
-    // Moved by its drawn offset only when that changes (mobileBiographyDrawnOffset).
+    // Moved by its drawn offset only when that changes (mobileBiographyDrawnOffset). The marker's middle is half a figure
+    // over the walker's place: the feet stand on it.
+    const WALKER_FEET = 12;
     function setMovingMarkerOffset(marker, offset) {
       const last = marker.nliDrawnOffset;
       if (last && last[0] === offset[0] && last[1] === offset[1]) return;
       marker.nliDrawnOffset = offset;
-      marker.setOffset?.(offset);
+      marker.setOffset?.([offset[0], offset[1] - WALKER_FEET]);
     }
 
     function setMovingMarkerOpacity(button, opacity) {
@@ -15157,8 +15160,8 @@
 
     function mobileMovingDogHtml() {
       return `
-        <button class="mobile-moving-dog-marker" type="button" aria-label="Open ${escapeHtml(MOVING_DOG_TITLE)} article">
-          <span class="mobile-moving-dog-shell" aria-hidden="true"><img src="${escapeHtml(MOVING_DOG_ICON_URL)}" alt=""></span>
+        <button class="mobile-moving-dog-marker" data-steps="away" type="button" aria-label="Open ${escapeHtml(MOVING_DOG_TITLE)} article">
+          <span class="mobile-moving-dog-shell" aria-hidden="true"><img src="${escapeHtml(MOVING_DOG_ICON_URL)}" alt="">${MAP_UTILS.animalSteps?.("dog") || ""}</span>
           <span class="mobile-moving-dog-label" aria-hidden="true">${escapeHtml(MOVING_DOG_TITLE)}</span>
         </button>
       `;
@@ -15203,8 +15206,8 @@
 
     function mobileMovingWhaleHtml() {
       return `
-        <button class="mobile-moving-whale-marker" type="button" aria-label="Open ${escapeHtml(MOVING_WHALE_TITLE)}; article: Whaling">
-          <span class="mobile-moving-whale-shell" aria-hidden="true"><img src="${escapeHtml(WHALING_WHALE_ICON_URL)}" alt=""></span>
+        <button class="mobile-moving-whale-marker" data-steps="swim" type="button" aria-label="Open ${escapeHtml(MOVING_WHALE_TITLE)}; article: Whaling">
+          <span class="mobile-moving-whale-shell" aria-hidden="true"><img src="${escapeHtml(WHALING_WHALE_ICON_URL)}" alt="">${MAP_UTILS.animalSteps?.("whale") || ""}</span>
         </button>
       `;
     }
@@ -15526,11 +15529,18 @@
       startMobileMovingFeatureAnimation();
     }
 
-    function mobileDetailLoadingHtml(item = {}) {
+    // While a page's own words are coming: its picture where it will stand, its summary, and soft lines where the
+    // text will be, as on the website (pageComingHtml there). It was a line of words saying that it was loading.
+    function mobileDetailLoadingHtml(item = {}, image = "") {
       const summary = publicCleanText(item?.summary);
+      const lines = widths => widths.map(width => `<span style="width:${width}%"></span>`).join("");
       return `
+        ${image ? `<img class="hero page-coming-hero" src="${escapeHtml(image)}" alt="${escapeHtml(item.listing_image_alt || item.title || "")}" decoding="async" onerror="this.remove()">` : ""}
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
-        <p class="detail-loading-status" role="status">Loading full article...</p>
+        <div class="page-coming" role="status" aria-label="Loading this page">
+          <div aria-hidden="true">${lines(summary ? [34, 100, 95, 98, 72] : [96, 100, 93, 61])}</div>
+          <div aria-hidden="true">${lines([42, 100, 91, 97, 55])}</div>
+        </div>
       `;
     }
 
@@ -15873,6 +15883,7 @@
           <div class="about-logos" aria-label="Project supporters">
             <a href="https://indianyouth.org/" target="_blank" rel="noopener noreferrer" aria-label="Visit Running Strong for American Indian Youth"><img src="assets/about/running-strong-logo.png" alt="Running Strong for American Indian Youth" loading="lazy" decoding="async"></a>
             <a href="https://monumentlab.com/" target="_blank" rel="noopener noreferrer" aria-label="Visit Monument Lab"><img src="assets/about/monument-lab-logo.svg" alt="Monument Lab" loading="lazy" decoding="async"></a>
+            <a href="https://iso-bea.ca/" target="_blank" rel="noopener noreferrer" aria-label="Visit the Indigenous Screen Office"><img class="about-logo-iso" src="assets/about/iso-logo-bilingual.png" alt="Indigenous Screen Office" width="220" height="31" loading="lazy" decoding="async"></a>
           </div>
           <div class="actions">
             <button class="action secondary" type="button" data-app-page="support">Support Project</button>
@@ -17320,7 +17331,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       syncActiveSiteMapLabel(site);
       syncNearbySelectedCard(slug);
       detailTitleEl.innerHTML = mobileSiteTitleHtml(site);
-      detailBodyEl.innerHTML = mobileDetailLoadingHtml(site);
+      detailBodyEl.innerHTML = mobileDetailLoadingHtml(site, mobileSnapshotImageUrl(listingImage(site)));
       detailEl.classList.add("open");
       setDetailDrawerState(drawerState);
       syncMobilePanelAccessibility();
@@ -24331,8 +24342,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       const scale = hide || keepSize ? 1 : Math.max(MOBILE_FAR.smallest, Math.min(1, Math.round(ratio * 20) / 20));
       marker._nliScale = scale;
       if (scale < 1) {
-        // Scaled about the marker's anchor, which stays on its place.
-        element.style.transformOrigin = MOBILE_MARKER_ORIGINS[marker._anchor] || "50% 50%";
+        // Scaled about the marker's anchor, which stays on its place (for a walker, about their feet).
+        element.style.transformOrigin = marker.nliDrawnOffset ? `50% calc(50% + ${WALKER_FEET}px)` : MOBILE_MARKER_ORIGINS[marker._anchor] || "50% 50%";
         element.style.transform += ` scale(${scale})`;
       }
       if (marker._nliStands ?? (marker._nliStands = element.matches(MOBILE_STANDING))) {
@@ -24426,14 +24437,14 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           marker._nliBox = { zoom, left: left * element.offsetWidth, top: top * element.offsetHeight, width: element.offsetWidth, height: element.offsetHeight, edge: element.matches(".mobile-site-thumb-marker, .mobile-story-marker") ? 0 : 7 - (marker._nliReach || 0) };
         }
         const { left, top, width, height, edge } = marker._nliBox;
-        const scale = marker._nliScale || 1;
+        const scale = marker._nliScale || 1, feet = marker.nliDrawnOffset ? WALKER_FEET : 0;
         things.push({
           marker,
           x: marker._pos.x + (width / 2 - left) * scale,
-          y: marker._pos.y + (height / 2 - top) * scale,
+          y: marker._pos.y + feet + (height / 2 - top - feet) * scale,
           w: (width / 2 - edge) * scale,
           h: (height / 2 - edge) * scale,
-          z: stand(mapboxgl.MercatorCoordinate.fromLngLat(marker._lngLat), marker._offset?.y),
+          z: stand(mapboxgl.MercatorCoordinate.fromLngLat(marker._lngLat), marker.nliDrawnOffset ? marker.nliDrawnOffset[1] : marker._offset?.y),
           pins: []
         });
       }
@@ -24541,7 +24552,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     // camera moves) is left. (0.324: the badges' icon-size, 0.8 to the icons' 1.08, and their picture, 14 px to 32.)
     function placeMobileFrontPins(marker) {
       const { left, top } = marker._nliBox;
-      const scale = marker._nliScale || 1;
+      const scale = marker._nliScale || 1, feet = marker.nliDrawnOffset ? WALKER_FEET : 0;
       const zoom = state.map.getZoom();
       const shift = 4 + 4 * Math.max(0, Math.min(1, (zoom - 7) / 6));
       const slack = state.map.isMoving() ? 1 : 0.5;
@@ -24549,7 +24560,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         const point = part ? mobileStandPoint(pin, shift, -shift) : mobileStandPoint(pin);
         if (!point) continue;
         const x = (point.x - marker._pos.x) / scale + left;
-        const y = (point.y - marker._pos.y) / scale + top;
+        const y = (point.y - marker._pos.y - feet) / scale + top + feet;
         const size = (dot ? mobilePinDotRadius(zoom) * point.near / 16 : mobilePinScale(zoom, point.near) * (part ? 0.324 : 1)) / scale;
         if (Math.abs(x - at[0]) < slack && Math.abs(y - at[1]) < slack && Math.abs(size - at[2]) < 0.04 * slack) continue;
         at.splice(0, 3, x, y, size);
