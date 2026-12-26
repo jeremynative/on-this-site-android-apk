@@ -437,6 +437,22 @@ final class NativeMapController {
     private double[] flappingBirds = new double[0];
     private int birdFlapFrame = -1;
     private final Runnable birdFlapTask = this::tickBirdWings;
+    // Everybody moves as they go, as on the website and in the headset (Jeremy, 2026-12-26: "give them a subtle bounce and
+    // angle when moving like in the quest 3 and same with the animals they can get a 2d 3-4 frame animation for movement").
+    // An animal has four pictures of a step ("animal-<name>-walking-1" to "-4", from the website's
+    // scripts/draw-animal-steps.mjs); a person's own picture sways over their feet, drawn again for each step.
+    private static final long STEP_MS = 220L;
+    private static final int SWAY_STEPS = 12; // 12 x 220 ms = the website's 2.6 s for a left and a right step
+    private static final double STEPS_MIN_ZOOM = 10d; // the website's zoom 11: further out nobody could see it
+    private static final float STEP_VIEW_PAD = 0.08f;
+    private final java.util.Map<String, Bitmap> restingImages = new java.util.HashMap<>();
+    private final java.util.Map<String, Bitmap[]> animalSteps = new java.util.HashMap<>();
+    // Pictures now showing something else than their resting one, with the step they show.
+    private final java.util.Map<String, Integer> steppingImages = new java.util.HashMap<>();
+    private java.util.List<Walker> walkers = new java.util.ArrayList<>();
+    private Bitmap swayBitmap;
+    private boolean stepsTicking;
+    private final Runnable stepTask = this::tickSteps;
     private final JSONObject bundledSiteIconKeysBySlug = new JSONObject();
     private JSONObject bundledTerritoryFallback;
     private String lastStateSignature = "";
@@ -2076,6 +2092,128 @@ final class NativeMapController {
         mapView.postDelayed(birdFlapTask, BIRD_FLAP_FRAME_MS);
     }
 
+    /** Somebody in the page's markers who is on their way: their picture, where they are, and how they go. */
+    static final class Walker {
+        static final int ON_FOOT = 0;
+        static final int AFLOAT = 1;
+        static final int NEAR_HOME = 2;
+        static final int AWAY = 3;
+        final String image;
+        final int gait;
+        final double lng;
+        final double lat;
+        Walker(String image, int gait, double lng, double lat) { this.image = image; this.gait = gait; this.lng = lng; this.lat = lat; }
+    }
+
+    /** Everybody in the page's marker text who is walking, swimming or paddling. Text in another shape names nobody. */
+    static java.util.List<Walker> walkersIn(String json) {
+        final String start = "{\"type\":\"Feature\"";
+        final String coordinates = "\"coordinates\":[";
+        final String key = "\"icon_key\":\"";
+        java.util.List<Walker> found = new java.util.ArrayList<>();
+        int feature = json.indexOf(start);
+        while (feature >= 0) {
+            int next = json.indexOf(start, feature + start.length());
+            String one = json.substring(feature, next < 0 ? json.length() : next);
+            feature = next;
+            int at = one.indexOf(coordinates);
+            int comma = at < 0 ? -1 : one.indexOf(',', at);
+            int close = comma < 0 ? -1 : one.indexOf(']', comma);
+            int keyAt = one.indexOf(key);
+            int keyEnd = keyAt < 0 ? -1 : one.indexOf('"', keyAt + key.length());
+            if (close < 0 || keyEnd < 0) continue;
+            boolean person = one.contains("\"moving_kind\":\"biography\"");
+            if (person ? !one.contains("\"motion_phase\":\"moving\"") : one.contains("\"flying\":true")) continue;
+            int gait = person ? (one.contains("\"on_water\":true") ? Walker.AFLOAT : Walker.ON_FOOT)
+                : one.contains("\"away\":true") || one.contains("\"moving_kind\":\"dog\"") ? Walker.AWAY : Walker.NEAR_HOME;
+            try {
+                found.add(new Walker(one.substring(keyAt + key.length(), keyEnd), gait,
+                    Double.parseDouble(one.substring(at + coordinates.length(), comma)), Double.parseDouble(one.substring(comma + 1, close))));
+            } catch (NumberFormatException error) {
+                // Without a place nobody can tell whether they are on the screen: they stand still.
+            }
+        }
+        return found;
+    }
+
+    private void readWalkers() {
+        java.util.List<Walker> now = movingFeaturesJson == null ? new java.util.ArrayList<>() : walkersIn(movingFeaturesJson);
+        now.addAll(walkersIn(roamingFeaturesJson));
+        walkers = now;
+        if (!stepsTicking) tickSteps();
+    }
+
+    /** Keeps what a step needs: a person's or an animal's resting picture, and an animal's four pictures of a step. */
+    private void keepStepPicture(String base, Bitmap right, Bitmap left) {
+        int at = base.indexOf("-walking-");
+        if (at < 0) {
+            if (base.startsWith("person-") || left != null) restingImages.put("nli-icon-" + base, right);
+            if (left != null) restingImages.put("nli-icon-" + base + "-left", left);
+            return;
+        }
+        String name = base.substring(0, at);
+        String image = "nli-icon-" + ("animal-dog".equals(name) ? "dog-moving-icon" : "animal-whale".equals(name) ? "whaling-moving-whale" : name);
+        int step = base.charAt(base.length() - 1) - '1';
+        if (step < 0 || step > 3) return;
+        animalSteps.computeIfAbsent(image, one -> new Bitmap[4])[step] = right;
+        animalSteps.computeIfAbsent(image + "-left", one -> new Bitmap[4])[step] = left;
+    }
+
+    /**
+     * Gives those on the screen their next step, all in one go, so the map draws once for everybody. Only a picture is
+     * swapped: no markers are sent or laid out for it. Nobody steps while the map itself is being moved (the picture they
+     * have stays), further out than STEPS_MIN_ZOOM, or where the phone's animations are switched off; whoever has arrived
+     * stands upright again.
+     */
+    private void tickSteps() {
+        mapView.removeCallbacks(stepTask);
+        stepsTicking = mapResumed && (!walkers.isEmpty() || !steppingImages.isEmpty());
+        if (!stepsTicking) return;
+        mapView.postDelayed(stepTask, STEP_MS);
+        Style style = styleReady && map != null ? map.getStyle() : null;
+        if (style == null || cameraMoving || nativeGestureInProgress() || !container.isShown()) return;
+        java.util.Set<String> resting = new java.util.HashSet<>(steppingImages.keySet());
+        boolean near = map.getCameraPosition().zoom >= STEPS_MIN_ZOOM
+            && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
+        long tick = SystemClock.uptimeMillis() / STEP_MS;
+        java.util.Set<String> done = new java.util.HashSet<>();
+        for (Walker one : near ? walkers : new java.util.ArrayList<Walker>()) {
+            Bitmap rest = restingImages.get(one.image);
+            if (rest == null || done.contains(one.image) || !anyNearView(new double[] { one.lng, one.lat }, STEP_VIEW_PAD)) continue;
+            Bitmap[] steps = animalSteps.get(one.image);
+            boolean person = one.gait == Walker.ON_FOOT || one.gait == Walker.AFLOAT;
+            if (!person && (steps == null || steps[0] == null || steps[1] == null || steps[2] == null || steps[3] == null)) continue;
+            done.add(one.image);
+            resting.remove(one.image);
+            // Two people who set out together don't sway together.
+            int step = person ? (int) ((tick + (one.image.hashCode() & 15)) % SWAY_STEPS) : (int) ((one.gait == Walker.AWAY ? tick : tick / 3) % 4);
+            Integer shown = steppingImages.put(one.image, step);
+            if (shown != null && shown == step) continue;
+            style.addImage(one.image, person ? swayed(rest, step, one.gait == Walker.AFLOAT) : steps[step]);
+        }
+        for (String image : resting) {
+            steppingImages.remove(image);
+            Bitmap rest = restingImages.get(image);
+            if (rest != null) style.addImage(image, rest);
+        }
+    }
+
+    /** A person's picture at one point of their walk: to one side and a little up, down again, to the other side; in a canoe a rock, half as far. */
+    private Bitmap swayed(Bitmap rest, int step, boolean afloat) {
+        double beat = Math.sin(2 * Math.PI * step / SWAY_STEPS);
+        int size = rest.getWidth();
+        if (swayBitmap == null || swayBitmap.getWidth() != size) swayBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        swayBitmap.eraseColor(Color.TRANSPARENT);
+        Canvas canvas = new Canvas(swayBitmap);
+        canvas.translate(0f, afloat ? 0f : (float) (-Math.abs(beat) * size * 0.025));
+        canvas.rotate((float) ((afloat ? 2 : 4) * beat), size / 2f, size * 0.94f);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        canvas.drawBitmap(rest, null, new RectF(0f, 0f, size, size), paint);
+        // The map divides a picture's size by its density, and refuses one without any.
+        swayBitmap.setDensity(rest.getDensity());
+        return swayBitmap;
+    }
+
     /**
      * The flapping pictures named in the page's markers and where those birds are: [image ids] and [lng, lat, ...].
      * Places are null when the text is not in the shape the page writes ("a bird may be anywhere").
@@ -2240,6 +2378,9 @@ final class NativeMapController {
             // so artwork can arrive progressively without a long main-thread
             // pause before the first usable native map frame.
             birdFlapFrames.clear();
+            restingImages.clear();
+            animalSteps.clear();
+            steppingImages.clear();
             mapView.post(() -> addBundledMapIconBatch(style, assets, 0, 0));
         } catch (Exception error) {
             Log.w(LOG_TAG, "Could not enumerate bundled project map icons.", error);
@@ -2379,7 +2520,7 @@ final class NativeMapController {
                 if (fine > 1) normalized.setDensity(normalized.getDensity() * fine);
                 // These are fixed-size sprites, not device-density photographs.
                 // Otherwise MapLibre divides their visible size by screen density.
-                if (base.startsWith("animal-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT);
+                if (base.startsWith("animal-") && !base.startsWith("animal-dog-walking-") && !base.startsWith("animal-whale-walking-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT);
                 Canvas canvas = new Canvas(normalized);
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 // Somebody's own look (the website's shared-people-looks.js) has room over the head for a hat or a feather:
@@ -2391,13 +2532,16 @@ final class NativeMapController {
                 float left = (64f - width) / 2f;
                 float top = (64f - height) / 2f - (dressed ? 2.5f : 0f);
                 canvas.drawBitmap(source, null, new RectF(left * fine, top * fine, (left + width) * fine, (top + height) * fine), paint);
-                style.addImage("nli-icon-" + base, normalized);
+                boolean aStep = base.startsWith("animal-") && base.contains("-walking-");
+                if (!aStep) style.addImage("nli-icon-" + base, normalized);
+                if (base.startsWith("person-")) keepStepPicture(base, normalized, null);
                 if ("dog-moving-icon".equals(base) || "whaling-moving-whale".equals(base) || base.startsWith("animal-")) {
                     Matrix mirror = new Matrix();
                     mirror.preScale(-1f, 1f);
                     Bitmap mirrored = Bitmap.createBitmap(normalized, 0, 0, normalized.getWidth(), normalized.getHeight(), mirror, true);
-                    style.addImage("nli-icon-" + base + "-left", mirrored);
+                    if (!aStep) style.addImage("nli-icon-" + base + "-left", mirrored);
                     keepBirdFlapFrame(style, base, normalized, mirrored);
+                    keepStepPicture(base, normalized, mirrored);
                 }
                 source.recycle();
                 loaded += 1;
@@ -2782,6 +2926,7 @@ final class NativeMapController {
         roamingFeatureAppliedCount += 1;
         mapView.postInvalidateOnAnimation();
         readFlappingBirds();
+        readWalkers();
     }
 
     /** The flapping pictures to step: from the animals' own set where the page sends one, else from the markers. */
@@ -2835,6 +2980,7 @@ final class NativeMapController {
             tickCanoePaddles();
         }
         readFlappingBirds();
+        readWalkers();
         lastMovingFeatureApplyAt = SystemClock.uptimeMillis();
         movingFeatureAppliedCount += 1;
         recordMovingFeatureDebugSample(lastMovingFeatureApplyAt);
@@ -2854,6 +3000,8 @@ final class NativeMapController {
             result.put("roamingAppliedCount", roamingFeatureAppliedCount);
             result.put("roamingBytes", roamingFeaturesJson.length());
             result.put("flappingBirdImages", flappingBirdImages.length);
+            result.put("walkers", walkers.size());
+            result.put("steppingImages", new JSONArray(steppingImages.keySet()));
             result.put("symbolFadeWakes", symbolFadeWakes);
             result.put("symbolFadeLastWake", symbolFadeLastWake);
             result.put("sourceReady", map != null && map.getStyle() != null
@@ -4420,8 +4568,8 @@ final class NativeMapController {
     }
 
     void onStart() { mapView.onStart(); }
-    void onResume() { mapView.onResume(); mapResumed = true; tickCanoePaddles(); tickBirdWings(); }
-    void onPause() { mapResumed = false; mapView.removeCallbacks(canoePaddleTask); mapView.removeCallbacks(birdFlapTask); mapView.onPause(); }
+    void onResume() { mapView.onResume(); mapResumed = true; tickCanoePaddles(); tickBirdWings(); tickSteps(); }
+    void onPause() { mapResumed = false; mapView.removeCallbacks(canoePaddleTask); mapView.removeCallbacks(birdFlapTask); mapView.removeCallbacks(stepTask); stepsTicking = false; mapView.onPause(); }
     void onStop() { mapView.onStop(); }
     void onLowMemory() { mapView.onLowMemory(); }
 

@@ -6,9 +6,11 @@
 // What somebody wears here is in a picture of them on their own page. The people of the 1600s who have none wear a plainer
 // form of what Wyandanch, Mocomanto and Mandush wear in their paintings (his words: "a simplified variation ... less
 // accessory, so they don't overwhelm or overshadow those bigger, more described native people"): long hair, a mantle over one
-// shoulder, and at most a plain band or one feather. Nobody later without a picture wears anything. A Native person
-// or another person of color has one of six browns, always the same; whoever is not, the cream all of them had. Each
-// biography says who someone is.
+// shoulder, and at most a plain band or one feather. Whoever lived later and has no picture wears plain clothes of their
+// time and work, and anybody without a line here a plain shirt and trousers: nobody stands there undressed (Jeremy, the
+// same day: "make sure no one is truly naked ... some sort of vague clothing if they have none at all. depending on their
+// time period"). A Native person or another person of color has one of six browns, always the same; whoever is not, the
+// cream all of them had. Each biography says who someone is.
 (function () {
   "use strict";
   const BROWNS = ["#8a5537", "#9d6641", "#744528", "#ab7349", "#93603c", "#814d30"], CREAM = "#f0dcc3", PALE = new Set(["william-wallace-tooker", "john-a-strong"]);
@@ -20,22 +22,23 @@
   const LOOKS = {
     "alice-bunn-martinez": { hair: ["back", "#5d5752"], wears: ["dress", "#8f9aa3", { apron: "#3b4654", checks: "#dfe4e6" }] },
     "anthony-beaman-chief-running-bull": { hair: ["short", BLACK], wears: ["jacket", "#dccfb4", { under: SHIRT, legs: "#2c2a2c" }] },
-    "betty-lewis-cromwell-shinnecock": { hair: ["long", BLACK], band: ["#b23a2e", "#1f1b1a"], wears: ["dress", "#e6b48d", { beads: "#fbf4e4" }] },
+    "betty-lewis-cromwell-shinnecock": { hair: ["long", BLACK], band: ["#b23a2e", "#1f1b1a"], wears: ["dress", "#f1dcb6", { fringe: "#cf9a6e", beads: "#b8b4ae" }] },
     "charles-sumner-bunn": { hair: ["short", BLACK], lip: BLACK, wears: ["jacket", "#9aa0a0", { under: "#3d4147" }] },
     "chief-harry-wallace-of-the-unkechaug": { hair: ["back", BLACK], wears: ["jacket", "#27406b", { under: "#e9e4d8" }] },
     "eliza-fowler-beaman": { hair: ["sides", BLACK], hat: ["wide", "#26231f"], wears: ["dress", "#f2ecdf", { belt: "#d8cdb8" }] },
     "elizabeth-thunder-bird-haile-shinnecock": { hair: ["braids", BLACK], band: ["#f3efe4", "#2f6f9b"], ears: "#35a7a0", wears: ["dress", "#cda46d", { fringe: "#a87f4c" }] },
-    "elliott-alphonso-kellis": { wears: ["jacket", "#b98d58", { under: "#e8dcc2", fringe: "#8d6638" }] },
+    "elliott-alphonso-kellis": { wears: ["jacket", "#d3a968", { under: "#efe5cd", fringe: "#8d6638" }] },
     "george-lewis-fowler": { hair: ["short", BLACK], wears: ["suit", "#2b2b30", { tie: "#4c4450" }] },
     "henry-bess-chief-thunder-bird": { wears: ["jacket", "#dfa53c", { under: "#dfa53c", beads: "#f7f3ea", legs: "#f0ebe0" }] },
-    "jeremy-dennis": { holds: "camera" },
-    "john-a-strong": { glasses: "#2a2723" },
+    "jeremy-dennis": { holds: "camera", wears: ["jacket", "#4a6076", { under: "#4a6076", legs: "#34383f" }] },
+    "john-a-strong": { glasses: "#2a2723", wears: ["suit", "#6d6355", { tie: "#5b3434" }] },
     "lois-princess-nowedonah-hunter": { hair: ["braids", BLACK], band: ["#f4f0e6", "#26211e"], feather: "#c33a2f", wears: ["dress", "#f6f2e7", { fringe: "#d9d0bb" }] },
     "mandush-17th-century-sachem-of-shinnecock": { hair: ["long", BLACK], roach: ["#b4562a", "#2a211b"], feathers: "#d79a3c", ears: "#f2ede2", wears: ["robe", "#c9a468", { stripe: "#a2342b", collar: "#e9e2d2" }] },
     "mary-emma-cuffee-bunn": { hair: ["soft", "#d9cbb0"], wears: ["dress", "#454a55", { shawl: "#8391a6" }] },
     "mary-rebecca-bunn-aunt-becky": { hair: ["soft", WHITE], wears: ["jacket", "#2c2a2c", { under: SHIRT, ribbon: "#2c2a2c", sleeves: SHIRT }] },
     "mocomanto-shinnecock-sachem-1640": { hair: ["long", BLACK], band: ["#4b4038", "#e9e0cc"], feathers: "#c08a55", ears: "#e8e4ee", wears: ["robe", "#3c4038", { collar: "#f1ebdc" }] },
     "nathan-jeffrey-cuffee": { hair: ["short", BLACK], lip: BLACK, wears: ["suit", "#3d4350", { bow: BLACK }] },
+    "rev-paul-cuffee": { hair: ["braids", BLACK], wears: ["jacket", SHIRT, { under: SHIRT, legs: "#7d6a52", sash: "#c4502f" }] },
     "richard-ward-unkechaug-sachem": { hair: ["sides", "#cfcac0"], hat: ["bowler", "#2b2927"], wears: ["suit", "#55524d", {}] },
     "samson-occom": { hair: ["high", BLACK], wears: ["cloth", "#f1ece0", { over: "#2f4f8c", neck: "#4a5564" }] },
     "stephen-talkhouse-pharoah": { hair: ["long", BLACK], holds: "staff", wears: ["suit", "#3a3936", { bow: BLACK, vest: "#d9d3c6" }] },
@@ -47,18 +50,34 @@
 
   // The people of the 1600s without a picture. Three of them are sunksquas.
   const SUNKSQUAS = ["quashawam", "sunksqua-weany-pametsechs", "wuchikittawbut"];
-  const HIDES = ["#b58f61", "#7d6347", "#a3855f", "#66594a", "#98704b"];
+  // Deerskin, light or smoked dark: the first of these in turn that stands off the person's own skin, or at the size of the
+  // map they would look bare. A seam runs along its edge.
+  const HIDES = ["#d3b88c", "#4b4339", "#c4ad80", "#dccba8", "#5a5348"], apart = (a, b) => Math.hypot(...[1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
   [...SUNKSQUAS, "adam-achitteronose", "artor-shinnecock-whaler", "chief-mahue-mayhew-of-unkechaug", "cockenoe", "keeossechok-sachem-of-the-secatogue",
     "mangwobe-sachem-of-rockaway", "momoweta", "nasseconset-sachem-of-the-nissequogue", "ninigret-eastern-niantic-sachem", "papasaquin-montaukett-whaler", "paucamp",
     "penhawitz-sachem-of-the-canarsie", "poggatacut-sachem-of-the-manhassets-of-shelter-island", "pongumo-shinnecock-sachem", "sachem-aquash-of-the-montaukett",
     "sachem-tackapousha", "sachem-warawakmy-of-the-setauket", "sagamore-raseokan-ratiocanof-matinnicoke-matinecock", "sasarataicko-sassakataka", "tobacus-sachem-of-the-unkechaug",
     "wobetom", "worison-unkechaug-whaler", "wyancombone-montaukett-sachem"].forEach((slug, i) => {
-    const woman = i < SUNKSQUAS.length, hide = HIDES[i % HIDES.length];
+    const woman = i < SUNKSQUAS.length, hide = [0, 1, 2, 3].map(more => HIDES[(i + more) % HIDES.length]).find(color => apart(color, toneOf(slug)) > 72), seam = parseInt(hide.slice(1, 3), 16) < 120 ? "#8f7f66" : "#8d6f49";
     LOOKS[slug] = { plain: true, hair: [woman ? "long" : ["long", "back", "high"][i % 3], slug === "paucamp" ? "#8d877e" : BLACK],
-      wears: woman ? ["dress", hide, {}] : ["robe", hide, { left: i % 2 === 1 }] };
+      wears: woman ? ["dress", hide, { hem: seam }] : ["robe", hide, { left: i % 2 === 1, hem: seam }] };
     if (i % 4 === 1) LOOKS[slug].band = [woman ? "#e6dfcf" : "#8c6a48"];
     if (i % 4 === 3) LOOKS[slug].quill = "#a98a62";
   });
+
+  // Later people without a picture: plain clothes of their time and work, and nothing that would say more than is known.
+  const shirt = (color, legs) => ["jacket", color, { under: color, legs }], coat = (color, legs, under = SHIRT) => ["jacket", color, { under, legs }];
+  Object.entries({
+    // The 1700s: ministers, teachers, a soldier of the Revolution, a whaler.
+    "peter-john-cuffee": coat("#46413a", "#5d564b"), "david-fowler-montaukett": coat("#c0a26a", "#5a4b3a"),
+    "jacob-fowler-montaukett": coat("#4d5d4c", "#8c8068"), "joshua-and-hannah-simmons": coat("#3c4f73", "#d2c8b0"), "jeremiah-pharoah-montaukett-whaler": coat("#2f4359", "#c0b190", "#b5524a"),
+    // The 1900s until today.
+    "charles-martinez": coat("#5f6f79", "#3d3c3c", "#e3dccb"), "theodore-blue-medicine-green": coat("#b59a63", "#3c3f47"),
+    "donald-treadwell-lone-otter": shirt("#7a8a63", "#43403b"), "chief-robert-pharaoh": shirt("#3f7a68", "#3b4152"), "helen-sells-setalcott-history-and-stewardship": shirt("#a4708a", "#474552"),
+    "kevin-sells-setalcott-family-history": shirt("#5779a3", "#4a4640")
+  }).forEach(([slug, wears]) => { LOOKS[slug] = { plain: true, wears }; });
+  LOOKS["princess-sun-tama-ann-harding-murdock"] = { plain: true, hair: ["back", BLACK], wears: ["dress", "#3f7480", { belt: "#e9e2d1" }] };
+  const ANYBODY = { wears: shirt("#8d8877", "#4a4a4d") };
 
   // ---- The flat icon: the map's own figure, as it always was, with a little room over the head and beside it.
   // Everything that shows past the figure is drawn twice: first wide in the dark of the edge, then in its own color.
@@ -66,7 +85,7 @@
   const BODY = "M50 77C32 77 23 88 23 104 23 124 26 136 31 146L35 180C36 187 39 190 45 190H55C61 190 64 187 65 180L69 146C74 136 77 124 77 104 77 88 68 77 50 77Z";
   const HEAD = [50, 47, 19];
   function shapes(slug, holds = true) {
-    const look = LOOKS[slug] || {}, tone = toneOf(slug), [kind, color, more = {}] = look.wears || [], [falls, dark] = look.hair || [];
+    const look = LOOKS[slug] || ANYBODY, tone = toneOf(slug), [kind, color, more = {}] = look.wears || [], [falls, dark] = look.hair || [];
     const behind = [], body = [], front = [], face = [], over = [];
     const put = (list, d, fill, edge = true) => list.push({ d, fill, edge });
     const [x, y, r] = HEAD, disc = (cx, cy, rr) => `M${cx - rr} ${cy}a${rr} ${rr} 0 1 0 ${2 * rr} 0a${rr} ${rr} 0 1 0 ${-2 * rr} 0Z`;
@@ -86,6 +105,7 @@
       if (kind === "dress") {
         if (more.apron) { cloth("M36 100H64L68 172H32Z", more.apron); for (const at of [112, 126, 140, 154]) cloth(`M32 ${at}H68V${at + 3}H32Z`, more.checks); for (const at of [42, 51, 60]) cloth(`M${at} 100H${at + 3}V172H${at}Z`, more.checks); }
         if (more.belt) cloth("M20 122H80V128H20Z", more.belt);
+        if (more.hem) cloth("M20 166H80V171H20Z", more.hem);
         if (more.shawl) cloth("M20 70H80V138L60 112 50 92 40 112 20 138Z", more.shawl);
         if (more.fringe) { for (let at = 25; at < 76; at += 7) cloth(`M${at} 160H${at + 3}V176H${at}Z`, more.fringe); cloth("M38 78 50 100 62 78 57 78 50 91 43 78Z", more.fringe); }
         if (more.beads) cloth("M34 76C36 104 64 104 66 76H60C59 95 41 95 40 76Z", more.beads);
@@ -94,6 +114,7 @@
       if (kind === "suit" || kind === "jacket") {
         const shirt = kind === "suit" ? "#f3eee2" : more.under;
         if (more.legs) cloth("M20 144H80V200H20Z", more.legs);
+        if (more.sash) { cloth("M20 139H80V147H20Z", more.sash); cloth("M59 143H66V172H59Z", more.sash); }
         cloth("M36 70H64L55 130 50 138 45 130Z", more.vest || shirt);
         if (kind === "suit") cloth("M39 70H61L50 104Z", shirt);
         if (more.sleeves) { cloth("M20 80H32V150H20Z", more.sleeves); cloth("M68 80H80V150H68Z", more.sleeves); }
@@ -106,6 +127,7 @@
       }
       if (kind === "robe") {
         cloth(more.left ? "M20 70 62 92 80 150V200H20Z" : "M80 70 38 92 20 150V200H80Z", color);
+        if (more.hem) cloth(more.left ? "M24 71 62 91 81 150H76L58 95 20 76Z" : "M76 71 38 91 19 150H24L42 95 80 76Z", more.hem);
         if (more.stripe) cloth("M80 84 46 104 28 158 36 162 53 110 80 95Z", more.stripe);
         if (more.collar) cloth("M34 72C36 98 64 98 66 72H58C57 86 43 86 42 72Z", more.collar);
         if (more.disc) { cloth(disc(50, 98, 8), more.disc); cloth(disc(50, 116, 6), more.disc); }
@@ -172,7 +194,7 @@
     const image = marker?.querySelector("img");
     if (!image) return;
     const shown = await picture(slug, marker.querySelector(".jeremy-bio-camera") ? `${slug} without a camera` : slug);
-    for (const [name, value] of Object.entries({ height: `${TALL_ON_MAP}px`, "max-height": `${TALL_ON_MAP}px`, margin: "-2px 0 0 -1.3px" })) image.style.setProperty(name, value, "important");
+    for (const [name, value] of Object.entries({ height: `${TALL_ON_MAP}px`, "max-height": `${TALL_ON_MAP}px`, margin: "-2px auto 0" })) image.style.setProperty(name, value, "important");
     image.src = shown;
   }
 

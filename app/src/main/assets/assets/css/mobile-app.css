@@ -7995,7 +7995,8 @@
 
     /* A place's or article's header shows the whole photograph, not a cropped strip
        (Jeremy, 2026-12-09). A tall picture stops at most of the screen and sits centred. */
-    img.hero.article-sticky-hero:not(.is-compact):not(.source-media-hero) {
+    img.hero.article-sticky-hero:not(.is-compact):not(.source-media-hero),
+    img.hero.page-coming-hero {
       height: auto;
       aspect-ratio: auto var(--site-hero-ratio, 3 / 2);
       max-height: min(52vh, 520px);
@@ -8230,11 +8231,39 @@
       line-height: 1.45;
     }
 
-    .detail-loading-status {
-      margin: 12px 0 0;
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 700;
+    /* While a page's words are coming (mobileDetailLoadingHtml): the picture stands in the page's own shape
+       (img.hero.page-coming-hero, above), and soft lines stand where the text will be. They only fade. */
+    .page-coming {
+      display: grid;
+      gap: 24px;
+      margin: 18px 0 0;
+      /* (In line with the summary above them and the text that takes their place.) */
+      padding: 0 var(--read-pad, 0px);
+    }
+
+    .page-coming > div {
+      display: grid;
+      gap: 11px;
+      animation: page-coming-breathe 1.5s ease-in-out infinite alternate;
+    }
+
+    .page-coming > div + div {
+      animation-delay: 0.45s;
+    }
+
+    .page-coming span {
+      height: 11px;
+      border-radius: 6px;
+      background: #dfe7e1;
+    }
+
+    @keyframes page-coming-breathe {
+      from { opacity: 1; }
+      to { opacity: 0.45; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .page-coming > div { animation: none; }
     }
 
     .ots-page-intro,
@@ -9432,6 +9461,7 @@
 
     .mobile-moving-biography-shell img {
       position: relative;
+      margin-inline: auto;
       z-index: 2;
       display: block;
       width: auto !important;
@@ -10008,7 +10038,7 @@ body.mobile-profile-map-mode .native-animal-map-icon { visibility:hidden!importa
       width: 66px;
     }
 
-    .mobile-moving-biography-shell { scale: var(--person-icon-scale, 1); transform-origin: center; }
+    .mobile-moving-biography-shell { scale: var(--person-icon-scale, 1); transform-origin: center bottom; }
     /* Keep map positioning and touch targets on the unscaled outer marker. */
     #map :is(.mobile-moving-dog-shell, .mobile-moving-whale-shell, .mobile-moving-amethyst-ship-shell, .native-animal-shell, .mobile-exhibit-artwork) {
       scale: var(--biography-icon-scale, 1);

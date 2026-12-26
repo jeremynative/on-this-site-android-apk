@@ -626,8 +626,13 @@
 .reading-page .section .about-years { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .reading-page .section .about-years li { margin: 0; padding: 0 0 0 58px; }
 .reading-page .section .about-years li > strong:first-child { float: left; margin-left: -58px; color: var(--read-green); font-weight: 700; }
-.reading-page .section .about-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin: 18px 0 0; }
+.reading-page .section .about-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 24px 28px; margin: 18px 0 24px; }
+/* The website frames each logo as a picture; a picture's margin in the text put the second logo 18 px lower than the first. */
+.reading-page .section .about-logos > figure { margin: 0; }
 .reading-page .section .about-logos img { display: block; width: auto; max-width: 180px; height: 40px; object-fit: contain; border-radius: 0; cursor: pointer; }
+/* The Indigenous Screen Office's bilingual logo, as its agreement asks (4.1 b): the smallest its guidelines allow on a screen, 220 px
+   across. The row's gaps keep more than the clear space they ask for around it, two of its O's high (Jeremy, 2026-12-26: "a small logo"). */
+.reading-page .section .about-logos img.about-logo-iso { width: 220px; max-width: 220px; height: auto; }
 .reading-page .section .about-note { color: var(--read-quiet); font-size: 14px; line-height: 1.5; }
 
 @media (max-width: 860px) {

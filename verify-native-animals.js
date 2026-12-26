@@ -11,7 +11,7 @@ assert(snapshot.wikiArticles.some(x=>x.slug==='duck-decoys'&&x.content.includes(
 assert(snapshot.timelineEvents.some(x=>x.wiki_article===138&&x.start_year===2021),'Decoy attribution moment missing');
 assert(!ctx.window.NLI_SHARED_MAP_UTILS.nativeAnimalHtml(ctx.window.NLI_SHARED_MAP_UTILS.nativeAnimals[0]).includes(' title='),'Duplicate animal tooltip');
 
-assert(source.includes('if (base.startsWith("animal-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT)'), 'Native animal sprites must retain logical size on high-density screens');
+assert(source.includes('if (base.startsWith("animal-") && !base.startsWith("animal-dog-walking-") && !base.startsWith("animal-whale-walking-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT)'), 'Native animal sprites must retain logical size on high-density screens');
 // (Each of these layers is one definition used for the markers' source and for the animals' own: verify-roaming-markers-set.js.)
 for (const layer of ['dog', 'whale']) {
   assert(source.includes('style.addLayer(moving'+(layer==='dog'?'Animal':'Whale')+'Layer("nli-moving-'+layer+'-icons", MOVING_FEATURE_SOURCE_ID));'), layer+' layer missing');

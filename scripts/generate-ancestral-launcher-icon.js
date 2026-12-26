@@ -9,7 +9,7 @@ const drawableDir = path.join(root, "app/src/main/res/drawable");
 const legacyIconPath = path.join(root, "app/src/main/res/mipmap-anydpi/ic_launcher.xml");
 const legacyRoundIconPath = path.join(root, "app/src/main/res/mipmap-anydpi/ic_launcher_round.xml");
 const previewDir = path.join(root, "build/launcher-icon-preview");
-const launcherBackground = "#0077BE"; // Jeremy, 2026-12-26: "a bit brighter like ocean blue its too dark" (it was #071A33)
+const launcherBackground = "#6A4590"; // Jeremy, 2026-12-26: "use the purple bead color for the logo everywhere"
 const territoryBoundary = "#E8F0EA";
 const uncoveredShore = "#ECE7DA";
 
