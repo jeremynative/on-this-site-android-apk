@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- People on the map get smaller as you zoom out and larger as you zoom in, so their hair, hats and clothes can be seen up close. Their names stand over their heads and no longer cover their faces.
+  Test: On the flat map, turn on Biographies in Labels, zoom out until all of Long Island shows (each person takes about a quarter less room than before, so the places can be seen), then zoom in to the streets near Shinnecock: they grow to nearly twice the size of before, stay sharp, and every face can be seen under the name.
 - The app's own copy of the map, for when you have no connection, is up to date: the newest places, stories and people.
   Test: Turn on airplane mode and open the app: the map comes up with its places. Press a place: its page opens to read, without pictures. Then turn airplane mode off.
 - George Lewis Fowler Sr. and Anthony Beaman are drawn from their photograph with Eliza Fowler Beaman: a dark suit, and a light jacket.
