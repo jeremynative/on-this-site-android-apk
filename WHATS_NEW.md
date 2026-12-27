@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Make a figure of yourself for the map: its skin, hair, clothes, glasses, beard or makeup. It stands on your own map where you are, in place of the blue dot, and nobody else sees it there.
+  Test: Log in, open your profile and press "Make your figure". Choose how it looks and press Save, close the window and press the location button: your figure stands on the map where you are. Turn on airplane mode: it is still there.
+- Points of wampum beads bring your figure things to wear and carry: a Land Back shirt, a Shinnecock Powwow sweater, a flag, fry bread, a camera on a strap of wampum beads, a walking stick, the On This Site book.
+  Test: In the same window open "To carry" and press one. It says what you have, what the trade takes and what you will have left before you trade.
 - The app's icon is the purple of a wampum bead.
   Test: Look at the icon on your home screen: Long Island in its colors on a purple square.
 - Everybody on the map is dressed for their own time: deerskin and robes in the 1600s, coats, dresses and work clothes later, and each person keeps their own look.
