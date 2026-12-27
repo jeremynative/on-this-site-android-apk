@@ -30,6 +30,8 @@ dependencies {
     // authorization: the app's signing certificate is registered with the project's
     // ARCore API in Google Cloud, and ARCore signs in through Play services.
     implementation "com.google.android.gms:play-services-auth:21.3.0"
+    // Steps for Stephen Talkhouse's walk, counted by Android on the phone itself (StepCounter): no account, no location.
+    implementation "com.google.android.gms:play-services-fitness:21.2.0"
     // On-device recognition in AR (a door gets its Mohegan and Natick names):
     // Gemini Nano through ML Kit's image description. Android 8+ only; the
     // manifest lets the app keep minSdk 24 and ArObjects checks at runtime.
@@ -41,6 +43,9 @@ def hasReleaseSigning = releaseKeystorePath
     && System.getenv("ANDROID_KEYSTORE_PASSWORD")
     && System.getenv("ANDROID_KEY_ALIAS")
     && System.getenv("ANDROID_KEY_PASSWORD")
+// A Google Play upload leaves step counting out until Google has the declaration it wants for it: the permission is in
+// app/src/steps/AndroidManifest.xml, which only the other builds take in.
+def playStoreBuild = System.getenv("PLAY_STORE_BUILD") == "true"
 def releaseNativeAbis = (System.getenv("RELEASE_ABIS") ?: "arm64-v8a")
     .split(",")
     .collect { it.trim() }
@@ -77,6 +82,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = Integer.parseInt((System.getenv("VERSION_CODE") ?: "17").toString())
         versionName = (System.getenv("VERSION_NAME") ?: "0.1.16").toString()
+        buildConfigField "boolean", "STEP_COUNTING", "${!playStoreBuild}"
         buildConfigField "String", "MAPBOX_TOKEN", "\"${(System.getenv("MAPBOX_TOKEN") ?: "").replace("\\", "\\\\").replace("\"", "\\\"")}\""
         buildConfigField "String", "GOOGLE_NAVIGATION_API_KEY", "\"${(System.getenv("GOOGLE_NAVIGATION_API_KEY") ?: "").replace("\\", "\\\\").replace("\"", "\\\"")}\""
     }
@@ -133,6 +139,12 @@ android {
     }
 
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/google-navigation-legal"))
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (!playStoreBuild) variant.sources.manifests.addStaticManifestFile("src/steps/AndroidManifest.xml")
+    }
 }
 
 tasks.register("prepareGoogleNavigationLegal", Copy) {
