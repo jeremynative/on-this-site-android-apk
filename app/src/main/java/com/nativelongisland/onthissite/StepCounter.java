@@ -1,5 +1,6 @@
 package com.nativelongisland.onthissite;
 
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import com.google.android.gms.common.ConnectionResult;
@@ -17,6 +18,7 @@ import org.json.JSONObject;
  */
 final class StepCounter {
     private final MainActivity activity;
+    private Intent appsToConnect;
 
     StepCounter(MainActivity activity) {
         this.activity = activity;
@@ -34,13 +36,16 @@ final class StepCounter {
 
     /**
      * "ask": for the permission, then read. "read": what was counted. "stop": count no more. "watch": ask for the steps a
-     * watch's app left in Health Connect. "share" and "allow": open Health Connect, where that app or this one is allowed to.
+     * watch's app left in Health Connect. "share": Android's list of apps that can leave steps there, or Health Connect itself
+     * where Android has no such list. "allow": Health Connect, where this app is allowed to read them.
      * "samsung": open Samsung Health. "widget": put the widget on the home screen.
      */
     void run(String what) {
         if ("watch".equals(what)) {
-            if ("ask".equals(StepReader.watch(activity))) activity.requestHealthPermission();
+            if ("ask".equals(watch())) activity.requestHealthPermission();
             else read();
+        } else if ("share".equals(what) && appsToConnect != null) {
+            activity.connectHealthApps(appsToConnect);
         } else if ("allow".equals(what) || "share".equals(what)) {
             StepReader.openHealthConnect(activity);
         } else if ("samsung".equals(what)) {
@@ -71,6 +76,18 @@ final class StepCounter {
         read();
     }
 
+    /** Back from Android's list of apps; `some` when at least one was switched on there. */
+    void appsAnswered(boolean some) {
+        if (some) StepReader.appConnected(activity);
+        read();
+    }
+
+    // Whoever refused once is asked again on a press; only after a second refusal Android doesn't show its question any more.
+    private String watch() {
+        String state = StepReader.watch(activity);
+        return "denied".equals(state) && activity.shouldShowRequestPermissionRationale("android.permission.health.READ_STEPS") ? "ask" : state;
+    }
+
     private void read() {
         if (!StepReader.recorderAllowed(activity)) {
             answer("off", null);
@@ -78,7 +95,10 @@ final class StepCounter {
         }
         StepReader.read(activity, days -> {
             if (days != null) StepsWidget.takeSteps(activity, days);
-            answer(days == null ? "none" : "on", days);
+            StepReader.appsToConnect(activity, screen -> {
+                appsToConnect = screen;
+                answer(days == null ? "none" : "on", days);
+            });
         });
     }
 
@@ -87,7 +107,10 @@ final class StepCounter {
         try {
             words.put("state", state);
             words.put("days", days == null ? new JSONObject() : days);
-            words.put("watch", StepReader.watch(activity));
+            words.put("watch", watch());
+            words.put("connect", appsToConnect != null);
+            words.put("connected", StepReader.connected(activity));
+            words.put("from", StepReader.fromWatch());
             words.put("samsung", StepReader.samsungShares(activity));
             words.put("widget", StepsWidget.canOffer(activity) ? "add" : "");
         } catch (JSONException error) {
