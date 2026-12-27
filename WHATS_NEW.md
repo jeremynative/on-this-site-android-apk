@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- You can come two steps closer on the map, and your own figure grows with it, to an inch or two tall.
+  Test: Press the location button, then spread two fingers on the map until it goes no further. Your figure is large and sharp, stands on the ground and walks around.
 - A press on your figure opens your profile also where a calendar sign with a date stands beside you.
   Test: Press the location button near the Shinnecock Territory, where the signs with dates are. Press your figure: your profile opens. Press a sign with a date: its event opens.
 - Steps from a Samsung watch: the walk now tells you when Samsung Health is not sharing them yet and what to press, and it counts the watch's whole day. Before, part of the day's steps could be missing.
