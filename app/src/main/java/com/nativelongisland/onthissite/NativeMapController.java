@@ -461,6 +461,9 @@ final class NativeMapController {
     // steps, each a picture's number and how long it stands.
     private static final String MY_FIGURE_IMAGE = "nli-my-figure";
     private static final String MY_FIGURE_LAYER_ID = "nli-my-figure";
+    // A calendar sign stands this far from its place, in dp, to the right and up.
+    private static final int CALENDAR_SIGN_RIGHT = 12;
+    private static final int CALENDAR_SIGN_UP = 10;
     // What the page calls a press on it (openFeature in mobile-app.js): it opens the contributor's profile.
     private static final String MY_FIGURE_KIND = "my-figure";
     private String myFigureName = "";
@@ -475,6 +478,12 @@ final class NativeMapController {
     private static final String MY_FIGURE_SOURCE_ID = "nli-my-figure-place";
     private static final long MY_FIGURE_QUIET_MS = 20000L;
     private static final int MY_FIGURE_PICTURES = 60;
+    // Near the ground its pictures are larger ones: together never more than this.
+    private static final long MY_FIGURE_BYTES = 32L * 1024 * 1024;
+    // Two levels past the houses, for one's own figure an inch or two tall on the screen (Jeremy, 2026-12-27: "allow users to
+    // zoom in closer to their own character"). The website's sizes are ownFigureScale in shared-map-utils.js. Zoom, size.
+    private static final double MAX_ZOOM = 20.0;
+    private static final float[][] MY_FIGURE_SIZES = { { 14, 1f }, { 16, 1.2f }, { 17, 2f }, { 18, 3.3f }, { 19, 5f }, { 20, 5.8f } };
     private final java.util.concurrent.ConcurrentHashMap<String, Bitmap> myFigureWalkPictures = new java.util.concurrent.ConcurrentHashMap<>();
     private double[] myFigureWalk;
     private String myFigureWalkPicture = "";
@@ -1017,8 +1026,14 @@ final class NativeMapController {
         float edge = dp(7);
         List<Feature> figure = map.queryRenderedFeatures(new RectF(at.x - edge, at.y - edge, at.x + edge, at.y + edge), MY_FIGURE_LAYER_ID);
         if (figure == null || figure.isEmpty()) return false;
-        List<Feature> days = map.queryRenderedFeatures(at, "nli-calendar-event-labels");
-        return days == null || days.isEmpty();
+        return calendarSignsAt(at).isEmpty();
+    }
+
+    /** The signs with a day that lie under the finger as one sees them: the map looks for them where they were before they are moved aside. */
+    private List<Feature> calendarSignsAt(PointF at) {
+        PointF before = new PointF(at.x - dp(CALENDAR_SIGN_RIGHT), at.y + dp(CALENDAR_SIGN_UP));
+        List<Feature> signs = map.queryRenderedFeatures(before, "nli-calendar-event-labels");
+        return signs == null ? Collections.emptyList() : signs;
     }
 
     private boolean dispatchPendingMovingFeature(
@@ -1062,7 +1077,7 @@ final class NativeMapController {
         map.getUiSettings().setRotateGesturesEnabled(true);
         map.getUiSettings().setTiltGesturesEnabled(true);
         map.setMinZoomPreference(6.0);
-        map.setMaxZoomPreference(18.0);
+        map.setMaxZoomPreference(MAX_ZOOM);
         stableCamera = map.getCameraPosition();
         map.addOnCameraIdleListener(() -> {
             // (between two pieces of a glide the map also calls itself at rest)
@@ -1790,7 +1805,7 @@ final class NativeMapController {
             // Nothing hides where somebody is on their own map but the days of the calendar.
             style.addLayer(new SymbolLayer(MY_FIGURE_LAYER_ID, MY_FIGURE_SOURCE_ID)
                 .withProperties(
-                    iconImage(Expression.get("picture")), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    iconImage(Expression.get("picture")), iconSize(myFigureSize()), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                     iconAllowOverlap(true), iconIgnorePlacement(true)
                 ));
             showMyFigure(style);
@@ -1801,7 +1816,7 @@ final class NativeMapController {
                     iconImage(Expression.get("calendar_icon")), iconSize(0.5f),
                     iconAnchor(Property.ICON_ANCHOR_BOTTOM_LEFT),
                     iconAllowOverlap(true), iconIgnorePlacement(true),
-                    iconTranslate(new Float[] { 12f, -10f }),
+                    iconTranslate(new Float[] { (float) CALENDAR_SIGN_RIGHT, (float) -CALENDAR_SIGN_UP }),
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT)
                 ));
             // Sized like the site photos; its middle stands EVENT_PHOTO_OFFSET to the pin's left.
@@ -1912,8 +1927,16 @@ final class NativeMapController {
         { 12, 0.6f }, { 13, 0.77f }, { 14, 1f }, { 15, 1.28f }, { 16, 1.55f } };
 
     private static Expression personIconSize() {
-        Expression.Stop[] stops = new Expression.Stop[PERSON_SIZES.length];
-        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(PERSON_SIZES[at][0], PERSON_SIZES[at][1]);
+        return sizeByZoom(PERSON_SIZES);
+    }
+
+    private static Expression myFigureSize() {
+        return sizeByZoom(MY_FIGURE_SIZES);
+    }
+
+    private static Expression sizeByZoom(float[][] sizes) {
+        Expression.Stop[] stops = new Expression.Stop[sizes.length];
+        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(sizes[at][0], sizes[at][1]);
         return Expression.interpolate(Expression.linear(), Expression.zoom(), stops);
     }
 
@@ -2162,7 +2185,9 @@ final class NativeMapController {
             Bitmap read = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
             if (read == null) return false;
             read.setDensity(Math.max(80, density));
-            if (myFigureWalkPictures.size() >= MY_FIGURE_PICTURES) myFigureWalkPictures.clear();
+            long kept = read.getByteCount();
+            for (Bitmap one : myFigureWalkPictures.values()) kept += one.getByteCount();
+            if (myFigureWalkPictures.size() >= MY_FIGURE_PICTURES || kept > MY_FIGURE_BYTES) myFigureWalkPictures.clear();
             myFigureWalkPictures.put(name, read);
             return true;
         } catch (IllegalArgumentException unreadable) {
@@ -3570,7 +3595,7 @@ final class NativeMapController {
         CameraPosition desired = new CameraPosition.Builder()
             .target(new LatLng(latitude, longitude))
             .padding(new double[] { 0, 0, viewportRightOcclusion, viewportBottomOcclusion })
-            .zoom(Math.max(6.0, Math.min(18.0, zoom)))
+            .zoom(Math.max(6.0, Math.min(MAX_ZOOM, zoom)))
             .bearing(desiredBearing)
             .tilt(Math.max(0.0, Math.min(60.0, desiredTilt)))
             .build();
@@ -3606,7 +3631,7 @@ final class NativeMapController {
             .padding(framed
                 ? new double[] { 0, padTop, viewportRightOcclusion, padBottom }
                 : new double[] { 0, 0, viewportRightOcclusion, viewportBottomOcclusion })
-            .zoom(Math.max(6.0, Math.min(18.0, zoom)))
+            .zoom(Math.max(6.0, Math.min(MAX_ZOOM, zoom)))
             .bearing(0.0)
             .tilt(0.0)
             .build();
@@ -3737,7 +3762,7 @@ final class NativeMapController {
         return new CameraPosition.Builder()
             .target(new LatLng(Math.toDegrees(2 * Math.atan(Math.exp((0.5 - y / world) * 2 * Math.PI)) - Math.PI / 2), x / world * 360 - 180))
             .padding(padding)
-            .zoom(Math.max(6.0, Math.min(18.0, zoom)))
+            .zoom(Math.max(6.0, Math.min(MAX_ZOOM, zoom)))
             .bearing(turn * (1 - progress))
             .tilt(glideFrom.tilt * (1 - progress))
             .build();
@@ -3856,10 +3881,12 @@ final class NativeMapController {
                 STORY_PHOTO_SIDE_COUNT_LAYER_ID, STORY_PHOTO_SIDE_BADGE_LAYER_ID, STORY_PHOTO_SIDE_LAYER_ID, "nli-selected-site-label",
                 "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
                 ROAMING_LABEL_LAYER_ID, ROAMING_ANIMAL_LAYER_ID, ROAMING_WHALE_LAYER_ID, ROAMING_SHIP_LAYER_ID,
-                "nli-calendar-event-labels", "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
+                "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
                 "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
                 SITE_THUMB_LAYER_ID, "nli-site-point-labels", "nli-site-point-icons", "nli-site-point-circles");
-            if (exactPoints == null) exactPoints = Collections.emptyList();
+            List<Feature> signs = calendarSignsAt(screenPoint);
+            exactPoints = exactPoints == null ? new ArrayList<>() : new ArrayList<>(exactPoints);
+            exactPoints.addAll(signs);
             Feature exactPoint = nearestActionablePointFeature(exactPoints, screenPoint, false);
             if (dispatchActionablePointFeature(exactPoint, false)) return true;
 
