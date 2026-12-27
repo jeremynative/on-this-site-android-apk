@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Walk home with Stephen Talkhouse: the app can count your steps along his thirty miles from Sag Harbor to Montauk, with beads and a story at each place. It counts steps only, never where you are.
+  Test: Log in, open your contributor page and press Walk, then Start the walk, and allow physical activity. Walk for a few minutes and open the page again: your steps today have gone up and the line on the map has grown.
 - The app's icon is the purple of a wampum bead.
   Test: Look at the icon on your home screen: Long Island in its colors on a purple square.
 - Everybody on the map is dressed for their own time: deerskin and robes in the 1600s, coats, dresses and work clothes later, and each person keeps their own look.

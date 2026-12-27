@@ -151,7 +151,8 @@ jobs:
             echo "::add-mask::$GOOGLE_NAVIGATION_API_KEY"
           fi
           RELEASE_ABIS="arm64-v8a" gradle lintRelease assembleRelease --no-daemon
-          RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle bundleRelease --no-daemon
+          # The Google Play bundle leaves out step counting and its permission until Google has the declaration for it.
+          PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle bundleRelease --no-daemon
 
       - name: Verify native ABI and 16 KB page-size compatibility
         run: |
@@ -165,6 +166,9 @@ jobs:
           mkdir -p "$aab_native_root"
           unzip -q app/build/outputs/bundle/release/app-release.aab 'base/lib/*/*.so' -d "$aab_native_root"
           node verify-native-library-compat.js "$aab_native_root/base/lib" --expected=arm64-v8a,armeabi-v7a,x86,x86_64
+          unzip -q app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml -d "$aab_native_root"
+          test -s "$aab_native_root/base/manifest/AndroidManifest.xml"
+          if grep -q ACTIVITY_RECOGNITION "$aab_native_root/base/manifest/AndroidManifest.xml"; then echo "The Play bundle must not ask for physical activity."; exit 1; fi
 
       - name: Prepare release APK files
         run: |

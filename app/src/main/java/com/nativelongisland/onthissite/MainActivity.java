@@ -91,6 +91,7 @@ public class MainActivity extends Activity {
     private static final int COMMENT_BRIDGE_CAMERA_REQUEST = 48;
     static final int COMMENT_BRIDGE_CAMERA_PERMISSION_REQUEST = 49;
     private static final int COMMENT_BRIDGE_PICKER_REQUEST = 50;
+    private static final int STEPS_REQUEST = 51;
     private static final long MAP_TAP_BRIDGE_DELAY_MS = 90;
     private static final String NEARBY_NOTIFICATION_CHANNEL_ID = "nearby_sites";
     static final String APP_VERSION = "20261124-offline-refresh-r329";
@@ -285,6 +286,7 @@ public class MainActivity extends Activity {
     private final Runnable retryOnThisDateDelivery = this::deliverOnThisDate;
     private boolean rendererRecoveryAttempted;
     private boolean runtimePermissionPromptActive;
+    final StepCounter steps = new StepCounter(this);
     private boolean locationPermissionDeniedForSession;
     private boolean notificationPermissionPromptedForSession;
     private boolean notificationPermissionRequestInFlight;
@@ -2319,6 +2321,18 @@ public class MainActivity extends Activity {
         Log.d(LOG_TAG, "Runtime permission prompt paused startup fallback timers.");
     }
 
+    /** For StepCounter, after the person has pressed "Start the walk". */
+    void requestStepPermission() {
+        if (runtimePermissionPromptActive || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        beginRuntimePermissionPrompt();
+        requestPermissions(new String[] { Manifest.permission.ACTIVITY_RECOGNITION }, STEPS_REQUEST);
+    }
+
+    void tellPage(String script) {
+        if (webView == null) return;
+        webView.post(() -> webView.evaluateJavascript(script, null));
+    }
+
     private void finishRuntimePermissionPrompt() {
         boolean wasActive = runtimePermissionPromptActive;
         runtimePermissionPromptActive = false;
@@ -3589,6 +3603,8 @@ public class MainActivity extends Activity {
             if (requestCode == NOTIFICATION_REQUEST) {
                 notificationPermissionRequestInFlight = false;
             }
+
+            if (requestCode == STEPS_REQUEST) steps.permissionAnswered();
         } finally {
             finishRuntimePermissionPrompt();
         }

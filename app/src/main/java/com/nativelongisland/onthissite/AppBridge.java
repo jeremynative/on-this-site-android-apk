@@ -235,6 +235,19 @@ class AppBridge {
         return activity.notificationStatus(ask);
     }
 
+    /** Whether this phone can count steps for Stephen Talkhouse's walk; see StepCounter. */
+    @JavascriptInterface
+    public boolean canCountSteps() {
+        return activity.steps.available();
+    }
+
+    /** "ask", "read" or "stop"; the answer comes to the page's NLI_WALK_STEPS. */
+    @JavascriptInterface
+    public void walkSteps(String token, String what) {
+        if (!activity.validBridgeToken(token)) return;
+        activity.runOnUiThread(() -> activity.steps.run(what));
+    }
+
     /** The account card's nearby site notification, with the site's picture; a tap opens the site. */
     @JavascriptInterface
     public boolean showSiteNotification(String token, String title, String body, String url, String image) {

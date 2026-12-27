@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Counting steps for Stephen Talkhouse's walk (StepCounter). Kept out of the main manifest so that a Google Play
+     upload, built with PLAY_STORE_BUILD=true, does not ask for it: Google wants its own declaration first. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+</manifest>
