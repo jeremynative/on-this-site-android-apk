@@ -34,17 +34,17 @@ final class StepCounter {
 
     /**
      * "ask": for the permission, then read. "read": what was counted. "stop": count no more. "watch": ask for the steps a
-     * watch's app left in Health Connect. "share": open Health Connect, where that app is allowed to, and "allow", where this one is. "widget": put the
-     * widget on the home screen.
+     * watch's app left in Health Connect. "share" and "allow": open Health Connect, where that app or this one is allowed to.
+     * "samsung": open Samsung Health. "widget": put the widget on the home screen.
      */
     void run(String what) {
         if ("watch".equals(what)) {
             if ("ask".equals(StepReader.watch(activity))) activity.requestHealthPermission();
             else read();
-        } else if ("allow".equals(what)) {
-            StepReader.openHealthConnect(activity, activity.getPackageName());
-        } else if ("share".equals(what)) {
-            StepReader.openHealthConnect(activity, StepReader.SAMSUNG_HEALTH);
+        } else if ("allow".equals(what) || "share".equals(what)) {
+            StepReader.openHealthConnect(activity);
+        } else if ("samsung".equals(what)) {
+            StepReader.openSamsungHealth(activity);
         } else if ("widget".equals(what)) {
             StepsWidget.offer(activity);
         } else if (!available()) {
@@ -88,6 +88,7 @@ final class StepCounter {
             words.put("state", state);
             words.put("days", days == null ? new JSONObject() : days);
             words.put("watch", StepReader.watch(activity));
+            words.put("samsung", StepReader.samsungShares(activity));
             words.put("widget", StepsWidget.canOffer(activity) ? "add" : "");
         } catch (JSONException error) {
             return;
