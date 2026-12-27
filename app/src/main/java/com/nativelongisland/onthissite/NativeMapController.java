@@ -1761,7 +1761,7 @@ final class NativeMapController {
             style.addLayer(new CircleLayer(MY_FIGURE_GROUND_LAYER_ID, USER_LOCATION_SOURCE_ID)
                 .withFilter(Expression.has("figure"))
                 .withProperties(
-                    circleRadius(8f), circleColor("#2f80ed"), circleOpacity(0.9f),
+                    circleRadius(8f), circleColor("#2f80ed"), circleOpacity(1f),
                     circleStrokeColor("#ffffff"), circleStrokeWidth(2f)
                 ));
             style.addLayer(new SymbolLayer(MY_FIGURE_LAYER_ID, USER_LOCATION_SOURCE_ID)
