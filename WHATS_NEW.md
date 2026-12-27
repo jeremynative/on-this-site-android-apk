@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- A second widget in one row, 4 by 1: your figure, your steps and goal, your points, and what is left today and this week. The larger one fills its whole card now, without empty margins.
+  Test: Hold a finger on your home screen, choose Widgets and look for "On This Site - Native Long Island". Choose "Steps and wampum beads, one row" and put it on the screen. Pull its lower edge down: it turns into the larger one, and back into one row when you push it up.
 - A widget for your home screen: your figure, your steps today and your goal, your points, and what is left to find today and this week. A press on each part opens it in the app.
   Test: Log in, open your profile, press Walk and then "Add the widget", and say yes. Or hold a finger on your home screen, choose Widgets and look for On This Site. Press the steps, the points, the beads and the wigwams: each opens its own part of the app. Pull its edge to make it larger, and the day's tasks show by name.
 - The walk can count the steps from your watch too, from midnight on. The app asks for them through Health Connect, which is part of Android 14 and newer. It reads steps and nothing else.

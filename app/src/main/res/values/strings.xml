@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">On This Site</string>
+    <!-- The heading over the widgets in the phone's list (Jeremy, 2026-12-27); the icon keeps app_name. -->
+    <string name="app_name_long">On This Site - Native Long Island</string>
     <string name="loading_app">Loading On This Site</string>
     <string name="loading_title">On This Site</string>
     <string name="loading_status">Loading</string>
@@ -9,23 +11,32 @@
     <string name="exit_app_feedback">Have feedback?</string>
     <!-- The widget on the home screen (StepsWidget) -->
     <string name="widget_label">Steps and wampum beads</string>
+    <string name="widget_row_label">Steps and wampum beads, one row</string>
+    <string name="widget_row_description">One row: your figure, your steps and your goal for the day, your beads, and what is left to find today and this week. Pull its edge to make it larger.</string>
     <string name="widget_name">On This Site</string>
     <string name="widget_description">Your steps and your goal for the day, your figure, your beads, and what is left to find today and this week.</string>
     <string name="widget_ring">%1$s steps today, of %2$s</string>
     <string name="widget_goal">of your goal of %1$s today</string>
     <string name="widget_goal_short">of %1$s today</string>
     <string name="widget_goal_reached">You reached your goal of %1$s</string>
+    <string name="widget_goal_reached_short">Goal reached</string>
     <string name="widget_begin">Start the walk to count your steps</string>
     <string name="widget_sign_in">Open the app and log in to see your steps and beads</string>
+    <string name="widget_sign_in_short">Open the app and log in</string>
+    <string name="widget_begin_short">Start the walk</string>
     <string name="widget_points">%1$s points</string>
     <plurals name="widget_beads_left">
         <item quantity="one">%1$d bead left today</item>
         <item quantity="other">%1$d beads left today</item>
     </plurals>
+    <string name="widget_beads_left_short">%1$d left today</string>
+    <string name="widget_today_done_short">All earned today</string>
     <string name="widget_today_done">All three beads earned today</string>
     <plurals name="widget_wigwams_left">
         <item quantity="one">%1$d wigwam this week</item>
         <item quantity="other">%1$d wigwams this week</item>
     </plurals>
+    <string name="widget_wigwams_left_short">%1$d this week</string>
+    <string name="widget_week_done_short">Both found</string>
     <string name="widget_week_done">Both wigwams found</string>
 </resources>
