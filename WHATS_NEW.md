@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Steps from a Samsung watch: the walk now tells you when Samsung Health is not sharing them yet and what to press, and it counts the watch's whole day. Before, part of the day's steps could be missing.
+  Test: Open your profile, then Walk. Follow the card about your watch: press Open Health Connect, find Samsung Health there, and switch on Steps under "Allowed to write". Come back, press Open Samsung Health, and come back again. After a minute the steps in the app should be close to those on the watch.
 - Press your own figure on the map and your profile opens. Until you have made one, the outline of a person stands there for you, and a press on it lets you choose its hair, clothes and colors.
   Test: Log in and press the location button at the lower right: your figure is in the middle, and the map goes along with it as it walks. Drag the map: it stays where you put it. Press the figure: your profile opens.
 - A second widget in one row, 4 by 1: your figure, your steps and goal, your points, and what is left today and this week. The larger one fills its whole card now, without empty margins.

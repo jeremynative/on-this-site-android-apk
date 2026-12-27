@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
+    <!-- To see whether Samsung Health may share its watch's steps, and to open it. -->
+    <queries>
+        <package android:name="com.sec.android.app.shealth" />
+    </queries>
+
     <!-- The phone puts the app's own label over its widgets; the icon's name is MainActivity's. -->
     <application
         android:label="@string/app_name_long"
