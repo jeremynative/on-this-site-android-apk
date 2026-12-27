@@ -2,13 +2,17 @@
 <!-- Counting steps for Stephen Talkhouse's walk (StepCounter, StepReader), and the widget that shows them (StepsWidget).
      Kept out of the main manifest so that a Google Play upload, built with PLAY_STORE_BUILD=true, does not ask for it:
      Google wants its own declarations first, one for physical activity and one for Health Connect. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- The steps a watch's app left in Health Connect, Android 14 and later; for the widget also while the app is closed. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
-    <application>
+    <!-- The phone puts the app's own label over its widgets; the icon's name is MainActivity's. -->
+    <application
+        android:label="@string/app_name_long"
+        tools:replace="android:label">
         <!-- Exported: Android itself sends the first, and the home screen the others. -->
         <receiver
             android:name="com.nativelongisland.onthissite.StepsWidget"
@@ -20,6 +24,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/steps_widget" />
+        </receiver>
+
+        <!-- The same in one row; it becomes the other one when it is made larger. -->
+        <receiver
+            android:name="com.nativelongisland.onthissite.StepsRowWidget"
+            android:exported="true"
+            android:label="@string/widget_row_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/steps_widget_row" />
         </receiver>
 
         <!-- Health Connect asks for steps only for an app that shows its privacy policy there. -->

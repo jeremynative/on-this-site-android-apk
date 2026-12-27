@@ -38,6 +38,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
@@ -56,7 +57,7 @@ import org.json.JSONObject;
  * while the phone is in use. A new day brings three new things to do and a new week two digital wigwams, also when the app
  * isn't opened. No name stands on it: anybody may look at a home screen.
  */
-public final class StepsWidget extends AppWidgetProvider {
+public class StepsWidget extends AppWidgetProvider {
     static final String ACTION_OPEN = "com.nativelongisland.onthissite.action.WIDGET_OPEN";
     static final String EXTRA_OPEN = "widget_open";
     private static final String ACTION_REFRESH = "com.nativelongisland.onthissite.action.WIDGET_REFRESH";
@@ -123,12 +124,12 @@ public final class StepsWidget extends AppWidgetProvider {
         return manager != null && manager.isRequestPinAppWidgetSupported() && placed(context, manager).length == 0;
     }
 
-    /** Android asks whether to put it there, and shows it as it will look. */
+    /** Android asks whether to put it there, and shows it as it will look: the one row, which a pull at its edge makes larger. */
     static void offer(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !canOffer(context)) return;
         Bundle extras = new Bundle();
-        extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, views(context, R.layout.widget_steps_medium, ring(context)));
-        AppWidgetManager.getInstance(context).requestPinAppWidget(new ComponentName(context, StepsWidget.class), extras, null);
+        extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, views(context, R.layout.widget_steps_row, ring(context)));
+        AppWidgetManager.getInstance(context).requestPinAppWidget(new ComponentName(context, StepsRowWidget.class), extras, null);
     }
 
     // ---- When it is drawn ----
@@ -138,8 +139,9 @@ public final class StepsWidget extends AppWidgetProvider {
         Context app = context.getApplicationContext();
         String action = intent == null ? "" : String.valueOf(intent.getAction());
         if (AppWidgetManager.ACTION_APPWIDGET_DISABLED.equals(action)) {
+            // (the last of one kind; there may be one of the other)
             AlarmManager alarms = app.getSystemService(AlarmManager.class);
-            if (alarms != null) alarms.cancel(refreshing(app));
+            if (alarms != null && placed(app, AppWidgetManager.getInstance(app)).length == 0) alarms.cancel(refreshing(app));
             return;
         }
         if (AppWidgetManager.ACTION_APPWIDGET_DELETED.equals(action)) return;
@@ -182,7 +184,9 @@ public final class StepsWidget extends AppWidgetProvider {
     }
 
     private static int[] placed(Context context, AppWidgetManager manager) {
-        return manager.getAppWidgetIds(new ComponentName(context, StepsWidget.class));
+        int[] some = manager.getAppWidgetIds(new ComponentName(context, StepsWidget.class)), rows = manager.getAppWidgetIds(new ComponentName(context, StepsRowWidget.class)), all = Arrays.copyOf(some, some.length + rows.length);
+        System.arraycopy(rows, 0, all, some.length, rows.length);
+        return all;
     }
 
     private static PendingIntent refreshing(Context app) {
@@ -193,15 +197,19 @@ public final class StepsWidget extends AppWidgetProvider {
 
     private static RemoteViews sized(Context app, AppWidgetManager manager, int id, Bitmap ring) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Of those that fit, Android takes the one nearest to the widget's size.
             Map<SizeF, RemoteViews> sizes = new HashMap<>();
-            sizes.put(new SizeF(100, 100), views(app, R.layout.widget_steps_small, ring));
+            sizes.put(new SizeF(100, 40), views(app, R.layout.widget_steps_brief, ring));
+            sizes.put(new SizeF(100, 110), views(app, R.layout.widget_steps_small, ring));
+            sizes.put(new SizeF(240, 40), views(app, R.layout.widget_steps_row, ring));
             sizes.put(new SizeF(240, 130), views(app, R.layout.widget_steps_medium, ring));
             sizes.put(new SizeF(240, 300), views(app, R.layout.widget_steps_large, ring));
             return new RemoteViews(sizes);
         }
         Bundle options = manager.getAppWidgetOptions(id);
         int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-        return views(app, width < 240 || height < 130 ? R.layout.widget_steps_small : height < 300 ? R.layout.widget_steps_medium : R.layout.widget_steps_large, ring);
+        if (width < 240) return height < 110 ? views(app, R.layout.widget_steps_brief, ring) : views(app, R.layout.widget_steps_small, ring);
+        return views(app, height < 130 ? R.layout.widget_steps_row : height < 300 ? R.layout.widget_steps_medium : R.layout.widget_steps_large, ring);
     }
 
     private static final int[] BEADS = { R.id.widget_bead_1, R.id.widget_bead_2, R.id.widget_bead_3 };
@@ -212,7 +220,7 @@ public final class StepsWidget extends AppWidgetProvider {
     private static RemoteViews views(Context app, int layout, Bitmap ring) {
         RemoteViews views = new RemoteViews(app.getPackageName(), layout);
         JSONObject state = state(app);
-        boolean signed = state.optInt("id") > 0, walking = signed && state.optBoolean("walking"), small = layout == R.layout.widget_steps_small, large = layout == R.layout.widget_steps_large;
+        boolean signed = state.optInt("id") > 0, walking = signed && state.optBoolean("walking"), small = layout == R.layout.widget_steps_small, brief = layout == R.layout.widget_steps_brief, row = brief || layout == R.layout.widget_steps_row, large = layout == R.layout.widget_steps_large;
         int steps = stepsToday(app), goal = Math.max(1, state.optInt("goal", GOAL));
         views.setImageViewBitmap(R.id.widget_ring, ring);
         views.setOnClickPendingIntent(R.id.widget_root, opening(app, 1, "walk"));
@@ -221,19 +229,23 @@ public final class StepsWidget extends AppWidgetProvider {
             SpannableString words = new SpannableString(count + (steps == 1 ? " step" : " steps"));
             words.setSpan(new RelativeSizeSpan(.55f), count.length(), words.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             views.setTextViewText(R.id.widget_steps, words);
-            views.setTextViewText(R.id.widget_goal, app.getString(steps >= goal ? R.string.widget_goal_reached : small ? R.string.widget_goal_short : R.string.widget_goal, count(goal)));
+            views.setTextViewText(R.id.widget_goal, app.getString(steps >= goal ? (row ? R.string.widget_goal_reached_short : R.string.widget_goal_reached) : small || row ? R.string.widget_goal_short : R.string.widget_goal, count(goal)));
             views.setContentDescription(R.id.widget_ring, app.getString(R.string.widget_ring, count, count(goal)));
         } else {
             views.setTextViewText(R.id.widget_steps, app.getString(R.string.widget_name));
-            views.setTextViewText(R.id.widget_goal, app.getString(signed ? R.string.widget_begin : R.string.widget_sign_in));
+            views.setTextViewText(R.id.widget_goal, app.getString(signed ? (brief ? R.string.widget_begin_short : R.string.widget_begin) : brief ? R.string.widget_sign_in_short : R.string.widget_sign_in));
             views.setContentDescription(R.id.widget_ring, "");
         }
+        if (brief) return views;
+
         boolean points = signed && state.has("points");
         views.setViewVisibility(R.id.widget_points_row, points ? View.VISIBLE : View.GONE);
         if (points) {
             views.setTextViewText(R.id.widget_points, app.getString(R.string.widget_points, count(state.optInt("points"))));
             views.setOnClickPendingIntent(R.id.widget_points_row, opening(app, 2, "beads"));
         }
+        // (somebody not logged in reads one sentence, over the whole of the row)
+        if (row) views.setViewVisibility(R.id.widget_side, signed ? View.VISIBLE : View.GONE);
         if (small) return views;
 
         JSONArray tasks = signed ? tasksToday(state) : null, week = signed ? wigwams(state) : null;
@@ -245,7 +257,9 @@ public final class StepsWidget extends AppWidgetProvider {
                 views.setImageViewResource(BEADS[index], index < tasks.length() - left ? R.drawable.widget_bead : R.drawable.widget_bead_open);
                 if (large) task(views, TASKS[index], tasks.optJSONArray(index));
             }
-            views.setTextViewText(R.id.widget_today_words, left == 0 ? app.getString(R.string.widget_today_done) : app.getResources().getQuantityString(R.plurals.widget_beads_left, left, left));
+            String words = left == 0 ? app.getString(R.string.widget_today_done) : app.getResources().getQuantityString(R.plurals.widget_beads_left, left, left);
+            views.setTextViewText(R.id.widget_today_words, !row ? words : left == 0 ? app.getString(R.string.widget_today_done_short) : app.getString(R.string.widget_beads_left_short, left));
+            views.setContentDescription(R.id.widget_today, words);
             views.setOnClickPendingIntent(R.id.widget_today, opening(app, 3, "today"));
         }
         if (week != null) {
@@ -256,7 +270,9 @@ public final class StepsWidget extends AppWidgetProvider {
                 views.setInt(WIGWAMS[index], "setImageAlpha", index < week.length() - left ? 255 : 90);
                 if (large) task(views, FINDS[index], week.optJSONArray(index));
             }
-            views.setTextViewText(R.id.widget_week_words, left == 0 ? app.getString(R.string.widget_week_done) : app.getResources().getQuantityString(R.plurals.widget_wigwams_left, left, left));
+            String words = left == 0 ? app.getString(R.string.widget_week_done) : app.getResources().getQuantityString(R.plurals.widget_wigwams_left, left, left);
+            views.setTextViewText(R.id.widget_week_words, !row ? words : left == 0 ? app.getString(R.string.widget_week_done_short) : app.getString(R.string.widget_wigwams_left_short, left));
+            views.setContentDescription(R.id.widget_week, words);
             views.setOnClickPendingIntent(R.id.widget_week, opening(app, 4, "week"));
         }
         return views;
