@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Your figure walks around on your own map while you stay in one place, and uses what it carries. When you go faster than a walk, your car, train, bus, scooter or bicycle comes. A blue ring stays where you are.
+  Test: Log in with a figure saved, press the location button and wait ten seconds without moving the map: your figure walks to a place near the blue ring, stops and looks around. Ride in a car with the app open: your figure sits in its car.
 - Make a figure of yourself for the map: its skin, hair, clothes, glasses, beard or makeup. It stands on your own map where you are, in place of the blue dot, and nobody else sees it there.
   Test: Log in, open your profile and press "Make your figure". Choose how it looks and press Save, close the window and press the location button: your figure stands on the map where you are. Turn on airplane mode: it is still there.
 - Points of wampum beads bring your figure things to wear and carry: a Land Back shirt, a Shinnecock Powwow sweater, a flag, fry bread, a camera on a strap of wampum beads, a walking stick, the On This Site book.

@@ -466,6 +466,16 @@ final class NativeMapController {
     private int myFigureStep;
     private double[] myFigurePlace;
     private final Runnable myFigureTask = this::moveMyFigure;
+    // It walks around near them, or rides (Jeremy, 2026-12-27). The page says where it is and which of its pictures shows
+    // (shared-figure-walks.js), about nine times a second while it moves; the ring stays at the place itself. Where the page
+    // hasn't said anything for a while, it stands on the place as before.
+    private static final String MY_FIGURE_SOURCE_ID = "nli-my-figure-place";
+    private static final long MY_FIGURE_QUIET_MS = 20000L;
+    private static final int MY_FIGURE_PICTURES = 60;
+    private final java.util.concurrent.ConcurrentHashMap<String, Bitmap> myFigureWalkPictures = new java.util.concurrent.ConcurrentHashMap<>();
+    private double[] myFigureWalk;
+    private String myFigureWalkPicture = "";
+    private long myFigureWalkAt;
     private final JSONObject bundledSiteIconKeysBySlug = new JSONObject();
     private JSONObject bundledTerritoryFallback;
     private String lastStateSignature = "";
@@ -1040,6 +1050,7 @@ final class NativeMapController {
         map.addOnCameraIdleListener(() -> {
             // (between two pieces of a glide the map also calls itself at rest)
             if (!gliding) notifyCameraChanged();
+            if (myFigureWalks() && styleReady) showMyFigure(map.getStyle());
         });
         // Markers kept back while none was near the view go onto the map the moment the view starts to change.
         map.addOnCameraMoveStartedListener(reason -> {
@@ -1185,6 +1196,7 @@ final class NativeMapController {
             addSource(style, BIOGRAPHY_PATH_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, EVENT_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, USER_LOCATION_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
+            addSource(style, MY_FIGURE_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, COMMUNITY_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, TEMPORARY_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, SEARCH_FOCUS_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
@@ -1764,10 +1776,9 @@ final class NativeMapController {
                     circleRadius(8f), circleColor("#2f80ed"), circleOpacity(1f),
                     circleStrokeColor("#ffffff"), circleStrokeWidth(2f)
                 ));
-            style.addLayer(new SymbolLayer(MY_FIGURE_LAYER_ID, USER_LOCATION_SOURCE_ID)
-                .withFilter(Expression.has("figure"))
+            style.addLayer(new SymbolLayer(MY_FIGURE_LAYER_ID, MY_FIGURE_SOURCE_ID)
                 .withProperties(
-                    iconImage(MY_FIGURE_IMAGE), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    iconImage(Expression.get("picture")), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                     iconAllowOverlap(true), iconIgnorePlacement(true)
                 ));
             showMyFigure(style);
@@ -2065,7 +2076,9 @@ final class NativeMapController {
         JSONArray at = geometry == null ? null : geometry.optJSONArray("coordinates");
         myFigurePlace = at == null ? null : new double[] { at.optDouble(0), at.optDouble(1) };
         String name = figure == null ? "" : figure.optString("name", "");
+        if (name.isEmpty() || SystemClock.uptimeMillis() - myFigureWalkAt > MY_FIGURE_QUIET_MS) myFigureWalk = null;
         if (name.equals(myFigureName)) {
+            showMyFigure(style);
             moveMyFigure();
             return;
         }
@@ -2094,15 +2107,64 @@ final class NativeMapController {
         Log.i(LOG_TAG, "The contributor's own figure: pictures=" + myFigurePictures.length + ", steps=" + myFigureSteps.length);
     }
 
+    private boolean myFigureWalks() {
+        return myFigureWalk != null && myFigureWalkPictures.containsKey(myFigureWalkPicture);
+    }
+
+    /** The figure where it is now, with the picture it has now; nothing without a figure. */
     private void showMyFigure(Style style) {
-        if (style == null || myFigurePictures.length == 0) return;
-        style.addImage(MY_FIGURE_IMAGE, myFigurePictures[myFigureSteps.length == 0 ? 0 : myFigureSteps[myFigureStep][0]]);
+        if (style == null) return;
+        boolean walks = myFigureWalks();
+        double[] place = walks ? myFigureWalk : myFigurePlace;
+        GeoJsonSource source = style.getSourceAs(MY_FIGURE_SOURCE_ID);
+        if (source == null) return;
+        if (myFigureName.isEmpty() || myFigurePictures.length == 0 || place == null) {
+            source.setGeoJson(EMPTY_FEATURE_COLLECTION);
+            return;
+        }
+        int picture = myFigureSteps.length == 0 ? 0 : myFigureSteps[myFigureStep][0];
+        String image = MY_FIGURE_IMAGE + "-" + (walks ? myFigureWalkPicture : myFigureName + "-" + picture);
+        if (style.getImage(image) == null) style.addImage(image, walks ? myFigureWalkPictures.get(myFigureWalkPicture) : myFigurePictures[picture]);
+        source.setGeoJson("{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[" + place[0] + "," + place[1] + "]},\"properties\":{\"picture\":"
+            + JSONObject.quote(image) + "}}");
+    }
+
+    boolean hasMyFigurePicture(String name) {
+        return name != null && myFigureWalkPictures.containsKey(name);
+    }
+
+    /** Not on the thread that draws. The page is asked for them again when there were too many. */
+    boolean keepMyFigurePicture(String name, String picture, int density) {
+        if (name == null || name.isEmpty() || name.length() > 80 || picture == null || picture.length() > 400000) return false;
+        try {
+            byte[] bytes = android.util.Base64.decode(picture.substring(picture.indexOf(',') + 1), android.util.Base64.DEFAULT);
+            Bitmap read = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (read == null) return false;
+            read.setDensity(Math.max(80, density));
+            if (myFigureWalkPictures.size() >= MY_FIGURE_PICTURES) myFigureWalkPictures.clear();
+            myFigureWalkPictures.put(name, read);
+            return true;
+        } catch (IllegalArgumentException unreadable) {
+            return false;
+        }
+    }
+
+    void walkMyFigure(double longitude, double latitude, String name) {
+        if (!Double.isFinite(longitude) || !Double.isFinite(latitude) || Math.abs(longitude) > 180d || Math.abs(latitude) > 85d) return;
+        boolean first = myFigureWalk == null;
+        myFigureWalk = new double[] { longitude, latitude };
+        myFigureWalkPicture = name;
+        myFigureWalkAt = SystemClock.uptimeMillis();
+        if (first) Log.i(LOG_TAG, "The contributor's own figure walks by the page's word.");
+        // While the map moves it waits; it is put right as the map comes to rest.
+        if (cameraMoving || nativeGestureInProgress() || !container.isShown() || !styleReady || map == null) return;
+        showMyFigure(map.getStyle());
     }
 
     /** The next picture when the one that shows has stood its time. The map draws for it only while the figure is in view. */
     private void moveMyFigure() {
         mapView.removeCallbacks(myFigureTask);
-        if (!mapResumed || myFigureSteps.length < 2 || myFigurePlace == null
+        if (!mapResumed || myFigureSteps.length < 2 || myFigurePlace == null || myFigureWalks()
             || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) return;
         long now = SystemClock.uptimeMillis(), round = 0L;
         for (int[] step : myFigureSteps) round += step[1];

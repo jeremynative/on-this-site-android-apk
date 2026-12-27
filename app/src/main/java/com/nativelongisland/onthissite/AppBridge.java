@@ -177,6 +177,23 @@ class AppBridge {
         activity.runOnUiThread(() -> activity.syncNativeMapRoamingFeatures(featuresJson));
     }
 
+    /**
+     * A picture of the contributor's own figure for the map: standing, with a foot up, or riding. False when it could not be read.
+     */
+    @JavascriptInterface
+    public boolean putMyFigurePicture(String token, String name, String picture, int density) {
+        return activity.validBridgeToken(token) && activity.putMyFigurePicture(name, picture, density);
+    }
+
+    /**
+     * Stands the figure somewhere on this person's own map, with one of those pictures. The place goes no further than the
+     * map. False when the map doesn't have that picture: the page then sends it again.
+     */
+    @JavascriptInterface
+    public boolean showMyFigure(String token, double longitude, double latitude, String name) {
+        return activity.validBridgeToken(token) && activity.showMyFigure(longitude, latitude, name);
+    }
+
     /** A slow eased move of the native map: the idle screensaver while offline. */
     @JavascriptInterface
     public void easeNativeMapCamera(String token, double longitude, double latitude, double zoom, int durationMs) {

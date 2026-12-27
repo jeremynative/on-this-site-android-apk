@@ -1542,6 +1542,19 @@ public class MainActivity extends Activity {
         nativeMapController.updateMovingFeatures(featuresJson);
     }
 
+    /** Called on the page's own thread: the picture is read there, not on the one that draws. */
+    boolean putMyFigurePicture(String name, String picture, int density) {
+        NativeMapController controller = nativeMapController;
+        return nativeMapEnabled && controller != null && controller.keepMyFigurePicture(name, picture, density);
+    }
+
+    boolean showMyFigure(double longitude, double latitude, String name) {
+        NativeMapController controller = nativeMapController;
+        if (!nativeMapEnabled || controller == null || !controller.hasMyFigurePicture(name)) return false;
+        runOnUiThread(() -> controller.walkMyFigure(longitude, latitude, name));
+        return true;
+    }
+
     void syncNativeMapRoamingFeatures(String featuresJson) {
         if (!nativeMapEnabled || nativeMapController == null) return;
         nativeMapController.updateRoamingFeatures(featuresJson);
