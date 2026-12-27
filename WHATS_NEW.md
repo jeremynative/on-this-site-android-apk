@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Make a figure of yourself for the map: its skin, hair, clothes, glasses, beard or makeup. It stands on your own map where you are, in place of the blue dot, and nobody else sees it there.
+  Test: Log in, open your profile and press "Make your figure". Choose how it looks and press Save, close the window and press the location button: your figure stands on the map where you are. Turn on airplane mode: it is still there.
+- Points of wampum beads bring your figure things to wear and carry: a Land Back shirt, a Shinnecock Powwow sweater, a flag, fry bread, a camera on a strap of wampum beads, a walking stick, the On This Site book.
+  Test: In the same window open "To carry" and press one. It says what you have, what the trade takes and what you will have left before you trade.
 - Walk home with Stephen Talkhouse: the app can count your steps along his thirty miles from Sag Harbor to Montauk, with beads and a story at each place. It counts steps only, never where you are.
   Test: Log in, open your contributor page and press Walk, then Start the walk, and allow physical activity. Walk for a few minutes and open the page again: your steps today have gone up and the line on the map has grown.
 - The app's icon is the purple of a wampum bead.

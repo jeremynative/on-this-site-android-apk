@@ -453,6 +453,19 @@ final class NativeMapController {
     private Bitmap swayBitmap;
     private boolean stepsTicking;
     private final Runnable stepTask = this::tickSteps;
+    // The contributor's own figure, where the blue dot was (Jeremy, 2026-12-26: "once they save it, the bio icon for
+    // themselves, it can always show on the map where they are"). The page draws it (forApp in shared-my-figure.js) and sends
+    // its pictures with the place; only this person's own page has them. What it carries moves now and then: the page's
+    // steps, each a picture's number and how long it stands.
+    private static final String MY_FIGURE_IMAGE = "nli-my-figure";
+    private static final String MY_FIGURE_LAYER_ID = "nli-my-figure";
+    private static final String MY_FIGURE_GROUND_LAYER_ID = "nli-my-figure-ground";
+    private String myFigureName = "";
+    private Bitmap[] myFigurePictures = new Bitmap[0];
+    private int[][] myFigureSteps = new int[0][];
+    private int myFigureStep;
+    private double[] myFigurePlace;
+    private final Runnable myFigureTask = this::moveMyFigure;
     private final JSONObject bundledSiteIconKeysBySlug = new JSONObject();
     private JSONObject bundledTerritoryFallback;
     private String lastStateSignature = "";
@@ -1744,6 +1757,20 @@ final class NativeMapController {
             style.addLayer(movingShipLayer(ROAMING_SHIP_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
             style.addLayer(movingLabelLayer("nli-moving-feature-labels", MOVING_FEATURE_SOURCE_ID));
             style.addLayer(movingLabelLayer(ROAMING_LABEL_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
+            // Nothing hides where somebody is on their own map but the days of the calendar.
+            style.addLayer(new CircleLayer(MY_FIGURE_GROUND_LAYER_ID, USER_LOCATION_SOURCE_ID)
+                .withFilter(Expression.has("figure"))
+                .withProperties(
+                    circleRadius(8f), circleColor("#2f80ed"), circleOpacity(1f),
+                    circleStrokeColor("#ffffff"), circleStrokeWidth(2f)
+                ));
+            style.addLayer(new SymbolLayer(MY_FIGURE_LAYER_ID, USER_LOCATION_SOURCE_ID)
+                .withFilter(Expression.has("figure"))
+                .withProperties(
+                    iconImage(MY_FIGURE_IMAGE), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    iconAllowOverlap(true), iconIgnorePlacement(true)
+                ));
+            showMyFigure(style);
             // Calendar dates remain readable above all moving and site icons.
             style.addLayer(new SymbolLayer("nli-calendar-event-labels", EVENT_SOURCE_ID)
                 .withFilter(Expression.eq(Expression.get("kind"), Expression.literal("calendar")))
@@ -2025,6 +2052,69 @@ final class NativeMapController {
         }
         canoePaddleFrame = -1;
         showCanoePaddleFrame(style);
+    }
+
+    /**
+     * Takes the figure's pictures from the page. A state without a figure takes it away: the feature on the map then has no
+     * "figure" either, and is the blue dot again.
+     */
+    private void takeMyFigure(Style style, JSONObject payload) {
+        JSONObject figure = payload.optJSONObject("userFigure"), place = payload.optJSONObject("userLocation");
+        JSONArray features = place == null ? null : place.optJSONArray("features");
+        JSONObject geometry = features == null || features.length() == 0 ? null : features.optJSONObject(0).optJSONObject("geometry");
+        JSONArray at = geometry == null ? null : geometry.optJSONArray("coordinates");
+        myFigurePlace = at == null ? null : new double[] { at.optDouble(0), at.optDouble(1) };
+        String name = figure == null ? "" : figure.optString("name", "");
+        if (name.equals(myFigureName)) {
+            moveMyFigure();
+            return;
+        }
+        JSONArray images = figure == null ? null : figure.optJSONArray("images"), steps = figure == null ? null : figure.optJSONArray("steps");
+        java.util.List<Bitmap> pictures = new java.util.ArrayList<>();
+        for (int index = 0; images != null && index < Math.min(images.length(), 12); index++) {
+            String text = images.optString(index, "");
+            byte[] bytes = android.util.Base64.decode(text.substring(text.indexOf(',') + 1), android.util.Base64.DEFAULT);
+            Bitmap picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (picture == null) break;
+            // The map divides a picture's size by its density.
+            picture.setDensity(Math.max(80, figure.optInt("density", 160)));
+            pictures.add(picture);
+        }
+        java.util.List<int[]> kept = new java.util.ArrayList<>();
+        for (int index = 0; steps != null && index < Math.min(steps.length(), 40); index++) {
+            JSONArray step = steps.optJSONArray(index);
+            if (step != null && step.optInt(0) >= 0 && step.optInt(0) < pictures.size()) kept.add(new int[] { step.optInt(0), Math.max(100, step.optInt(1)) });
+        }
+        myFigureName = name;
+        myFigurePictures = pictures.toArray(new Bitmap[0]);
+        myFigureSteps = kept.toArray(new int[0][]);
+        myFigureStep = 0;
+        showMyFigure(style);
+        moveMyFigure();
+        Log.i(LOG_TAG, "The contributor's own figure: pictures=" + myFigurePictures.length + ", steps=" + myFigureSteps.length);
+    }
+
+    private void showMyFigure(Style style) {
+        if (style == null || myFigurePictures.length == 0) return;
+        style.addImage(MY_FIGURE_IMAGE, myFigurePictures[myFigureSteps.length == 0 ? 0 : myFigureSteps[myFigureStep][0]]);
+    }
+
+    /** The next picture when the one that shows has stood its time. The map draws for it only while the figure is in view. */
+    private void moveMyFigure() {
+        mapView.removeCallbacks(myFigureTask);
+        if (!mapResumed || myFigureSteps.length < 2 || myFigurePlace == null
+            || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) return;
+        long now = SystemClock.uptimeMillis(), round = 0L;
+        for (int[] step : myFigureSteps) round += step[1];
+        long at = now % round;
+        int next = 0;
+        while (at >= myFigureSteps[next][1]) at -= myFigureSteps[next++][1];
+        Style style = styleReady && map != null ? map.getStyle() : null;
+        if (next != myFigureStep && style != null && !cameraMoving && container.isShown() && anyNearView(myFigurePlace, STEP_VIEW_PAD)) {
+            myFigureStep = next;
+            showMyFigure(style);
+        }
+        mapView.postDelayed(myFigureTask, Math.max(40L, myFigureSteps[next][1] - at));
     }
 
     private void showCanoePaddleFrame(Style style) {
@@ -2700,6 +2790,7 @@ final class NativeMapController {
                     + ", ms=" + (SystemClock.uptimeMillis() - startedAt));
                 lastBaseStateSignature = baseSignature;
             }
+            takeMyFigure(style, payload);
             setSource(style, USER_LOCATION_SOURCE_ID, payload.optJSONObject("userLocation"));
             setSource(style, COMMUNITY_SOURCE_ID, payload.optJSONObject("communityContributions"));
             requestStoryPhotos(payload.optJSONObject("communityContributions"));
@@ -2744,6 +2835,7 @@ final class NativeMapController {
             if (!signature.isEmpty() && signature.equals(lastStateSignature)) {
                 return;
             }
+            takeMyFigure(style, payload);
             setSource(style, USER_LOCATION_SOURCE_ID, payload.optJSONObject("userLocation"));
             setSource(style, COMMUNITY_SOURCE_ID, payload.optJSONObject("communityContributions"));
             requestStoryPhotos(payload.optJSONObject("communityContributions"));
@@ -2752,6 +2844,11 @@ final class NativeMapController {
             if (eventsUpdated) {
                 setSource(style, EVENT_SOURCE_ID, payload.optJSONObject("events"));
                 requestEventPhotos(payload.optJSONObject("events"));
+            }
+            // (a new style draws the newest place and figure again, not those of the last whole state)
+            if (stateRead) {
+                keepStatePart("userLocation", payload.optJSONObject("userLocation"));
+                keepStatePart("userFigure", payload.optJSONObject("userFigure"));
             }
             boolean pointsUpdated = payload.has("sitePoints");
             boolean labelsUpdated = payload.has("labels");
@@ -3309,6 +3406,8 @@ final class NativeMapController {
         setLayerVisibility(style, "nli-site-unread-counts", !profileMode);
         setLayerVisibility(style, "nli-user-location-outer", !profileMode);
         setLayerVisibility(style, "nli-user-location-inner", !profileMode);
+        setLayerVisibility(style, MY_FIGURE_LAYER_ID, !profileMode);
+        setLayerVisibility(style, MY_FIGURE_GROUND_LAYER_ID, !profileMode);
         setLayerVisibility(style, "nli-story-markers", !profileMode);
         setLayerVisibility(style, STORY_PHOTO_LAYER_ID, !profileMode);
         setLayerVisibility(style, STORY_PHOTO_BADGE_LAYER_ID, !profileMode);
@@ -4568,8 +4667,8 @@ final class NativeMapController {
     }
 
     void onStart() { mapView.onStart(); }
-    void onResume() { mapView.onResume(); mapResumed = true; tickCanoePaddles(); tickBirdWings(); tickSteps(); }
-    void onPause() { mapResumed = false; mapView.removeCallbacks(canoePaddleTask); mapView.removeCallbacks(birdFlapTask); mapView.removeCallbacks(stepTask); stepsTicking = false; mapView.onPause(); }
+    void onResume() { mapView.onResume(); mapResumed = true; tickCanoePaddles(); tickBirdWings(); tickSteps(); moveMyFigure(); }
+    void onPause() { mapResumed = false; mapView.removeCallbacks(canoePaddleTask); mapView.removeCallbacks(birdFlapTask); mapView.removeCallbacks(stepTask); mapView.removeCallbacks(myFigureTask); stepsTicking = false; mapView.onPause(); }
     void onStop() { mapView.onStop(); }
     void onLowMemory() { mapView.onLowMemory(); }
 

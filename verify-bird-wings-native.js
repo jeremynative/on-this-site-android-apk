@@ -57,7 +57,7 @@ const reading = method("    private void readFlappingBirds() {");
 assert(/String text = roamingFeaturesJson\.contains\(BIRD_FLAP_SUFFIX\) \? roamingFeaturesJson\s+: movingFeaturesJson != null && movingFeaturesJson\.contains\(BIRD_FLAP_SUFFIX\) \? movingFeaturesJson : null;/.test(reading), "From the animals' own set where the page sends one, else from the markers");
 assert(/if \(text != null\) \{\s+Object\[\] birds = flappingBirdsIn\(text\);\s+flappingBirdImages = \(String\[\]\) birds\[0\];\s+flappingBirds = \(double\[\]\) birds\[1\];\s+\} else \{\s+flappingBirdImages = new String\[0\];\s+flappingBirds = new double\[0\];\s+\}\s+if \(flappingBirdImages\.length > 0 && !wereFlapping\) tickBirdWings\(\);/.test(reading),
   "A set without the flap picture stops the tick; the first one with it starts the tick");
-assert(source.includes("mapResumed = true; tickCanoePaddles(); tickBirdWings(); tickSteps(); }") && source.includes("mapView.removeCallbacks(birdFlapTask); mapView.removeCallbacks(stepTask); stepsTicking = false; mapView.onPause(); }"), "The tick follows the map's pause and resume");
+assert(source.includes("mapResumed = true; tickCanoePaddles(); tickBirdWings(); tickSteps(); moveMyFigure(); }") && source.includes("mapView.removeCallbacks(birdFlapTask); mapView.removeCallbacks(stepTask); mapView.removeCallbacks(myFigureTask); stepsTicking = false; mapView.onPause(); }"), "The tick follows the map's pause and resume");
 
 // Everybody steps as they go (Jeremy, 2026-12-26): four pictures for each animal that walks, a sway for people, and only a
 // picture swapped for it, for those on the screen, never while the map is being moved.
