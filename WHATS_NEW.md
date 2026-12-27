@@ -4,8 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
-- Your figure walks around on your own map while you stay in one place, and uses what it carries. When you go faster than a walk, your car, train, bus, scooter or bicycle comes. The blue dot stays where you are.
-  Test: Log in with a figure saved, press the location button and wait ten seconds without moving the map: your figure walks to a place near the blue dot, stops and looks around. Ride in a car with the app open: your figure sits in its car.
+- Your figure stands on your own map without a blue dot under it. When you stay in one place it waits five seconds, then walks around near you, looks about, waves, stretches or sits down for a while.
+  Test: Log in with a figure saved, press the location button and wait: your figure stands where you are, with no blue dot, and after about five seconds it starts to walk. To have the dot again, open your profile and turn off "Show my figure on the map instead of the blue dot": the figure goes and the blue dot is back.
+- Your figure walks around on your own map while you stay in one place, and uses what it carries. When you go faster than a walk, your car, train, bus, scooter or bicycle comes.
+  Test: Log in with a figure saved, press the location button and wait ten seconds without moving the map: your figure walks to a place near you, stops and looks around. Ride in a car with the app open: your figure sits in its car.
 - The people on the map have shoes: moccasins, boots and plain leather, each to their own time.
   Test: Zoom in close to a person walking on the map: their shoes show below their clothes.
 - Make a figure of yourself for the map: its skin, hair, clothes, glasses, beard or makeup. It stands on your own map where you are, in place of the blue dot, and nobody else sees it there.

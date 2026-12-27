@@ -459,7 +459,6 @@ final class NativeMapController {
     // steps, each a picture's number and how long it stands.
     private static final String MY_FIGURE_IMAGE = "nli-my-figure";
     private static final String MY_FIGURE_LAYER_ID = "nli-my-figure";
-    private static final String MY_FIGURE_GROUND_LAYER_ID = "nli-my-figure-ground";
     private String myFigureName = "";
     private Bitmap[] myFigurePictures = new Bitmap[0];
     private int[][] myFigureSteps = new int[0][];
@@ -467,7 +466,7 @@ final class NativeMapController {
     private double[] myFigurePlace;
     private final Runnable myFigureTask = this::moveMyFigure;
     // It walks around near them, or rides (Jeremy, 2026-12-27). The page says where it is and which of its pictures shows
-    // (shared-figure-walks.js), about nine times a second while it moves; the ring stays at the place itself. Where the page
+    // (shared-figure-walks.js), about nine times a second while it moves; no dot stands under it (Jeremy, 2026-12-27). Where the page
     // hasn't said anything for a while, it stands on the place as before.
     private static final String MY_FIGURE_SOURCE_ID = "nli-my-figure-place";
     private static final long MY_FIGURE_QUIET_MS = 20000L;
@@ -1297,11 +1296,12 @@ final class NativeMapController {
                 ));
             // Draw a quiet translucent location target below project icons so
             // nearby site artwork remains legible at the user's exact point.
-            style.addLayer(new CircleLayer("nli-user-location-outer", USER_LOCATION_SOURCE_ID).withProperties(
+            // With a figure of their own on the map there is none.
+            style.addLayer(new CircleLayer("nli-user-location-outer", USER_LOCATION_SOURCE_ID).withFilter(Expression.not(Expression.has("figure"))).withProperties(
                 circleRadius(15f), circleColor("#ffffff"), circleOpacity(0.5f),
                 circleStrokeWidth(0f)
             ));
-            style.addLayer(new CircleLayer("nli-user-location-inner", USER_LOCATION_SOURCE_ID).withProperties(
+            style.addLayer(new CircleLayer("nli-user-location-inner", USER_LOCATION_SOURCE_ID).withFilter(Expression.not(Expression.has("figure"))).withProperties(
                 circleRadius(4f), circleColor("#2f80ed"), circleOpacity(1f),
                 circleStrokeWidth(0f)
             ));
@@ -1770,12 +1770,6 @@ final class NativeMapController {
             style.addLayer(movingLabelLayer("nli-moving-feature-labels", MOVING_FEATURE_SOURCE_ID));
             style.addLayer(movingLabelLayer(ROAMING_LABEL_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
             // Nothing hides where somebody is on their own map but the days of the calendar.
-            style.addLayer(new CircleLayer(MY_FIGURE_GROUND_LAYER_ID, USER_LOCATION_SOURCE_ID)
-                .withFilter(Expression.has("figure"))
-                .withProperties(
-                    circleRadius(8f), circleColor("#2f80ed"), circleOpacity(1f),
-                    circleStrokeColor("#ffffff"), circleStrokeWidth(2f)
-                ));
             style.addLayer(new SymbolLayer(MY_FIGURE_LAYER_ID, MY_FIGURE_SOURCE_ID)
                 .withProperties(
                     iconImage(Expression.get("picture")), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
@@ -2105,6 +2099,15 @@ final class NativeMapController {
         showMyFigure(style);
         moveMyFigure();
         Log.i(LOG_TAG, "The contributor's own figure: pictures=" + myFigurePictures.length + ", steps=" + myFigureSteps.length);
+    }
+
+    /** Where the person is. When none of their figure's pictures could be read the place keeps its blue dot. */
+    private JSONObject ownPlace(JSONObject payload) {
+        JSONObject place = payload.optJSONObject("userLocation");
+        JSONArray features = place == null ? null : place.optJSONArray("features");
+        JSONObject first = features == null ? null : features.optJSONObject(0), properties = first == null ? null : first.optJSONObject("properties");
+        if (properties != null && myFigurePictures.length == 0) properties.remove("figure");
+        return place;
     }
 
     private boolean myFigureWalks() {
@@ -2853,7 +2856,7 @@ final class NativeMapController {
                 lastBaseStateSignature = baseSignature;
             }
             takeMyFigure(style, payload);
-            setSource(style, USER_LOCATION_SOURCE_ID, payload.optJSONObject("userLocation"));
+            setSource(style, USER_LOCATION_SOURCE_ID, ownPlace(payload));
             setSource(style, COMMUNITY_SOURCE_ID, payload.optJSONObject("communityContributions"));
             requestStoryPhotos(payload.optJSONObject("communityContributions"));
             setTemporarySource(style, payload.optJSONObject("temporaryMarkers"));
@@ -2898,7 +2901,7 @@ final class NativeMapController {
                 return;
             }
             takeMyFigure(style, payload);
-            setSource(style, USER_LOCATION_SOURCE_ID, payload.optJSONObject("userLocation"));
+            setSource(style, USER_LOCATION_SOURCE_ID, ownPlace(payload));
             setSource(style, COMMUNITY_SOURCE_ID, payload.optJSONObject("communityContributions"));
             requestStoryPhotos(payload.optJSONObject("communityContributions"));
             setTemporarySource(style, payload.optJSONObject("temporaryMarkers"));
@@ -3469,7 +3472,6 @@ final class NativeMapController {
         setLayerVisibility(style, "nli-user-location-outer", !profileMode);
         setLayerVisibility(style, "nli-user-location-inner", !profileMode);
         setLayerVisibility(style, MY_FIGURE_LAYER_ID, !profileMode);
-        setLayerVisibility(style, MY_FIGURE_GROUND_LAYER_ID, !profileMode);
         setLayerVisibility(style, "nli-story-markers", !profileMode);
         setLayerVisibility(style, STORY_PHOTO_LAYER_ID, !profileMode);
         setLayerVisibility(style, STORY_PHOTO_BADGE_LAYER_ID, !profileMode);
