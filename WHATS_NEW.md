@@ -4,6 +4,12 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- A widget for your home screen: your figure, your steps today and your goal, your points, and what is left to find today and this week. A press on each part opens it in the app.
+  Test: Log in, open your profile, press Walk and then "Add the widget", and say yes. Or hold a finger on your home screen, choose Widgets and look for On This Site. Press the steps, the points, the beads and the wigwams: each opens its own part of the app. Pull its edge to make it larger, and the day's tasks show by name.
+- The walk can count the steps from your watch too, from midnight on. The app asks for them through Health Connect, which is part of Android 14 and newer. It reads steps and nothing else.
+  Test: Open your profile, press Walk and then "Add my watch's steps", and allow Steps. In Samsung Health open Settings, then Health Connect, and allow Steps there too. After a few minutes your steps today are about the number on your watch.
+- Set your own goal of steps a day. It starts at 10,000.
+  Test: Open your profile, press Walk and then "Change my goal", write a number and press Save: the line under your steps and the widget follow it.
 - Your figure stands on your own map without a blue dot under it. When you stay in one place it waits five seconds, then walks around near you, looks about, waves, stretches or sits down for a while.
   Test: Log in with a figure saved, press the location button and wait: your figure stands where you are, with no blue dot, and after about five seconds it starts to walk. To have the dot again, open your profile and turn off "Show my figure on the map instead of the blue dot": the figure goes and the blue dot is back.
 - Your figure walks around on your own map while you stay in one place, and uses what it carries. When you go faster than a walk, your car, train, bus, scooter or bicycle comes.

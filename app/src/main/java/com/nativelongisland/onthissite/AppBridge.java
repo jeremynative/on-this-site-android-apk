@@ -258,7 +258,14 @@ class AppBridge {
         return activity.steps.available();
     }
 
-    /** "ask", "read" or "stop"; the answer comes to the page's NLI_WALK_STEPS. */
+    /** What the widget on the home screen shows besides the steps; answers which figure it has. See StepsWidget.take. */
+    @JavascriptInterface
+    public String setWidget(String token, String state, String figure, String picture) {
+        if (!activity.validBridgeToken(token) || state == null || figure == null || picture == null) return "";
+        return StepsWidget.take(activity, state, figure, picture);
+    }
+
+    /** See StepCounter.run; the answer comes to the page's NLI_WALK_STEPS. */
     @JavascriptInterface
     public void walkSteps(String token, String what) {
         if (!activity.validBridgeToken(token)) return;

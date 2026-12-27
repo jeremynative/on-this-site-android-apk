@@ -1,35 +1,21 @@
 package com.nativelongisland.onthissite;
 
-import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.util.Log;
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.fitness.FitnessLocal;
 import com.google.android.gms.fitness.LocalRecordingClient;
-import com.google.android.gms.fitness.data.LocalBucket;
-import com.google.android.gms.fitness.data.LocalDataPoint;
-import com.google.android.gms.fitness.data.LocalDataSet;
 import com.google.android.gms.fitness.data.LocalDataType;
-import com.google.android.gms.fitness.data.LocalField;
-import com.google.android.gms.fitness.request.LocalDataReadRequest;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
  * Counts steps for Stephen Talkhouse's walk on a contributor's page (web: assets/js/talkhouse-walk.js).
  * Android keeps the count itself, on the phone, for ten days, once the person has pressed "Start the walk" and allowed
- * physical activity; the app only reads it while it is open. Nothing here knows where anybody is.
+ * physical activity; the app only reads it (StepReader). Nothing here knows where anybody is.
  */
 final class StepCounter {
-    private static final String TAG = "OnThisSiteSteps";
-    private static final int DAYS = 9;
     private final MainActivity activity;
 
     StepCounter(MainActivity activity) {
@@ -46,18 +32,28 @@ final class StepCounter {
                 activity, LocalRecordingClient.LOCAL_RECORDING_CLIENT_MIN_VERSION_CODE) == ConnectionResult.SUCCESS;
     }
 
-    private boolean allowed() {
-        return activity.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED;
-    }
-
-    /** "ask": for the permission, then read. "read": what was counted. "stop": count no more. */
+    /**
+     * "ask": for the permission, then read. "read": what was counted. "stop": count no more. "watch": ask for the steps a
+     * watch's app left in Health Connect. "share": open Health Connect, where that app is allowed to, and "allow", where this one is. "widget": put the
+     * widget on the home screen.
+     */
     void run(String what) {
-        if (!available()) {
+        if ("watch".equals(what)) {
+            if ("ask".equals(StepReader.watch(activity))) activity.requestHealthPermission();
+            else read();
+        } else if ("allow".equals(what)) {
+            StepReader.openHealthConnect(activity, activity.getPackageName());
+        } else if ("share".equals(what)) {
+            StepReader.openHealthConnect(activity, StepReader.SAMSUNG_HEALTH);
+        } else if ("widget".equals(what)) {
+            StepsWidget.offer(activity);
+        } else if (!available()) {
             answer("none", null);
         } else if ("stop".equals(what)) {
+            StepsWidget.forgetSteps(activity);
             FitnessLocal.getLocalRecordingClient(activity).unsubscribe(LocalDataType.TYPE_STEP_COUNT_DELTA)
                 .addOnCompleteListener(task -> answer("off", null));
-        } else if ("ask".equals(what) && !allowed()) {
+        } else if ("ask".equals(what) && !StepReader.recorderAllowed(activity)) {
             activity.requestStepPermission();
         } else {
             read();
@@ -65,51 +61,25 @@ final class StepCounter {
     }
 
     void permissionAnswered() {
-        if (allowed()) read();
+        if (StepReader.recorderAllowed(activity)) read();
         else answer("denied", null);
     }
 
-    // Asking to be counted again changes nothing, and renews what Android would forget after ten days.
+    /** Health Connect answers a second refusal without asking: the page then shows the way to its settings. */
+    void watchAnswered() {
+        StepReader.watchAsked(activity);
+        read();
+    }
+
     private void read() {
-        if (activity.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+        if (!StepReader.recorderAllowed(activity)) {
             answer("off", null);
             return;
         }
-        LocalRecordingClient client = FitnessLocal.getLocalRecordingClient(activity);
-        Calendar start = Calendar.getInstance();
-        start.set(Calendar.HOUR_OF_DAY, 0);
-        start.set(Calendar.MINUTE, 0);
-        start.set(Calendar.SECOND, 0);
-        start.set(Calendar.MILLISECOND, 0);
-        start.add(Calendar.DAY_OF_MONTH, -DAYS);
-        client.subscribe(LocalDataType.TYPE_STEP_COUNT_DELTA)
-            .onSuccessTask(nothing -> client.readData(new LocalDataReadRequest.Builder()
-                .aggregate(LocalDataType.TYPE_STEP_COUNT_DELTA)
-                .bucketByTime(1, TimeUnit.HOURS)
-                .setTimeRange(start.getTimeInMillis(), System.currentTimeMillis(), TimeUnit.MILLISECONDS)
-                .build()))
-            .addOnSuccessListener(response -> {
-                // By the hour, so that a day in which the clocks change still begins at midnight.
-                SimpleDateFormat dayName = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-                JSONObject days = new JSONObject();
-                try {
-                    for (LocalBucket hour : response.getBuckets()) {
-                        int steps = 0;
-                        for (LocalDataSet set : hour.getDataSets()) {
-                            for (LocalDataPoint point : set.getDataPoints()) steps += point.getValue(LocalField.FIELD_STEPS).asInt();
-                        }
-                        String day = dayName.format(new Date(hour.getStartTime(TimeUnit.MILLISECONDS)));
-                        if (steps > 0) days.put(day, days.optInt(day) + steps);
-                    }
-                } catch (JSONException error) {
-                    Log.w(TAG, "The steps could not be written down.", error);
-                }
-                answer("on", days);
-            })
-            .addOnFailureListener(error -> {
-                Log.w(TAG, "The steps could not be read.", error);
-                answer("none", null);
-            });
+        StepReader.read(activity, days -> {
+            if (days != null) StepsWidget.takeSteps(activity, days);
+            answer(days == null ? "none" : "on", days);
+        });
     }
 
     private void answer(String state, JSONObject days) {
@@ -117,6 +87,8 @@ final class StepCounter {
         try {
             words.put("state", state);
             words.put("days", days == null ? new JSONObject() : days);
+            words.put("watch", StepReader.watch(activity));
+            words.put("widget", StepsWidget.canOffer(activity) ? "add" : "");
         } catch (JSONException error) {
             return;
         }

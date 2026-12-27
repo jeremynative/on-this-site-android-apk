@@ -1,6 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Counting steps for Stephen Talkhouse's walk (StepCounter). Kept out of the main manifest so that a Google Play
-     upload, built with PLAY_STORE_BUILD=true, does not ask for it: Google wants its own declaration first. -->
+<!-- Counting steps for Stephen Talkhouse's walk (StepCounter, StepReader), and the widget that shows them (StepsWidget).
+     Kept out of the main manifest so that a Google Play upload, built with PLAY_STORE_BUILD=true, does not ask for it:
+     Google wants its own declarations first, one for physical activity and one for Health Connect. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- The steps a watch's app left in Health Connect, Android 14 and later; for the widget also while the app is closed. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+
+    <application>
+        <!-- Exported: Android itself sends the first, and the home screen the others. -->
+        <receiver
+            android:name="com.nativelongisland.onthissite.StepsWidget"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/steps_widget" />
+        </receiver>
+
+        <!-- Health Connect asks for steps only for an app that shows its privacy policy there. -->
+        <activity
+            android:name="com.nativelongisland.onthissite.StepsPrivacyActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity-alias
+            android:name="com.nativelongisland.onthissite.StepsPrivacyShown"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity="com.nativelongisland.onthissite.StepsPrivacyActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+    </application>
 </manifest>

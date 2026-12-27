@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
     static final int COMMENT_BRIDGE_CAMERA_PERMISSION_REQUEST = 49;
     private static final int COMMENT_BRIDGE_PICKER_REQUEST = 50;
     private static final int STEPS_REQUEST = 51;
+    private static final int HEALTH_REQUEST = 52;
     private static final long MAP_TAP_BRIDGE_DELAY_MS = 90;
     private static final String NEARBY_NOTIFICATION_CHANNEL_ID = "nearby_sites";
     static final String APP_VERSION = "20261124-offline-refresh-r329";
@@ -850,6 +851,7 @@ public class MainActivity extends Activity {
         registerConnectivityMonitoring();
         takeSignInResult(getIntent());
         takeOnThisDateOpen(getIntent());
+        takeWidgetOpen(getIntent());
         OnThisDateReminder.schedule(this);
         if (nativeMapBundleQaEnabled) {
             restorePendingPlantCameraUri();
@@ -2341,6 +2343,13 @@ public class MainActivity extends Activity {
         requestPermissions(new String[] { Manifest.permission.ACTIVITY_RECOGNITION }, STEPS_REQUEST);
     }
 
+    /** For StepCounter, after the person has pressed "Add my watch's steps": Health Connect's own question. */
+    void requestHealthPermission() {
+        if (runtimePermissionPromptActive || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return;
+        beginRuntimePermissionPrompt();
+        requestPermissions(StepReader.healthPermissions(this), HEALTH_REQUEST);
+    }
+
     void tellPage(String script) {
         if (webView == null) return;
         webView.post(() -> webView.evaluateJavascript(script, null));
@@ -2748,6 +2757,22 @@ public class MainActivity extends Activity {
         setIntent(intent);
         takeSignInResult(intent);
         takeOnThisDateOpen(intent);
+        takeWidgetOpen(intent);
+    }
+
+    /** A press on the widget: the page opens what it was on, by the same way as a story of the day. */
+    private void takeWidgetOpen(Intent intent) {
+        if (intent == null || !StepsWidget.ACTION_OPEN.equals(intent.getAction())) return;
+        String what = intent.getStringExtra(StepsWidget.EXTRA_OPEN);
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.removeExtra(StepsWidget.EXTRA_OPEN);
+        try {
+            pendingOnThisDate = new JSONObject().put("widget", what == null ? "walk" : what).toString();
+        } catch (org.json.JSONException error) {
+            return;
+        }
+        onThisDateDeliveryAttempts = 0;
+        deliverOnThisDate();
     }
 
     /** A tapped On This Date notification: the page opens its story (window.NLI_OPEN_ON_THIS_DATE). */
@@ -3618,6 +3643,7 @@ public class MainActivity extends Activity {
             }
 
             if (requestCode == STEPS_REQUEST) steps.permissionAnswered();
+            if (requestCode == HEALTH_REQUEST) steps.watchAnswered();
         } finally {
             finishRuntimePermissionPrompt();
         }
