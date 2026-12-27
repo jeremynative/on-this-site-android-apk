@@ -27,7 +27,13 @@ requireMatch(appGradle, /targetSdk\s*=\s*36/, "Google Play build must target API
 requireMatch(workflow, /platforms;android-36/, "CI must install Android platform 36.");
 requireMatch(workflow, /RELEASE_ABIS="arm64-v8a" gradle lintRelease assembleRelease/,
   "CI must build and lint the compact Obtainium APK with 64-bit ARM only.");
-requireMatch(workflow, /RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle bundleRelease/,
+// Step counting (StepCounter) is in the APK from GitHub, not in the Google Play bundle.
+forbid(manifest, "ACTIVITY_RECOGNITION", "The permission to count steps belongs in app/src/steps/AndroidManifest.xml.");
+requireMatch(read("app/src/steps/AndroidManifest.xml"), /android\.permission\.ACTIVITY_RECOGNITION/, "The step permission is missing.");
+requireMatch(appGradle, /if \(!playStoreBuild\) variant\.sources\.manifests\.addStaticManifestFile\("src\/steps\/AndroidManifest\.xml"\)/,
+  "Only builds that are not for Google Play may take in the step permission.");
+requireMatch(read("build-play-bundle.ps1"), /PLAY_STORE_BUILD = "true"\s+& \$localGradle bundleRelease/, "A Play bundle built here must leave out step counting.");
+requireMatch(workflow, /PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle bundleRelease/,
   "CI must build the Play AAB with all supported ABIs for per-device delivery.");
 requireMatch(appGradle, /releaseNativeAbis[\s\S]*?RELEASE_ABIS[\s\S]*?abiFilters\.addAll\(releaseNativeAbis\)/,
   "Release packaging must accept the audited distribution-specific ABI list.");
