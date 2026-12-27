@@ -461,6 +461,9 @@ final class NativeMapController {
     // steps, each a picture's number and how long it stands.
     private static final String MY_FIGURE_IMAGE = "nli-my-figure";
     private static final String MY_FIGURE_LAYER_ID = "nli-my-figure";
+    // A calendar sign stands this far from its place, in dp, to the right and up.
+    private static final int CALENDAR_SIGN_RIGHT = 12;
+    private static final int CALENDAR_SIGN_UP = 10;
     // What the page calls a press on it (openFeature in mobile-app.js): it opens the contributor's profile.
     private static final String MY_FIGURE_KIND = "my-figure";
     private String myFigureName = "";
@@ -1017,8 +1020,14 @@ final class NativeMapController {
         float edge = dp(7);
         List<Feature> figure = map.queryRenderedFeatures(new RectF(at.x - edge, at.y - edge, at.x + edge, at.y + edge), MY_FIGURE_LAYER_ID);
         if (figure == null || figure.isEmpty()) return false;
-        List<Feature> days = map.queryRenderedFeatures(at, "nli-calendar-event-labels");
-        return days == null || days.isEmpty();
+        return calendarSignsAt(at).isEmpty();
+    }
+
+    /** The signs with a day that lie under the finger as one sees them: the map looks for them where they were before they are moved aside. */
+    private List<Feature> calendarSignsAt(PointF at) {
+        PointF before = new PointF(at.x - dp(CALENDAR_SIGN_RIGHT), at.y + dp(CALENDAR_SIGN_UP));
+        List<Feature> signs = map.queryRenderedFeatures(before, "nli-calendar-event-labels");
+        return signs == null ? Collections.emptyList() : signs;
     }
 
     private boolean dispatchPendingMovingFeature(
@@ -1801,7 +1810,7 @@ final class NativeMapController {
                     iconImage(Expression.get("calendar_icon")), iconSize(0.5f),
                     iconAnchor(Property.ICON_ANCHOR_BOTTOM_LEFT),
                     iconAllowOverlap(true), iconIgnorePlacement(true),
-                    iconTranslate(new Float[] { 12f, -10f }),
+                    iconTranslate(new Float[] { (float) CALENDAR_SIGN_RIGHT, (float) -CALENDAR_SIGN_UP }),
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT)
                 ));
             // Sized like the site photos; its middle stands EVENT_PHOTO_OFFSET to the pin's left.
@@ -3856,10 +3865,12 @@ final class NativeMapController {
                 STORY_PHOTO_SIDE_COUNT_LAYER_ID, STORY_PHOTO_SIDE_BADGE_LAYER_ID, STORY_PHOTO_SIDE_LAYER_ID, "nli-selected-site-label",
                 "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
                 ROAMING_LABEL_LAYER_ID, ROAMING_ANIMAL_LAYER_ID, ROAMING_WHALE_LAYER_ID, ROAMING_SHIP_LAYER_ID,
-                "nli-calendar-event-labels", "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
+                "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
                 "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
                 SITE_THUMB_LAYER_ID, "nli-site-point-labels", "nli-site-point-icons", "nli-site-point-circles");
-            if (exactPoints == null) exactPoints = Collections.emptyList();
+            List<Feature> signs = calendarSignsAt(screenPoint);
+            exactPoints = exactPoints == null ? new ArrayList<>() : new ArrayList<>(exactPoints);
+            exactPoints.addAll(signs);
             Feature exactPoint = nearestActionablePointFeature(exactPoints, screenPoint, false);
             if (dispatchActionablePointFeature(exactPoint, false)) return true;
 
