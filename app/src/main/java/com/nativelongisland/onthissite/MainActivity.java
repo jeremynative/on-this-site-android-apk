@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
     private static final int COMMENT_BRIDGE_PICKER_REQUEST = 50;
     private static final int STEPS_REQUEST = 51;
     private static final int HEALTH_REQUEST = 52;
+    private static final int HEALTH_APPS_REQUEST = 53;
     private static final long MAP_TAP_BRIDGE_DELAY_MS = 90;
     private static final String NEARBY_NOTIFICATION_CHANNEL_ID = "nearby_sites";
     static final String APP_VERSION = "20261124-offline-refresh-r329";
@@ -2350,6 +2351,15 @@ public class MainActivity extends Activity {
         requestPermissions(StepReader.healthPermissions(this), HEALTH_REQUEST);
     }
 
+    /** For StepCounter: Android's own list of apps that can share steps, a watch's app among them. */
+    void connectHealthApps(Intent screen) {
+        try {
+            startActivityForResult(screen, HEALTH_APPS_REQUEST);
+        } catch (RuntimeException closed) {
+            StepReader.openHealthConnect(this);
+        }
+    }
+
     void tellPage(String script) {
         if (webView == null) return;
         webView.post(() -> webView.evaluateJavascript(script, null));
@@ -3651,6 +3661,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == HEALTH_APPS_REQUEST) {
+            suppressResumeRefreshAfterPermissionPrompt();
+            steps.appsAnswered(resultCode == RESULT_OK);
+            return;
+        }
         if (requestCode == COMMENT_BRIDGE_PICKER_REQUEST) {
             suppressResumeRefreshAfterPermissionPrompt();
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {

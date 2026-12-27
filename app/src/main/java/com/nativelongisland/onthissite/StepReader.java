@@ -39,6 +39,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -57,9 +58,18 @@ final class StepReader {
     private static final String PREFS = "steps";
     private static final String PREF_WATCH = "watch";
     private static final String PREF_ASKED = "watch_asked";
+    private static final String PREF_CONNECTED = "watch_connected";
     private static final String SAMSUNG_HEALTH = "com.sec.android.app.shealth";
 
+    // Today's steps of the app that a watch leaves them with: { "name": "Samsung Health", "steps": 3195 }.
+    private static volatile JSONObject fromWatch;
+
     private StepReader() {}
+
+    /** What a watch's app brought today, so that the page can say that it works; null before the first steps came. */
+    static JSONObject fromWatch() {
+        return fromWatch;
+    }
 
     static String dayName(long when) {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(when));
@@ -95,6 +105,16 @@ final class StepReader {
         return apps.checkPermission("android.permission.health.WRITE_STEPS", SAMSUNG_HEALTH) == PackageManager.PERMISSION_GRANTED ? "yes" : "no";
     }
 
+    /**
+     * Android's own screen "Sync your apps and devices": the apps that can share steps, a watch's among them, each with its
+     * switch (Jeremy, 2026-12-27, on the way through Health Connect's settings: "i was confused"). Gives null where Android
+     * doesn't have it, where no app is left to switch on, or before this app may read steps.
+     */
+    static void appsToConnect(Context context, Consumer<Intent> answer) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && healthAllowed(context)) Health.appsToConnect(context, answer);
+        else answer.accept(null);
+    }
+
     /** Samsung Health hands over what it has once it is opened after the permission was given. */
     static void openSamsungHealth(Context context) {
         Intent open = context.getPackageManager().getLaunchIntentForPackage(SAMSUNG_HEALTH);
@@ -103,6 +123,15 @@ final class StepReader {
 
     static void watchAsked(Context context) {
         prefs(context).edit().putBoolean(PREF_ASKED, true).apply();
+    }
+
+    /** Whether an app was switched on in Android's list: its first steps can take half an hour, so the page must know. */
+    static boolean connected(Context context) {
+        return healthAllowed(context) && prefs(context).getBoolean(PREF_CONNECTED, false);
+    }
+
+    static void appConnected(Context context) {
+        prefs(context).edit().putBoolean(PREF_CONNECTED, true).apply();
     }
 
     /** The permissions to ask for: the steps, and to read them for the widget while the app is closed, where Android has that. */
@@ -119,8 +148,9 @@ final class StepReader {
     }
 
     /**
-     * Health Connect's first page. Android opens the page of a single app only for itself, so the card on the website says
-     * what to press there; so it begins on that page each time, not where it was left. In a task of its own: else a press on our icon would bring back Health Connect and not the map.
+     * Health Connect's first page, for phones without the screen above. Android opens the page of a single app only for
+     * itself, so the card on the website says what to press there; so it begins on that page each time, not where it was
+     * left. In a task of its own: else a press on our icon would bring back Health Connect and not the map.
      */
     static void openHealthConnect(Context context) {
         try {
@@ -233,6 +263,44 @@ final class StepReader {
             return context.getSystemService(HealthConnectManager.class) != null;
         }
 
+        // Public since Android 14's 21st extension, which reaches phones with Google's monthly updates; called by its names
+        // because we build against Android 16. It has to be opened for a result, or it closes again at once.
+        static void appsToConnect(Context context, Consumer<Intent> answer) {
+            HealthConnectManager manager = context.getSystemService(HealthConnectManager.class);
+            if (manager == null || SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE) < 21) {
+                answer.accept(null);
+                return;
+            }
+            try {
+                Class<?> builder = Class.forName("android.health.connect.MatchmakingRequest$Builder");
+                Object steps = builder.getMethod("addRecordType", Class.class).invoke(builder.getConstructor().newInstance(), StepsRecord.class);
+                Object request = builder.getMethod("build").invoke(steps);
+                Intent screen = (Intent) HealthConnectManager.class.getMethod("createMatchmakingIntent", request.getClass()).invoke(manager, request);
+                HealthConnectManager.class.getMethod("isMatchmakingPossible", request.getClass(), Executor.class, OutcomeReceiver.class)
+                    .invoke(manager, request, context.getMainExecutor(), new OutcomeReceiver<Object, Exception>() {
+                        @Override
+                        public void onResult(Object found) {
+                            boolean some = false;
+                            try {
+                                some = (Boolean) found.getClass().getMethod("isMatchmakingPossible").invoke(found);
+                            } catch (ReflectiveOperationException changed) {
+                                Log.w(TAG, "Android's list of apps could not be asked for.", changed);
+                            }
+                            answer.accept(some ? screen : null);
+                        }
+
+                        @Override
+                        public void onError(Exception error) {
+                            Log.w(TAG, "Android's list of apps could not be asked for.", error);
+                            answer.accept(null);
+                        }
+                    });
+            } catch (ReflectiveOperationException | RuntimeException missing) {
+                Log.w(TAG, "Android's list of apps is not here.", missing);
+                answer.accept(null);
+            }
+        }
+
         // Each app alone, and of their numbers for a day the largest: the phone's own steps may lie there beside a watch's, and
         // added up together a watch's one entry for a whole day would count again in the hours the phone knows nothing of.
         static void read(Context context, Consumer<JSONObject> answer) {
@@ -250,19 +318,41 @@ final class StepReader {
                 // aren't in Health Connect, so whatever is there came from an app.
                 boolean watch = apps == null ? days.length() > 0 : apps.keySet().stream().anyMatch(app -> !phoneItself(app));
                 prefs(context).edit().putBoolean(PREF_WATCH, watch).apply();
+                JSONObject[] brought = { null };
                 if (apps == null || apps.size() < 2) {
+                    if (watch) brought[0] = brought(context, apps == null ? "" : apps.keySet().iterator().next(), days, null);
+                    fromWatch = brought[0];
                     answer.accept(days);
                     return;
                 }
                 JSONObject[] most = { null };
                 int[] waiting = { apps.size() };
-                for (DataOrigin app : apps.values()) {
-                    total(context, manager, app, (own, same) -> {
-                        most[0] = larger(most[0], own);
-                        if (--waiting[0] == 0) answer.accept(most[0]);
-                    });
-                }
+                apps.forEach((name, app) -> total(context, manager, app, (own, same) -> {
+                    most[0] = larger(most[0], own);
+                    if (own != null && !phoneItself(name)) brought[0] = brought(context, name, own, brought[0]);
+                    if (--waiting[0] > 0) return;
+                    fromWatch = brought[0];
+                    answer.accept(most[0]);
+                }));
             });
+        }
+
+        // Of the apps that brought steps today, the one with the most.
+        private static JSONObject brought(Context context, String app, JSONObject days, JSONObject before) {
+            int steps = days.optInt(LocalDate.now().toString());
+            if (steps <= 0 || before != null && before.optInt("steps") >= steps) return before;
+            String name = "";
+            try {
+                PackageManager apps = context.getPackageManager();
+                name = String.valueOf(apps.getApplicationLabel(apps.getApplicationInfo(app, 0)));
+            } catch (PackageManager.NameNotFoundException unseen) {
+                Log.d(TAG, "Android doesn't show us the name of the app the steps are from.");
+            }
+            try {
+                return new JSONObject().put("name", name).put("steps", steps);
+            } catch (JSONException error) {
+                return before;
+            }
         }
 
         private static boolean phoneItself(String app) {

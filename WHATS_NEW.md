@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Connecting a watch is now led step by step: a window shows a picture of what your phone asks next, with a number on each place to press, and tells you when your watch's steps have arrived.
+  Test: Log in, open your profile, then Walk, and press Connect my watch. Press what the numbers show. At the end the window says "It works" with the steps your watch brought today. The first time they can take half an hour. If your watch is connected already, the walk says how many steps came from it today.
 - You can come two steps closer on the map, and your own figure grows with it, to an inch or two tall.
   Test: Press the location button, then spread two fingers on the map until it goes no further. Your figure is large and sharp, stands on the ground and walks around.
 - A press on your figure opens your profile also where a calendar sign with a date stands beside you.
