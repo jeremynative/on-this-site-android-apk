@@ -47,8 +47,7 @@ final class StepCounter {
     }
 
     private boolean allowed() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-            && activity.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED;
+        return activity.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** "ask": for the permission, then read. "read": what was counted. "stop": count no more. */
@@ -58,12 +57,10 @@ final class StepCounter {
         } else if ("stop".equals(what)) {
             FitnessLocal.getLocalRecordingClient(activity).unsubscribe(LocalDataType.TYPE_STEP_COUNT_DELTA)
                 .addOnCompleteListener(task -> answer("off", null));
-        } else if (allowed()) {
-            read();
-        } else if ("ask".equals(what)) {
+        } else if ("ask".equals(what) && !allowed()) {
             activity.requestStepPermission();
         } else {
-            answer("off", null);
+            read();
         }
     }
 
@@ -74,6 +71,10 @@ final class StepCounter {
 
     // Asking to be counted again changes nothing, and renews what Android would forget after ten days.
     private void read() {
+        if (activity.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+            answer("off", null);
+            return;
+        }
         LocalRecordingClient client = FitnessLocal.getLocalRecordingClient(activity);
         Calendar start = Calendar.getInstance();
         start.set(Calendar.HOUR_OF_DAY, 0);
