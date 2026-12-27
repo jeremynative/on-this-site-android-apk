@@ -321,6 +321,8 @@ final class NativeMapController {
         pendingMapTapFeatureLongitude = Double.NaN;
         pendingMapTapFeatureLatitude = Double.NaN;
         if (point == null) return;
+        // One's own figure is drawn over the places, and it was under the finger when the finger was lifted.
+        if (MY_FIGURE_KIND.equals(featureKind) && dispatchPendingMovingFeature(featureKind, "me", featureLongitude, featureLatitude)) return;
         // Resolve the exact frame position first. A nearby moving biography
         // must not preempt the site pin or specific polygon actually pressed.
         if (handleMapClick(point)) return;
@@ -459,6 +461,8 @@ final class NativeMapController {
     // steps, each a picture's number and how long it stands.
     private static final String MY_FIGURE_IMAGE = "nli-my-figure";
     private static final String MY_FIGURE_LAYER_ID = "nli-my-figure";
+    // What the page calls a press on it (openFeature in mobile-app.js): it opens the contributor's profile.
+    private static final String MY_FIGURE_KIND = "my-figure";
     private String myFigureName = "";
     private Bitmap[] myFigurePictures = new Bitmap[0];
     private int[][] myFigureSteps = new int[0][];
@@ -977,6 +981,10 @@ final class NativeMapController {
         pendingMapTapFeatureLongitude = Double.NaN;
         pendingMapTapFeatureLatitude = Double.NaN;
         if (map == null || screenPoint == null || profileMode) return;
+        if (pressesMyFigure(screenPoint)) {
+            pendingMapTapFeatureKind = MY_FIGURE_KIND;
+            return;
+        }
         float hitRadius = mapTapHitRadiusPx();
         RectF hitBox = new RectF(
             screenPoint.x - hitRadius,
@@ -1001,6 +1009,16 @@ final class NativeMapController {
             pendingMapTapFeatureLongitude = coordinate.longitude();
             pendingMapTapFeatureLatitude = coordinate.latitude();
         }
+    }
+
+    /** On the figure itself or a finger's edge beside it. The days of the calendar lie over it and are pressed first. */
+    private boolean pressesMyFigure(PointF at) {
+        if (myFigureName.isEmpty() || suggestionMapPickMode || routedGestureMoved) return false;
+        float edge = dp(7);
+        List<Feature> figure = map.queryRenderedFeatures(new RectF(at.x - edge, at.y - edge, at.x + edge, at.y + edge), MY_FIGURE_LAYER_ID);
+        if (figure == null || figure.isEmpty()) return false;
+        List<Feature> days = map.queryRenderedFeatures(at, "nli-calendar-event-labels");
+        return days == null || days.isEmpty();
     }
 
     private boolean dispatchPendingMovingFeature(
