@@ -52,7 +52,7 @@ assert(/if \(roamingFeaturesJson\.equals\(appliedRoamingFeaturesJson\)\) \{\s+ro
 assert(apply.includes("double[] positions = movingPositionsIn(roamingFeaturesJson);")
   && /if \(mayHold && !cameraMoving && !nativeGestureInProgress\(\) && positions != null && appliedRoamingPositions != null\s+&& !anyNearView\(positions, MOVING_FEATURE_VIEW_PAD\) && !anyNearView\(appliedRoamingPositions, MOVING_FEATURE_VIEW_PAD\)\) \{\s+roamingFeaturesHeld = true;\s+return;\s+\}/.test(apply),
   "Kept back by the markers' own rule: the view still and none of the set, new or shown, within a screen of it");
-assert(/source\.setGeoJson\(roamingFeaturesJson\);[\s\S]+appliedRoamingFeaturesJson = roamingFeaturesJson;\s+appliedRoamingPositions = positions;/.test(apply), "What was given is what is remembered");
+assert(/source\.setGeoJson\(withNearPictures\(roamingFeaturesJson\)\);[\s\S]+appliedRoamingFeaturesJson = roamingFeaturesJson;\s+appliedRoamingPositions = positions;/.test(apply), "What was given is what is remembered");
 assert(/private void applyHeldMovingFeatures\(\) \{\s+if \(movingFeaturesHeld\) applyMovingFeaturesToStyle\(false\);\s+if \(roamingFeaturesHeld\) applyRoamingFeaturesToStyle\(false\);\s+\}/.test(source), "A kept-back set goes onto the map the moment the view moves, with the markers");
 assert(/addSource\(style, ROAMING_FEATURE_SOURCE_ID, roamingFeaturesJson\);\s+appliedRoamingFeaturesJson = roamingFeaturesJson;\s+appliedRoamingPositions = null;\s+roamingFeaturesHeld = false;/.test(source), "A new style starts with the latest set");
 
