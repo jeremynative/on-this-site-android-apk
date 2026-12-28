@@ -129,7 +129,7 @@ public class StepsWidget extends AppWidgetProvider {
     static void offer(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !canOffer(context)) return;
         Bundle extras = new Bundle();
-        extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, views(context, R.layout.widget_steps_row, ring(context)));
+        extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, views(context, R.layout.widget_steps_row, ring(context), true));
         AppWidgetManager.getInstance(context).requestPinAppWidget(new ComponentName(context, StepsRowWidget.class), extras, null);
     }
 
@@ -200,30 +200,36 @@ public class StepsWidget extends AppWidgetProvider {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Of those that fit, Android takes the one nearest to the widget's size.
             Map<SizeF, RemoteViews> sizes = new HashMap<>();
-            sizes.put(new SizeF(100, 40), views(app, R.layout.widget_steps_brief, ring));
-            sizes.put(new SizeF(100, 110), views(app, R.layout.widget_steps_small, ring));
-            sizes.put(new SizeF(240, 40), views(app, R.layout.widget_steps_row, ring));
-            sizes.put(new SizeF(240, 130), views(app, R.layout.widget_steps_medium, ring));
-            sizes.put(new SizeF(240, 300), views(app, R.layout.widget_steps_large, ring));
+            sizes.put(new SizeF(100, 40), views(app, R.layout.widget_steps_brief, ring, true));
+            sizes.put(new SizeF(100, 110), views(app, R.layout.widget_steps_small, ring, true));
+            sizes.put(new SizeF(240, 40), views(app, R.layout.widget_steps_row, ring, true));
+            sizes.put(new SizeF(WIDE_ROW, 40), views(app, R.layout.widget_steps_row, ring, false));
+            sizes.put(new SizeF(240, 130), views(app, R.layout.widget_steps_medium, ring, true));
+            sizes.put(new SizeF(WIDE, 130), views(app, R.layout.widget_steps_medium, ring, false));
+            sizes.put(new SizeF(240, 300), views(app, R.layout.widget_steps_large, ring, false));
             return new RemoteViews(sizes);
         }
         Bundle options = manager.getAppWidgetOptions(id);
         int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-        if (width < 240) return height < 110 ? views(app, R.layout.widget_steps_brief, ring) : views(app, R.layout.widget_steps_small, ring);
-        return views(app, height < 130 ? R.layout.widget_steps_row : height < 300 ? R.layout.widget_steps_medium : R.layout.widget_steps_large, ring);
+        if (width < 240) return views(app, height < 110 ? R.layout.widget_steps_brief : R.layout.widget_steps_small, ring, true);
+        return views(app, height < 130 ? R.layout.widget_steps_row : height < 300 ? R.layout.widget_steps_medium : R.layout.widget_steps_large, ring, width < (height < 130 ? WIDE_ROW : WIDE) && height < 300);
     }
 
+    // From these widths on (dp) there is room for all the beads and wigwams beside the words; narrower, for one of each.
+    static final int WIDE = 300, WIDE_ROW = 360;
     private static final int[] BEADS = { R.id.widget_bead_1, R.id.widget_bead_2, R.id.widget_bead_3 };
     private static final int[] TASKS = { R.id.widget_task_1, R.id.widget_task_2, R.id.widget_task_3 };
     private static final int[] WIGWAMS = { R.id.widget_wigwam_1, R.id.widget_wigwam_2 };
     private static final int[] FINDS = { R.id.widget_find_1, R.id.widget_find_2 };
 
-    private static RemoteViews views(Context app, int layout, Bitmap ring) {
+    static RemoteViews views(Context app, int layout, Bitmap ring, boolean narrow) {
         RemoteViews views = new RemoteViews(app.getPackageName(), layout);
         JSONObject state = state(app);
         boolean signed = state.optInt("id") > 0, walking = signed && state.optBoolean("walking"), small = layout == R.layout.widget_steps_small, brief = layout == R.layout.widget_steps_brief, row = brief || layout == R.layout.widget_steps_row, large = layout == R.layout.widget_steps_large;
         int steps = stepsToday(app), goal = Math.max(1, state.optInt("goal", GOAL));
         views.setImageViewBitmap(R.id.widget_ring, ring);
+        // (the narrowest card gives its words the room that its height would give the picture)
+        if (narrow && layout == R.layout.widget_steps_medium && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) views.setViewLayoutWidth(R.id.widget_ring, 92, android.util.TypedValue.COMPLEX_UNIT_DIP);
         views.setOnClickPendingIntent(R.id.widget_root, opening(app, 1, "walk"));
         if (walking) {
             String count = count(steps);
@@ -255,24 +261,26 @@ public class StepsWidget extends AppWidgetProvider {
         if (tasks != null) {
             int left = left(tasks);
             for (int index = 0; index < BEADS.length; index++) {
-                views.setImageViewResource(BEADS[index], index < tasks.length() - left ? R.drawable.widget_bead : R.drawable.widget_bead_open);
+                views.setImageViewResource(BEADS[index], narrow ? (left == 0 ? R.drawable.widget_bead : R.drawable.widget_bead_open) : index < tasks.length() - left ? R.drawable.widget_bead : R.drawable.widget_bead_open);
+                if (index > 0) views.setViewVisibility(BEADS[index], narrow ? View.GONE : View.VISIBLE);
                 if (large) task(views, TASKS[index], tasks.optJSONArray(index));
             }
             String words = left == 0 ? app.getString(R.string.widget_today_done) : app.getResources().getQuantityString(R.plurals.widget_beads_left, left, left);
-            views.setTextViewText(R.id.widget_today_words, !row ? words : left == 0 ? app.getString(R.string.widget_today_done_short) : app.getString(R.string.widget_beads_left_short, left));
+            views.setTextViewText(R.id.widget_today_words, words);
             views.setContentDescription(R.id.widget_today, words);
             views.setOnClickPendingIntent(R.id.widget_today, opening(app, 3, "today"));
         }
         if (week != null) {
-            int left = left(week);
+            int found = week.length() - left(week);
             Bitmap wigwam = wigwam(app);
             for (int index = 0; index < WIGWAMS.length; index++) {
                 if (wigwam != null) views.setImageViewBitmap(WIGWAMS[index], wigwam);
-                views.setInt(WIGWAMS[index], "setImageAlpha", index < week.length() - left ? 255 : 90);
+                views.setInt(WIGWAMS[index], "setImageAlpha", index < found ? 255 : 90);
+                if (index > 0) views.setViewVisibility(WIGWAMS[index], narrow ? View.GONE : View.VISIBLE);
                 if (large) task(views, FINDS[index], week.optJSONArray(index));
             }
-            String words = left == 0 ? app.getString(R.string.widget_week_done) : app.getResources().getQuantityString(R.plurals.widget_wigwams_left, left, left);
-            views.setTextViewText(R.id.widget_week_words, !row ? words : left == 0 ? app.getString(R.string.widget_week_done_short) : app.getString(R.string.widget_wigwams_left_short, left));
+            String words = app.getResources().getQuantityString(R.plurals.widget_wigwams_found, found, found);
+            views.setTextViewText(R.id.widget_week_words, row || narrow ? app.getResources().getQuantityString(R.plurals.widget_wigwams_found_short, found, found) : words);
             views.setContentDescription(R.id.widget_week, words);
             views.setOnClickPendingIntent(R.id.widget_week, opening(app, 4, "week"));
         }
@@ -296,7 +304,7 @@ public class StepsWidget extends AppWidgetProvider {
     }
 
     // The person's figure on green ground under a light sky, as on their profile, within a ring that fills toward the goal.
-    private static Bitmap ring(Context app) {
+    static Bitmap ring(Context app) {
         JSONObject state = state(app);
         float goal = Math.max(1, state.optInt("goal", GOAL)), far = state.optBoolean("walking") && state.optInt("id") > 0 ? Math.min(1f, stepsToday(app) / goal) : 0f, middle = RING / 2f, wide = 34, radius = middle - wide / 2 - 2, inner = radius - wide / 2 - 10;
         Bitmap picture = Bitmap.createBitmap(RING, RING, Bitmap.Config.ARGB_8888);
@@ -401,7 +409,7 @@ public class StepsWidget extends AppWidgetProvider {
     }
 
     // The beads go by the day in New York, as everywhere in the project.
-    private static String newYorkDay() {
+    static String newYorkDay() {
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         day.setTimeZone(TimeZone.getTimeZone("America/New_York"));
         return day.format(new Date());
