@@ -2,6 +2,7 @@ package com.nativelongisland.onthissite;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 import android.util.Log;
 import com.google.android.gms.wearable.Asset;
 import com.google.android.gms.wearable.PutDataMapRequest;
@@ -18,13 +19,16 @@ import org.json.JSONObject;
  * Tells the app on the person's own Wear OS watch what the home screen widget knows (Jeremy, 2026-12-27: "a custom watchface
  * that features my character from the app ... customize it and have it sync rewards"): the figure, the goal, the points,
  * and what is left today and this week. No name, no account number, no steps and no place: the watch counts for itself, and
- * nothing comes back. It goes from this phone to its watch through Google Play services, which bring it over as soon as the
- * two are near each other; without a watch it goes nowhere.
+ * nothing comes back. It goes through Google Play services: straight over when the two are near each other, otherwise by way
+ * of Google's servers, as the privacy page says. Without a watch it goes nowhere.
  */
 final class WatchLink {
     private static final String TAG = "OnThisSiteWatchLink";
     private static final String PATH = "/on-this-site/state";
     private static final String PREFS = "watch_link";
+    // (the page tells its state each minute: a phone that cannot tell a watch is not asked again at once)
+    private static final long AGAIN = 30 * 60 * 1000L;
+    private static long failedAt;
 
     private WatchLink() {}
 
@@ -44,14 +48,17 @@ final class WatchLink {
             boolean drawn = id > 0 && !figure.isEmpty() && !"none".equals(figure) && file.isFile();
             String told = state + "|" + (drawn ? figure : "");
             prefs.edit().putInt("id", id).putInt("points", points >= 0 ? points : had).putString("news", news.toString()).apply();
-            if (told.equals(prefs.getString("told", ""))) return;
+            if (told.equals(prefs.getString("told", "")) || failedAt > 0 && SystemClock.elapsedRealtime() - failedAt < AGAIN) return;
             PutDataMapRequest request = PutDataMapRequest.create(PATH);
             request.getDataMap().putString("state", state.toString());
             request.getDataMap().putString("figure", drawn ? figure : "");
             if (drawn) request.getDataMap().putAsset("picture", Asset.createFromBytes(bytes(file)));
             Wearable.getDataClient(app).putDataItem(request.asPutDataRequest().setUrgent())
                 .addOnSuccessListener(item -> prefs.edit().putString("told", told).apply())
-                .addOnFailureListener(error -> Log.d(TAG, "No watch to tell.", error));
+                .addOnFailureListener(error -> {
+                    failedAt = SystemClock.elapsedRealtime();
+                    Log.d(TAG, "No watch to tell.", error);
+                });
         } catch (JSONException | IOException | RuntimeException error) {
             Log.w(TAG, "The watch could not be told.", error);
         }

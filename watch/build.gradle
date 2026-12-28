@@ -1,9 +1,18 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
 // The app on a Wear OS watch: it takes what the phone tells (WatchLink in app/) and gives it to the watch face.
 plugins {
     id "com.android.application"
 }
 
+configurations {
+    faceChecker
+}
+
 dependencies {
+    // Google's checker: a watch takes a face from another app only with the word that this gives for that very file.
+    faceChecker "com.google.android.wearable.watchface.validator:validator-push-cli:1.1.0-alpha01"
     implementation "com.google.android.gms:play-services-wearable:19.0.0"
     implementation "androidx.wear.watchface:watchface-complications-data-source:1.2.1"
     implementation "androidx.wear.watchfacepush:watchfacepush:1.0.0"
@@ -49,5 +58,43 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+// The finished face (watchface/) with the checker's word, laid into this app: face.apk and face-token.txt (FacePush).
+abstract class CarryFace extends DefaultTask {
+    @InputFile abstract RegularFileProperty getFace()
+    @Input abstract Property<String> getWatchApp()
+    @Classpath abstract ConfigurableFileCollection getChecker()
+    @OutputDirectory abstract DirectoryProperty getInto()
+    @Inject abstract ExecOperations getExec()
+
+    @TaskAction void carry() {
+        def said = new ByteArrayOutputStream()
+        def answer = exec.javaexec {
+            classpath = checker
+            mainClass = "com.google.android.wearable.watchface.validator.cli.DwfValidation"
+            args = ["--apk_path=" + face.get().asFile.path, "--package_name=" + watchApp.get()]
+            standardOutput = said
+            errorOutput = said
+            ignoreExitValue = true
+        }
+        def words = said.toString("UTF-8"), token = words =~ /generated token: (\S+)/
+        if (answer.exitValue != 0 || !token.find()) throw new GradleException("The watch face did not pass Google's checker:\n" + words)
+        new File(into.get().asFile, "face.apk").bytes = face.get().asFile.bytes
+        new File(into.get().asFile, "face-token.txt").setText(token.group(1), "UTF-8")
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def kind = variant.name
+        def task = tasks.register("carryFace${kind.capitalize()}", CarryFace) {
+            dependsOn(":watchface:assemble${kind.capitalize()}")
+            face.set(rootProject.file("watchface/build/outputs/apk/${kind}/watchface-${kind}.apk"))
+            watchApp.set(variant.applicationId)
+            checker.from(configurations.faceChecker)
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(task) { it.into }
     }
 }

@@ -21,10 +21,18 @@
       <Variant mode="AMBIENT" target="alpha" value="0" />
       <PartDraw x="0" y="0" width="450" height="450">
         <Rectangle x="0" y="0" width="450" height="450">
-          <Fill color="#ff000000">
-            <LinearGradient startX="225" startY="20" endX="225" endY="330" colors="[CONFIGURATION.ground.0] [CONFIGURATION.ground.1]" positions="0 1" />
+          <Fill color="[CONFIGURATION.ground.1]" />
+        </Rectangle>
+      </PartDraw>
+      <!-- (a gradient takes no chosen colors: the upper sky is a white one, tinted) -->
+      <PartDraw x="0" y="0" width="450" height="450" tintColor="[CONFIGURATION.ground.0]">
+        <Rectangle x="0" y="0" width="450" height="450">
+          <Fill color="#ffffffff">
+            <LinearGradient startX="225" startY="20" endX="225" endY="330" colors="#ffffffff #00ffffff" positions="0 1" />
           </Fill>
         </Rectangle>
+      </PartDraw>
+      <PartDraw x="0" y="0" width="450" height="450">
         <Ellipse x="-90" y="318" width="630" height="330"><Fill color="[CONFIGURATION.ground.3]" /></Ellipse>
         <Ellipse x="-90" y="326" width="630" height="330"><Fill color="[CONFIGURATION.ground.2]" /></Ellipse>
       </PartDraw>
@@ -32,7 +40,8 @@
 
     <ComplicationSlot x="0" y="0" width="450" height="450" slotId="1" name="slot_goal" displayName="slot_goal" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
       <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.GoalSource" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-      <BoundingOval x="150" y="352" width="150" height="80" />
+      <!-- (what lies outside of this is not drawn) -->
+      <BoundingBox x="0" y="0" width="450" height="450" />
       <Complication type="RANGED_VALUE">
         <PartDraw x="0" y="0" width="450" height="450">
           <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -61,17 +70,17 @@
     </ComplicationSlot>
 
     <!-- It walks for seven seconds and stands for five: a light bounce, and a lean from foot to foot. -->
-    <ComplicationSlot x="115" y="152" width="220" height="200" slotId="0" name="slot_figure" displayName="slot_figure" supportedTypes="PHOTO_IMAGE EMPTY" isCustomizable="FALSE">
+    <ComplicationSlot x="115" y="138" width="220" height="214" slotId="0" name="slot_figure" displayName="slot_figure" supportedTypes="PHOTO_IMAGE EMPTY" isCustomizable="FALSE">
       <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.FigureSource" primaryProviderType="PHOTO_IMAGE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-      <BoundingBox x="0" y="0" width="220" height="200" />
+      <BoundingBox x="0" y="0" width="220" height="214" />
       <Complication type="PHOTO_IMAGE">
-        <PartDraw x="50" y="184" width="120" height="16">
+        <PartDraw x="50" y="198" width="120" height="16">
           <Variant mode="AMBIENT" target="alpha" value="0" />
           <Ellipse x="0" y="0" width="120" height="16"><Fill color="#40000000" /></Ellipse>
         </PartDraw>
-        <PartImage x="10" y="-6" width="200" height="200" pivotX="0.5" pivotY="1">
+        <PartImage x="10" y="9" width="200" height="200" pivotX="0.5" pivotY="1">
           <Variant mode="AMBIENT" target="alpha" value="130" />
-          <Transform target="y" value="-6 - ([SECOND] % 12 &lt; 7 ? 5 * abs(sin(rad(0.36 * [MILLISECOND]))) : 0)" />
+          <Transform target="y" value="9 - ([SECOND] % 12 &lt; 7 ? 5 * abs(sin(rad(0.36 * [MILLISECOND]))) : 0)" />
           <Transform target="angle" value="[SECOND] % 12 &lt; 7 ? 2.4 * sin(rad(0.36 * [MILLISECOND])) : 0" />
           <Image resource="[COMPLICATION.PHOTO_IMAGE]" />
         </PartImage>
@@ -101,30 +110,62 @@
       </Complication>
     </ComplicationSlot>
 
-    <ComplicationSlot x="38" y="196" width="92" height="92" slotId="2" name="slot_left" displayName="slot_left" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
+    <ComplicationSlot x="28" y="188" width="108" height="100" slotId="2" name="slot_left" displayName="slot_left" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
       <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.BeadsSource" primaryProviderType="SHORT_TEXT" defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" />
-      <BoundingOval x="0" y="0" width="92" height="92" />
+      <BoundingBox x="0" y="0" width="108" height="100" />
       <Complication type="SHORT_TEXT">
-        <Group name="left" x="0" y="0" width="92" height="92">
+        <Group name="left" x="0" y="0" width="108" height="100">
           <Variant mode="AMBIENT" target="alpha" value="0" />
-          <PartImage x="29" y="2" width="34" height="34"><Image resource="[COMPLICATION.SMALL_IMAGE]" /></PartImage>
-          <PartImage x="33" y="6" width="26" height="26" tintColor="#ffffffff"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
-          <PartText x="0" y="38" width="92" height="30"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
-          <PartText x="0" y="66" width="92" height="22"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="16" weight="MEDIUM" color="#e6ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+          <PartImage x="36" y="2" width="36" height="36"><Image resource="[COMPLICATION.SMALL_IMAGE]" /></PartImage>
+          <PartImage x="36" y="2" width="36" height="36" tintColor="#ffffffff"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+          <PartText x="0" y="38" width="108" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="28" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="69" width="108" height="24"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#f2ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
         </Group>
       </Complication>
     </ComplicationSlot>
 
-    <ComplicationSlot x="320" y="196" width="92" height="92" slotId="3" name="slot_right" displayName="slot_right" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
-      <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.TodaySource" primaryProviderType="SHORT_TEXT" defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" />
-      <BoundingOval x="0" y="0" width="92" height="92" />
-      <Complication type="SHORT_TEXT">
-        <Group name="right" x="0" y="0" width="92" height="92">
+    <ComplicationSlot x="314" y="188" width="108" height="100" slotId="3" name="slot_right" displayName="slot_right" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" isCustomizable="TRUE">
+      <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.TodaySource" primaryProviderType="RANGED_VALUE" defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" />
+      <BoundingBox x="0" y="0" width="108" height="100" />
+      <!-- three beads, one for each daily task -->
+      <Complication type="RANGED_VALUE">
+        <Group name="tasks" x="0" y="0" width="108" height="100">
           <Variant mode="AMBIENT" target="alpha" value="0" />
-          <PartImage x="29" y="2" width="34" height="34"><Image resource="[COMPLICATION.SMALL_IMAGE]" /></PartImage>
-          <PartImage x="33" y="6" width="26" height="26" tintColor="#ffffffff"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
-          <PartText x="0" y="38" width="92" height="30"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
-          <PartText x="0" y="66" width="92" height="22"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="16" weight="MEDIUM" color="#e6ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+          <PartDraw x="12" y="6" width="24" height="28">
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Stroke color="#b3ffffff" thickness="2" /></RoundRectangle>
+          </PartDraw>
+          <PartDraw x="12" y="6" width="24" height="28">
+            <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt; 0.5 ? 255 : 0" />
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Fill color="#ffb58ee0" /><Stroke color="#fff3eafc" thickness="2" /></RoundRectangle>
+            <Ellipse x="7" y="4" width="10" height="5"><Fill color="#ff3d2160" /></Ellipse>
+          </PartDraw>
+          <PartDraw x="42" y="6" width="24" height="28">
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Stroke color="#b3ffffff" thickness="2" /></RoundRectangle>
+          </PartDraw>
+          <PartDraw x="42" y="6" width="24" height="28">
+            <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt; 1.5 ? 255 : 0" />
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Fill color="#ffb58ee0" /><Stroke color="#fff3eafc" thickness="2" /></RoundRectangle>
+            <Ellipse x="7" y="4" width="10" height="5"><Fill color="#ff3d2160" /></Ellipse>
+          </PartDraw>
+          <PartDraw x="72" y="6" width="24" height="28">
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Stroke color="#b3ffffff" thickness="2" /></RoundRectangle>
+          </PartDraw>
+          <PartDraw x="72" y="6" width="24" height="28">
+            <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt; 2.5 ? 255 : 0" />
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Fill color="#ffb58ee0" /><Stroke color="#fff3eafc" thickness="2" /></RoundRectangle>
+            <Ellipse x="7" y="4" width="10" height="5"><Fill color="#ff3d2160" /></Ellipse>
+          </PartDraw>
+          <PartText x="0" y="38" width="108" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="28" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="69" width="108" height="24"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#f2ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+        </Group>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+        <Group name="right" x="0" y="0" width="108" height="100">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <PartImage x="36" y="2" width="36" height="36"><Image resource="[COMPLICATION.SMALL_IMAGE]" /></PartImage>
+          <PartImage x="36" y="2" width="36" height="36" tintColor="#ffffffff"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+          <PartText x="0" y="38" width="108" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="28" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="69" width="108" height="24"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#f2ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
         </Group>
       </Complication>
     </ComplicationSlot>

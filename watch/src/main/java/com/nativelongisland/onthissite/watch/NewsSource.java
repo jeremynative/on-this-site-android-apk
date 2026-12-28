@@ -5,15 +5,18 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import androidx.wear.watchface.complications.data.ComplicationData;
+import androidx.wear.watchface.complications.data.ComplicationText;
 import androidx.wear.watchface.complications.data.ComplicationType;
 import androidx.wear.watchface.complications.data.LongTextComplicationData;
+import androidx.wear.watchface.complications.data.TimeFormatComplicationText;
 
-/** What was just earned, for an hour; then nothing, and the watch face shows the day in its place. */
+/** The day; and for an hour after something was earned, that. */
 public class NewsSource extends Source {
     @Override
     ComplicationData data(ComplicationType type, boolean sample) {
-        String news = sample ? "+5 points" : Kept.news(this);
-        return news.isEmpty() ? null : new LongTextComplicationData.Builder(text(news), text(news)).setTapAction(open()).build();
+        String news = sample ? "+5 wampum earned" : Kept.news(this);
+        ComplicationText words = news.isEmpty() ? new TimeFormatComplicationText.Builder("EEE, MMM d").build() : text(news);
+        return new LongTextComplicationData.Builder(words, words).setTapAction(open()).build();
     }
 
     static PendingIntent over(Context context) {

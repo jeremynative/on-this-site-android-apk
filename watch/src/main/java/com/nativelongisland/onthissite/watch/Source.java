@@ -12,6 +12,7 @@ import android.util.Log;
 import androidx.wear.watchface.complications.data.ComplicationData;
 import androidx.wear.watchface.complications.data.ComplicationText;
 import androidx.wear.watchface.complications.data.ComplicationType;
+import androidx.wear.watchface.complications.data.MonochromaticImage;
 import androidx.wear.watchface.complications.data.PlainComplicationText;
 import androidx.wear.watchface.complications.data.SmallImage;
 import androidx.wear.watchface.complications.data.SmallImageType;
@@ -27,7 +28,8 @@ abstract class Source extends ComplicationDataSourceService {
     public void onComplicationRequest(ComplicationRequest request, ComplicationRequestListener listener) {
         try {
             ComplicationData data = data(request.getComplicationType(), false);
-            listener.onComplicationData(data == null ? new androidx.wear.watchface.complications.data.EmptyComplicationData() : data);
+            Log.d(Kept.TAG, "Asked for " + getClass().getSimpleName() + " as " + request.getComplicationType() + ": " + (data == null ? "nothing" : data.getType()));
+            listener.onComplicationData(data == null ? new androidx.wear.watchface.complications.data.NoDataComplicationData() : data);
         } catch (RemoteException gone) {
             Log.w(Kept.TAG, "The watch face was gone.", gone);
         }
@@ -53,6 +55,10 @@ abstract class Source extends ComplicationDataSourceService {
         shape.setBounds(0, 0, 72, 72);
         shape.draw(new Canvas(bitmap));
         return new SmallImage.Builder(Icon.createWithBitmap(bitmap), SmallImageType.ICON).build();
+    }
+
+    MonochromaticImage mark(int drawable) {
+        return new MonochromaticImage.Builder(Icon.createWithResource(this, drawable)).build();
     }
 
     /** The figure with its feet at the middle of the lower edge of a square. */

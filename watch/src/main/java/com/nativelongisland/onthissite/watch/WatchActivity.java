@@ -31,7 +31,9 @@ public class WatchActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Kept.show(this);
         FromPhone.ask(this, () -> {
+            FacePush.renew(getApplicationContext());
             boolean now = FacePush.supported() && FacePush.on(this);
             runOnUiThread(() -> { on = now; draw(); });
         });

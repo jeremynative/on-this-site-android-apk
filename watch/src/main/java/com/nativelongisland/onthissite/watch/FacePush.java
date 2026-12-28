@@ -1,6 +1,9 @@
 package com.nativelongisland.onthissite.watch;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.AssetFileDescriptor;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
@@ -17,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 import kotlin.ResultKt;
 import kotlin.coroutines.Continuation;
 import kotlin.coroutines.CoroutineContext;
-import kotlin.coroutines.EmptyCoroutineContext;
+import kotlinx.coroutines.Dispatchers;
 import kotlin.coroutines.intrinsics.IntrinsicsKt;
 
 /**
@@ -44,9 +47,51 @@ final class FacePush {
         try {
             WatchFacePushManager manager = WatchFacePushManagerFactory.createWatchFacePushManager(context);
             return Boolean.TRUE.equals(FacePush.<Boolean>answer(then -> manager.isWatchFaceActive(faceName(context), then)));
+        } catch (WatchFacePushManager.IsWatchFaceActiveException notThere) {
+            return false;
         } catch (Exception error) {
             Log.w(Kept.TAG, "Which watch face is on could not be read.", error);
             return false;
+        }
+    }
+
+    /** This app was brought up to date: so is the face that it put on the watch. */
+    public static class Renewed extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
+            PendingResult later = goAsync();
+            new Thread(() -> {
+                try {
+                    renew(context.getApplicationContext());
+                } finally {
+                    later.finish();
+                }
+            }).start();
+        }
+    }
+
+    /** Not on the main thread. Puts the face of this version in the place of an older one; a watch without ours is left alone. */
+    static synchronized void renew(Context context) {
+        if (!supported() || version(context).equals(prefs(context).getString("version", ""))) return;
+        try {
+            WatchFacePushManager manager = WatchFacePushManagerFactory.createWatchFacePushManager(context);
+            if (!FacePush.<WatchFacePushManager.ListWatchFacesResponse>answer(manager::listWatchFaces).getInstalledWatchFaceDetails().isEmpty()) put(context, false);
+            Kept.show(context);
+        } catch (Exception error) {
+            Log.w(Kept.TAG, "The watch face could not be renewed.", error);
+        }
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences("face", Context.MODE_PRIVATE);
+    }
+
+    private static String version(Context context) {
+        try {
+            return "" + context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException impossible) {
+            return "";
         }
     }
 
@@ -62,6 +107,7 @@ final class FacePush {
                 if (there.isEmpty()) face = answer(then -> manager.addWatchFace(apk, token, then));
                 else face = answer(then -> manager.updateWatchFace(there.get(0).getSlotId(), apk, token, then));
             }
+            prefs(context).edit().putString("version", version(context)).apply();
             if (on(context)) return Outcome.ON;
             if (!choose) return Outcome.CHOOSE;
             FacePush.<kotlin.Unit>answer(then -> manager.setWatchFaceAsActive(face.getSlotId(), then));
@@ -99,7 +145,7 @@ final class FacePush {
         Object now = ask.ask(new Continuation<T>() {
             @Override
             public CoroutineContext getContext() {
-                return EmptyCoroutineContext.INSTANCE;
+                return Dispatchers.getDefault(); // (the library asks for one of these)
             }
 
             @Override

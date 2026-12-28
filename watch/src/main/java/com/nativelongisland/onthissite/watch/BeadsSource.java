@@ -11,6 +11,6 @@ public class BeadsSource extends Source {
         boolean known = sample || Kept.signed(this) && Kept.state(this).has("points");
         String points = sample ? "250" : known ? Kept.count(Kept.state(this).optInt("points")) : "–";
         return new ShortTextComplicationData.Builder(text(points), text(getString(R.string.points_long, points)))
-            .setTitle(text(getString(R.string.points))).setSmallImage(picture(R.drawable.bead)).setTapAction(open()).build();
+            .setTitle(text(getString(R.string.points))).setSmallImage(picture(R.drawable.bead)).setMonochromaticImage(mark(R.drawable.bead)).setTapAction(open()).build();
     }
 }
