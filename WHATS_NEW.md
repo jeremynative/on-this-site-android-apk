@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Connecting your watch takes two presses: "Connect my watch" on the phone, then Allow on the watch. The question opens on the watch by itself. This needs our app on the watch, in the copy from GitHub.
+  Test: Be on the walk with Stephen Talkhouse and wear your watch. Open the walk in the app. If the watch does not send its steps yet, press Connect my watch: the watch asks to access your physical activity. Press Allow there, and the phone says "Your watch sends its steps to this phone."
 - Your steps now reach the website while the app is closed, about every 15 minutes while the phone is in use. Until now the website waited until you opened the app.
   Test: Be on the walk with Stephen Talkhouse, open the app once, and close it. Walk with your phone and use it now and then. After about 20 minutes, look at your steps on the website on a computer: the number should be near the one on your phone's widget.
 - Your watch can send its steps straight to your phone, so that the widget no longer waits for Samsung Health. This needs our app on the watch, in the copy from GitHub.

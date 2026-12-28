@@ -65,6 +65,8 @@ android {
             signingConfig = releaseKeystorePath ? signingConfigs.release : signingConfigs.debug
         }
     }
+    // (a build type's own files go over those of src/main)
+    if (!playStoreBuild) [sourceSets.debug, sourceSets.release].each { it.res.srcDir "src/steps/res" }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11

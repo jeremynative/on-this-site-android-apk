@@ -61,6 +61,9 @@ public class StepsToPhone extends PassiveListenerService {
             if (on) {
                 after(app, "The watch tells its steps", steps.setPassiveListenerServiceAsync(StepsToPhone.class, PassiveListenerConfig.builder().setDataTypes(Set.of(DataType.STEPS_DAILY)).build()), () -> {
                     prefs(app).edit().putBoolean("on", true).apply();
+                    String today = LocalDate.now().toString();
+                    // (somebody who sits still gives no steps yet: the phone hears at once that they will come)
+                    if (!today.equals(prefs(app).getString("day", ""))) put(app, today, 0);
                     after(app, "The newest steps are asked for", steps.flushAsync(), null);
                 });
             } else {
@@ -96,6 +99,7 @@ public class StepsToPhone extends PassiveListenerService {
             if (day != null && of.isBefore(day)) continue;
             steps = of.equals(day) ? Math.max(steps, point.getValue()) : point.getValue();
             day = of;
+            Log.d(Kept.TAG, "The watch counted " + point.getValue() + " steps since " + point.getStartInstant(started).atZone(ZoneId.systemDefault()).toLocalDateTime() + ".");
         }
         if (day != null) counted(getApplicationContext(), day.toString(), (int) Math.min(steps, 100000));
     }
@@ -117,13 +121,17 @@ public class StepsToPhone extends PassiveListenerService {
     private static void send(Context app) {
         SharedPreferences kept = prefs(app);
         if (!wanted(app) || kept.getInt("steps", 0) <= 0) return;
-        PutDataMapRequest request = PutDataMapRequest.create(PATH);
-        request.getDataMap().putString("day", kept.getString("day", ""));
-        request.getDataMap().putInt("steps", kept.getInt("steps", 0));
-        Wearable.getDataClient(app).putDataItem(request.asPutDataRequest().setUrgent())
-            .addOnSuccessListener(item -> Log.d(Kept.TAG, "The phone was told the steps."))
-            .addOnFailureListener(error -> Log.w(Kept.TAG, "The phone could not be told the steps.", error));
+        put(app, kept.getString("day", ""), kept.getInt("steps", 0));
         kept.edit().putLong("at", SystemClock.elapsedRealtime()).apply();
+    }
+
+    private static void put(Context app, String day, int steps) {
+        PutDataMapRequest request = PutDataMapRequest.create(PATH);
+        request.getDataMap().putString("day", day);
+        request.getDataMap().putInt("steps", steps);
+        Wearable.getDataClient(app).putDataItem(request.asPutDataRequest().setUrgent())
+            .addOnSuccessListener(item -> Log.d(Kept.TAG, steps == 0 ? "The phone knows that steps will come." : "The phone was told the steps."))
+            .addOnFailureListener(error -> Log.w(Kept.TAG, "The phone could not be told the steps.", error));
     }
 
     /** The phone's app or its widget is being looked at and wants the newest number; the answer goes the way above. */
