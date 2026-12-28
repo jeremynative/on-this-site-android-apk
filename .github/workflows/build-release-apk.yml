@@ -150,9 +150,11 @@ jobs:
           if [[ -n "${GOOGLE_NAVIGATION_API_KEY:-}" ]]; then
             echo "::add-mask::$GOOGLE_NAVIGATION_API_KEY"
           fi
-          RELEASE_ABIS="arm64-v8a" gradle lintRelease assembleRelease --no-daemon
+          RELEASE_ABIS="arm64-v8a" gradle :app:lintRelease :app:assembleRelease --no-daemon
+          # The watch app, with its watch face inside. It must have the same signature as the phone's app, or the two never meet.
+          gradle :watch:assembleRelease --no-daemon
           # The Google Play bundle leaves out step counting and its permission until Google has the declaration for it.
-          PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle bundleRelease --no-daemon
+          PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle :app:bundleRelease --no-daemon
 
       - name: Verify native ABI and 16 KB page-size compatibility
         run: |
@@ -180,6 +182,14 @@ jobs:
         with:
           name: on-this-site-latest-apk
           path: release/*.apk
+
+      # (not beside the phone's app in the release: Obtainium takes the first .apk it finds there)
+      - name: Upload watch app to GitHub artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: on-this-site-watch-apk
+          path: watch/build/outputs/apk/release/watch-release.apk
+          if-no-files-found: error
 
       - name: Upload Play Bundle to GitHub artifact
         uses: actions/upload-artifact@v4

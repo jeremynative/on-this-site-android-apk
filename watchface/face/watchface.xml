@@ -47,12 +47,17 @@
           <Variant mode="AMBIENT" target="alpha" value="0" />
           <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="359.9"><Stroke color="#66000000" thickness="22" /></Arc>
           <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="359"><Stroke color="#4dffffff" thickness="13" dashIntervals="16.3 6" /></Arc>
+        </PartDraw>
+        <Group name="walked" x="0" y="0" width="450" height="450">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+        <PartDraw x="0" y="0" width="450" height="450">
+          <Transform target="alpha" value="60 * [STEP_COUNT] &gt;= [COMPLICATION.RANGED_VALUE_MAX] ? 255 : 0" />
           <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="1">
-            <Transform target="alpha" value="60 * [STEP_COUNT] &gt;= [COMPLICATION.RANGED_VALUE_MAX] ? 255 : 0" />
             <Transform target="endAngle" value="clamp(6 * floor(60 * [STEP_COUNT] / [COMPLICATION.RANGED_VALUE_MAX]), 0.1, 359)" />
             <Stroke color="#fffffaf0" thickness="13" dashIntervals="16.3 6" />
           </Arc>
         </PartDraw>
+        </Group>
         <PartText x="125" y="352" width="200" height="38">
           <Variant mode="AMBIENT" target="alpha" value="0" />
           <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="34" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="numberFormat(&quot;#,###&quot;, [STEP_COUNT])" /></Template></Font></Text>

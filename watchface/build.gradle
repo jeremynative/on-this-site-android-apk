@@ -15,9 +15,8 @@ android {
         applicationId = "com.nativelongisland.onthissite.watchfacepush.character"
         minSdk = 34
         targetSdk = 34
-        // (a higher number replaces the face on the watch: raise it with every change of the drawing)
-        versionCode = 1
-        versionName = "1"
+        versionCode = Integer.parseInt((System.getenv("VERSION_CODE") ?: "17").toString())
+        versionName = (System.getenv("VERSION_NAME") ?: "0.1.16").toString()
     }
     signingConfigs {
         release {
