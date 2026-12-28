@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Put your character on your watch from your phone, if you have the app from Google Play: press "Put it on my watch" in your profile, then Install on the watch. The watch app is in Google's review and comes to the testers first.
+  Test: With a Wear OS watch near your phone, open your profile and look under "Change your character". It should name your watch. Press "Put it on my watch": the Play Store opens on the watch. The copy from GitHub or Obtainium doesn't show the button, because the watch app from Google Play works only with a phone app from Google Play.
 - For a watch with Wear OS 6: the app can send your character, your goal, your wampum and today's tasks to our new watch face. The watch app is being tried out first and will come later.
   Test: Nothing to test without the watch app. Open the app and look at the widget: everything works as before.
 - "Your figure" is called "Your Character" now, in the app and on its widgets.

@@ -16,6 +16,8 @@ dependencies {
     implementation "com.google.android.gms:play-services-wearable:19.0.0"
     implementation "androidx.wear.watchface:watchface-complications-data-source:1.2.1"
     implementation "androidx.wear.watchfacepush:watchfacepush:1.0.0"
+    // "Open it on my phone"
+    implementation "androidx.wear:wear-remote-interactions:1.1.0"
 }
 
 def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -30,7 +32,8 @@ android {
         applicationId = "com.nativelongisland.onthissite"
         minSdk = 34
         targetSdk = 35
-        versionCode = Integer.parseInt((System.getenv("VERSION_CODE") ?: "17").toString())
+        // In Google Play the phone's app and this one lie under one name, and no number may come twice.
+        versionCode = Integer.parseInt((System.getenv("VERSION_CODE") ?: "17").toString()) + (System.getenv("PLAY_STORE_BUILD") == "true" ? 1000000 : 0)
         versionName = (System.getenv("VERSION_NAME") ?: "0.1.16").toString()
     }
     signingConfigs {

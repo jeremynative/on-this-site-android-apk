@@ -155,6 +155,8 @@ jobs:
           gradle :watch:assembleRelease --no-daemon
           # The Google Play bundle leaves out step counting and its permission until Google has the declaration for it.
           PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle :app:bundleRelease --no-daemon
+          # The watch app for Google Play: under the same name as the phone's app, with a number of its own (watch/build.gradle).
+          PLAY_STORE_BUILD="true" gradle :watch:bundleRelease --no-daemon
 
       - name: Verify native ABI and 16 KB page-size compatibility
         run: |
@@ -196,6 +198,13 @@ jobs:
         with:
           name: on-this-site-play-bundle
           path: app/build/outputs/bundle/release/app-release.aab
+
+      - name: Upload watch app's Play Bundle to GitHub artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: on-this-site-watch-play-bundle
+          path: watch/build/outputs/bundle/release/watch-release.aab
+          if-no-files-found: error
 
       # What Obtainium shows: the lines of WHATS_NEW.md that the last release didn't have.
       - name: Write what is new

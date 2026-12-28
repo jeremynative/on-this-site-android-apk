@@ -35,6 +35,15 @@ requireMatch(appGradle, /if \(!playStoreBuild\) variant\.sources\.manifests\.add
 requireMatch(read("build-play-bundle.ps1"), /PLAY_STORE_BUILD = "true"\s+& \$localGradle :app:bundleRelease/, "A Play bundle built here must leave out step counting.");
 requireMatch(workflow, /PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle :app:bundleRelease/,
   "CI must build the Play AAB with all supported ABIs for per-device delivery.");
+// The watch app lies in Google Play under the phone app's name, and no version number may come twice there.
+requireMatch(workflow, /PLAY_STORE_BUILD="true" gradle :watch:bundleRelease/, "CI must build the watch app's Play AAB with a number of its own.");
+requireMatch(read("watch/build.gradle"), /PLAY_STORE_BUILD"\) == "true" \? 1000000 : 0/, "The watch app's Play version number must stay apart from the phone app's.");
+// The phone finds the watch app, and the watch app the phone's, by these words.
+for (const [file, word, other] of [["watch/src/main/res/values/wear.xml", "on_this_site_watch", "app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"],
+  ["app/src/main/res/values/wear.xml", "on_this_site_phone", "watch/src/main/java/com/nativelongisland/onthissite/watch/WatchActivity.java"]]) {
+  requireMatch(read(file), new RegExp(`<item>${word}</item>`), `${file} must say ${word}.`);
+  requireMatch(read(other), new RegExp(`"${word}"`), `${other} must ask for ${word}.`);
+}
 requireMatch(appGradle, /releaseNativeAbis[\s\S]*?RELEASE_ABIS[\s\S]*?abiFilters\.addAll\(releaseNativeAbis\)/,
   "Release packaging must accept the audited distribution-specific ABI list.");
 requireMatch(workflow, /verify-native-library-compat\.js "\$apk_native_root\/lib" --expected=arm64-v8a(?![,\w-])/,

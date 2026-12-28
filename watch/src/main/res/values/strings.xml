@@ -15,6 +15,9 @@
     <string name="done_of">%1$d of %2$d</string>
     <string name="today_long">Daily tasks done: %1$s</string>
     <string name="log_in">Log in to On This Site on your phone. Your character and beads come here.</string>
+    <string name="open_phone">Open it on my phone</string>
+    <string name="look_phone">Look at your phone.</string>
+    <string name="no_phone">Your phone is not near. Open On This Site there.</string>
     <string name="heading_today">Daily Tasks</string>
     <string name="heading_week">Weekly Wigwams</string>
     <string name="put_on">Put the watch face on</string>

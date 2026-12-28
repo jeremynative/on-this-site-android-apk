@@ -81,7 +81,6 @@ public class StepsWidget extends AppWidgetProvider {
      */
     static synchronized String take(Context context, String state, String figure, String picture) {
         Context app = context.getApplicationContext();
-        if (!BuildConfig.STEP_COUNTING) return figure;
         try {
             JSONObject said = new JSONObject(state), had = state(app);
             SharedPreferences.Editor edit = prefs(app).edit();
@@ -98,7 +97,8 @@ public class StepsWidget extends AppWidgetProvider {
             }
             edit.putString(PREF_STATE, said.toString()).putString(PREF_FIGURE, name).apply();
             WatchLink.tell(app, said, name, new File(app.getFilesDir(), FIGURE_FILE));
-            if (changed) new Handler(Looper.getMainLooper()).post(() -> draw(app));
+            // (Google Play's copy has no widget to draw, but it tells the person's watch the same)
+            if (changed && BuildConfig.STEP_COUNTING) new Handler(Looper.getMainLooper()).post(() -> draw(app));
             return name;
         } catch (JSONException error) {
             Log.w(TAG, "The page's words for the widget could not be read.", error);

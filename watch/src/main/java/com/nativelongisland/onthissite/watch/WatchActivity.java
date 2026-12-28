@@ -1,12 +1,15 @@
 package com.nativelongisland.onthissite.watch;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -14,13 +17,18 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.wear.remote.interactions.RemoteActivityHelper;
+import com.google.android.gms.wearable.CapabilityClient;
+import com.google.android.gms.wearable.Node;
+import com.google.android.gms.wearable.Wearable;
+import com.google.common.util.concurrent.ListenableFuture;
 import org.json.JSONArray;
 
 /** The watch app's one page: the figure, the points, what is left today and this week, and the button for the watch face. */
 public class WatchActivity extends Activity {
     private static final String SWITCH = "com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE";
     private View drawn;
-    private String said = "";
+    private String said = "", ofPhone = "";
     private boolean busy, on, looked;
 
     @Override
@@ -71,6 +79,26 @@ public class WatchActivity extends Activity {
         }).start();
     }
 
+    /** Our app on the phone, or its page in the Play Store when the phone doesn't have it. */
+    private void openPhone() {
+        Wearable.getCapabilityClient(this).getCapability("on_this_site_phone", CapabilityClient.FILTER_REACHABLE).addOnCompleteListener(asked -> {
+            Node phone = null;
+            if (asked.isSuccessful()) for (Node node : asked.getResult().getNodes()) phone = node;
+            Intent page = new Intent(Intent.ACTION_VIEW, Uri.parse(phone != null ? "onthissite://open" : "market://details?id=com.nativelongisland.onthissite")).addCategory(Intent.CATEGORY_BROWSABLE);
+            ListenableFuture<Void> opening = new RemoteActivityHelper(this).startRemoteActivity(page, phone == null ? null : phone.getId());
+            opening.addListener(() -> {
+                try {
+                    opening.get();
+                    ofPhone = getString(R.string.look_phone);
+                } catch (Exception error) {
+                    Log.w(Kept.TAG, "The phone could not be opened.", error);
+                    ofPhone = getString(R.string.no_phone);
+                }
+                draw();
+            }, getMainExecutor());
+        });
+    }
+
     private int dp(float size) {
         return Math.round(size * getResources().getDisplayMetrics().density);
     }
@@ -82,41 +110,31 @@ public class WatchActivity extends Activity {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setGravity(Gravity.CENTER_HORIZONTAL);
-        page.setPadding(dp(28), dp(18), dp(28), dp(48));
+        page.setPadding(dp(28), dp(16), dp(28), dp(52));
         Bitmap figure = Kept.figure(this);
         ImageView picture = new ImageView(this);
         if (figure == null) picture.setImageResource(R.drawable.walker);
         else picture.setImageBitmap(figure);
         page.addView(picture, new LinearLayout.LayoutParams(dp(110), dp(84)));
-        if (!Kept.signed(this)) words(page, getString(R.string.log_in), 14, false, 8);
-        else {
-            if (Kept.state(this).has("points")) words(page, getString(R.string.points_long, Kept.count(Kept.state(this).optInt("points"))), 20, true, 4);
+        if (!Kept.signed(this)) {
+            words(page, getString(R.string.log_in), 14, false, 8);
+            if (ofPhone.isEmpty()) button(page, R.string.open_phone, this::openPhone);
+            else words(page, ofPhone, 14, true, 8);
+        } else {
+            if (Kept.state(this).has("points")) words(page, getString(R.string.points_long, Kept.count(Kept.state(this).optInt("points"))), 16, true, 4);
             String news = Kept.news(this);
             if (!news.isEmpty()) words(page, news, 14, false, 0);
         }
         if (!said.isEmpty() || on) words(page, said.isEmpty() ? getString(R.string.is_on) : said, 13, false, 8);
-        if (looked && !on && !busy) {
-            Button button = new Button(this);
-            button.setText(R.string.put_on);
-            button.setAllCaps(false);
-            button.setTextSize(15);
-            button.setTextColor(0xff2c1846);
-            GradientDrawable shape = new GradientDrawable();
-            shape.setColor(0xfffffaf0);
-            shape.setCornerRadius(dp(26));
-            button.setBackground(shape);
-            button.setOnClickListener(pressed -> press());
-            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
-            place.topMargin = dp(10);
-            page.addView(button, place);
-        }
+        if (looked && !on && !busy) button(page, R.string.put_on, this::press);
         if (Kept.signed(this)) {
             things(page, R.string.heading_today, Kept.today(this));
             things(page, R.string.heading_week, Kept.week(this));
         }
         ScrollView scroll = new ScrollView(this);
         drawn = scroll;
-        scroll.setBackgroundColor(0xff2c1846);
+        // (black, as Google asks of every watch app)
+        scroll.setBackgroundColor(Color.BLACK);
         scroll.setFillViewport(true);
         scroll.addView(page);
         setContentView(scroll);
@@ -142,6 +160,25 @@ public class WatchActivity extends Activity {
             place.topMargin = dp(7);
             page.addView(line, place);
         }
+    }
+
+    /** As tall as its words need: whoever set large letters on the watch gets a taller button. */
+    private void button(LinearLayout page, int words, Runnable press) {
+        Button button = new Button(this);
+        button.setText(words);
+        button.setAllCaps(false);
+        button.setTextSize(15);
+        button.setTextColor(0xff2c1846);
+        button.setMinHeight(dp(52));
+        button.setPadding(dp(14), dp(8), dp(14), dp(8));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(0xfffffaf0);
+        shape.setCornerRadius(dp(26));
+        button.setBackground(shape);
+        button.setOnClickListener(pressed -> press.run());
+        LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        place.topMargin = dp(10);
+        page.addView(button, place);
     }
 
     private void words(LinearLayout page, String words, int size, boolean bold, int above) {
