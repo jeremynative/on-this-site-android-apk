@@ -494,9 +494,10 @@ final class NativeMapController {
     // Near the ground its pictures are larger ones: together never more than this.
     private static final long MY_FIGURE_BYTES = 32L * 1024 * 1024;
     // Two levels past the houses, for one's own figure an inch or two tall on the screen (Jeremy, 2026-12-27: "allow users to
-    // zoom in closer to their own character"). The website's sizes are ownFigureScale in shared-map-utils.js. Zoom, size.
+    // zoom in closer to their own character").
     private static final double MAX_ZOOM = 20.0;
-    private static final float[][] MY_FIGURE_SIZES = { { 14, 1f }, { 16, 1.2f }, { 17, 2f }, { 18, 3.3f }, { 19, 5f }, { 20, 5.8f } };
+    // How everybody grows near the ground, the people from zoom 17 on and the animals. Zoom, size (1 = 34 dp for a person).
+    private static final float[][] GROWTH_SIZES = { { 14, 1f }, { 16, 1.2f }, { 17, 2f }, { 18, 3.3f }, { 19, 5f }, { 20, 5.8f } };
     private final java.util.concurrent.ConcurrentHashMap<String, Bitmap> myFigureWalkPictures = new java.util.concurrent.ConcurrentHashMap<>();
     private double[] myFigureWalk;
     private String myFigureWalkPicture = "";
@@ -1036,7 +1037,8 @@ final class NativeMapController {
     /** On the figure itself or a finger's edge beside it. The days of the calendar lie over it and are pressed first. */
     private boolean pressesMyFigure(PointF at) {
         if (myFigureName.isEmpty() || suggestionMapPickMode || routedGestureMoved) return false;
-        float edge = dp(7);
+        // (far out it is less than a finger wide)
+        float edge = Math.max(dp(7), dp(19) - dp(17) * sizeAt(MY_FIGURE_SIZES, map.getCameraPosition().zoom));
         List<Feature> figure = map.queryRenderedFeatures(new RectF(at.x - edge, at.y - edge, at.x + edge, at.y + edge), MY_FIGURE_LAYER_ID);
         if (figure == null || figure.isEmpty()) return false;
         return calendarSignsAt(at).isEmpty();
@@ -1904,8 +1906,8 @@ final class NativeMapController {
                 iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), animalSizes(zoom ->
                     Expression.switchCase(
                         Expression.eq(Expression.get("moving_kind"), Expression.literal("animal")),
-                        Expression.literal(zoom < 13 ? 0.20f : 0.40f * sizeAt(MY_FIGURE_SIZES, zoom)),
-                        Expression.literal(zoom < 13 ? 0.21f : 0.42f * sizeAt(MY_FIGURE_SIZES, zoom) * screenPixelsAt(zoom)))
+                        Expression.literal(zoom < 13 ? 0.20f : 0.40f * sizeAt(GROWTH_SIZES, zoom)),
+                        Expression.literal(zoom < 13 ? 0.21f : 0.42f * sizeAt(GROWTH_SIZES, zoom) * screenPixelsAt(zoom)))
                 ))),
                 iconAllowOverlap(true), iconIgnorePlacement(true)
             );
@@ -1917,12 +1919,12 @@ final class NativeMapController {
             .withProperties(
                 iconImage(Expression.get("icon_key")),
                 iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), animalSizes(zoom ->
-                    Expression.literal(zoom < 13 ? 0.32f : 0.64f * sizeAt(MY_FIGURE_SIZES, zoom) * screenPixelsAt(zoom))))),
+                    Expression.literal(zoom < 13 ? 0.32f : 0.64f * sizeAt(GROWTH_SIZES, zoom) * screenPixelsAt(zoom))))),
                 iconAllowOverlap(true), iconIgnorePlacement(true)
             );
     }
 
-    // Animals grow near the ground as one's own figure does.
+    // Animals grow near the ground as the people do.
     private static Expression.Stop[] animalSizes(java.util.function.DoubleFunction<Expression> size) {
         double[] zooms = { 7, 13, 14, 16, 17, 18, 19, 20 };
         Expression.Stop[] stops = new Expression.Stop[zooms.length];
@@ -1950,17 +1952,31 @@ final class NativeMapController {
     // The people and their canoes: smaller far out and larger near the ground than the pins, since each is a drawing of its
     // own (Jeremy, 2026-12-26). Over a town they stand close together, so they grow late ("in the middle they look too
     // large", the same day). The website's rule is personIconScale in shared-map-utils.js. Zoom, size.
-    private static final float[][] PERSON_SIZES = asLargeAsOnesOwn(new float[][] { { 7, 0.34f }, { 8, 0.37f }, { 9, 0.4f }, { 10, 0.45f }, { 11, 0.5f },
+    private static final float[][] PERSON_SIZES = tallNearTheGround(new float[][] { { 7, 0.34f }, { 8, 0.37f }, { 9, 0.4f }, { 10, 0.45f }, { 11, 0.5f },
         { 12, 0.6f }, { 13, 0.77f }, { 14, 1f }, { 15, 1.28f }, { 16, 1.55f } });
 
-    // From zoom 17 on they are as tall as one's own figure: that one is 34 dp at its size 1, a person's picture 61 of the
-    // screen's own pixels.
-    private static float[][] asLargeAsOnesOwn(float[][] sizes) {
+    // From zoom 17 on they are 34 dp tall times the growth: a person's picture is 61 of the screen's own pixels.
+    private static float[][] tallNearTheGround(float[][] sizes) {
         float density = android.content.res.Resources.getSystem().getDisplayMetrics().density;
         float[][] all = java.util.Arrays.copyOf(sizes, sizes.length + 4);
         for (int at = sizes.length; at < all.length; at++) {
             float zoom = 17 + at - sizes.length;
-            all[at] = new float[] { zoom, Math.max(all[at - 1][1], 34f * sizeAt(MY_FIGURE_SIZES, zoom) * density / 61f) };
+            all[at] = new float[] { zoom, Math.max(all[at - 1][1], 34f * sizeAt(GROWTH_SIZES, zoom) * density / 61f) };
+        }
+        return all;
+    }
+
+    // One's own character is one and a half times as tall as the others, "just so they can see them better" (Jeremy,
+    // 2026-12-28; before, it was four times as tall far out), and by the houses no more than 230 dp. Its picture is 34 dp tall
+    // at size 1, with a little room over the head: 32.4. The website's rule is ownFigureScale in shared-map-utils.js.
+    private static final float[][] MY_FIGURE_SIZES = besideTheOthers();
+
+    private static float[][] besideTheOthers() {
+        float density = android.content.res.Resources.getSystem().getDisplayMetrics().density;
+        float[][] all = new float[PERSON_SIZES.length][];
+        for (int at = 0; at < all.length; at++) {
+            float person = 61f * PERSON_SIZES[at][1] / density;
+            all[at] = new float[] { PERSON_SIZES[at][0], Math.max(person, Math.min(1.5f * person, 230f)) / 32.4f };
         }
         return all;
     }
@@ -2002,7 +2018,7 @@ final class NativeMapController {
     // The names go up with the heads, at the same zooms.
     private static Expression movingLabelOffsets() {
         Expression.Stop[] stops = new Expression.Stop[PERSON_SIZES.length];
-        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(PERSON_SIZES[at][0], movingLabelOffset(PERSON_SIZES[at][1], sizeAt(MY_FIGURE_SIZES, PERSON_SIZES[at][0])));
+        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(PERSON_SIZES[at][0], movingLabelOffset(PERSON_SIZES[at][1], sizeAt(GROWTH_SIZES, PERSON_SIZES[at][0])));
         return Expression.interpolate(Expression.linear(), Expression.zoom(), stops);
     }
 
@@ -4258,8 +4274,8 @@ final class NativeMapController {
             if (feature.hasProperty("moving_kind")) {
                 double zoom = map.getCameraPosition().zoom;
                 boolean person = "biography".equals(feature.getStringProperty("moving_kind"));
-                double tall = person ? 26d * (personSizeAt(zoom) - 1.55d) : dp(9) * (sizeAt(MY_FIGURE_SIZES, zoom) - 1d);
-                double wide = person ? 10d * (personSizeAt(zoom) - 1.55d) : dp(11) * (sizeAt(MY_FIGURE_SIZES, zoom) - 1d);
+                double tall = person ? 26d * (personSizeAt(zoom) - 1.55d) : dp(9) * (sizeAt(GROWTH_SIZES, zoom) - 1d);
+                double wide = person ? 10d * (personSizeAt(zoom) - 1.55d) : dp(11) * (sizeAt(GROWTH_SIZES, zoom) - 1d);
                 x = Math.max(0d, Math.abs(x) - Math.max(0d, wide));
                 y = Math.max(0d, Math.abs(y) - Math.max(0d, tall));
             }

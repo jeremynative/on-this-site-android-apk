@@ -79,7 +79,7 @@ assert(source.split("        readFlappingBirds();\n        readWalkers();\n").le
   assert(!/addImage\(one\.getKey\(\)/.test(finer) && finer.includes("one.getKey() + NEAR_PICTURE"), "A finer picture has a name of its own: another size under an old name breaks the drawn ones");
   assert.equal((source.match(/setGeoJson\(withNearPictures\(/g) || []).length, 2, "Both sets of markers name the finer pictures");
   assert(/nearPictures\.clear\(\);\s+nearAsked\.clear\(\);\s+addSource\(style, MOVING_FEATURE_SOURCE_ID, movingFeaturesJson\);/.test(source), "A new style starts without them");
-  assert(source.includes("asLargeAsOnesOwn(new float[][] {"), "People grow as one's own figure does");
+  assert(source.includes("tallNearTheGround(new float[][] {"), "People grow near the ground");
 }
 
 // 4. The reading of the page's marker text.

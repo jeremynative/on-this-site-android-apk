@@ -98,6 +98,11 @@
         <receiver
             android:name=".NavigationActionReceiver"
             android:exported="false" />
+        <!-- Asks once an hour whether somebody wants to be friends. -->
+        <service
+            android:name=".FriendNotice"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".OnThisDateReminder"
             android:exported="false">

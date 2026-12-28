@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Friends: when somebody invites you to be friends, or accepts your invitation, your phone tells you, also while the app is closed.
+  Test: Log in and open Menu, Friends. Press Add friend on somebody's page and allow notifications when your phone asks. When that person invites you or accepts while your app is closed, a notification comes within about an hour. Press it: your friends open. The switch is under your list of friends.
+- Your character on the map is one and a half times as tall as the people of the map, near and far. It used to stand far too large when the app opened.
+  Test: Log in and let the app find you. With all of Long Island in view your character should be a little taller than the people beside it, not a giant. Zoom in to the houses: it grows with them. A press on it still opens your profile.
 - Put your character on your watch from your phone, if you have the app from Google Play: press "Put it on my watch" in your profile, then Install on the watch. The watch app is in Google's review and comes to the testers first.
   Test: With a Wear OS watch near your phone, open your profile and look under "Change your character". It should name your watch. Press "Put it on my watch": the Play Store opens on the watch. The copy from GitHub or Obtainium doesn't show the button, because the watch app from Google Play works only with a phone app from Google Play.
 - For a watch with Wear OS 6: the app can send your character, your goal, your wampum and today's tasks to our new watch face. The watch app is being tried out first and will come later.

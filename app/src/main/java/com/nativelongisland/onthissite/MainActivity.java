@@ -284,6 +284,8 @@ public class MainActivity extends Activity {
     private int signInDeliveryAttempts;
     private final Runnable retrySignInDelivery = this::deliverSignInResult;
     private String pendingOnThisDate;
+    // Somebody is looking at the app: its page tells the news itself (FriendNotice).
+    static volatile boolean inFront;
     private int onThisDateDeliveryAttempts;
     private final Runnable retryOnThisDateDelivery = this::deliverOnThisDate;
     private boolean rendererRecoveryAttempted;
@@ -525,6 +527,10 @@ public class MainActivity extends Activity {
         if (BuildConfig.DEBUG && getIntent() != null && getIntent().hasExtra("qa_on_this_date")) {
             // QA: --es qa_on_this_date YYYY-MM-DD posts that day's On This Date notification now.
             OnThisDateReminder.qaShowNow(this, getIntent().getStringExtra("qa_on_this_date"));
+        }
+        if (BuildConfig.DEBUG && getIntent() != null && getIntent().hasExtra("qa_friends")) {
+            // QA: --es qa_friends '{"ok":true,"asked":[{"id":1,"name":"..."}]}' tells it 15 seconds later, if the app is closed then.
+            FriendNotice.qaTell(this, getIntent().getStringExtra("qa_friends"));
         }
         if (BuildConfig.DEBUG && getIntent() != null && getIntent().hasExtra("qa_open_ar_nearby")) {
             // QA: nearby bubbles from a file pushed to the app's external files folder, or
@@ -2452,6 +2458,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        inFront = true;
         if (nativeMapController != null) nativeMapController.onResume();
         if (webView != null) {
             webView.onResume();
@@ -2620,6 +2627,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        inFront = false;
         if (nativeMapController != null) nativeMapController.onPause();
         if (webView != null) {
             webView.evaluateJavascript(

@@ -52,6 +52,7 @@ jobs:
           node verify-listening.js
           node verify-tour-glide.js
           node verify-release-notes.js
+          node verify-friend-notice.js
 
       - name: Verify Google Play readiness
         run: node verify-google-play-readiness.js
