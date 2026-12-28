@@ -28,7 +28,7 @@ if (-not (Test-Path $localGradle)) {
 Push-Location $projectRoot
 try {
     $env:PLAY_STORE_BUILD = "true"
-    & $localGradle bundleRelease --no-daemon
+    & $localGradle :app:bundleRelease --no-daemon
     if ($LASTEXITCODE -ne 0) { throw "Gradle bundleRelease failed with exit code $LASTEXITCODE." }
 } finally {
     Pop-Location

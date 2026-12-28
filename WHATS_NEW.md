@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- For a watch with Wear OS 6: the app can send your character, your goal, your wampum and today's tasks to our new watch face. The watch app is being tried out first and will come later.
+  Test: Nothing to test without the watch app. Open the app and look at the widget: everything works as before.
+- "Your figure" is called "Your Character" now, in the app and on its widgets.
+  Test: Open your profile: it should say "Your Character" with the button "Change your character".
 - The widget on your home screen says in words what its numbers are: Wampum Earned, Daily Tasks Left and Weekly Wigwams Spotted.
   Test: Log in and look at the On This Site widget. It should read like "250 Wampum Earned", "3 Daily Tasks Left" and "1 Weekly Wigwam Spotted". Pull its edge narrower and wider: no word may be cut off.
 - Come close to the ground, and the people and animals of the map grow as tall as your own figure, drawn sharp.

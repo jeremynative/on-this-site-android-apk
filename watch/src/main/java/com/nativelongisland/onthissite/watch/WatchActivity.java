@@ -19,6 +19,7 @@ import org.json.JSONArray;
 /** The watch app's one page: the figure, the points, what is left today and this week, and the button for the watch face. */
 public class WatchActivity extends Activity {
     private static final String SWITCH = "com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE";
+    private View drawn;
     private String said = "";
     private boolean busy, on, looked;
 
@@ -76,7 +77,7 @@ public class WatchActivity extends Activity {
 
     private void draw() {
         if (isFinishing()) return;
-        View before = findViewById(1);
+        View before = drawn;
         int at = before == null ? 0 : before.getScrollY();
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -114,7 +115,7 @@ public class WatchActivity extends Activity {
             things(page, R.string.heading_week, Kept.week(this));
         }
         ScrollView scroll = new ScrollView(this);
-        scroll.setId(1);
+        drawn = scroll;
         scroll.setBackgroundColor(0xff2c1846);
         scroll.setFillViewport(true);
         scroll.addView(page);
