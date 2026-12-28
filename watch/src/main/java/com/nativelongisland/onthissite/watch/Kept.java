@@ -23,8 +23,9 @@ import org.json.JSONObject;
 
 /**
  * What the phone told last (WatchLink in the phone's app): whether somebody is logged in, the goal, the points, the day's
- * three and the week's two things to find, what was just earned, and the picture of the person's figure. No name, no steps
- * and no place: the watch face counts with the watch's own steps, and nothing is sent back.
+ * three and the week's two things to find, what was just earned, whether there is a walk to count for, and the picture of the
+ * person's figure. No name, no steps and no place: the watch face counts with the watch's own steps, and only those of
+ * somebody on the walk go back to the phone (StepsToPhone).
  */
 final class Kept {
     static final String TAG = "OnThisSiteWatch";

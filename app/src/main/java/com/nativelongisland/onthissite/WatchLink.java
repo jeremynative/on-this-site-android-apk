@@ -18,8 +18,8 @@ import org.json.JSONObject;
 /**
  * Tells the app on the person's own Wear OS watch what the home screen widget knows (Jeremy, 2026-12-27: "a custom watchface
  * that features my character from the app ... customize it and have it sync rewards"): the figure, the goal, the points,
- * and what is left today and this week. No name, no account number, no steps and no place: the watch counts for itself, and
- * nothing comes back. It goes through Google Play services: straight over when the two are near each other, otherwise by way
+ * what is left today and this week, and whether there is a walk to count for. No name, no account number, no steps and no
+ * place. The watch counts for itself, and for somebody on the walk it sends its number back (WatchSteps). It goes through Google Play services: straight over when the two are near each other, otherwise by way
  * of Google's servers, as the privacy page says. Without a watch it goes nowhere.
  */
 final class WatchLink {
@@ -44,6 +44,7 @@ final class WatchLink {
             if (id > 0) {
                 for (String name : new String[] { "goal", "points", "day", "tasks", "next", "week" }) if (said.has(name)) state.put(name, said.get(name));
                 if (news.has("words")) state.put("news", news);
+                if (BuildConfig.STEP_COUNTING && said.optBoolean("walking")) state.put("walking", true);
             }
             boolean drawn = id > 0 && !figure.isEmpty() && !"none".equals(figure) && file.isFile();
             String told = state + "|" + (drawn ? figure : "");

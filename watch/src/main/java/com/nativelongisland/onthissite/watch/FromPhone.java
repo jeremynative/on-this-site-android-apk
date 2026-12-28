@@ -43,6 +43,7 @@ public class FromPhone extends WearableListenerService {
         }
         Kept.keepState(context, told.getString("state", "{}"));
         Kept.show(context);
+        StepsToPhone.follow(context);
         // (the words about what was earned go again after an hour)
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         if (alarms != null && !Kept.news(context).isEmpty()) {

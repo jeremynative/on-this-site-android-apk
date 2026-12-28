@@ -20,6 +20,11 @@
     <string name="no_phone">Your phone is not near. Open On This Site there.</string>
     <string name="heading_today">Daily Tasks</string>
     <string name="heading_week">Weekly Wigwams</string>
+    <string name="steps_words">Show this watch’s steps on your phone, too?</string>
+    <string name="steps_only">Only the number is sent.</string>
+    <string name="steps_send">Send my steps</string>
+    <string name="steps_go">Your steps go to your phone.</string>
+    <string name="steps_shut">To send your steps, allow Physical activity for On This Site in the watch’s settings.</string>
     <string name="put_on">Put the watch face on</string>
     <string name="putting_on">One moment…</string>
     <string name="is_on">Your watch face is on. Hold it to change its look.</string>

@@ -96,6 +96,8 @@ public class StepsWidget extends AppWidgetProvider {
                 changed = true;
             }
             edit.putString(PREF_STATE, said.toString()).putString(PREF_FIGURE, name).apply();
+            if (!said.optBoolean("walking")) WatchSteps.forget(app);
+            StepsTeller.follow(app, said);
             WatchLink.tell(app, said, name, new File(app.getFilesDir(), FIGURE_FILE));
             // (Google Play's copy has no widget to draw, but it tells the person's watch the same)
             if (changed && BuildConfig.STEP_COUNTING) new Handler(Looper.getMainLooper()).post(() -> draw(app));
@@ -112,9 +114,20 @@ public class StepsWidget extends AppWidgetProvider {
         if (keepSteps(app, days)) draw(app);
     }
 
+    /** The key is no longer good (StepsTeller). */
+    static synchronized void forgetKey(Context app, String key) {
+        JSONObject state = state(app);
+        if (!key.equals(state.optString("key"))) return;
+        state.remove("key");
+        prefs(app).edit().putString(PREF_STATE, state.toString()).apply();
+        StepsTeller.follow(app, state);
+    }
+
     /** The walk is over, and every step of it is forgotten. */
     static void forgetSteps(Context context) {
         prefs(context).edit().remove(PREF_DAYS).apply();
+        WatchSteps.forget(context.getApplicationContext());
+        forgetKey(context.getApplicationContext(), state(context).optString("key"));
         draw(context.getApplicationContext());
     }
 
@@ -159,9 +172,10 @@ public class StepsWidget extends AppWidgetProvider {
             pending.finish();
         };
         hand.postDelayed(end, 8000);
+        WatchSteps.ask(app);
         StepReader.read(app, days -> hand.post(() -> {
             if (days != null) takeSteps(app, days);
-            end.run();
+            StepsTeller.tell(app, days, false, end);
         }));
     }
 
@@ -375,7 +389,7 @@ public class StepsWidget extends AppWidgetProvider {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private static JSONObject state(Context app) {
+    static JSONObject state(Context app) {
         try {
             return new JSONObject(prefs(app).getString(PREF_STATE, "{}"));
         } catch (JSONException error) {

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch's steps for the phone (StepsToPhone). Kept out of the main manifest, as in app/, so that the watch app for Google
+     Play, built with PLAY_STORE_BUILD=true, does not ask for it: Google wants a declaration first. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- The watch forgets who wants its steps when it is switched off. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <queries>
+        <package android:name="com.google.android.wearable.healthservices" />
+    </queries>
+
+    <application>
+        <service
+            android:name="com.nativelongisland.onthissite.watch.StepsToPhone"
+            android:exported="true"
+            android:permission="com.google.android.wearable.healthservices.permission.PASSIVE_DATA_BINDING" />
+        <service
+            android:name="com.nativelongisland.onthissite.watch.StepsToPhone$Asked"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/on-this-site/steps"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="com.nativelongisland.onthissite.watch.StepsToPhone$Again"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

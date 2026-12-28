@@ -1,5 +1,6 @@
 package com.nativelongisland.onthissite;
 
+import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -122,6 +123,8 @@ public final class ListenService extends Service {
         }
     }
 
+    // (The manifest names the type, mediaPlayback; lint misses it since src/steps/AndroidManifest.xml has services of its own.)
+    @SuppressLint("ForegroundServiceType")
     private void show() {
         session.setMetadata(new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)

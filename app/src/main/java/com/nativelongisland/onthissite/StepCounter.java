@@ -93,6 +93,7 @@ final class StepCounter {
             answer("off", null);
             return;
         }
+        WatchSteps.ask(activity.getApplicationContext());
         StepReader.read(activity, days -> {
             if (days != null) StepsWidget.takeSteps(activity, days);
             StepReader.appsToConnect(activity, screen -> {
@@ -111,6 +112,7 @@ final class StepCounter {
             words.put("connect", appsToConnect != null);
             words.put("connected", StepReader.connected(activity));
             words.put("from", StepReader.fromWatch());
+            words.put("ours", WatchSteps.today(activity));
             words.put("samsung", StepReader.samsungShares(activity));
             words.put("widget", StepsWidget.canOffer(activity) ? "add" : "");
         } catch (JSONException error) {

@@ -16,14 +16,18 @@ import java.io.InputStream;
 /**
  * Test app only: says what the phone's WatchLink would say, by the same road, so that a watch without a phone can be tried.
  * am broadcast -n com.nativelongisland.onthissite.qa/com.nativelongisland.onthissite.watch.StandInPhone --ei points 4270 --ei done 3
- *   --ei earned 20 [--es figure NAME --es picture /data/data/.../files/other.png | --ez signed false]
+ *   --ei earned 20 [--ez walking true] [--ei steps 3200 as if the watch had counted them] [--es figure NAME --es picture /data/data/.../files/other.png | --ez signed false]
  */
 public class StandInPhone extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (intent.hasExtra("steps")) {
+            StepsToPhone.counted(context.getApplicationContext(), java.time.LocalDate.now().toString(), intent.getIntExtra("steps", 0));
+            return;
+        }
         boolean signed = intent.getBooleanExtra("signed", true);
         int done = intent.getIntExtra("done", 0), earned = intent.getIntExtra("earned", 0);
-        String state = !signed ? "{\"signed\":false}" : "{\"signed\":true,\"goal\":" + intent.getIntExtra("goal", 10000) + ",\"points\":" + intent.getIntExtra("points", 4250)
+        String state = !signed ? "{\"signed\":false}" : "{\"signed\":true,\"walking\":" + intent.getBooleanExtra("walking", false) + ",\"goal\":" + intent.getIntExtra("goal", 10000) + ",\"points\":" + intent.getIntExtra("points", 4250)
             + ",\"day\":\"" + Kept.newYorkDay() + "\",\"tasks\":[[\"Read about a place near you\"," + (done > 0) + "],[\"Learn the word of the day\"," + (done > 1) + "],[\"Walk to a digital wigwam\"," + (done > 2) + "]]"
             + ",\"next\":{},\"week\":[[\"The wigwam near the shore\",true],[\"The wigwam near the pond\",false]]"
             + (earned > 0 ? ",\"news\":{\"words\":\"+" + earned + " Wampum\",\"at\":" + System.currentTimeMillis() + "}" : "") + "}";
