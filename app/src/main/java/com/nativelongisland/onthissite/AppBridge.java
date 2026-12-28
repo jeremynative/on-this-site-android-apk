@@ -251,6 +251,14 @@ class AppBridge {
         return activity.setOnThisDateNotifications(enabled);
     }
 
+    /** Friends while the app is closed: the key to ask with, "" for none, and what the page shows now; see FriendNotice. */
+    @JavascriptInterface
+    public String friendNotices(String token, String key, String known, boolean ask) {
+        if (!activity.validBridgeToken(token)) return "";
+        FriendNotice.set(activity, key, known);
+        return activity.notificationStatus(ask);
+    }
+
     /** "on", "asking" or "blocked"; see MainActivity.notificationStatus. */
     @JavascriptInterface
     public String notificationStatus(String token, boolean ask) {

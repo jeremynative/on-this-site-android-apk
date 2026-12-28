@@ -18,9 +18,9 @@ for (const layer of ['dog', 'whale']) {
   const block=source.split('private static SymbolLayer moving'+(layer==='dog'?'Animal':'Whale')+'Layer(String id, String source) {')[1].split('\n    }')[0];
   assert(block.includes('iconSize(Expression.interpolate('), layer+' needs zoom scaling');
   assert(block.includes('Expression.linear(), Expression.zoom()'), layer+' must interpolate on camera zoom');
-  assert(block.includes('Expression.zoom(), animalSizes(zoom ->') && block.includes('zoom < 13 ? ') && block.includes('* sizeAt(MY_FIGURE_SIZES, zoom)'), layer+' must grow near the ground as one\'s own figure does');
+  assert(block.includes('Expression.zoom(), animalSizes(zoom ->') && block.includes('zoom < 13 ? ') && block.includes('* sizeAt(GROWTH_SIZES, zoom)'), layer+' must grow near the ground as one\'s own figure does');
 }
-assert(source.includes('0.40f * sizeAt(MY_FIGURE_SIZES, zoom)') && source.includes('0.42f * sizeAt(MY_FIGURE_SIZES, zoom) * screenPixelsAt(zoom)'), 'Wildlife maximum must be smaller while preserving dog size');
+assert(source.includes('0.40f * sizeAt(GROWTH_SIZES, zoom)') && source.includes('0.42f * sizeAt(GROWTH_SIZES, zoom) * screenPixelsAt(zoom)'), 'Wildlife maximum must be smaller while preserving dog size');
 // Icons the live web app sends only when hasMapIcon says this build bundles them: the six newer map
 // animals (web PR 904) and the duck's and goose's flight frames.
 for (const name of ['american-black-duck-flying-up', 'american-black-duck-flying-mid', 'american-black-duck-flying-down',
