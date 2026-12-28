@@ -6,6 +6,8 @@ works out by itself which lines are new (`scripts/release-notes.js`).
 
 - Come close to the ground, and the people and animals of the map grow as tall as your own figure, drawn sharp.
   Test: Press a person on the map, then pinch in until streets and houses show. They should grow with you, stay sharp and keep walking, with their name over the head; pressing their hat or feet opens their page. Try an animal too.
+- The steps widget keeps closer to your steps: while you use your phone it looks for new ones about every five minutes. It used to take up to half an hour.
+  Test: Put the steps widget on your home screen and walk a few minutes with your phone. Within ten minutes of using the phone the widget shows the new steps, without opening the app. Steps from a watch show once the watch's own app has handed them over.
 - Connecting a watch is now led step by step: a window shows a picture of what your phone asks next, with a number on each place to press, and tells you when your watch's steps have arrived.
   Test: Log in, open your profile, then Walk, and press Connect my watch. Press what the numbers show. At the end the window says "It works" with the steps your watch brought today. The first time they can take half an hour. If your watch is connected already, the walk says how many steps came from it today.
 - You can come two steps closer on the map, and your own figure grows with it, to an inch or two tall.

@@ -53,8 +53,8 @@ import org.json.JSONObject;
 /**
  * The widget on the home screen (Jeremy, 2026-12-27: "the step count and the goal ... their character ... the points that
  * they've earned, along with the daily and weekly challenge remaining"). The page tells it everything but the steps
- * (widget() in the web's assets/js/talkhouse-walk.js); those it reads itself (StepReader), about every quarter of an hour
- * while the phone is in use. A new day brings three new things to do and a new week two digital wigwams, also when the app
+ * (widget() in the web's assets/js/talkhouse-walk.js); those it reads itself (StepReader), about every five minutes
+ * while the phone is in use (Jeremy, 2026-12-27: "my watch has 100 steps more than the widget"). A new day brings three new things to do and a new week two digital wigwams, also when the app
  * isn't opened. No name stands on it: anybody may look at a home screen.
  */
 public class StepsWidget extends AppWidgetProvider {
@@ -69,6 +69,7 @@ public class StepsWidget extends AppWidgetProvider {
     private static final String FIGURE_FILE = "widget-figure.png";
     private static final int MAX_PICTURE = 600000;
     private static final int GOAL = 10000;
+    private static final long EVERY = 5 * 60 * 1000L;
     private static final int RING = 420;
 
     // ---- What the page tells ----
@@ -171,7 +172,7 @@ public class StepsWidget extends AppWidgetProvider {
         // It wakes nothing: while the phone sleeps the reading waits until somebody takes it up.
         AlarmManager alarms = app.getSystemService(AlarmManager.class);
         if (alarms != null) {
-            alarms.setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_FIFTEEN_MINUTES, AlarmManager.INTERVAL_FIFTEEN_MINUTES, refreshing(app));
+            alarms.setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + EVERY, EVERY, refreshing(app));
         }
         Bitmap ring = ring(app);
         for (int id : ids) {
