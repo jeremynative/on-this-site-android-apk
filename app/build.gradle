@@ -34,6 +34,8 @@ dependencies {
     implementation "com.google.android.gms:play-services-fitness:21.2.0"
     // The person's own Wear OS watch gets their figure, goal and beads (WatchLink).
     implementation "com.google.android.gms:play-services-wearable:19.0.0"
+    // A press on the phone opens our page of the Play Store on the watch (WatchApp).
+    implementation "androidx.wear:wear-remote-interactions:1.1.0"
     // On-device recognition in AR (a door gets its Mohegan and Natick names):
     // Gemini Nano through ML Kit's image description. Android 8+ only; the
     // manifest lets the app keep minSdk 24 and ArObjects checks at runtime.

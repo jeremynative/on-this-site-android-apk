@@ -271,6 +271,12 @@ class AppBridge {
         return StepsWidget.take(activity, state, figure, picture);
     }
 
+    /** Our app on the person's watch; see WatchApp.run. The answer comes to the page's NLI_WATCH. */
+    @JavascriptInterface
+    public void watchApp(String token, String what) {
+        if (activity.validBridgeToken(token)) WatchApp.run(activity, what);
+    }
+
     /** See StepCounter.run; the answer comes to the page's NLI_WALK_STEPS. */
     @JavascriptInterface
     public void walkSteps(String token, String what) {
