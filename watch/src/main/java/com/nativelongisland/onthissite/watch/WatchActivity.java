@@ -1,5 +1,6 @@
 package com.nativelongisland.onthissite.watch;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -27,9 +28,10 @@ import org.json.JSONArray;
 /** The watch app's one page: the figure, the points, what is left today and this week, and the button for the watch face. */
 public class WatchActivity extends Activity {
     private static final String SWITCH = "com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE";
+    private static final int STEPS = 2;
     private View drawn;
     private String said = "", ofPhone = "";
-    private boolean busy, on, looked;
+    private boolean busy, on, looked, stepsShut;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -41,6 +43,7 @@ public class WatchActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Kept.show(this);
+        StepsToPhone.follow(this);
         FromPhone.ask(this, () -> {
             FacePush.renew(getApplicationContext());
             boolean now = FacePush.supported() && FacePush.on(this);
@@ -55,6 +58,13 @@ public class WatchActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] names, int[] answers) {
+        if (code == STEPS) {
+            // Refused twice, Android asks no more: then the way through the watch's settings is told.
+            stepsShut = !StepsToPhone.allowed(this) && !shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION);
+            StepsToPhone.follow(this);
+            draw();
+            return;
+        }
         putOn(answers.length > 0 && answers[0] == PackageManager.PERMISSION_GRANTED);
     }
 
@@ -124,6 +134,14 @@ public class WatchActivity extends Activity {
             if (Kept.state(this).has("points")) words(page, getString(R.string.points_long, Kept.count(Kept.state(this).optInt("points"))), 16, true, 4);
             String news = Kept.news(this);
             if (!news.isEmpty()) words(page, news, 14, false, 0);
+            if (StepsToPhone.wanted(this)) {
+                boolean allowed = StepsToPhone.allowed(this);
+                words(page, getString(allowed ? R.string.steps_go : stepsShut ? R.string.steps_shut : R.string.steps_words), 13, false, 8);
+                if (!allowed && !stepsShut) {
+                    button(page, R.string.steps_send, () -> requestPermissions(new String[] { Manifest.permission.ACTIVITY_RECOGNITION }, STEPS));
+                    words(page, getString(R.string.steps_only), 13, false, 6);
+                }
+            }
         }
         if (!said.isEmpty() || on) words(page, said.isEmpty() ? getString(R.string.is_on) : said, 13, false, 8);
         if (looked && !on && !busy) button(page, R.string.put_on, this::press);

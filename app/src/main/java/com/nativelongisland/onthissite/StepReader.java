@@ -47,10 +47,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * The steps of the last days, for the page (StepCounter) and for the widget (StepsWidget). They come from two places:
- * Android's own recorder, which counts what this phone feels, and Health Connect, where a watch's app leaves the steps the
- * watch counted (Jeremy, 2026-12-27: his watch had 777 and the app 354). Of all the numbers for a day the largest
- * holds, so a step that both felt counts once. Only numbers of steps are read, never a place.
+ * The steps of the last days, for the page (StepCounter), the widget (StepsWidget) and the website (StepsTeller). They come
+ * from three places: Android's own recorder, which counts what this phone feels, Health Connect, where a watch's app leaves
+ * the steps the watch counted (Jeremy, 2026-12-27: his watch had 777 and the app 354), and our own app on the watch, which
+ * sends them at once (WatchSteps). Of all the numbers for a day the largest holds, so a step that both felt counts once.
+ * Only numbers of steps are read, never a place.
  */
 final class StepReader {
     private static final String TAG = "OnThisSiteSteps";
@@ -172,7 +173,7 @@ final class StepReader {
         Runnable end = () -> {
             if (waiting[0] < 0) return;
             waiting[0] = -1;
-            answer.accept(found[0]);
+            answer.accept(found[0] == null ? null : larger(found[0], WatchSteps.days(context)));
         };
         Consumer<JSONObject> take = days -> hand.post(() -> {
             if (waiting[0] < 0) return;

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only in the test app. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- (without https only for the stand-in server on the computer beside it) -->
+    <application android:usesCleartextTraffic="true" tools:replace="android:usesCleartextTraffic">
+        <receiver android:name=".StandInWatch" android:exported="true" />
         <activity android:name=".WidgetSheet" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
     </application>
 </manifest>

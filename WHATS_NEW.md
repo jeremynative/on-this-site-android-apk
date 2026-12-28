@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Your steps now reach the website while the app is closed, about every 15 minutes while the phone is in use. Until now the website waited until you opened the app.
+  Test: Be on the walk with Stephen Talkhouse, open the app once, and close it. Walk with your phone and use it now and then. After about 20 minutes, look at your steps on the website on a computer: the number should be near the one on your phone's widget.
+- Your watch can send its steps straight to your phone, so that the widget no longer waits for Samsung Health. This needs our app on the watch, in the copy from GitHub.
+  Test: Open On This Site on the watch. Under your wampum, press Send my steps, then Allow. The app says "Your steps go to your phone." Walk a little: within a few minutes the widget shows the watch's number, or more if your phone counted more.
 - Friends: when somebody invites you to be friends, or accepts your invitation, your phone tells you, also while the app is closed.
   Test: Log in and open Menu, Friends. Press Add friend on somebody's page and allow notifications when your phone asks. When that person invites you or accepts while your app is closed, a notification comes within about an hour. Press it: your friends open. The switch is under your list of friends.
 - Your character on the map is one and a half times as tall as the people of the map, near and far. It used to stand far too large when the app opened.

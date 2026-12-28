@@ -44,6 +44,26 @@
                 android:resource="@xml/steps_widget_row" />
         </receiver>
 
+        <!-- Tells the website the day's steps while the app is closed. -->
+        <service
+            android:name="com.nativelongisland.onthissite.StepsTeller"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- The steps of our own app on the person's watch. Exported: Google Play services call it, and hand over only what an
+             app of the same name and signature sent. -->
+        <service
+            android:name="com.nativelongisland.onthissite.WatchSteps"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/on-this-site/steps"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <!-- Health Connect asks for steps only for an app that shows its privacy policy there. -->
         <activity
             android:name="com.nativelongisland.onthissite.StepsPrivacyActivity"
