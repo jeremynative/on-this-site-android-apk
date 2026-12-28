@@ -82,7 +82,7 @@ final class StepReader {
     }
 
     private static boolean healthHere(Context context) {
-        return BuildConfig.STEP_COUNTING && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && Health.here(context);
+        return BuildConfig.HEALTH_CONNECT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && Health.here(context);
     }
 
     private static boolean healthAllowed(Context context) {

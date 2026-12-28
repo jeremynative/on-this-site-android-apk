@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The watch's steps for the phone (StepsToPhone). Kept out of the main manifest, as in app/, so that the watch app for Google
-     Play, built with PLAY_STORE_BUILD=true, does not ask for it: Google wants a declaration first. -->
+<!-- The watch's steps for the phone (StepsToPhone), in every build since December 28, 2026, in Google Play's too. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- The watch forgets who wants its steps when it is switched off. -->

@@ -44,8 +44,7 @@ final class StepCounter {
 
     /** Whether this phone can count for the walk: the page offers it only then. */
     boolean available() {
-        return BuildConfig.STEP_COUNTING
-            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
             // (the test build goes on without a counter, so that the question and the answer can be tried on a tablet)
             && (BuildConfig.DEBUG || activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_STEP_COUNTER))
             && GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(

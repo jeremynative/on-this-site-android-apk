@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- In place of src/main/res/values/wear.xml in the copies that may send the watch's steps: by the second word the phone's app
-     knows that it can offer "Connect my watch" (WatchApp.askForSteps in app/), also before this app was ever opened. -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
-    <string-array name="android_wear_capabilities" translatable="false">
-        <item>on_this_site_watch</item>
-        <item>on_this_site_watch_steps</item>
-    </string-array>
-</resources>

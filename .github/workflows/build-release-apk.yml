@@ -154,7 +154,7 @@ jobs:
           RELEASE_ABIS="arm64-v8a" gradle :app:lintRelease :app:assembleRelease --no-daemon
           # The watch app, with its watch face inside. It must have the same signature as the phone's app, or the two never meet.
           gradle :watch:assembleRelease --no-daemon
-          # The Google Play bundle leaves out step counting and its permission until Google has the declaration for it.
+          # The Google Play bundle counts steps by the phone and by our own watch app, and leaves Health Connect out.
           PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle :app:bundleRelease --no-daemon
           # The watch app for Google Play: under the same name as the phone's app, with a number of its own (watch/build.gradle).
           PLAY_STORE_BUILD="true" gradle :watch:bundleRelease --no-daemon
@@ -173,7 +173,8 @@ jobs:
           node verify-native-library-compat.js "$aab_native_root/base/lib" --expected=arm64-v8a,armeabi-v7a,x86,x86_64
           unzip -q app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml -d "$aab_native_root"
           test -s "$aab_native_root/base/manifest/AndroidManifest.xml"
-          if grep -q ACTIVITY_RECOGNITION "$aab_native_root/base/manifest/AndroidManifest.xml"; then echo "The Play bundle must not ask for physical activity."; exit 1; fi
+          if grep -q "permission.health" "$aab_native_root/base/manifest/AndroidManifest.xml"; then echo "The Play bundle must not ask for Health Connect."; exit 1; fi
+          grep -q ACTIVITY_RECOGNITION "$aab_native_root/base/manifest/AndroidManifest.xml" || { echo "The Play bundle must count steps."; exit 1; }
 
       - name: Prepare release APK files
         run: |

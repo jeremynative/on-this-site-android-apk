@@ -100,7 +100,7 @@ public class StepsWidget extends AppWidgetProvider {
             StepsTeller.follow(app, said);
             WatchLink.tell(app, said, name, new File(app.getFilesDir(), FIGURE_FILE));
             // (Google Play's copy has no widget to draw, but it tells the person's watch the same)
-            if (changed && BuildConfig.STEP_COUNTING) new Handler(Looper.getMainLooper()).post(() -> draw(app));
+            if (changed) new Handler(Looper.getMainLooper()).post(() -> draw(app));
             return name;
         } catch (JSONException error) {
             Log.w(TAG, "The page's words for the widget could not be read.", error);
@@ -134,7 +134,7 @@ public class StepsWidget extends AppWidgetProvider {
     // ---- Putting it on the home screen ----
 
     static boolean canOffer(Context context) {
-        if (!BuildConfig.STEP_COUNTING || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         return manager != null && manager.isRequestPinAppWidgetSupported() && placed(context, manager).length == 0;
     }
@@ -181,7 +181,7 @@ public class StepsWidget extends AppWidgetProvider {
 
     private static void draw(Context app) {
         AppWidgetManager manager = AppWidgetManager.getInstance(app);
-        if (!BuildConfig.STEP_COUNTING || manager == null) return;
+        if (manager == null) return;
         int[] ids = placed(app, manager);
         if (ids.length == 0) return;
         // It wakes nothing: while the phone sleeps the reading waits until somebody takes it up.

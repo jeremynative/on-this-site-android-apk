@@ -47,8 +47,8 @@ def hasReleaseSigning = releaseKeystorePath
     && System.getenv("ANDROID_KEYSTORE_PASSWORD")
     && System.getenv("ANDROID_KEY_ALIAS")
     && System.getenv("ANDROID_KEY_PASSWORD")
-// A Google Play upload leaves step counting out until Google has the declaration it wants for it: the permission is in
-// app/src/steps/AndroidManifest.xml, which only the other builds take in.
+// A Google Play upload counts steps by the phone and by our own app on the watch, and leaves Health Connect out: its
+// permissions are in app/src/health/AndroidManifest.xml, which only the other builds take in.
 def playStoreBuild = System.getenv("PLAY_STORE_BUILD") == "true"
 def releaseNativeAbis = (System.getenv("RELEASE_ABIS") ?: "arm64-v8a")
     .split(",")
@@ -86,7 +86,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = Integer.parseInt((System.getenv("VERSION_CODE") ?: "17").toString())
         versionName = (System.getenv("VERSION_NAME") ?: "0.1.16").toString()
-        buildConfigField "boolean", "STEP_COUNTING", "${!playStoreBuild}"
+        buildConfigField "boolean", "HEALTH_CONNECT", "${!playStoreBuild}"
         buildConfigField "String", "MAPBOX_TOKEN", "\"${(System.getenv("MAPBOX_TOKEN") ?: "").replace("\\", "\\\\").replace("\"", "\\\"")}\""
         buildConfigField "String", "GOOGLE_NAVIGATION_API_KEY", "\"${(System.getenv("GOOGLE_NAVIGATION_API_KEY") ?: "").replace("\\", "\\\\").replace("\"", "\\\"")}\""
     }
@@ -147,7 +147,8 @@ android {
 
 androidComponents {
     onVariants(selector().all()) { variant ->
-        if (!playStoreBuild) variant.sources.manifests.addStaticManifestFile("src/steps/AndroidManifest.xml")
+        variant.sources.manifests.addStaticManifestFile("src/steps/AndroidManifest.xml")
+        if (!playStoreBuild) variant.sources.manifests.addStaticManifestFile("src/health/AndroidManifest.xml")
     }
 }
 

@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The copy for Google Play counts steps now too, by the phone and by our own app on the watch. The copy from GitHub is the same as before.
+  Test: Nothing new to see in this copy. Open the walk: your steps are there as before.
 - On the day you connect your watch, its new steps are added to the steps your phone already had. Until now the walk stood still until the watch had counted more than the phone.
   Test: Be on the walk with your watch connected and leave the phone on a table. Walk a hundred steps, wait two minutes, and open the walk in the app: today's number is about a hundred higher.
 - Connecting your watch takes two presses: "Connect my watch" on the phone, then Allow on the watch. The question opens on the watch by itself. This needs our app on the watch, in the copy from GitHub.

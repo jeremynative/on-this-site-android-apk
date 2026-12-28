@@ -44,7 +44,7 @@ final class WatchLink {
             if (id > 0) {
                 for (String name : new String[] { "goal", "points", "day", "tasks", "next", "week" }) if (said.has(name)) state.put(name, said.get(name));
                 if (news.has("words")) state.put("news", news);
-                if (BuildConfig.STEP_COUNTING && said.optBoolean("walking")) state.put("walking", true);
+                if (said.optBoolean("walking")) state.put("walking", true);
             }
             boolean drawn = id > 0 && !figure.isEmpty() && !"none".equals(figure) && file.isFile();
             String told = state + "|" + (drawn ? figure : "");
