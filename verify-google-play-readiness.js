@@ -37,7 +37,13 @@ requireMatch(workflow, /PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-
   "CI must build the Play AAB with all supported ABIs for per-device delivery.");
 // The watch app lies in Google Play under the phone app's name, and no version number may come twice there.
 requireMatch(workflow, /PLAY_STORE_BUILD="true" gradle :watch:bundleRelease/, "CI must build the watch app's Play AAB with a number of its own.");
-requireMatch(read("watch/build.gradle"), /PLAY_STORE_BUILD"\) == "true" \? 1000000 : 0/, "The watch app's Play version number must stay apart from the phone app's.");
+const watchGradle = read("watch/build.gradle");
+requireMatch(watchGradle, /def playStoreBuild = System\.getenv\("PLAY_STORE_BUILD"\) == "true"[\s\S]*?versionCode = [^\n]*playStoreBuild \? 1000000 : 0/, "The watch app's Play version number must stay apart from the phone app's.");
+// The watch's own steps (StepsToPhone) are sent by the copy from GitHub only, as the phone's.
+forbid(read("watch/src/main/AndroidManifest.xml"), "android.permission.ACTIVITY_RECOGNITION", "The watch's permission to count steps belongs in watch/src/steps/AndroidManifest.xml.");
+requireMatch(watchGradle, /if \(!playStoreBuild\) variant\.sources\.manifests\.addStaticManifestFile\("src\/steps\/AndroidManifest\.xml"\)/,
+  "Only watch apps that are not for Google Play may take in the step permission.");
+requireMatch(read("watch/src/steps/AndroidManifest.xml"), /android\.permission\.ACTIVITY_RECOGNITION/, "The watch's step permission is missing.");
 // The phone finds the watch app, and the watch app the phone's, by these words.
 for (const [file, word, other] of [["watch/src/main/res/values/wear.xml", "on_this_site_watch", "app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"],
   ["app/src/main/res/values/wear.xml", "on_this_site_phone", "watch/src/main/java/com/nativelongisland/onthissite/watch/WatchActivity.java"]]) {
