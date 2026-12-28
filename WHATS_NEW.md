@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The widget on your home screen says in words what its numbers are: Wampum Earned, Daily Tasks Left and Weekly Wigwams Spotted.
+  Test: Log in and look at the On This Site widget. It should read like "250 Wampum Earned", "3 Daily Tasks Left" and "1 Weekly Wigwam Spotted". Pull its edge narrower and wider: no word may be cut off.
 - Come close to the ground, and the people and animals of the map grow as tall as your own figure, drawn sharp.
   Test: Press a person on the map, then pinch in until streets and houses show. They should grow with you, stay sharp and keep walking, with their name over the head; pressing their hat or feet opens their page. Try an animal too.
 - The steps widget keeps closer to your steps: while you use your phone it looks for new ones about every five minutes. It used to take up to half an hour.

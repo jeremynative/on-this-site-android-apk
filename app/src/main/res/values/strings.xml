@@ -25,19 +25,19 @@
     <string name="widget_sign_in">Open the app and log in to see your steps and beads</string>
     <string name="widget_sign_in_short">Open the app and log in</string>
     <string name="widget_begin_short">Start the walk</string>
-    <string name="widget_points">%1$s points</string>
+    <!-- His words (2026-12-27): "the widget should have more text ... Wampum Earned ... 3 Daily Tasks Left ... Weekly Wigwams Spotted". -->
+    <string name="widget_points">%1$s Wampum Earned</string>
     <plurals name="widget_beads_left">
-        <item quantity="one">%1$d bead left today</item>
-        <item quantity="other">%1$d beads left today</item>
+        <item quantity="one">%1$d Daily Task Left</item>
+        <item quantity="other">%1$d Daily Tasks Left</item>
     </plurals>
-    <string name="widget_beads_left_short">%1$d left today</string>
-    <string name="widget_today_done_short">All earned today</string>
-    <string name="widget_today_done">All three beads earned today</string>
-    <plurals name="widget_wigwams_left">
-        <item quantity="one">%1$d wigwam this week</item>
-        <item quantity="other">%1$d wigwams this week</item>
+    <string name="widget_today_done">All Daily Tasks Done</string>
+    <plurals name="widget_wigwams_found">
+        <item quantity="one">%1$d Weekly Wigwam Spotted</item>
+        <item quantity="other">%1$d Weekly Wigwams Spotted</item>
     </plurals>
-    <string name="widget_wigwams_left_short">%1$d this week</string>
-    <string name="widget_week_done_short">Both found</string>
-    <string name="widget_week_done">Both wigwams found</string>
+    <plurals name="widget_wigwams_found_short">
+        <item quantity="one">%1$d Wigwam Spotted</item>
+        <item quantity="other">%1$d Wigwams Spotted</item>
+    </plurals>
 </resources>
