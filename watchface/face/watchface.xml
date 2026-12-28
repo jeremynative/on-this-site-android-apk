@@ -10,9 +10,9 @@
     <!-- the sky above, the sky at the horizon, the ground, the ground's edge -->
     <ColorConfiguration id="ground" displayName="look" defaultValue="0">
       <ColorOption id="0" displayName="look_wampum" colors="#ff3a2359 #ff8a67ad #ff4a2d6b #ff5d3c80" />
-      <ColorOption id="1" displayName="look_shore" colors="#ff1f5d7a #ff8cc3d6 #ff8f7a55 #ffb39a6c" />
-      <ColorOption id="2" displayName="look_woods" colors="#ff1d4a4a #ff7fb08f #ff2f5a34 #ff44753f" />
-      <ColorOption id="3" displayName="look_sunset" colors="#ff4b2a63 #ffe08a5b #ff3f2c4d #ff59406a" />
+      <ColorOption id="1" displayName="look_shore" colors="#ff1f5d7a #ff5795ae #ff8f7a55 #ffb39a6c" />
+      <ColorOption id="2" displayName="look_woods" colors="#ff1d4a4a #ff5b8f70 #ff2f5a34 #ff44753f" />
+      <ColorOption id="3" displayName="look_sunset" colors="#ff4b2a63 #ffbf6b46 #ff3f2c4d #ff59406a" />
       <ColorOption id="4" displayName="look_night" colors="#ff05070f #ff16203c #ff0c1420 #ff172436" />
     </ColorConfiguration>
   </UserConfigurations>
@@ -46,9 +46,10 @@
         <PartDraw x="0" y="0" width="450" height="450">
           <Variant mode="AMBIENT" target="alpha" value="0" />
           <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="359.9"><Stroke color="#66000000" thickness="22" /></Arc>
-          <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="359.9"><Stroke color="#4dffffff" thickness="13" dashIntervals="16.3 6" /></Arc>
+          <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="359"><Stroke color="#4dffffff" thickness="13" dashIntervals="16.3 6" /></Arc>
           <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="1">
-            <Transform target="endAngle" value="clamp(6 * floor(60 * [STEP_COUNT] / [COMPLICATION.RANGED_VALUE_MAX]), 0.1, 359.9)" />
+            <Transform target="alpha" value="60 * [STEP_COUNT] &gt;= [COMPLICATION.RANGED_VALUE_MAX] ? 255 : 0" />
+            <Transform target="endAngle" value="clamp(6 * floor(60 * [STEP_COUNT] / [COMPLICATION.RANGED_VALUE_MAX]), 0.1, 359)" />
             <Stroke color="#fffffaf0" thickness="13" dashIntervals="16.3 6" />
           </Arc>
         </PartDraw>

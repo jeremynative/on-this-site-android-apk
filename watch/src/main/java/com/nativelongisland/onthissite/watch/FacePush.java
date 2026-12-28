@@ -46,8 +46,11 @@ final class FacePush {
     static boolean on(Context context) {
         try {
             WatchFacePushManager manager = WatchFacePushManagerFactory.createWatchFacePushManager(context);
-            return Boolean.TRUE.equals(FacePush.<Boolean>answer(then -> manager.isWatchFaceActive(faceName(context), then)));
+            Boolean said = FacePush.<Boolean>answer(then -> manager.isWatchFaceActive(faceName(context), then));
+            Log.d(Kept.TAG, "Our face is on: " + said + ", asked for the goal: " + prefs(context).getBoolean("shown", false));
+            return Boolean.TRUE.equals(said) || prefs(context).getBoolean("shown", false);
         } catch (WatchFacePushManager.IsWatchFaceActiveException notThere) {
+            Log.d(Kept.TAG, "Our face is not there: " + notThere.getMessage());
             return false;
         } catch (Exception error) {
             Log.w(Kept.TAG, "Which watch face is on could not be read.", error);
@@ -83,6 +86,11 @@ final class FacePush {
         }
     }
 
+    static void keepShown(Context context, boolean shown) {
+        Log.d(Kept.TAG, "The goal is " + (shown ? "asked for." : "no longer asked for."));
+        prefs(context).edit().putBoolean("shown", shown).apply();
+    }
+
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("face", Context.MODE_PRIVATE);
     }
@@ -113,8 +121,8 @@ final class FacePush {
             FacePush.<kotlin.Unit>answer(then -> manager.setWatchFaceAsActive(face.getSlotId(), then));
             return Outcome.ON;
         } catch (WatchFacePushManager.SetWatchFaceAsActiveException only) {
-            Log.w(Kept.TAG, "The watch face is there, but only the person can switch to it.", only);
-            return Outcome.CHOOSE;
+            Log.d(Kept.TAG, "The watch face is there, but only the person can switch to it: " + only.getMessage());
+            return on(context) ? Outcome.ON : Outcome.CHOOSE;
         } catch (Exception error) {
             Log.w(Kept.TAG, "The watch face could not be put on.", error);
             return Outcome.FAILED;

@@ -20,7 +20,7 @@ import org.json.JSONArray;
 public class WatchActivity extends Activity {
     private static final String SWITCH = "com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE";
     private String said = "";
-    private boolean busy, on;
+    private boolean busy, on, looked;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -35,7 +35,12 @@ public class WatchActivity extends Activity {
         FromPhone.ask(this, () -> {
             FacePush.renew(getApplicationContext());
             boolean now = FacePush.supported() && FacePush.on(this);
-            runOnUiThread(() -> { on = now; draw(); });
+            runOnUiThread(() -> {
+                on = now;
+                looked = true;
+                if (on && !busy) said = "";
+                draw();
+            });
         });
     }
 
@@ -89,7 +94,7 @@ public class WatchActivity extends Activity {
             if (!news.isEmpty()) words(page, news, 14, false, 0);
         }
         if (!said.isEmpty() || on) words(page, said.isEmpty() ? getString(R.string.is_on) : said, 13, false, 8);
-        if (!on && !busy) {
+        if (looked && !on && !busy) {
             Button button = new Button(this);
             button.setText(R.string.put_on);
             button.setAllCaps(false);

@@ -132,7 +132,7 @@ final class Kept {
         return done;
     }
 
-    /** What was earned within the last hour, "+5 wampum earned"; "" otherwise. */
+    /** What was earned within the last hour, "+5 Wampum"; "" otherwise. */
     static String news(Context context) {
         JSONObject news = state(context).optJSONObject("news");
         return news == null || System.currentTimeMillis() - news.optLong("at") > NEWS_LASTS ? "" : news.optString("words");

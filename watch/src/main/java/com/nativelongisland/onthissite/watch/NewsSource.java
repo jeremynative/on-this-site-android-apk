@@ -14,7 +14,7 @@ import androidx.wear.watchface.complications.data.TimeFormatComplicationText;
 public class NewsSource extends Source {
     @Override
     ComplicationData data(ComplicationType type, boolean sample) {
-        String news = sample ? "+5 wampum earned" : Kept.news(this);
+        String news = sample ? "+5 Wampum" : Kept.news(this);
         ComplicationText words = news.isEmpty() ? new TimeFormatComplicationText.Builder("EEE, MMM d").build() : text(news);
         return new LongTextComplicationData.Builder(words, words).setTapAction(open()).build();
     }
