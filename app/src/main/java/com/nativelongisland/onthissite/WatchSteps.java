@@ -27,6 +27,8 @@ public final class WatchSteps extends WearableListenerService {
     private static final String PREFS = "watch_steps";
     private static final String PREF_DAYS = "days";
     private static final String PREF_LINKED = "linked";
+    private static final String PREF_BEGAN = "began"; // the day on which the watch began to send
+    private static final String PREF_BEFORE = "before"; // the steps of that day from before it did
     private static final int MOST = 100000;
     private static final long AGAIN = 2 * 60_000L;
     private static long asked;
@@ -46,12 +48,34 @@ public final class WatchSteps extends WearableListenerService {
     static void link(Context app, boolean on) {
         on &= BuildConfig.STEP_COUNTING && StepsWidget.state(app).optBoolean("walking");
         if (on == linked(app)) return;
-        prefs(app).edit().putBoolean(PREF_LINKED, on).apply();
+        prefs(app).edit().putBoolean(PREF_LINKED, on).putString(PREF_BEGAN, on ? StepReader.dayName(System.currentTimeMillis()) : "").remove(PREF_BEFORE).apply();
         StepCounter.watchChanged();
     }
 
     static boolean linked(Context app) {
         return prefs(app).getBoolean(PREF_LINKED, false);
+    }
+
+    /**
+     * The steps of the day on which the watch began to send, from before it did. Google counts a day's steps on the watch only
+     * from the moment somebody asks for them (Jeremy's watch, 2026-12-28: 93, while its face said 2,545): with the first number
+     * the phone's own count stands, and each step the watch counts from there on goes on top of it. No step counts twice.
+     */
+    private static int before(Context app, String day, int steps) {
+        SharedPreferences prefs = prefs(app);
+        if (!day.equals(prefs.getString(PREF_BEGAN, ""))) return 0;
+        if (!prefs.contains(PREF_BEFORE)) prefs.edit().putInt(PREF_BEFORE, Math.max(0, StepsWidget.stepsOf(app, day) - steps)).apply();
+        return prefs.getInt(PREF_BEFORE, 0);
+    }
+
+    /** Whether the watch began today, with steps of the day missing in its own number. */
+    static boolean beganToday(Context app) {
+        return prefs(app).getInt(PREF_BEFORE, 0) > 0 && StepReader.dayName(System.currentTimeMillis()).equals(prefs(app).getString(PREF_BEGAN, ""));
+    }
+
+    /** What the watch itself counted today. */
+    static int ofWatch(Context app) {
+        return Math.max(0, today(app) - (beganToday(app) ? prefs(app).getInt(PREF_BEFORE, 0) : 0));
     }
 
     /** Today's number, or yesterday's last one, from somebody who is on the walk. */
@@ -61,7 +85,7 @@ public final class WatchSteps extends WearableListenerService {
         if (!day.equals(StepReader.dayName(now)) && !day.equals(StepReader.dayName(now - 86400000L))) return;
         Log.i(TAG, "The watch told its steps of " + day + ".");
         try {
-            JSONObject one = new JSONObject().put(day, steps), kept = new JSONObject(), all = StepReader.larger(days(app), one);
+            JSONObject one = new JSONObject().put(day, Math.min(MOST, steps + before(app, day, steps))), kept = new JSONObject(), all = StepReader.larger(days(app), one);
             for (Iterator<String> names = all.keys(); names.hasNext(); ) {
                 String name = names.next();
                 if (name.compareTo(StepReader.dayName(now - 8 * 86400000L)) >= 0) kept.put(name, all.optInt(name));

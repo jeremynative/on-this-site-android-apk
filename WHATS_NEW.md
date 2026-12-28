@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- On the day you connect your watch, its new steps are added to the steps your phone already had. Until now the walk stood still until the watch had counted more than the phone.
+  Test: Be on the walk with your watch connected and leave the phone on a table. Walk a hundred steps, wait two minutes, and open the walk in the app: today's number is about a hundred higher.
 - Connecting your watch takes two presses: "Connect my watch" on the phone, then Allow on the watch. The question opens on the watch by itself. This needs our app on the watch, in the copy from GitHub.
   Test: Be on the walk with Stephen Talkhouse and wear your watch. Open the walk in the app. If the watch does not send its steps yet, press Connect my watch: the watch asks to access your physical activity. Press Allow there, and the phone says "Your watch sends its steps to this phone."
 - Your steps now reach the website while the app is closed, about every 15 minutes while the phone is in use. Until now the website waited until you opened the app.

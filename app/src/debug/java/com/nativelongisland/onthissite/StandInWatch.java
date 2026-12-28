@@ -12,7 +12,7 @@ import org.json.JSONObject;
  * Test app only: a watch, a page and a server that aren't there, so that the way of the steps can be followed.
  * am broadcast -n com.nativelongisland.onthissite.qa/com.nativelongisland.onthissite.StandInWatch
  *   --es state '{"id":7,"walking":true,...}' as the page tells the widget; --es server http://127.0.0.1:8099/ (with adb reverse)
- *   --ei steps 3200 as our watch app sends them, by Google's way where this device has it; --ez link true|false: it may send them, or no more; --ez tell true: a quarter of an hour is over
+ *   --ei steps 3200 as our watch app sends them, by Google's way where this device has it; --es phone N: the phone itself counted N today; --ez link true|false: it may send them, or no more; --ez tell true: a quarter of an hour is over
  */
 public class StandInWatch extends BroadcastReceiver {
     private static final String TAG = "OnThisSiteSteps";
@@ -22,6 +22,13 @@ public class StandInWatch extends BroadcastReceiver {
         Context app = context.getApplicationContext();
         if (intent.hasExtra("server")) StepsTeller.qaServer = intent.getStringExtra("server");
         if (intent.hasExtra("state")) StepsWidget.take(app, intent.getStringExtra("state"), "", "");
+        if (intent.hasExtra("phone")) {
+            try {
+                StepsWidget.takeSteps(app, new JSONObject().put(StepReader.dayName(System.currentTimeMillis()), Integer.parseInt(intent.getStringExtra("phone"))));
+            } catch (org.json.JSONException impossible) {
+                Log.w(TAG, "QA", impossible);
+            }
+        }
         if (intent.hasExtra("steps")) {
             String day = StepReader.dayName(System.currentTimeMillis());
             int steps = intent.getIntExtra("steps", 0);
