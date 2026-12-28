@@ -1,0 +1,53 @@
+// The app on a Wear OS watch: it takes what the phone tells (WatchLink in app/) and gives it to the watch face.
+plugins {
+    id "com.android.application"
+}
+
+dependencies {
+    implementation "com.google.android.gms:play-services-wearable:19.0.0"
+    implementation "androidx.wear.watchface:watchface-complications-data-source:1.2.1"
+    implementation "androidx.wear.watchfacepush:watchfacepush:1.0.0"
+}
+
+def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+
+android {
+    namespace = "com.nativelongisland.onthissite.watch"
+    compileSdk = 36
+    buildToolsVersion = "35.0.0"
+
+    defaultConfig {
+        // The phone's app and this one find each other by the same name and the same signature.
+        applicationId = "com.nativelongisland.onthissite"
+        minSdk = 34
+        targetSdk = 35
+        versionCode = Integer.parseInt((System.getenv("VERSION_CODE") ?: "17").toString())
+        versionName = (System.getenv("VERSION_NAME") ?: "0.1.16").toString()
+    }
+    signingConfigs {
+        release {
+            if (releaseKeystorePath) {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+        }
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            signingConfig = releaseKeystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">On This Site</string>
+    <string name="source_figure">Your figure</string>
+    <string name="source_goal">Your goal of steps</string>
+    <string name="source_beads">Your points</string>
+    <string name="source_today">Beads earned today</string>
+    <string name="source_news">What you just earned</string>
+    <string name="goal">Goal of %1$s steps today</string>
+    <string name="points">points</string>
+    <string name="points_long">%1$s points</string>
+    <string name="today">today</string>
+    <string name="done_of">%1$d of %2$d</string>
+    <string name="today_long">Beads earned today: %1$s</string>
+    <string name="log_in">Open On This Site on your phone and log in. Your figure and your beads come here by themselves.</string>
+    <string name="heading_today">Today’s beads</string>
+    <string name="heading_week">This week</string>
+    <string name="put_on">Put the watch face on</string>
+    <string name="putting_on">One moment…</string>
+    <string name="is_on">Your watch face is on. Hold it to change its look.</string>
+    <string name="choose">The watch face is on your watch. Hold the face you have now, then choose On This Site.</string>
+    <string name="not_put_on">The watch face could not be put on. Try again in a minute.</string>
+    <string name="too_old">This watch needs Wear OS 6 for the watch face.</string>
+</resources>

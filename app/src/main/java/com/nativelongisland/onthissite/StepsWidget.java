@@ -97,6 +97,7 @@ public class StepsWidget extends AppWidgetProvider {
                 changed = true;
             }
             edit.putString(PREF_STATE, said.toString()).putString(PREF_FIGURE, name).apply();
+            WatchLink.tell(app, said, name, new File(app.getFilesDir(), FIGURE_FILE));
             if (changed) new Handler(Looper.getMainLooper()).post(() -> draw(app));
             return name;
         } catch (JSONException error) {

@@ -16,3 +16,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "OnThisSiteAndroid"
 include ":app"
+// The watch's app and its watch face (Jeremy, 2026-12-27).
+include ":watch"
+include ":watchface"

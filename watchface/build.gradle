@@ -1,0 +1,70 @@
+// The watch face: only drawings (watchface/face/watchface.xml), no code. The watch app carries it and puts it on the watch
+// (Watch Face Push, Wear OS 6), so its name has to be the watch app's with ".watchfacepush." and a word of its own.
+plugins {
+    id "com.android.application"
+}
+
+def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+
+android {
+    namespace = "com.nativelongisland.onthissite.watchface"
+    compileSdk = 36
+    buildToolsVersion = "35.0.0"
+
+    defaultConfig {
+        applicationId = "com.nativelongisland.onthissite.watchfacepush.character"
+        minSdk = 34
+        targetSdk = 34
+        // (a higher number replaces the face on the watch: raise it with every change of the drawing)
+        versionCode = 1
+        versionName = "1"
+    }
+    signingConfigs {
+        release {
+            if (releaseKeystorePath) {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        // (a face may hold no code at all, not even a debug build's)
+        debug {
+            minifyEnabled = true
+            shrinkResources = false
+            applicationIdSuffix = null
+        }
+        release {
+            minifyEnabled = true
+            shrinkResources = false
+            signingConfig = releaseKeystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    packaging { resources { excludes += "**" } }
+}
+
+// The drawing names the watch app it asks for the figure, the goal and the beads.
+abstract class FaceFor extends DefaultTask {
+    @InputFile abstract RegularFileProperty getFrom()
+    @Input abstract Property<String> getWatchApp()
+    @OutputDirectory abstract DirectoryProperty getInto()
+    @TaskAction void write() {
+        def raw = new File(into.get().asFile, "raw")
+        raw.mkdirs()
+        new File(raw, "watchface.xml").setText(from.get().asFile.getText("UTF-8").replace("@WATCH@", watchApp.get()), "UTF-8")
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def app = variant.name == "debug" ? "com.nativelongisland.onthissite.qa" : "com.nativelongisland.onthissite"
+        variant.applicationId.set("${app}.watchfacepush.character")
+        def task = tasks.register("faceFor${variant.name.capitalize()}", FaceFor) {
+            from.set(layout.projectDirectory.file("face/watchface.xml"))
+            watchApp.set(app)
+        }
+        variant.sources.res.addGeneratedSourceDirectory(task) { it.into }
+    }
+}
