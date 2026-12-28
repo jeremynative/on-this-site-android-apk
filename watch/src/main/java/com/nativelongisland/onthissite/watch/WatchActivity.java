@@ -31,12 +31,31 @@ public class WatchActivity extends Activity {
     private static final int STEPS = 2;
     private View drawn;
     private String said = "", ofPhone = "";
-    private boolean busy, on, looked, stepsShut;
+    private boolean busy, on, looked, stepsShut, called;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        called = state == null && isCall(getIntent());
         draw();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        called = isCall(intent);
+    }
+
+    /** The press on "Connect my watch" on the phone (WatchApp in app/): Android's question comes without a search for our button. */
+    private static boolean isCall(Intent intent) {
+        return intent != null && intent.getData() != null && "onthissite-watch".equals(intent.getData().getScheme());
+    }
+
+    private void askWhenCalled() {
+        if (!called || !StepsToPhone.wanted(this)) return;
+        called = false;
+        if (!StepsToPhone.allowed(this)) requestPermissions(new String[] { Manifest.permission.ACTIVITY_RECOGNITION }, STEPS);
     }
 
     @Override
@@ -44,6 +63,7 @@ public class WatchActivity extends Activity {
         super.onResume();
         Kept.show(this);
         StepsToPhone.follow(this);
+        askWhenCalled();
         FromPhone.ask(this, () -> {
             FacePush.renew(getApplicationContext());
             boolean now = FacePush.supported() && FacePush.on(this);
@@ -52,6 +72,7 @@ public class WatchActivity extends Activity {
                 looked = true;
                 if (on && !busy) said = "";
                 draw();
+                askWhenCalled();
             });
         });
     }

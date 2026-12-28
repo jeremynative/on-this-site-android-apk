@@ -10,6 +10,15 @@
     </queries>
 
     <application>
+        <!-- The phone's "Connect my watch" opens the question here. -->
+        <activity android:name="com.nativelongisland.onthissite.watch.WatchActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="onthissite-watch" android:host="steps" />
+            </intent-filter>
+        </activity>
         <service
             android:name="com.nativelongisland.onthissite.watch.StepsToPhone"
             android:exported="true"

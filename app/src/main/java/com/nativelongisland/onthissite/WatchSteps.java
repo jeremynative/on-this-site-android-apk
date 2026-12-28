@@ -26,6 +26,7 @@ public final class WatchSteps extends WearableListenerService {
     private static final String PATH = "/on-this-site/steps";
     private static final String PREFS = "watch_steps";
     private static final String PREF_DAYS = "days";
+    private static final String PREF_LINKED = "linked";
     private static final int MOST = 100000;
     private static final long AGAIN = 2 * 60_000L;
     private static long asked;
@@ -33,10 +34,24 @@ public final class WatchSteps extends WearableListenerService {
     @Override
     public void onDataChanged(DataEventBuffer events) {
         for (DataEvent event : events) {
-            if (event.getType() != DataEvent.TYPE_CHANGED || !PATH.equals(event.getDataItem().getUri().getPath())) continue;
+            if (!PATH.equals(event.getDataItem().getUri().getPath())) continue;
+            link(getApplicationContext(), event.getType() == DataEvent.TYPE_CHANGED);
+            if (event.getType() != DataEvent.TYPE_CHANGED) continue;
             DataMap told = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
             take(getApplicationContext(), told.getString("day", ""), told.getInt("steps", 0));
         }
+    }
+
+    /** The watch was allowed to send its steps, before it has any to send, or it sends them no more. */
+    static void link(Context app, boolean on) {
+        on &= BuildConfig.STEP_COUNTING && StepsWidget.state(app).optBoolean("walking");
+        if (on == linked(app)) return;
+        prefs(app).edit().putBoolean(PREF_LINKED, on).apply();
+        StepCounter.watchChanged();
+    }
+
+    static boolean linked(Context app) {
+        return prefs(app).getBoolean(PREF_LINKED, false);
     }
 
     /** Today's number, or yesterday's last one, from somebody who is on the walk. */
@@ -53,6 +68,7 @@ public final class WatchSteps extends WearableListenerService {
             }
             prefs(app).edit().putString(PREF_DAYS, kept.toString()).apply();
             StepsWidget.takeSteps(app, one);
+            StepCounter.watchChanged();
         } catch (JSONException error) {
             Log.w(TAG, "The watch's steps could not be kept.", error);
         }

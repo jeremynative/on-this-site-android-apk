@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
+import androidx.core.content.ContextCompat;
 import androidx.wear.remote.interactions.RemoteActivityHelper;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
@@ -16,6 +17,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -29,7 +31,44 @@ final class WatchApp {
     // What our watch app says about itself: watch/src/main/res/values/wear.xml.
     private static final String CAPABILITY = "on_this_site_watch";
 
+    // And that its copy may send the watch's steps to this phone (StepsToPhone).
+    private static final String SENDS_STEPS = "on_this_site_watch_steps";
+
     private WatchApp() {}
+
+    /** A watch that is near and whose copy of our app could send its steps; null when there is none. */
+    static void withSteps(Context app, Consumer<Node> then) {
+        Wearable.getCapabilityClient(app).getCapability(SENDS_STEPS, CapabilityClient.FILTER_REACHABLE).addOnCompleteListener(asked -> {
+            Node watch = null;
+            if (asked.isSuccessful()) for (Node node : asked.getResult().getNodes()) if (watch == null || node.isNearby() && !watch.isNearby()) watch = node;
+            then.accept(watch);
+        });
+    }
+
+    /**
+     * Brings Android's question about physical activity up on that watch, so that nobody has to look for our button there
+     * (Jeremy, 2026-12-28: "make sure for other users they dont have to go thru all this struggle"). Says whether it opened.
+     */
+    static void askForSteps(Context app, Consumer<Boolean> then) {
+        withSteps(app, watch -> {
+            if (watch == null) {
+                then.accept(false);
+                return;
+            }
+            Intent page = new Intent(Intent.ACTION_VIEW, Uri.parse("onthissite-watch://steps")).addCategory(Intent.CATEGORY_BROWSABLE);
+            ListenableFuture<Void> opening = new RemoteActivityHelper(app).startRemoteActivity(page, watch.getId());
+            opening.addListener(() -> {
+                boolean opened = false;
+                try {
+                    opening.get();
+                    opened = true;
+                } catch (Exception error) {
+                    Log.w(TAG, "The question could not be opened on the watch.", error);
+                }
+                then.accept(opened);
+            }, ContextCompat.getMainExecutor(app));
+        });
+    }
 
     /** "look": say what is there. "get": open the Play Store on the watch, then say so. */
     static void run(MainActivity activity, String what) {

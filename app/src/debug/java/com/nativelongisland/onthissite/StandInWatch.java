@@ -12,7 +12,7 @@ import org.json.JSONObject;
  * Test app only: a watch, a page and a server that aren't there, so that the way of the steps can be followed.
  * am broadcast -n com.nativelongisland.onthissite.qa/com.nativelongisland.onthissite.StandInWatch
  *   --es state '{"id":7,"walking":true,...}' as the page tells the widget; --es server http://127.0.0.1:8099/ (with adb reverse)
- *   --ei steps 3200 as our watch app sends them, by Google's way where this device has it; --ez tell true: a quarter of an hour is over
+ *   --ei steps 3200 as our watch app sends them, by Google's way where this device has it; --ez link true|false: it may send them, or no more; --ez tell true: a quarter of an hour is over
  */
 public class StandInWatch extends BroadcastReceiver {
     private static final String TAG = "OnThisSiteSteps";
@@ -35,6 +35,7 @@ public class StandInWatch extends BroadcastReceiver {
                     WatchSteps.take(app, day, steps);
                 });
         }
+        if (intent.hasExtra("link")) WatchSteps.link(app, intent.getBooleanExtra("link", false));
         if (intent.getBooleanExtra("tell", false)) {
             PendingResult later = goAsync();
             StepReader.read(app, days -> StepsTeller.tell(app, days == null ? new JSONObject() : days, true, later::finish));

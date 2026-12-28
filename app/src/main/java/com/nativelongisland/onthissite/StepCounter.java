@@ -8,6 +8,8 @@ import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.fitness.FitnessLocal;
 import com.google.android.gms.fitness.LocalRecordingClient;
 import com.google.android.gms.fitness.data.LocalDataType;
+import com.google.android.gms.wearable.Node;
+import java.lang.ref.WeakReference;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -19,9 +21,25 @@ import org.json.JSONObject;
 final class StepCounter {
     private final MainActivity activity;
     private Intent appsToConnect;
+    // The page on the screen, for a watch that is allowed to send its steps this very moment (WatchSteps).
+    private static WeakReference<StepCounter> latest = new WeakReference<>(null);
+    // What became of the last press on "Connect my watch": "opened", "away" or "".
+    private String onWatch = "";
+    private Node watch;
 
     StepCounter(MainActivity activity) {
         this.activity = activity;
+        latest = new WeakReference<>(this);
+    }
+
+    /** The watch sent steps, or began or ended to: the page says so at once. */
+    static void watchChanged() {
+        StepCounter counter = latest.get();
+        if (counter == null || !MainActivity.inFront) return;
+        counter.activity.runOnUiThread(() -> {
+            counter.onWatch = "";
+            if (counter.available()) counter.read();
+        });
     }
 
     /** Whether this phone can count for the walk: the page offers it only then. */
@@ -38,7 +56,8 @@ final class StepCounter {
      * "ask": for the permission, then read. "read": what was counted. "stop": count no more. "watch": ask for the steps a
      * watch's app left in Health Connect. "share": Android's list of apps that can leave steps there, or Health Connect itself
      * where Android has no such list. "allow": Health Connect, where this app is allowed to read them.
-     * "samsung": open Samsung Health. "widget": put the widget on the home screen.
+     * "samsung": open Samsung Health. "widget": put the widget on the home screen. "mywatch": open the question on the watch
+     * that has our own app.
      */
     void run(String what) {
         if ("watch".equals(what)) {
@@ -54,6 +73,11 @@ final class StepCounter {
             StepsWidget.offer(activity);
         } else if (!available()) {
             answer("none", null);
+        } else if ("mywatch".equals(what)) {
+            WatchApp.askForSteps(activity.getApplicationContext(), opened -> {
+                onWatch = opened ? "opened" : "away";
+                read();
+            });
         } else if ("stop".equals(what)) {
             StepsWidget.forgetSteps(activity);
             FitnessLocal.getLocalRecordingClient(activity).unsubscribe(LocalDataType.TYPE_STEP_COUNT_DELTA)
@@ -98,7 +122,10 @@ final class StepCounter {
             if (days != null) StepsWidget.takeSteps(activity, days);
             StepReader.appsToConnect(activity, screen -> {
                 appsToConnect = screen;
-                answer(days == null ? "none" : "on", days);
+                WatchApp.withSteps(activity.getApplicationContext(), node -> {
+                    watch = node;
+                    answer(days == null ? "none" : "on", days);
+                });
             });
         });
     }
@@ -113,6 +140,8 @@ final class StepCounter {
             words.put("connected", StepReader.connected(activity));
             words.put("from", StepReader.fromWatch());
             words.put("ours", WatchSteps.today(activity));
+            words.put("mine", WatchSteps.linked(activity) ? "linked" : !onWatch.isEmpty() ? onWatch : watch != null ? "near" : "");
+            words.put("name", watch == null ? "" : watch.getDisplayName());
             words.put("samsung", StepReader.samsungShares(activity));
             words.put("widget", StepsWidget.canOffer(activity) ? "add" : "");
         } catch (JSONException error) {

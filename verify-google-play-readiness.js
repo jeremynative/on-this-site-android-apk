@@ -46,10 +46,16 @@ requireMatch(watchGradle, /if \(!playStoreBuild\) variant\.sources\.manifests\.a
 requireMatch(read("watch/src/steps/AndroidManifest.xml"), /android\.permission\.ACTIVITY_RECOGNITION/, "The watch's step permission is missing.");
 // The phone finds the watch app, and the watch app the phone's, by these words.
 for (const [file, word, other] of [["watch/src/main/res/values/wear.xml", "on_this_site_watch", "app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"],
-  ["app/src/main/res/values/wear.xml", "on_this_site_phone", "watch/src/main/java/com/nativelongisland/onthissite/watch/WatchActivity.java"]]) {
+  ["app/src/main/res/values/wear.xml", "on_this_site_phone", "watch/src/main/java/com/nativelongisland/onthissite/watch/WatchActivity.java"],
+  ["watch/src/steps/res/values/wear.xml", "on_this_site_watch_steps", "app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"]]) {
   requireMatch(read(file), new RegExp(`<item>${word}</item>`), `${file} must say ${word}.`);
   requireMatch(read(other), new RegExp(`"${word}"`), `${other} must ask for ${word}.`);
 }
+requireMatch(watchGradle, /if \(!playStoreBuild\) \[sourceSets\.debug, sourceSets\.release\]\.each \{ it\.res\.srcDir "src\/steps\/res" \}/,
+  "Only watch apps that are not for Google Play may say that they can send steps.");
+// "Connect my watch" on the phone opens this address on the watch.
+requireMatch(read("watch/src/steps/AndroidManifest.xml"), /android:scheme="onthissite-watch" android:host="steps"/, "The watch must open the question that the phone asks for.");
+requireMatch(read("app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"), /"onthissite-watch:\/\/steps"/, "The phone must open the watch's question.");
 requireMatch(appGradle, /releaseNativeAbis[\s\S]*?RELEASE_ABIS[\s\S]*?abiFilters\.addAll\(releaseNativeAbis\)/,
   "Release packaging must accept the audited distribution-specific ABI list.");
 requireMatch(workflow, /verify-native-library-compat\.js "\$apk_native_root\/lib" --expected=arm64-v8a(?![,\w-])/,
