@@ -416,8 +416,12 @@ public class StepsWidget extends AppWidgetProvider {
     }
 
     private static int stepsToday(Context app) {
+        return stepsOf(app, StepReader.dayName(System.currentTimeMillis()));
+    }
+
+    static int stepsOf(Context app, String day) {
         try {
-            return new JSONObject(prefs(app).getString(PREF_DAYS, "{}")).optInt(StepReader.dayName(System.currentTimeMillis()));
+            return new JSONObject(prefs(app).getString(PREF_DAYS, "{}")).optInt(day);
         } catch (JSONException error) {
             return 0;
         }

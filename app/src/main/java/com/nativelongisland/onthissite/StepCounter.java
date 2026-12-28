@@ -139,7 +139,8 @@ final class StepCounter {
             words.put("connect", appsToConnect != null);
             words.put("connected", StepReader.connected(activity));
             words.put("from", StepReader.fromWatch());
-            words.put("ours", WatchSteps.today(activity));
+            words.put("ours", WatchSteps.ofWatch(activity));
+            words.put("began", WatchSteps.beganToday(activity));
             words.put("mine", WatchSteps.linked(activity) ? "linked" : !onWatch.isEmpty() ? onWatch : watch != null ? "near" : "");
             words.put("name", watch == null ? "" : watch.getDisplayName());
             words.put("samsung", StepReader.samsungShares(activity));
