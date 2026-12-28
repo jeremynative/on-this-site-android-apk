@@ -41,7 +41,7 @@ public final class StepsTeller extends JobService {
     static void follow(Context app, JSONObject state) {
         JobScheduler jobs = app.getSystemService(JobScheduler.class);
         if (jobs == null) return;
-        if (!BuildConfig.STEP_COUNTING || key(state).isEmpty()) {
+        if (key(state).isEmpty()) {
             jobs.cancel(JOB_ID);
             prefs(app).edit().clear().apply();
         } else if (jobs.getPendingJob(JOB_ID) == null) {

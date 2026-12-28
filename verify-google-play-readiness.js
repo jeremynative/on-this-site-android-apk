@@ -27,32 +27,29 @@ requireMatch(appGradle, /targetSdk\s*=\s*36/, "Google Play build must target API
 requireMatch(workflow, /platforms;android-36/, "CI must install Android platform 36.");
 requireMatch(workflow, /RELEASE_ABIS="arm64-v8a" gradle :app:lintRelease :app:assembleRelease/,
   "CI must build and lint the compact Obtainium APK with 64-bit ARM only.");
-// Step counting (StepCounter) is in the APK from GitHub, not in the Google Play bundle.
-forbid(manifest, "ACTIVITY_RECOGNITION", "The permission to count steps belongs in app/src/steps/AndroidManifest.xml.");
+// Steps (StepCounter, StepsToPhone) are in every build, Google Play's too (Jeremy, 2026-12-28: "Yes, you can add the step
+// counting"). What other apps left in Health Connect is not: Google wants a declaration of its own for it.
 requireMatch(read("app/src/steps/AndroidManifest.xml"), /android\.permission\.ACTIVITY_RECOGNITION/, "The step permission is missing.");
-requireMatch(appGradle, /if \(!playStoreBuild\) variant\.sources\.manifests\.addStaticManifestFile\("src\/steps\/AndroidManifest\.xml"\)/,
-  "Only builds that are not for Google Play may take in the step permission.");
-requireMatch(read("build-play-bundle.ps1"), /PLAY_STORE_BUILD = "true"\s+& \$localGradle :app:bundleRelease/, "A Play bundle built here must leave out step counting.");
+for (const file of ["app/src/main/AndroidManifest.xml", "app/src/steps/AndroidManifest.xml", "watch/src/main/AndroidManifest.xml", "watch/src/steps/AndroidManifest.xml"])
+  forbid(read(file), "android.permission.health.", `${file} goes into Google Play's bundle and must not ask for Health Connect.`);
+requireMatch(appGradle, /if \(!playStoreBuild\) variant\.sources\.manifests\.addStaticManifestFile\("src\/health\/AndroidManifest\.xml"\)/,
+  "Only builds that are not for Google Play may take in Health Connect.");
+requireMatch(appGradle, /"HEALTH_CONNECT", "\$\{!playStoreBuild\}"/, "The Play build must know that it has no Health Connect.");
+requireMatch(read("build-play-bundle.ps1"), /PLAY_STORE_BUILD = "true"\s+& \$localGradle :app:bundleRelease/, "A Play bundle built here must leave out Health Connect.");
 requireMatch(workflow, /PLAY_STORE_BUILD="true" RELEASE_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" gradle :app:bundleRelease/,
   "CI must build the Play AAB with all supported ABIs for per-device delivery.");
 // The watch app lies in Google Play under the phone app's name, and no version number may come twice there.
 requireMatch(workflow, /PLAY_STORE_BUILD="true" gradle :watch:bundleRelease/, "CI must build the watch app's Play AAB with a number of its own.");
 const watchGradle = read("watch/build.gradle");
 requireMatch(watchGradle, /def playStoreBuild = System\.getenv\("PLAY_STORE_BUILD"\) == "true"[\s\S]*?versionCode = [^\n]*playStoreBuild \? 1000000 : 0/, "The watch app's Play version number must stay apart from the phone app's.");
-// The watch's own steps (StepsToPhone) are sent by the copy from GitHub only, as the phone's.
-forbid(read("watch/src/main/AndroidManifest.xml"), "android.permission.ACTIVITY_RECOGNITION", "The watch's permission to count steps belongs in watch/src/steps/AndroidManifest.xml.");
-requireMatch(watchGradle, /if \(!playStoreBuild\) variant\.sources\.manifests\.addStaticManifestFile\("src\/steps\/AndroidManifest\.xml"\)/,
-  "Only watch apps that are not for Google Play may take in the step permission.");
 requireMatch(read("watch/src/steps/AndroidManifest.xml"), /android\.permission\.ACTIVITY_RECOGNITION/, "The watch's step permission is missing.");
 // The phone finds the watch app, and the watch app the phone's, by these words.
 for (const [file, word, other] of [["watch/src/main/res/values/wear.xml", "on_this_site_watch", "app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"],
   ["app/src/main/res/values/wear.xml", "on_this_site_phone", "watch/src/main/java/com/nativelongisland/onthissite/watch/WatchActivity.java"],
-  ["watch/src/steps/res/values/wear.xml", "on_this_site_watch_steps", "app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"]]) {
+  ["watch/src/main/res/values/wear.xml", "on_this_site_watch_steps", "app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"]]) {
   requireMatch(read(file), new RegExp(`<item>${word}</item>`), `${file} must say ${word}.`);
   requireMatch(read(other), new RegExp(`"${word}"`), `${other} must ask for ${word}.`);
 }
-requireMatch(watchGradle, /if \(!playStoreBuild\) \[sourceSets\.debug, sourceSets\.release\]\.each \{ it\.res\.srcDir "src\/steps\/res" \}/,
-  "Only watch apps that are not for Google Play may say that they can send steps.");
 // "Connect my watch" on the phone opens this address on the watch.
 requireMatch(read("watch/src/steps/AndroidManifest.xml"), /android:scheme="onthissite-watch" android:host="steps"/, "The watch must open the question that the phone asks for.");
 requireMatch(read("app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"), /"onthissite-watch:\/\/steps"/, "The phone must open the watch's question.");

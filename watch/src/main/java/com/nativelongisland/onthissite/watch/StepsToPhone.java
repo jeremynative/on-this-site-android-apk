@@ -43,7 +43,7 @@ public class StepsToPhone extends PassiveListenerService {
 
     /** Whether the page offers it: a build that may count, and somebody on the walk. */
     static boolean wanted(Context context) {
-        return BuildConfig.STEP_COUNTING && Kept.signed(context) && Kept.state(context).optBoolean("walking");
+        return Kept.signed(context) && Kept.state(context).optBoolean("walking");
     }
 
     static boolean allowed(Context context) {
@@ -52,7 +52,6 @@ public class StepsToPhone extends PassiveListenerService {
 
     /** Begins, goes on or ends, as it stands now. Asking to be told again changes nothing. */
     static void follow(Context context) {
-        if (!BuildConfig.STEP_COUNTING) return;
         Context app = context.getApplicationContext();
         boolean on = wanted(app) && allowed(app);
         if (!on && !prefs(app).getBoolean("on", false)) return;

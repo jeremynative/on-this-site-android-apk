@@ -46,7 +46,7 @@ public final class WatchSteps extends WearableListenerService {
 
     /** The watch was allowed to send its steps, before it has any to send, or it sends them no more. */
     static void link(Context app, boolean on) {
-        on &= BuildConfig.STEP_COUNTING && StepsWidget.state(app).optBoolean("walking");
+        on &= StepsWidget.state(app).optBoolean("walking");
         if (on == linked(app)) return;
         prefs(app).edit().putBoolean(PREF_LINKED, on).putString(PREF_BEGAN, on ? StepReader.dayName(System.currentTimeMillis()) : "").remove(PREF_BEFORE).apply();
         StepCounter.watchChanged();
@@ -81,7 +81,7 @@ public final class WatchSteps extends WearableListenerService {
     /** Today's number, or yesterday's last one, from somebody who is on the walk. */
     static void take(Context app, String day, int steps) {
         long now = System.currentTimeMillis();
-        if (!BuildConfig.STEP_COUNTING || !StepsWidget.state(app).optBoolean("walking") || steps <= 0 || steps > MOST) return;
+        if (!StepsWidget.state(app).optBoolean("walking") || steps <= 0 || steps > MOST) return;
         if (!day.equals(StepReader.dayName(now)) && !day.equals(StepReader.dayName(now - 86400000L))) return;
         Log.i(TAG, "The watch told its steps of " + day + ".");
         try {
@@ -116,7 +116,7 @@ public final class WatchSteps extends WearableListenerService {
     /** Asks a watch that is near for its newest number, for whoever is on the walk; it comes within seconds, by the way above. */
     static synchronized void ask(Context app) {
         long now = SystemClock.elapsedRealtime();
-        if (!BuildConfig.STEP_COUNTING || !StepsWidget.state(app).optBoolean("walking") || asked > 0 && now - asked < AGAIN) return;
+        if (!StepsWidget.state(app).optBoolean("walking") || asked > 0 && now - asked < AGAIN) return;
         asked = now;
         Wearable.getNodeClient(app).getConnectedNodes()
             .addOnSuccessListener(nodes -> {

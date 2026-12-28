@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- By this word the phone's app knows that this app is on the watch (WatchApp in app/). -->
+<!-- By the first word the phone's app knows that this app is on the watch, by the second that it can offer "Connect my watch"
+     (WatchApp in app/), also before this app was ever opened. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
     <string-array name="android_wear_capabilities" translatable="false">
         <item>on_this_site_watch</item>
+        <item>on_this_site_watch_steps</item>
     </string-array>
 </resources>
