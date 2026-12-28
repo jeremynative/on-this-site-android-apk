@@ -67,6 +67,21 @@ const steps = method("    private void tickSteps() {");
 assert(steps.includes("cameraMoving || nativeGestureInProgress() || !container.isShown()") && steps.includes("anyNearView(new double[] { one.lng, one.lat }, STEP_VIEW_PAD)") && steps.includes("areAnimatorsEnabled()") && !steps.includes("setGeoJson"), "A step swaps pictures only, for those on the screen");
 assert(source.split("        readFlappingBirds();\n        readWalkers();\n").length === 3, "Both sets of markers tell the map who is on their way");
 
+// Near the ground everybody is as large as one's own figure (Jeremy, 2026-12-27), with a finer picture for whoever is in view.
+{
+  const fine = fs.readdirSync("app/src/main/assets/assets/map-icons/fine");
+  const people = icons.filter(name => /^person-(?!biography-marker)/.test(name)).map(name => name.replace(".png", ".webp"));
+  assert.deepEqual(people.filter(name => !fine.includes(name)), [], "Everybody has a finer picture");
+  for (const name of ["white-tailed-deer", "eastern-box-turtle", "wild-turkey", "raccoon", "eastern-cottontail", "american-eel", "snakes", "dog", "whale"])
+    for (const step of [1, 2, 3, 4]) assert(fine.includes(`animal-${name}-walking-${step}.webp`), `${name} is missing its finer step ${step}`);
+  const finer = method("    private void finerNearGround() {");
+  assert(finer.includes("anyNearView(new double[] { one.lng, one.lat }, NEAR_VIEW_PAD)") && finer.includes("nearPictures.size() > NEAR_PICTURES") && finer.includes("pictureReader.execute("), "Only for those in or near view, a few at a time, read beside the map");
+  assert(!/addImage\(one\.getKey\(\)/.test(finer) && finer.includes("one.getKey() + NEAR_PICTURE"), "A finer picture has a name of its own: another size under an old name breaks the drawn ones");
+  assert.equal((source.match(/setGeoJson\(withNearPictures\(/g) || []).length, 2, "Both sets of markers name the finer pictures");
+  assert(/nearPictures\.clear\(\);\s+nearAsked\.clear\(\);\s+addSource\(style, MOVING_FEATURE_SOURCE_ID, movingFeaturesJson\);/.test(source), "A new style starts without them");
+  assert(source.includes("asLargeAsOnesOwn(new float[][] {"), "People grow as one's own figure does");
+}
+
 // 4. The reading of the page's marker text.
 const scan = method("    static Object[] flappingBirdsIn(String json) {");
 const feature = (coordinates, properties) => ({ type: "Feature", geometry: { type: "Point", coordinates }, properties });
@@ -104,6 +119,7 @@ public class BirdScan {
 ${scan}
 ${method("    static final class Walker {")}
 ${method("    static java.util.List<Walker> walkersIn(String json) {")}
+${method("    static java.util.List<Walker> everybodyIn(String json) {")}
   public static void main(String[] files) throws Exception {
     if (files[0].equals("walkers")) {
       for (int i = 1; i < files.length; i++) {

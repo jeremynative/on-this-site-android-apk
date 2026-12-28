@@ -185,6 +185,12 @@ class AppBridge {
         return activity.validBridgeToken(token) && activity.putMyFigurePicture(name, picture, density);
     }
 
+    /** The picture of somebody on everybody's map whose look comes from the page (Jeremy Dennis wears his own figure's). */
+    @JavascriptInterface
+    public boolean putPersonPicture(String token, String slug, String picture, int density) {
+        return activity.validBridgeToken(token) && activity.putPersonPicture(slug, picture);
+    }
+
     /**
      * Stands the figure somewhere on this person's own map, with one of those pictures. The place goes no further than the
      * map. False when the map doesn't have that picture: the page then sends it again.

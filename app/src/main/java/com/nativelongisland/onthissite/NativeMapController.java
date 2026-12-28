@@ -452,7 +452,20 @@ final class NativeMapController {
     // Pictures now showing something else than their resting one, with the step they show.
     private final java.util.Map<String, Integer> steppingImages = new java.util.HashMap<>();
     private java.util.List<Walker> walkers = new java.util.ArrayList<>();
-    private Bitmap swayBitmap;
+    // Near the ground everybody grows as large as one's own figure (Jeremy, 2026-12-27: "allow any animal or bio icon to be
+    // zoomed in to the same extent as the user's character size too"). Whoever is in view there has a finer picture, under a
+    // name of its own (a picture of another size may not take an old one's name), and gives it back further out. The pictures
+    // are assets/map-icons/fine, drawn by the website's draw-people-icons.mjs and draw-animal-steps.mjs with --fine.
+    private static final String NEAR_PICTURE = "-near";
+    private static final double NEAR_GROUND_ZOOM = 16.4d; // the website's 17.4
+    private static final float NEAR_VIEW_PAD = 0.3f;
+    private static final int NEAR_PICTURES = 16;
+    private final java.util.Set<String> nearPictures = new java.util.HashSet<>();
+    private final java.util.Set<String> nearAsked = new java.util.HashSet<>();
+    private final java.util.Map<String, Bitmap> peoplesOwnPictures = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ExecutorService pictureReader = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private java.util.List<Walker> everybody = new java.util.ArrayList<>();
+    private final java.util.Map<Integer, Bitmap> swayBitmaps = new java.util.HashMap<>();
     private boolean stepsTicking;
     private final Runnable stepTask = this::tickSteps;
     // The contributor's own figure, where the blue dot was (Jeremy, 2026-12-26: "once they save it, the bio icon for
@@ -1083,6 +1096,7 @@ final class NativeMapController {
             // (between two pieces of a glide the map also calls itself at rest)
             if (!gliding) notifyCameraChanged();
             if (myFigureWalks() && styleReady) showMyFigure(map.getStyle());
+            finerNearGround();
         });
         // Markers kept back while none was near the view go onto the map the moment the view starts to change.
         map.addOnCameraMoveStartedListener(reason -> {
@@ -1234,6 +1248,9 @@ final class NativeMapController {
             addSource(style, SEARCH_FOCUS_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, PROFILE_PATH_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, PROFILE_POINT_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
+            // (A new style has nobody's finer picture yet.)
+            nearPictures.clear();
+            nearAsked.clear();
             addSource(style, MOVING_FEATURE_SOURCE_ID, movingFeaturesJson);
             appliedMovingPositions = null;
             movingFeaturesHeld = false;
@@ -1884,15 +1901,12 @@ final class NativeMapController {
             .withProperties(
                 iconImage(Expression.get("icon_key")),
                 // Zoom must be the outer expression for MapLibre camera styling.
-                iconSize(Expression.interpolate(
-                    Expression.linear(), Expression.zoom(),
-                    Expression.stop(7, Expression.switchCase(
+                iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), animalSizes(zoom ->
+                    Expression.switchCase(
                         Expression.eq(Expression.get("moving_kind"), Expression.literal("animal")),
-                        Expression.literal(0.20f), Expression.literal(0.21f))),
-                    Expression.stop(13, Expression.switchCase(
-                        Expression.eq(Expression.get("moving_kind"), Expression.literal("animal")),
-                        Expression.literal(0.40f), Expression.literal(0.42f)))
-                )),
+                        Expression.literal(zoom < 13 ? 0.20f : 0.40f * sizeAt(MY_FIGURE_SIZES, zoom)),
+                        Expression.literal(zoom < 13 ? 0.21f : 0.42f * sizeAt(MY_FIGURE_SIZES, zoom) * screenPixelsAt(zoom)))
+                ))),
                 iconAllowOverlap(true), iconIgnorePlacement(true)
             );
     }
@@ -1902,12 +1916,25 @@ final class NativeMapController {
             .withFilter(Expression.eq(Expression.get("moving_kind"), Expression.literal("whale")))
             .withProperties(
                 iconImage(Expression.get("icon_key")),
-                iconSize(Expression.interpolate(
-                    Expression.linear(), Expression.zoom(),
-                    Expression.stop(7, 0.32f), Expression.stop(13, 0.64f)
-                )),
+                iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), animalSizes(zoom ->
+                    Expression.literal(zoom < 13 ? 0.32f : 0.64f * sizeAt(MY_FIGURE_SIZES, zoom) * screenPixelsAt(zoom))))),
                 iconAllowOverlap(true), iconIgnorePlacement(true)
             );
+    }
+
+    // Animals grow near the ground as one's own figure does.
+    private static Expression.Stop[] animalSizes(java.util.function.DoubleFunction<Expression> size) {
+        double[] zooms = { 7, 13, 14, 16, 17, 18, 19, 20 };
+        Expression.Stop[] stops = new Expression.Stop[zooms.length];
+        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(zooms[at], size.apply(zooms[at]));
+        return stops;
+    }
+
+    // The dog's and the whale's pictures are measured in the screen's own pixels, the other animals' are not: on a phone with
+    // fine pixels the two stay behind as they grow, unless this is made up for from zoom 14 to 18.
+    private static float screenPixelsAt(double zoom) {
+        float density = android.content.res.Resources.getSystem().getDisplayMetrics().density;
+        return 1f + (density - 1f) * (float) Math.max(0d, Math.min(1d, (zoom - 14d) / 4d));
     }
 
     private static SymbolLayer movingShipLayer(String id, String source) {
@@ -1923,8 +1950,20 @@ final class NativeMapController {
     // The people and their canoes: smaller far out and larger near the ground than the pins, since each is a drawing of its
     // own (Jeremy, 2026-12-26). Over a town they stand close together, so they grow late ("in the middle they look too
     // large", the same day). The website's rule is personIconScale in shared-map-utils.js. Zoom, size.
-    private static final float[][] PERSON_SIZES = { { 7, 0.34f }, { 8, 0.37f }, { 9, 0.4f }, { 10, 0.45f }, { 11, 0.5f },
-        { 12, 0.6f }, { 13, 0.77f }, { 14, 1f }, { 15, 1.28f }, { 16, 1.55f } };
+    private static final float[][] PERSON_SIZES = asLargeAsOnesOwn(new float[][] { { 7, 0.34f }, { 8, 0.37f }, { 9, 0.4f }, { 10, 0.45f }, { 11, 0.5f },
+        { 12, 0.6f }, { 13, 0.77f }, { 14, 1f }, { 15, 1.28f }, { 16, 1.55f } });
+
+    // From zoom 17 on they are as tall as one's own figure: that one is 34 dp at its size 1, a person's picture 61 of the
+    // screen's own pixels.
+    private static float[][] asLargeAsOnesOwn(float[][] sizes) {
+        float density = android.content.res.Resources.getSystem().getDisplayMetrics().density;
+        float[][] all = java.util.Arrays.copyOf(sizes, sizes.length + 4);
+        for (int at = sizes.length; at < all.length; at++) {
+            float zoom = 17 + at - sizes.length;
+            all[at] = new float[] { zoom, Math.max(all[at - 1][1], 34f * sizeAt(MY_FIGURE_SIZES, zoom) * density / 61f) };
+        }
+        return all;
+    }
 
     private static Expression personIconSize() {
         return sizeByZoom(PERSON_SIZES);
@@ -1949,27 +1988,31 @@ final class NativeMapController {
     }
 
     private static float personSizeAt(double zoom) {
-        for (int at = 1; at < PERSON_SIZES.length; at++) {
-            float[] low = PERSON_SIZES[at - 1], high = PERSON_SIZES[at];
+        return sizeAt(PERSON_SIZES, zoom);
+    }
+
+    private static float sizeAt(float[][] sizes, double zoom) {
+        for (int at = 1; at < sizes.length; at++) {
+            float[] low = sizes[at - 1], high = sizes[at];
             if (zoom <= high[0]) return low[1] + (high[1] - low[1]) * Math.max(0f, (float) (zoom - low[0]) / (high[0] - low[0]));
         }
-        return PERSON_SIZES[PERSON_SIZES.length - 1][1];
+        return sizes[sizes.length - 1][1];
     }
 
     // The names go up with the heads, at the same zooms.
     private static Expression movingLabelOffsets() {
         Expression.Stop[] stops = new Expression.Stop[PERSON_SIZES.length];
-        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(PERSON_SIZES[at][0], movingLabelOffset(PERSON_SIZES[at][1]));
+        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(PERSON_SIZES[at][0], movingLabelOffset(PERSON_SIZES[at][1], sizeAt(MY_FIGURE_SIZES, PERSON_SIZES[at][0])));
         return Expression.interpolate(Expression.linear(), Expression.zoom(), stops);
     }
 
     // How far over their place a name's last line ends. A person's goes up as the person grows, and stands clear of the head
     // however many lines it has: written about its own middle, three lines lay over the face. The head is 33 of the
-    // picture's pixels over its middle. A dog's stays where it is.
-    private static Expression movingLabelOffset(float size) {
+    // picture's pixels over its middle. A dog's stays where it is until the dog has grown up to it.
+    private static Expression movingLabelOffset(float size, float animals) {
         float head = (PERSON_FEET + 33f) * size / android.content.res.Resources.getSystem().getDisplayMetrics().density;
         return Expression.switchCase(Expression.eq(Expression.get("moving_kind"), Expression.literal("biography")),
-            Expression.literal(new Float[] { 0f, -(head + 2f) / 10f }), Expression.literal(new Float[] { 0f, -1.7f }));
+            Expression.literal(new Float[] { 0f, -(head + 2f) / 10f }), Expression.literal(new Float[] { 0f, -Math.max(1.7f, 0.9f * animals + 0.4f) }));
     }
 
     private static SymbolLayer movingLabelLayer(String id, String source) {
@@ -2037,8 +2080,11 @@ final class NativeMapController {
     // The bitmap is 64 × 96 with the hull 10 px below its centre, as in the old 64 × 64
     // hull-only canoe, so the hull still sits under the person while the blade swings below.
     private static Bitmap drawCanoe(float paddleDegrees, boolean facingLeft) {
-        Bitmap bitmap = Bitmap.createBitmap(64, 96, Bitmap.Config.ARGB_8888);
+        // Three times as fine, for the canoes near the ground.
+        Bitmap bitmap = Bitmap.createBitmap(64 * 3, 96 * 3, Bitmap.Config.ARGB_8888);
+        bitmap.setDensity(bitmap.getDensity() * 3);
         Canvas canvas = new Canvas(bitmap);
+        canvas.scale(3f, 3f);
         if (facingLeft) canvas.scale(-1f, 1f, 32f, 0f);
         RectF hull = new RectF(7f, 58f, 57f, 71f);
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -2195,6 +2241,158 @@ final class NativeMapController {
         }
     }
 
+    /** Not on the thread that draws. The look somebody on everybody's map has from now on: their resting picture, and the finer one. */
+    boolean keepPersonPicture(String slug, String picture) {
+        if (slug == null || !slug.matches("[a-z0-9-]{1,80}") || picture == null || picture.length() > 400000) return false;
+        try {
+            byte[] bytes = android.util.Base64.decode(picture.substring(picture.indexOf(',') + 1), android.util.Base64.DEFAULT);
+            Bitmap read = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (read == null) return false;
+            peoplesOwnPictures.put(slug, read);
+            Bitmap rest = inSquare(read, 2, true);
+            mapView.post(() -> {
+                String image = "nli-icon-person-" + slug;
+                Style style = styleReady && map != null ? map.getStyle() : null;
+                // (Before the map has its icons there is nothing to change: they come with this picture then.)
+                if (style == null || !restingImages.containsKey(image)) return;
+                restingImages.put(image, rest);
+                style.addImage(image, rest);
+                if (nearPictures.remove(image)) {
+                    giveMarkersTheirPictures();
+                    finerNearGround();
+                }
+            });
+            return true;
+        } catch (IllegalArgumentException unreadable) {
+            return false;
+        }
+    }
+
+    /** Whoever is in view near the ground gets a finer picture; further out, and when there are too many, it goes again. */
+    private void finerNearGround() {
+        Style style = styleReady && map != null ? map.getStyle() : null;
+        if (style == null) return;
+        boolean near = map.getCameraPosition().zoom >= NEAR_GROUND_ZOOM;
+        java.util.Set<String> wanted = new java.util.LinkedHashSet<>();
+        if (near) for (Walker one : everybody) {
+            if (restingImages.containsKey(one.image) && anyNearView(new double[] { one.lng, one.lat }, NEAR_VIEW_PAD)) wanted.add(one.image);
+        }
+        java.util.Set<String> gone = new java.util.HashSet<>(nearPictures);
+        gone.removeAll(wanted);
+        if (!gone.isEmpty() && (!near || nearPictures.size() > NEAR_PICTURES)) {
+            nearPictures.removeAll(gone);
+            giveMarkersTheirPictures();
+            // The map lays the markers out with their first pictures before these leave it.
+            mapView.postDelayed(() -> {
+                Style now = styleReady && map != null ? map.getStyle() : null;
+                for (String image : gone) {
+                    if (nearPictures.contains(image)) continue;
+                    restingImages.remove(image + NEAR_PICTURE);
+                    animalSteps.remove(image + NEAR_PICTURE);
+                    steppingImages.remove(image + NEAR_PICTURE);
+                    if (now == style) style.removeImage(image + NEAR_PICTURE);
+                }
+            }, 1500L);
+        }
+        java.util.List<String> asked = new java.util.ArrayList<>();
+        for (String image : wanted) if (!nearPictures.contains(image) && nearAsked.add(image)) asked.add(image);
+        if (asked.isEmpty()) return;
+        pictureReader.execute(() -> {
+            java.util.Map<String, Bitmap[]> read = new java.util.HashMap<>();
+            for (String image : asked) {
+                Bitmap[] pictures = readNearPictures(image);
+                if (pictures != null) read.put(image, pictures);
+            }
+            mapView.post(() -> {
+                // Who has no finer picture isn't asked for again.
+                nearAsked.removeAll(read.keySet());
+                if (read.isEmpty() || !styleReady || map == null || map.getStyle() != style || map.getCameraPosition().zoom < NEAR_GROUND_ZOOM) return;
+                for (java.util.Map.Entry<String, Bitmap[]> one : read.entrySet()) {
+                    String image = one.getKey() + NEAR_PICTURE;
+                    Bitmap[] pictures = one.getValue();
+                    restingImages.put(image, pictures[0]);
+                    if (pictures.length > 4 && pictures[4] != null) animalSteps.put(image, java.util.Arrays.copyOfRange(pictures, 1, 5));
+                    style.addImage(image, pictures[0]);
+                    nearPictures.add(one.getKey());
+                }
+                giveMarkersTheirPictures();
+            });
+        });
+    }
+
+    private void giveMarkersTheirPictures() {
+        applyMovingFeaturesToStyle(false);
+        appliedRoamingFeaturesJson = null;
+        applyRoamingFeaturesToStyle(false);
+    }
+
+    /** The page's markers, with the finer pictures' names for those who have one. */
+    private String withNearPictures(String json) {
+        if (json == null) return null;
+        for (String image : nearPictures) json = json.replace("\"icon_key\":\"" + image + "\"", "\"icon_key\":\"" + image + NEAR_PICTURE + "\"");
+        return json;
+    }
+
+    /** Somebody's finer picture, and an animal's four of a step after it; null when there is none. */
+    private Bitmap[] readNearPictures(String image) {
+        boolean left = image.endsWith("-left");
+        String base = image.substring("nli-icon-".length(), image.length() - (left ? "-left".length() : 0));
+        boolean person = base.startsWith("person-"), dog = "dog-moving-icon".equals(base), whale = "whaling-moving-whale".equals(base);
+        // As many pixels as the largest size asks for, and no more than the pictures have.
+        int fine = Math.max(2, Math.min(7, (int) Math.ceil(personSizeAt(MAX_ZOOM))));
+        Bitmap rest = person ? peoplesOwnPictures.get(base.substring("person-".length())) : null;
+        if (rest == null) rest = readFinePicture(base);
+        if (rest == null) return null;
+        Bitmap[] all = new Bitmap[person ? 1 : 5];
+        all[0] = inSquare(rest, fine, person);
+        String walking = (dog ? "animal-dog" : whale ? "animal-whale" : base) + "-walking-";
+        for (int step = 1; step < all.length; step++) {
+            Bitmap one = readFinePicture(walking + step);
+            if (one == null) break;
+            all[step] = inSquare(one, fine, false);
+        }
+        for (int at = 0; at < all.length; at++) {
+            if (all[at] == null) continue;
+            if (!person && !dog && !whale) all[at].setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT * fine);
+            if (left) all[at] = mirrored(all[at]);
+        }
+        return all;
+    }
+
+    private Bitmap readFinePicture(String name) {
+        try (InputStream input = activity.getAssets().open("assets/map-icons/fine/" + name + ".webp")) {
+            return BitmapFactory.decodeStream(input);
+        } catch (java.io.IOException none) {
+            return null;
+        }
+    }
+
+    private static Bitmap mirrored(Bitmap picture) {
+        Matrix mirror = new Matrix();
+        mirror.preScale(-1f, 1f);
+        Bitmap other = Bitmap.createBitmap(picture, 0, 0, picture.getWidth(), picture.getHeight(), mirror, true);
+        other.setDensity(picture.getDensity());
+        return other;
+    }
+
+    /**
+     * An icon in the square all of them have, 64 of the screen's own pixels, drawn so many times as fine. Somebody's own look
+     * (the website's shared-people-looks.js) has room over the head for a hat or a feather: drawn a little larger, the figure
+     * is as tall as the plain one, and its feet stand where that one's do.
+     */
+    private static Bitmap inSquare(Bitmap source, int fine, boolean dressed) {
+        Bitmap square = Bitmap.createBitmap(64 * fine, 64 * fine, Bitmap.Config.ARGB_8888);
+        if (fine > 1) square.setDensity(square.getDensity() * fine);
+        float most = dressed ? 61f : 56f, scale = Math.min(most / source.getWidth(), most / source.getHeight());
+        float width = source.getWidth() * scale;
+        float height = source.getHeight() * scale;
+        float left = (64f - width) / 2f;
+        float top = (64f - height) / 2f - (dressed ? 2.5f : 0f);
+        new Canvas(square).drawBitmap(source, null, new RectF(left * fine, top * fine, (left + width) * fine, (top + height) * fine),
+            new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+        return square;
+    }
+
     void walkMyFigure(double longitude, double latitude, String name) {
         if (!Double.isFinite(longitude) || !Double.isFinite(latitude) || Math.abs(longitude) > 180d || Math.abs(latitude) > 85d) return;
         boolean first = myFigureWalk == null;
@@ -2296,6 +2494,7 @@ final class NativeMapController {
         static final int AFLOAT = 1;
         static final int NEAR_HOME = 2;
         static final int AWAY = 3;
+        static final int AT_REST = 4;
         final String image;
         final int gait;
         final double lng;
@@ -2305,6 +2504,13 @@ final class NativeMapController {
 
     /** Everybody in the page's marker text who is walking, swimming or paddling. Text in another shape names nobody. */
     static java.util.List<Walker> walkersIn(String json) {
+        java.util.List<Walker> found = everybodyIn(json);
+        found.removeIf(one -> one.gait == Walker.AT_REST);
+        return found;
+    }
+
+    /** The same with those who stand still; not the birds in the air. */
+    static java.util.List<Walker> everybodyIn(String json) {
         final String start = "{\"type\":\"Feature\"";
         final String coordinates = "\"coordinates\":[";
         final String key = "\"icon_key\":\"";
@@ -2321,8 +2527,9 @@ final class NativeMapController {
             int keyEnd = keyAt < 0 ? -1 : one.indexOf('"', keyAt + key.length());
             if (close < 0 || keyEnd < 0) continue;
             boolean person = one.contains("\"moving_kind\":\"biography\"");
-            if (person ? !one.contains("\"motion_phase\":\"moving\"") : one.contains("\"flying\":true")) continue;
-            int gait = person ? (one.contains("\"on_water\":true") ? Walker.AFLOAT : Walker.ON_FOOT)
+            if (!person && one.contains("\"flying\":true")) continue;
+            int gait = person && !one.contains("\"motion_phase\":\"moving\"") ? Walker.AT_REST
+                : person ? (one.contains("\"on_water\":true") ? Walker.AFLOAT : Walker.ON_FOOT)
                 : one.contains("\"away\":true") || one.contains("\"moving_kind\":\"dog\"") ? Walker.AWAY : Walker.NEAR_HOME;
             try {
                 found.add(new Walker(one.substring(keyAt + key.length(), keyEnd), gait,
@@ -2335,10 +2542,14 @@ final class NativeMapController {
     }
 
     private void readWalkers() {
-        java.util.List<Walker> now = movingFeaturesJson == null ? new java.util.ArrayList<>() : walkersIn(movingFeaturesJson);
-        now.addAll(walkersIn(roamingFeaturesJson));
+        java.util.List<Walker> now = movingFeaturesJson == null ? new java.util.ArrayList<>() : walkersIn(withNearPictures(movingFeaturesJson));
+        now.addAll(walkersIn(withNearPictures(roamingFeaturesJson)));
         walkers = now;
         if (!stepsTicking) tickSteps();
+        if (map.getCameraPosition().zoom < NEAR_GROUND_ZOOM) return;
+        everybody = movingFeaturesJson == null ? new java.util.ArrayList<>() : everybodyIn(movingFeaturesJson);
+        everybody.addAll(everybodyIn(roamingFeaturesJson));
+        finerNearGround();
     }
 
     /** Keeps what a step needs: a person's or an animal's resting picture, and an animal's four pictures of a step. */
@@ -2373,6 +2584,8 @@ final class NativeMapController {
         java.util.Set<String> resting = new java.util.HashSet<>(steppingImages.keySet());
         boolean near = map.getCameraPosition().zoom >= STEPS_MIN_ZOOM
             && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
+        // From the streets on a journey goes at a stroll (the website's journeyPace), and so do the legs.
+        boolean strolling = map.getCameraPosition().zoom >= 14d;
         long tick = SystemClock.uptimeMillis() / STEP_MS;
         java.util.Set<String> done = new java.util.HashSet<>();
         for (Walker one : near ? walkers : new java.util.ArrayList<Walker>()) {
@@ -2384,7 +2597,7 @@ final class NativeMapController {
             done.add(one.image);
             resting.remove(one.image);
             // Two people who set out together don't sway together.
-            int step = person ? (int) ((tick + (one.image.hashCode() & 15)) % SWAY_STEPS) : (int) ((one.gait == Walker.AWAY ? tick : tick / 3) % 4);
+            int step = person ? (int) ((tick + (one.image.hashCode() & 15)) % SWAY_STEPS) : (int) ((one.gait == Walker.AWAY && !strolling ? tick : tick / 3) % 4);
             Integer shown = steppingImages.put(one.image, step);
             if (shown != null && shown == step) continue;
             style.addImage(one.image, person ? swayed(rest, step, one.gait == Walker.AFLOAT) : steps[step]);
@@ -2400,7 +2613,7 @@ final class NativeMapController {
     private Bitmap swayed(Bitmap rest, int step, boolean afloat) {
         double beat = Math.sin(2 * Math.PI * step / SWAY_STEPS);
         int size = rest.getWidth();
-        if (swayBitmap == null || swayBitmap.getWidth() != size) swayBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Bitmap swayBitmap = swayBitmaps.computeIfAbsent(size, one -> Bitmap.createBitmap(one, one, Bitmap.Config.ARGB_8888));
         swayBitmap.eraseColor(Color.TRANSPARENT);
         Canvas canvas = new Canvas(swayBitmap);
         canvas.translate(0f, afloat ? 0f : (float) (-Math.abs(beat) * size * 0.025));
@@ -2713,23 +2926,12 @@ final class NativeMapController {
                 if (source == null || source.getWidth() < 1 || source.getHeight() < 1) continue;
                 // People are drawn at twice the pixels, which the map shows at the same size: near the ground they are larger
                 // than 64 pixels, and their clothes and hats stay sharp.
-                int fine = base.startsWith("person-") ? 2 : 1;
-                Bitmap normalized = Bitmap.createBitmap(64 * fine, 64 * fine, Bitmap.Config.ARGB_8888);
-                if (fine > 1) normalized.setDensity(normalized.getDensity() * fine);
+                Bitmap own = base.startsWith("person-") ? peoplesOwnPictures.get(base.substring("person-".length())) : null;
+                Bitmap normalized = inSquare(own != null ? own : source, base.startsWith("person-") ? 2 : 1,
+                    base.startsWith("person-") && !"person-biography-marker".equals(base));
                 // These are fixed-size sprites, not device-density photographs.
                 // Otherwise MapLibre divides their visible size by screen density.
                 if (base.startsWith("animal-") && !base.startsWith("animal-dog-walking-") && !base.startsWith("animal-whale-walking-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT);
-                Canvas canvas = new Canvas(normalized);
-                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-                // Somebody's own look (the website's shared-people-looks.js) has room over the head for a hat or a feather:
-                // drawn a little larger, the figure is as tall as the plain one, and its feet stand where that one's do.
-                boolean dressed = base.startsWith("person-") && !"person-biography-marker".equals(base);
-                float most = dressed ? 61f : 56f, scale = Math.min(most / source.getWidth(), most / source.getHeight());
-                float width = source.getWidth() * scale;
-                float height = source.getHeight() * scale;
-                float left = (64f - width) / 2f;
-                float top = (64f - height) / 2f - (dressed ? 2.5f : 0f);
-                canvas.drawBitmap(source, null, new RectF(left * fine, top * fine, (left + width) * fine, (top + height) * fine), paint);
                 boolean aStep = base.startsWith("animal-") && base.contains("-walking-");
                 if (!aStep) style.addImage("nli-icon-" + base, normalized);
                 if (base.startsWith("person-")) keepStepPicture(base, normalized, null);
@@ -2756,6 +2958,7 @@ final class NativeMapController {
             );
         } else {
             Log.i(LOG_TAG, "Loaded " + loaded + " bundled project map icons in paced batches.");
+            readWalkers();
         }
     }
 
@@ -3121,7 +3324,7 @@ final class NativeMapController {
         }
         roamingFeaturesHeld = false;
         try {
-            source.setGeoJson(roamingFeaturesJson);
+            source.setGeoJson(withNearPictures(roamingFeaturesJson));
         } catch (Exception error) {
             Log.w(LOG_TAG, "Could not give the map its animals.", error);
             return;
@@ -3171,7 +3374,7 @@ final class NativeMapController {
         try {
             // MapLibre parses the string natively, off the UI thread. Building GeoJSON Java
             // objects first (FeatureCollection.fromJson) cost the UI thread on every update.
-            source.setGeoJson(movingFeaturesJson);
+            source.setGeoJson(withNearPictures(movingFeaturesJson));
         } catch (Exception error) {
             Log.w(LOG_TAG, "Could not resume native moving features after map interaction.", error);
             return;
@@ -3207,6 +3410,7 @@ final class NativeMapController {
             result.put("flappingBirdImages", flappingBirdImages.length);
             result.put("walkers", walkers.size());
             result.put("steppingImages", new JSONArray(steppingImages.keySet()));
+            result.put("nearPictures", new JSONArray(nearPictures));
             result.put("symbolFadeWakes", symbolFadeWakes);
             result.put("symbolFadeLastWake", symbolFadeLastWake);
             result.put("sourceReady", map != null && map.getStyle() != null
@@ -4050,6 +4254,15 @@ final class NativeMapController {
             }
             double x = renderedPoint.x - pressedPoint.x;
             double y = renderedPoint.y - pressedPoint.y;
+            // Near the ground somebody is a hand tall: a press on their hat or their feet is as much theirs as one on their middle.
+            if (feature.hasProperty("moving_kind")) {
+                double zoom = map.getCameraPosition().zoom;
+                boolean person = "biography".equals(feature.getStringProperty("moving_kind"));
+                double tall = person ? 26d * (personSizeAt(zoom) - 1.55d) : dp(9) * (sizeAt(MY_FIGURE_SIZES, zoom) - 1d);
+                double wide = person ? 10d * (personSizeAt(zoom) - 1.55d) : dp(11) * (sizeAt(MY_FIGURE_SIZES, zoom) - 1d);
+                x = Math.max(0d, Math.abs(x) - Math.max(0d, wide));
+                y = Math.max(0d, Math.abs(y) - Math.max(0d, tall));
+            }
             double distance = x * x + y * y;
             boolean sitePoint = feature.hasProperty("slug")
                 && !feature.hasProperty("native_kind")
@@ -4784,6 +4997,7 @@ final class NativeMapController {
     void onDestroy() {
         siteThumbExecutor.shutdownNow();
         stateReader.shutdownNow();
+        pictureReader.shutdownNow();
         mapView.onDestroy();
         map = null;
         styleReady = false;

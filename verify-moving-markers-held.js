@@ -38,7 +38,7 @@ assert(apply.includes(`if (mayHold && !cameraMoving && !nativeGestureInProgress(
         }
         movingFeaturesHeld = false;`), "Kept back only with the view still, both sets of places known and none near the view");
 assert(apply.includes("double[] positions = movingPositionsIn(movingFeaturesJson);"));
-assert(apply.indexOf("appliedMovingPositions = positions;") > apply.indexOf("source.setGeoJson(movingFeaturesJson);"), "The map's places are those of the set it was given");
+assert(apply.indexOf("appliedMovingPositions = positions;") > apply.indexOf("source.setGeoJson(withNearPictures(movingFeaturesJson));"), "The map's places are those of the set it was given");
 assert(/MOVING_FEATURE_VIEW_PAD = 1f;/.test(source), "A whole screen of room round the view, the page's own rule");
 const near = method("    private boolean anyNearView(double[] places, float pad) {");
 assert(near.includes("if (places == null) return true;") && near.includes("if (map == null || width <= 0 || height <= 0) return true;"));

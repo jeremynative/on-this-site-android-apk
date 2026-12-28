@@ -1551,6 +1551,12 @@ public class MainActivity extends Activity {
         return nativeMapEnabled && controller != null && controller.keepMyFigurePicture(name, picture, density);
     }
 
+    /** On the page's own thread too. */
+    boolean putPersonPicture(String slug, String picture) {
+        NativeMapController controller = nativeMapController;
+        return nativeMapEnabled && controller != null && controller.keepPersonPicture(slug, picture);
+    }
+
     boolean showMyFigure(double longitude, double latitude, String name) {
         NativeMapController controller = nativeMapController;
         if (!nativeMapEnabled || controller == null || !controller.hasMyFigurePicture(name)) return false;
