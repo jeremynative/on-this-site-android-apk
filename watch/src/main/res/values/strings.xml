@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">On This Site</string>
+    <string name="source_figure">Your character</string>
+    <string name="source_goal">Your goal of steps</string>
+    <string name="source_beads">Your wampum</string>
+    <string name="source_today">Daily tasks done</string>
+    <string name="source_news">What you just earned</string>
+    <string name="goal">Goal of %1$s steps today</string>
+    <string name="points">Wampum</string>
+    <string name="points_long">%1$s Wampum Earned</string>
+    <string name="today">Daily Tasks</string>
+    <string name="left">%1$d Left</string>
+    <string name="all_done">Done</string>
+    <string name="done_of">%1$d of %2$d</string>
+    <string name="today_long">Daily tasks done: %1$s</string>
+    <string name="log_in">Log in to On This Site on your phone. Your character and beads come here.</string>
+    <string name="heading_today">Daily Tasks</string>
+    <string name="heading_week">Weekly Wigwams</string>
+    <string name="put_on">Put the watch face on</string>
+    <string name="putting_on">One moment…</string>
+    <string name="is_on">Your watch face is on. Hold it to change its look.</string>
+    <string name="choose">The watch face is on your watch. Hold the face you have now, then choose On This Site.</string>
+    <string name="not_put_on">The watch face could not be put on. Try again in a minute.</string>
+    <string name="too_old">This watch needs Wear OS 6 for the watch face.</string>
+</resources>

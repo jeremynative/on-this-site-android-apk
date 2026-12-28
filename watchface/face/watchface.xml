@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch face "On This Site" (Jeremy, 2026-12-27: "a custom watchface that features my character from the app ... customize it
+     and have it sync rewards and stuff"). It holds no code: Android draws it. The steps are the watch's own; the figure, the goal,
+     the beads and what is left today come from the watch app (watch/), which has them from the phone. @WATCH@ is that app's package.
+     Around the edge lie sixty beads, one for each sixtieth of the day's goal. In the always-on view only the time and the figure stay. -->
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Metadata key="PREVIEW_TIME" value="10:08:32" />
+  <UserConfigurations>
+    <!-- the sky above, the sky at the horizon, the ground, the ground's edge -->
+    <ColorConfiguration id="ground" displayName="look" defaultValue="0">
+      <ColorOption id="0" displayName="look_wampum" colors="#ff3a2359 #ff8a67ad #ff4a2d6b #ff5d3c80" />
+      <ColorOption id="1" displayName="look_shore" colors="#ff1f5d7a #ff5795ae #ff8f7a55 #ffb39a6c" />
+      <ColorOption id="2" displayName="look_woods" colors="#ff1d4a4a #ff5b8f70 #ff2f5a34 #ff44753f" />
+      <ColorOption id="3" displayName="look_sunset" colors="#ff4b2a63 #ffbf6b46 #ff3f2c4d #ff59406a" />
+      <ColorOption id="4" displayName="look_night" colors="#ff05070f #ff16203c #ff0c1420 #ff172436" />
+    </ColorConfiguration>
+  </UserConfigurations>
+  <Scene backgroundColor="#ff000000">
+    <Group name="land" x="0" y="0" width="450" height="450">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <PartDraw x="0" y="0" width="450" height="450">
+        <Rectangle x="0" y="0" width="450" height="450">
+          <Fill color="[CONFIGURATION.ground.1]" />
+        </Rectangle>
+      </PartDraw>
+      <!-- (a gradient takes no chosen colors: the upper sky is a white one, tinted) -->
+      <PartDraw x="0" y="0" width="450" height="450" tintColor="[CONFIGURATION.ground.0]">
+        <Rectangle x="0" y="0" width="450" height="450">
+          <Fill color="#ffffffff">
+            <LinearGradient startX="225" startY="20" endX="225" endY="330" colors="#ffffffff #00ffffff" positions="0 1" />
+          </Fill>
+        </Rectangle>
+      </PartDraw>
+      <PartDraw x="0" y="0" width="450" height="450">
+        <Ellipse x="-90" y="318" width="630" height="330"><Fill color="[CONFIGURATION.ground.3]" /></Ellipse>
+        <Ellipse x="-90" y="326" width="630" height="330"><Fill color="[CONFIGURATION.ground.2]" /></Ellipse>
+      </PartDraw>
+    </Group>
+
+    <ComplicationSlot x="0" y="0" width="450" height="450" slotId="1" name="slot_goal" displayName="slot_goal" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+      <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.GoalSource" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+      <!-- (what lies outside of this is not drawn) -->
+      <BoundingBox x="0" y="0" width="450" height="450" />
+      <Complication type="RANGED_VALUE">
+        <PartDraw x="0" y="0" width="450" height="450">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="359.9"><Stroke color="#66000000" thickness="22" /></Arc>
+          <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="359"><Stroke color="#4dffffff" thickness="13" dashIntervals="16.3 6" /></Arc>
+        </PartDraw>
+        <Group name="walked" x="0" y="0" width="450" height="450">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+        <PartDraw x="0" y="0" width="450" height="450">
+          <Transform target="alpha" value="60 * [STEP_COUNT] &gt;= [COMPLICATION.RANGED_VALUE_MAX] ? 255 : 0" />
+          <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="1">
+            <Transform target="endAngle" value="clamp(6 * floor(60 * [STEP_COUNT] / [COMPLICATION.RANGED_VALUE_MAX]), 0.1, 359)" />
+            <Stroke color="#fffffaf0" thickness="13" dashIntervals="16.3 6" />
+          </Arc>
+        </PartDraw>
+        </Group>
+        <PartText x="125" y="352" width="200" height="38">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="34" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="numberFormat(&quot;#,###&quot;, [STEP_COUNT])" /></Template></Font></Text>
+        </PartText>
+        <PartText x="125" y="387" width="200" height="24">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#e6ffffff"><Template>of %s steps<Parameter expression="numberFormat(&quot;#,###&quot;, [COMPLICATION.RANGED_VALUE_MAX])" /></Template></Font></Text>
+        </PartText>
+      </Complication>
+      <Complication type="EMPTY">
+        <PartText x="125" y="356" width="200" height="38">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="30" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="numberFormat(&quot;#,###&quot;, [STEP_COUNT])" /></Template></Font></Text>
+        </PartText>
+      </Complication>
+    </ComplicationSlot>
+
+    <!-- It walks for seven seconds and stands for five: a light bounce, and a lean from foot to foot. -->
+    <ComplicationSlot x="115" y="138" width="220" height="214" slotId="0" name="slot_figure" displayName="slot_figure" supportedTypes="PHOTO_IMAGE EMPTY" isCustomizable="FALSE">
+      <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.FigureSource" primaryProviderType="PHOTO_IMAGE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+      <BoundingBox x="0" y="0" width="220" height="214" />
+      <Complication type="PHOTO_IMAGE">
+        <PartDraw x="50" y="198" width="120" height="16">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Ellipse x="0" y="0" width="120" height="16"><Fill color="#40000000" /></Ellipse>
+        </PartDraw>
+        <PartImage x="10" y="9" width="200" height="200" pivotX="0.5" pivotY="1">
+          <Variant mode="AMBIENT" target="alpha" value="130" />
+          <Transform target="y" value="9 - ([SECOND] % 12 &lt; 7 ? 5 * abs(sin(rad(0.36 * [MILLISECOND]))) : 0)" />
+          <Transform target="angle" value="[SECOND] % 12 &lt; 7 ? 2.4 * sin(rad(0.36 * [MILLISECOND])) : 0" />
+          <Image resource="[COMPLICATION.PHOTO_IMAGE]" />
+        </PartImage>
+      </Complication>
+    </ComplicationSlot>
+
+    <DigitalClock x="75" y="50" width="300" height="104">
+      <TimeText format="h:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="300" height="104">
+        <Variant mode="AMBIENT" target="alpha" value="0" />
+        <Font family="SYNC_TO_DEVICE" size="98" weight="BOLD" color="#ffffffff" />
+      </TimeText>
+      <TimeText format="h:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="300" height="104" alpha="0">
+        <Variant mode="AMBIENT" target="alpha" value="255" />
+        <Font family="SYNC_TO_DEVICE" size="98" weight="LIGHT" color="#ffd9cbea" />
+      </TimeText>
+    </DigitalClock>
+
+    <!-- The day; after a reward, what was earned stands here for a while. -->
+    <ComplicationSlot x="105" y="28" width="240" height="30" slotId="4" name="slot_news" displayName="slot_news" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
+      <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.NewsSource" primaryProviderType="LONG_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+      <BoundingBox x="0" y="0" width="240" height="30" />
+      <Complication type="LONG_TEXT">
+        <PartText x="0" y="0" width="240" height="30"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="#fffff3d6"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="EMPTY">
+        <PartText x="0" y="0" width="240" height="30"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" color="#e6ffffff"><Template>%s, %s %d<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[MONTH_S]" /><Parameter expression="[DAY]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+
+    <ComplicationSlot x="28" y="188" width="108" height="100" slotId="2" name="slot_left" displayName="slot_left" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
+      <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.BeadsSource" primaryProviderType="SHORT_TEXT" defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" />
+      <BoundingBox x="0" y="0" width="108" height="100" />
+      <Complication type="SHORT_TEXT">
+        <Group name="left" x="0" y="0" width="108" height="100">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <PartImage x="36" y="2" width="36" height="36"><Image resource="[COMPLICATION.SMALL_IMAGE]" /></PartImage>
+          <PartImage x="36" y="2" width="36" height="36" tintColor="#ffffffff"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+          <PartText x="0" y="38" width="108" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="28" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="69" width="108" height="24"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#f2ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+        </Group>
+      </Complication>
+    </ComplicationSlot>
+
+    <ComplicationSlot x="314" y="188" width="108" height="100" slotId="3" name="slot_right" displayName="slot_right" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" isCustomizable="TRUE">
+      <DefaultProviderPolicy primaryProvider="@WATCH@/com.nativelongisland.onthissite.watch.TodaySource" primaryProviderType="RANGED_VALUE" defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" />
+      <BoundingBox x="0" y="0" width="108" height="100" />
+      <!-- three beads, one for each daily task -->
+      <Complication type="RANGED_VALUE">
+        <Group name="tasks" x="0" y="0" width="108" height="100">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <PartDraw x="12" y="6" width="24" height="28">
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Stroke color="#b3ffffff" thickness="2" /></RoundRectangle>
+          </PartDraw>
+          <PartDraw x="12" y="6" width="24" height="28">
+            <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt; 0.5 ? 255 : 0" />
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Fill color="#ffb58ee0" /><Stroke color="#fff3eafc" thickness="2" /></RoundRectangle>
+            <Ellipse x="7" y="4" width="10" height="5"><Fill color="#ff3d2160" /></Ellipse>
+          </PartDraw>
+          <PartDraw x="42" y="6" width="24" height="28">
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Stroke color="#b3ffffff" thickness="2" /></RoundRectangle>
+          </PartDraw>
+          <PartDraw x="42" y="6" width="24" height="28">
+            <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt; 1.5 ? 255 : 0" />
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Fill color="#ffb58ee0" /><Stroke color="#fff3eafc" thickness="2" /></RoundRectangle>
+            <Ellipse x="7" y="4" width="10" height="5"><Fill color="#ff3d2160" /></Ellipse>
+          </PartDraw>
+          <PartDraw x="72" y="6" width="24" height="28">
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Stroke color="#b3ffffff" thickness="2" /></RoundRectangle>
+          </PartDraw>
+          <PartDraw x="72" y="6" width="24" height="28">
+            <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt; 2.5 ? 255 : 0" />
+            <RoundRectangle x="2" y="2" width="20" height="24" cornerRadiusX="7" cornerRadiusY="5"><Fill color="#ffb58ee0" /><Stroke color="#fff3eafc" thickness="2" /></RoundRectangle>
+            <Ellipse x="7" y="4" width="10" height="5"><Fill color="#ff3d2160" /></Ellipse>
+          </PartDraw>
+          <PartText x="0" y="38" width="108" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="28" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="69" width="108" height="24"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#f2ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+        </Group>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+        <Group name="right" x="0" y="0" width="108" height="100">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <PartImage x="36" y="2" width="36" height="36"><Image resource="[COMPLICATION.SMALL_IMAGE]" /></PartImage>
+          <PartImage x="36" y="2" width="36" height="36" tintColor="#ffffffff"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+          <PartText x="0" y="38" width="108" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="28" weight="BOLD" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="69" width="108" height="24"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#f2ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+        </Group>
+      </Complication>
+    </ComplicationSlot>
+  </Scene>
+</WatchFace>

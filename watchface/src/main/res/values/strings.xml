@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="face">On This Site</string>
+    <string name="look">Look</string>
+    <string name="look_wampum">Wampum</string>
+    <string name="look_shore">Shore</string>
+    <string name="look_woods">Woods</string>
+    <string name="look_sunset">Sunset</string>
+    <string name="look_night">Night</string>
+    <string name="slot_figure">Your character</string>
+    <string name="slot_goal">Your steps and goal</string>
+    <string name="slot_left">Left</string>
+    <string name="slot_right">Right</string>
+    <string name="slot_news">The day, and what you earned</string>
+</resources>

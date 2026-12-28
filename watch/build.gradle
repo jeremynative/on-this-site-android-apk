@@ -1,0 +1,100 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+// The app on a Wear OS watch: it takes what the phone tells (WatchLink in app/) and gives it to the watch face.
+plugins {
+    id "com.android.application"
+}
+
+configurations {
+    faceChecker
+}
+
+dependencies {
+    // Google's checker: a watch takes a face from another app only with the word that this gives for that very file.
+    faceChecker "com.google.android.wearable.watchface.validator:validator-push-cli:1.1.0-alpha01"
+    implementation "com.google.android.gms:play-services-wearable:19.0.0"
+    implementation "androidx.wear.watchface:watchface-complications-data-source:1.2.1"
+    implementation "androidx.wear.watchfacepush:watchfacepush:1.0.0"
+}
+
+def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+
+android {
+    namespace = "com.nativelongisland.onthissite.watch"
+    compileSdk = 36
+    buildToolsVersion = "35.0.0"
+
+    defaultConfig {
+        // The phone's app and this one find each other by the same name and the same signature.
+        applicationId = "com.nativelongisland.onthissite"
+        minSdk = 34
+        targetSdk = 35
+        versionCode = Integer.parseInt((System.getenv("VERSION_CODE") ?: "17").toString())
+        versionName = (System.getenv("VERSION_NAME") ?: "0.1.16").toString()
+    }
+    signingConfigs {
+        release {
+            if (releaseKeystorePath) {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+        }
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            signingConfig = releaseKeystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+// The finished face (watchface/) with the checker's word, laid into this app: face.apk and face-token.txt (FacePush).
+abstract class CarryFace extends DefaultTask {
+    @InputFile abstract RegularFileProperty getFace()
+    @Input abstract Property<String> getWatchApp()
+    @Classpath abstract ConfigurableFileCollection getChecker()
+    @OutputDirectory abstract DirectoryProperty getInto()
+    @Inject abstract ExecOperations getExec()
+
+    @TaskAction void carry() {
+        def said = new ByteArrayOutputStream()
+        def answer = exec.javaexec {
+            classpath = checker
+            mainClass = "com.google.android.wearable.watchface.validator.cli.DwfValidation"
+            args = ["--apk_path=" + face.get().asFile.path, "--package_name=" + watchApp.get()]
+            standardOutput = said
+            errorOutput = said
+            ignoreExitValue = true
+        }
+        def words = said.toString("UTF-8"), token = words =~ /generated token: (\S+)/
+        if (answer.exitValue != 0 || !token.find()) throw new GradleException("The watch face did not pass Google's checker:\n" + words)
+        new File(into.get().asFile, "face.apk").bytes = face.get().asFile.bytes
+        new File(into.get().asFile, "face-token.txt").setText(token.group(1), "UTF-8")
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def kind = variant.name
+        def task = tasks.register("carryFace${kind.capitalize()}", CarryFace) {
+            dependsOn(":watchface:assemble${kind.capitalize()}")
+            face.set(rootProject.file("watchface/build/outputs/apk/${kind}/watchface-${kind}.apk"))
+            watchApp.set(variant.applicationId)
+            checker.from(configurations.faceChecker)
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(task) { it.into }
+    }
+}
