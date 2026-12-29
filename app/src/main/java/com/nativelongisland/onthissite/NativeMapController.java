@@ -475,6 +475,10 @@ final class NativeMapController {
     // steps, each a picture's number and how long it stands.
     private static final String MY_FIGURE_IMAGE = "nli-my-figure";
     private static final String MY_FIGURE_LAYER_ID = "nli-my-figure";
+    // What it says has a layer of its own over the names of the places; the figure itself stands under them (Jeremy, 2026-12-29: his
+    // character and the people "never block any of the site label text").
+    private static final String MY_FIGURE_WORDS_LAYER_ID = "nli-my-figure-words";
+    private static final String NAMES_BEGIN_LAYER_ID = "nli-territory-labels";
     // A calendar sign stands this far from its place, in dp, to the right and up.
     private static final int CALENDAR_SIGN_RIGHT = 12;
     private static final int CALENDAR_SIGN_UP = 10;
@@ -499,7 +503,7 @@ final class NativeMapController {
     private static final double MAX_ZOOM = 20.0;
     // How everybody grows near the ground, the people from zoom 17 on and the animals. Zoom, size (1 = 34 dp for a person).
     private static final float[][] GROWTH_SIZES = { { 14, 1f }, { 16, 1.2f }, { 17, 2f }, { 18, 3.3f }, { 19, 5f }, { 20, 5.8f } };
-    private final java.util.concurrent.ConcurrentHashMap<String, Bitmap> myFigureWalkPictures = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, FigurePicture> myFigureWalkPictures = new java.util.concurrent.ConcurrentHashMap<>();
     private double[] myFigureWalk;
     private String myFigureWalkPicture = "";
     private long myFigureWalkAt;
@@ -1040,7 +1044,7 @@ final class NativeMapController {
         if (myFigureName.isEmpty() || suggestionMapPickMode || routedGestureMoved) return false;
         // (far out it is less than a finger wide)
         float edge = Math.max(dp(7), dp(19) - dp(17) * sizeAt(MY_FIGURE_SIZES, map.getCameraPosition().zoom));
-        List<Feature> figure = map.queryRenderedFeatures(new RectF(at.x - edge, at.y - edge, at.x + edge, at.y + edge), MY_FIGURE_LAYER_ID);
+        List<Feature> figure = map.queryRenderedFeatures(new RectF(at.x - edge, at.y - edge, at.x + edge, at.y + edge), MY_FIGURE_LAYER_ID, MY_FIGURE_WORDS_LAYER_ID);
         if (figure == null || figure.isEmpty()) return false;
         return calendarSignsAt(at).isEmpty();
     }
@@ -1814,18 +1818,27 @@ final class NativeMapController {
                     iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_VIEWPORT),
                     iconAllowOverlap(true), iconIgnorePlacement(true)
                 ), "nli-site-point-circles");
-            style.addLayer(movingAnimalLayer("nli-moving-dog-icons", MOVING_FEATURE_SOURCE_ID));
-            style.addLayer(movingAnimalLayer(ROAMING_ANIMAL_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
-            style.addLayer(movingWhaleLayer("nli-moving-whale-icons", MOVING_FEATURE_SOURCE_ID));
-            style.addLayer(movingWhaleLayer(ROAMING_WHALE_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
-            style.addLayer(movingShipLayer("nli-moving-ship-icons", MOVING_FEATURE_SOURCE_ID));
-            style.addLayer(movingShipLayer(ROAMING_SHIP_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
+            // Over the pins and under the names: nothing that moves hides the name of a place.
+            style.addLayerBelow(movingAnimalLayer("nli-moving-dog-icons", MOVING_FEATURE_SOURCE_ID), NAMES_BEGIN_LAYER_ID);
+            style.addLayerBelow(movingAnimalLayer(ROAMING_ANIMAL_LAYER_ID, ROAMING_FEATURE_SOURCE_ID), NAMES_BEGIN_LAYER_ID);
+            style.addLayerBelow(movingWhaleLayer("nli-moving-whale-icons", MOVING_FEATURE_SOURCE_ID), NAMES_BEGIN_LAYER_ID);
+            style.addLayerBelow(movingWhaleLayer(ROAMING_WHALE_LAYER_ID, ROAMING_FEATURE_SOURCE_ID), NAMES_BEGIN_LAYER_ID);
+            style.addLayerBelow(movingShipLayer("nli-moving-ship-icons", MOVING_FEATURE_SOURCE_ID), NAMES_BEGIN_LAYER_ID);
+            style.addLayerBelow(movingShipLayer(ROAMING_SHIP_LAYER_ID, ROAMING_FEATURE_SOURCE_ID), NAMES_BEGIN_LAYER_ID);
             style.addLayer(movingLabelLayer("nli-moving-feature-labels", MOVING_FEATURE_SOURCE_ID));
             style.addLayer(movingLabelLayer(ROAMING_LABEL_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
-            // Nothing hides where somebody is on their own map but the days of the calendar.
-            style.addLayer(new SymbolLayer(MY_FIGURE_LAYER_ID, MY_FIGURE_SOURCE_ID)
+            // One's own character stands over all of them, under the names too, and what it says over everything but the days of the
+            // calendar. The page keeps its bubble off the names.
+            style.addLayerBelow(new SymbolLayer(MY_FIGURE_LAYER_ID, MY_FIGURE_SOURCE_ID)
                 .withProperties(
                     iconImage(Expression.get("picture")), iconSize(myFigureSize()), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    iconAllowOverlap(true), iconIgnorePlacement(true)
+                ), NAMES_BEGIN_LAYER_ID);
+            style.addLayer(new SymbolLayer(MY_FIGURE_WORDS_LAYER_ID, MY_FIGURE_SOURCE_ID)
+                .withFilter(Expression.has("words"))
+                .withProperties(
+                    iconImage(Expression.get("words")), iconSize(myFigureSize()), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    org.maplibre.android.style.layers.PropertyFactory.iconOffset(Expression.raw("[\"array\",\"number\",2,[\"get\",\"words_up\"]]")),
                     iconAllowOverlap(true), iconIgnorePlacement(true)
                 ));
             showMyFigure(style);
@@ -2230,10 +2243,44 @@ final class NativeMapController {
             return;
         }
         int picture = myFigureSteps.length == 0 ? 0 : myFigureSteps[myFigureStep][0];
-        String image = MY_FIGURE_IMAGE + "-" + (walks ? myFigureWalkPicture : myFigureName + "-" + picture);
-        if (style.getImage(image) == null) style.addImage(image, walks ? myFigureWalkPictures.get(myFigureWalkPicture) : myFigurePictures[picture]);
+        String image = MY_FIGURE_IMAGE + "-" + (walks ? myFigureWalkPicture : myFigureName + "-" + picture), said = "";
+        FigurePicture walking = walks ? myFigureWalkPictures.get(myFigureWalkPicture) : null;
+        if (style.getImage(image) == null) style.addImage(image, walking != null ? walking.figure : myFigurePictures[picture]);
+        if (walking != null && walking.words != null) {
+            if (style.getImage(image + "-words") == null) style.addImage(image + "-words", walking.words);
+            said = ",\"words\":" + JSONObject.quote(image + "-words") + ",\"words_up\":[0," + -walking.up + "]";
+        }
         source.setGeoJson("{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[" + place[0] + "," + place[1] + "]},\"properties\":{\"picture\":"
-            + JSONObject.quote(image) + "}}");
+            + JSONObject.quote(image) + said + "}}");
+    }
+
+    /** One of its pictures from the page: the figure, and over it what it says, cut apart so that the names can stand between them. */
+    private static final class FigurePicture {
+        final Bitmap figure;
+        final Bitmap words;
+        /** How far the words stand over the feet, in the picture's own points (the map multiplies it by the size). */
+        final float up;
+
+        FigurePicture(Bitmap whole, int rows, int density) {
+            int over = rows > 0 ? whole.getHeight() - rows : 0;
+            boolean apart = over > 0;
+            figure = apart ? Bitmap.createBitmap(whole, 0, over, whole.getWidth(), rows) : whole;
+            words = apart ? Bitmap.createBitmap(whole, 0, 0, whole.getWidth(), over) : null;
+            up = rows * 160f / density;
+            // The map divides a picture's size by its density.
+            figure.setDensity(density);
+            if (words != null) words.setDensity(density);
+        }
+
+        long bytes() {
+            return figure.getByteCount() + (words == null ? 0L : words.getByteCount());
+        }
+    }
+
+    /** "…~120": the lowest 120 rows are the figure, the rest is its bubble (forApp in shared-figure-walks.js). 0 without a bubble. */
+    private static int figureRows(String name) {
+        java.util.regex.Matcher rows = java.util.regex.Pattern.compile("~(\\d{1,4})$").matcher(name);
+        return rows.find() ? Integer.parseInt(rows.group(1)) : 0;
     }
 
     boolean hasMyFigurePicture(String name) {
@@ -2247,11 +2294,10 @@ final class NativeMapController {
             byte[] bytes = android.util.Base64.decode(picture.substring(picture.indexOf(',') + 1), android.util.Base64.DEFAULT);
             Bitmap read = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
             if (read == null) return false;
-            read.setDensity(Math.max(80, density));
             long kept = read.getByteCount();
-            for (Bitmap one : myFigureWalkPictures.values()) kept += one.getByteCount();
+            for (FigurePicture one : myFigureWalkPictures.values()) kept += one.bytes();
             if (myFigureWalkPictures.size() >= MY_FIGURE_PICTURES || kept > MY_FIGURE_BYTES) myFigureWalkPictures.clear();
-            myFigureWalkPictures.put(name, read);
+            myFigureWalkPictures.put(name, new FigurePicture(read, figureRows(name), Math.max(80, density)));
             return true;
         } catch (IllegalArgumentException unreadable) {
             return false;
@@ -3738,6 +3784,7 @@ final class NativeMapController {
         setLayerVisibility(style, "nli-user-location-outer", !profileMode);
         setLayerVisibility(style, "nli-user-location-inner", !profileMode);
         setLayerVisibility(style, MY_FIGURE_LAYER_ID, !profileMode);
+        setLayerVisibility(style, MY_FIGURE_WORDS_LAYER_ID, !profileMode);
         setLayerVisibility(style, "nli-story-markers", !profileMode);
         setLayerVisibility(style, STORY_PHOTO_LAYER_ID, !profileMode);
         setLayerVisibility(style, STORY_PHOTO_BADGE_LAYER_ID, !profileMode);
