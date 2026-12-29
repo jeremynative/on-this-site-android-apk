@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The keyboard no longer covers what you write. On phones with Android 15 or later it lay over the box in the Feedback form and elsewhere; now the page ends where the keyboard begins.
+  Test: Open Feedback and press the Message box. The box, and "Send feedback" under it, stay in view above the keyboard. Close the keyboard: the page fills the screen again. Try the search box and Log in the same way.
 - Names of places stay readable: your character and the animals no longer stand over them. They pass beneath the names, and what your character says is drawn above.
   Test: Log in, open the map and move close to a place where your character is, or an animal. When it passes the name of a place, you can still read the whole name. Its bubble is as before.
 - The animals on the map are painted anew, in color and with more detail, as they are on the 3D map. Every bird has wings of its own, and the whale is a right whale, the kind that swims off Long Island.

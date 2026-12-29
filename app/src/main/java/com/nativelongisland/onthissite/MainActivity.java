@@ -578,6 +578,7 @@ public class MainActivity extends Activity {
         webView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         webView.setOnApplyWindowInsetsListener((view, insets) -> {
             updateNativeSafeInsets(insets);
+            keepPageAboveKeyboard(insets);
             return insets;
         });
         if (nativeMapEnabled) {
@@ -1145,6 +1146,22 @@ public class MainActivity extends Activity {
                 null
             );
         });
+    }
+
+    /**
+     * The page ends where the keyboard begins. From Android 15 on the window reaches from edge to edge and the system no
+     * longer makes it shorter for the keyboard, which then covered the box somebody wrote in (their feedback, 2026-12-29).
+     * The page keeps its own room for the navigation bar, so only what the keyboard takes beyond that bar comes off.
+     */
+    private void keepPageAboveKeyboard(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT < 35 || insets == null) return;
+        if (!(webView.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+        FrameLayout.LayoutParams place = (FrameLayout.LayoutParams) webView.getLayoutParams();
+        int keyboard = Math.max(0, insets.getInsets(WindowInsets.Type.ime()).bottom
+            - insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()).bottom);
+        if (place.bottomMargin == keyboard) return;
+        place.bottomMargin = keyboard;
+        webView.setLayoutParams(place);
     }
 
     float safeInsetTopCss() {
