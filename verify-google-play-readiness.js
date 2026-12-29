@@ -51,7 +51,7 @@ for (const [file, word, other] of [["watch/src/main/res/values/wear.xml", "on_th
   requireMatch(read(other), new RegExp(`"${word}"`), `${other} must ask for ${word}.`);
 }
 // "Connect my watch" on the phone opens this address on the watch.
-requireMatch(read("watch/src/steps/AndroidManifest.xml"), /android:scheme="onthissite-watch" android:host="steps"/, "The watch must open the question that the phone asks for.");
+for (const place of ["steps", "face"]) requireMatch(read("watch/src/steps/AndroidManifest.xml"), new RegExp(`<data android:scheme="onthissite-watch" />[\\s\\S]{0,200}<data android:host="${place}" />|android:scheme="onthissite-watch" android:host="${place}"`), `The watch must open what the phone asks for: ${place}.`);
 requireMatch(read("app/src/main/java/com/nativelongisland/onthissite/WatchApp.java"), /"onthissite-watch:\/\/steps"/, "The phone must open the watch's question.");
 requireMatch(appGradle, /releaseNativeAbis[\s\S]*?RELEASE_ABIS[\s\S]*?abiFilters\.addAll\(releaseNativeAbis\)/,
   "Release packaging must accept the audited distribution-specific ABI list.");
