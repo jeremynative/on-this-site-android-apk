@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The watch face keeps going past your goal for the day. The white beads around the edge turn purple one after another, and after twice your goal they turn red.
+  Test: On a day when you walk more than your goal, look at the watch face. The first beads at the top are purple, and more turn purple as you walk. Past twice your goal they turn red.
 - The copy for Google Play counts steps now too, by the phone and by our own app on the watch. The copy from GitHub is the same as before.
   Test: Nothing new to see in this copy. Open the walk: your steps are there as before.
 - On the day you connect your watch, its new steps are added to the steps your phone already had. Until now the walk stood still until the watch had counted more than the phone.

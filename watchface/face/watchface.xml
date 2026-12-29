@@ -2,7 +2,7 @@
 <!-- The watch face "On This Site" (Jeremy, 2026-12-27: "a custom watchface that features my character from the app ... customize it
      and have it sync rewards and stuff"). It holds no code: Android draws it. The steps are the watch's own; the figure, the goal,
      the beads and what is left today come from the watch app (watch/), which has them from the phone. @WATCH@ is that app's package.
-     Around the edge lie sixty beads, one for each sixtieth of the day's goal. In the always-on view only the time and the figure stay. -->
+     Around the edge lie sixty beads, one for each sixtieth of the day's goal. Past the goal they turn purple, then red. In the always-on view only the time and the figure stay. -->
 <WatchFace width="450" height="450" clipShape="CIRCLE">
   <Metadata key="CLOCK_TYPE" value="DIGITAL" />
   <Metadata key="PREVIEW_TIME" value="10:08:32" />
@@ -55,6 +55,22 @@
           <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="1">
             <Transform target="endAngle" value="clamp(6 * floor(60 * [STEP_COUNT] / [COMPLICATION.RANGED_VALUE_MAX]), 0.1, 359)" />
             <Stroke color="#fffffaf0" thickness="13" dashIntervals="16.3 6" />
+          </Arc>
+        </PartDraw>
+        <!-- Past the goal the beads go on (Jeremy, 2026-12-28: "another tier purple then red when you go over 10k"): one after another
+             they turn purple, and after twice the goal red. -->
+        <PartDraw x="0" y="0" width="450" height="450">
+          <Transform target="alpha" value="60 * ([STEP_COUNT] - 1 * [COMPLICATION.RANGED_VALUE_MAX]) &gt;= [COMPLICATION.RANGED_VALUE_MAX] ? 255 : 0" />
+          <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="1">
+            <Transform target="endAngle" value="clamp(6 * floor(60 * ([STEP_COUNT] - 1 * [COMPLICATION.RANGED_VALUE_MAX]) / [COMPLICATION.RANGED_VALUE_MAX]), 0.1, 359)" />
+            <Stroke color="#ff8a4fc7" thickness="13" dashIntervals="16.3 6" />
+          </Arc>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="450" height="450">
+          <Transform target="alpha" value="60 * ([STEP_COUNT] - 2 * [COMPLICATION.RANGED_VALUE_MAX]) &gt;= [COMPLICATION.RANGED_VALUE_MAX] ? 255 : 0" />
+          <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="1">
+            <Transform target="endAngle" value="clamp(6 * floor(60 * ([STEP_COUNT] - 2 * [COMPLICATION.RANGED_VALUE_MAX]) / [COMPLICATION.RANGED_VALUE_MAX]), 0.1, 359)" />
+            <Stroke color="#ffd8342b" thickness="13" dashIntervals="16.3 6" />
           </Arc>
         </PartDraw>
         </Group>
