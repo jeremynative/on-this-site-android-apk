@@ -252,7 +252,6 @@ public class StepsWidget extends AppWidgetProvider {
         // (the narrowest card gives its words the room that its height would give the picture)
         if (narrow && layout == R.layout.widget_steps_medium && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) views.setViewLayoutWidth(R.id.widget_ring, 92, android.util.TypedValue.COMPLEX_UNIT_DIP);
         views.setOnClickPendingIntent(R.id.widget_root, opening(app, 1, hide ? "beads" : "walk"));
-        views.setViewVisibility(R.id.widget_goal, hide && !(brief && points) ? View.GONE : View.VISIBLE);
         if (walking) {
             String count = count(steps);
             SpannableString words = new SpannableString(count + (steps == 1 ? " step" : " steps"));
@@ -262,7 +261,7 @@ public class StepsWidget extends AppWidgetProvider {
             views.setContentDescription(R.id.widget_ring, app.getString(R.string.widget_ring, count, count(goal)));
         } else {
             views.setTextViewText(R.id.widget_steps, app.getString(R.string.widget_name));
-            if (hide) views.setTextViewText(R.id.widget_goal, points ? app.getString(R.string.widget_points, count(state.optInt("points"))) : "");
+            if (hide) views.setTextViewText(R.id.widget_goal, brief && points ? app.getString(R.string.widget_points, count(state.optInt("points"))) : app.getString(R.string.widget_beads));
             else views.setTextViewText(R.id.widget_goal, app.getString(signed ? (brief ? R.string.widget_begin_short : R.string.widget_begin) : brief ? R.string.widget_sign_in_short : R.string.widget_sign_in));
             views.setContentDescription(R.id.widget_ring, "");
         }

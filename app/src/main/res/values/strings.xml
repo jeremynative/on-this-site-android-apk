@@ -17,6 +17,7 @@
     <string name="widget_name">On This Site</string>
     <string name="widget_description">Your steps and your goal for the day, your character, your beads, and what is left to find today and this week.</string>
     <string name="widget_ring">%1$s steps today, of %2$s</string>
+    <string name="widget_beads">Your wampum</string>
     <string name="widget_goal">of your goal of %1$s today</string>
     <string name="widget_goal_short">of %1$s today</string>
     <string name="widget_goal_reached">You reached your goal of %1$s</string>
