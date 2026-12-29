@@ -4,6 +4,10 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Walking and steps can be switched off, for anyone who doesn't walk or would rather not see it. The switch is at the bottom of the walk with Stephen Talkhouse, and behind the walking figure on the map. It holds on all your devices, and what you walked is kept. The widget and our watch face show no steps then.
+  Test: Log in, press the walking figure on the map and switch Walking and steps off. The walking figure goes from the map, Walk goes from your profile, and the widget shows your wampum without steps. Then open your profile, Account, and switch it on again: your steps are there as before.
+- Your profile shows how to put our watch face on your watch: open your profile, Account, and look for "The watch face for your" watch. One press on the phone opens it on the watch.
+  Test: Wear your watch, open your profile and press Account. Press "Put the watch face on my watch". On This Site opens on the watch. If the watch asks, press Allow, and our watch face is on. With our watch app of before, press "Put the watch face on" there.
 - The watch face keeps going past your goal for the day. The white beads around the edge turn purple one after another, and after twice your goal they turn red.
   Test: On a day when you walk more than your goal, look at the watch face. The first beads at the top are purple, and more turn purple as you walk. Past twice your goal they turn red.
 - The copy for Google Play counts steps now too, by the phone and by our own app on the watch. The copy from GitHub is the same as before.

@@ -20,7 +20,8 @@ public class GoalSource extends Source {
     @Override
     ComplicationData data(ComplicationType type, boolean sample) {
         int goal = sample ? 10000 : Kept.goal(this);
-        return new RangedValueComplicationData.Builder(0, 0, goal, text(getString(R.string.goal, Kept.count(goal))))
+        // (a 1 tells the watch face to show no steps: they switched walking off)
+        return new RangedValueComplicationData.Builder(!sample && Kept.state(this).optBoolean("hide") ? 1 : 0, 0, goal, text(getString(R.string.goal, Kept.count(goal))))
             .setText(text(Kept.count(goal))).setTapAction(open()).build();
     }
 }

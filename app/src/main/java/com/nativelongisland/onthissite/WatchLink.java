@@ -45,6 +45,8 @@ final class WatchLink {
                 for (String name : new String[] { "goal", "points", "day", "tasks", "next", "week" }) if (said.has(name)) state.put(name, said.get(name));
                 if (news.has("words")) state.put("news", news);
                 if (said.optBoolean("walking")) state.put("walking", true);
+                // (they switched walking off: the watch face shows no steps then)
+                if (said.optBoolean("hide")) state.put("hide", true);
             }
             boolean drawn = id > 0 && !figure.isEmpty() && !"none".equals(figure) && file.isFile();
             String told = state + "|" + (drawn ? figure : "");

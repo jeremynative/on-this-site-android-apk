@@ -55,22 +55,30 @@ final class WatchApp {
                 then.accept(false);
                 return;
             }
-            Intent page = new Intent(Intent.ACTION_VIEW, Uri.parse("onthissite-watch://steps")).addCategory(Intent.CATEGORY_BROWSABLE);
-            ListenableFuture<Void> opening = new RemoteActivityHelper(app).startRemoteActivity(page, watch.getId());
-            opening.addListener(() -> {
-                boolean opened = false;
-                try {
-                    opening.get();
-                    opened = true;
-                } catch (Exception error) {
-                    Log.w(TAG, "The question could not be opened on the watch.", error);
-                }
-                then.accept(opened);
-            }, ContextCompat.getMainExecutor(app));
+            bringUp(app, watch, "onthissite-watch://steps", then);
         });
     }
 
-    /** "look": say what is there. "get": open the Play Store on the watch, then say so. */
+    /** Opens an address on that watch, and says whether it opened. */
+    private static void bringUp(Context app, Node watch, String address, Consumer<Boolean> then) {
+        Intent page = new Intent(Intent.ACTION_VIEW, Uri.parse(address)).addCategory(Intent.CATEGORY_BROWSABLE);
+        ListenableFuture<Void> opening = new RemoteActivityHelper(app).startRemoteActivity(page, watch.getId());
+        opening.addListener(() -> {
+            boolean opened = false;
+            try {
+                opening.get();
+                opened = true;
+            } catch (Exception error) {
+                Log.w(TAG, address + " could not be opened on the watch.", error);
+            }
+            then.accept(opened);
+        }, ContextCompat.getMainExecutor(app));
+    }
+
+    /**
+     * "look": say what is there. "get": open the Play Store on the watch, then say so. "open": our own app there, which
+     * puts the watch face on (Jeremy, 2026-12-28: no "easy or obvious way to instruct the user to use the app's watch face").
+     */
     static void run(MainActivity activity, String what) {
         Context app = activity.getApplicationContext();
         Task<List<Node>> near = Wearable.getNodeClient(app).getConnectedNodes();
@@ -88,28 +96,21 @@ final class WatchApp {
             // The one that still lacks the app comes first, and one beside the phone before one that is away.
             for (Node node : near.getResult()) if (watch == null || rank(node, have) > rank(watch, have)) watch = node;
             boolean has = watch != null && have.contains(watch.getId());
-            if (!"get".equals(what) || watch == null || !fromStore(app)) answer(activity, watch, has, "");
-            else open(activity, watch, has);
+            Node there = watch;
+            Consumer<Boolean> say = opened -> answer(activity, there, has, opened ? "opened" : "away");
+            if (has && "open".equals(what)) {
+                // (our watch app of before knows only the other address, and its page has the button for the watch face)
+                bringUp(app, there, "onthissite-watch://face", opened -> {
+                    if (opened) say.accept(true);
+                    else bringUp(app, there, "onthissite-watch://steps", say);
+                });
+            } else if (there != null && "get".equals(what) && fromStore(app)) bringUp(app, there, "market://details?id=com.nativelongisland.onthissite", say);
+            else answer(activity, there, has, "");
         });
     }
 
     private static int rank(Node node, Set<String> have) {
         return (have.contains(node.getId()) ? 0 : 2) + (node.isNearby() ? 1 : 0);
-    }
-
-    private static void open(MainActivity activity, Node watch, boolean has) {
-        Context app = activity.getApplicationContext();
-        Intent page = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.nativelongisland.onthissite")).addCategory(Intent.CATEGORY_BROWSABLE);
-        ListenableFuture<Void> opening = new RemoteActivityHelper(app).startRemoteActivity(page, watch.getId());
-        opening.addListener(() -> {
-            try {
-                opening.get();
-                answer(activity, watch, has, "opened");
-            } catch (Exception error) {
-                Log.w(TAG, "The Play Store could not be opened on the watch.", error);
-                answer(activity, watch, has, "away");
-            }
-        }, Runnable::run);
     }
 
     /**

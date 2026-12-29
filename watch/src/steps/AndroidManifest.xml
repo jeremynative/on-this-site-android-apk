@@ -9,13 +9,15 @@
     </queries>
 
     <application>
-        <!-- The phone's "Connect my watch" opens the question here. -->
+        <!-- The phone's "Connect my watch" opens the question here, and "Put the watch face on my watch" puts it on. -->
         <activity android:name="com.nativelongisland.onthissite.watch.WatchActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="onthissite-watch" android:host="steps" />
+                <data android:scheme="onthissite-watch" />
+                <data android:host="steps" />
+                <data android:host="face" />
             </intent-filter>
         </activity>
         <service
