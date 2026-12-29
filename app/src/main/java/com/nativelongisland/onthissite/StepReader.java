@@ -225,6 +225,11 @@ final class StepReader {
         }
     }
 
+    /** Google's step counter counts no more for us. */
+    static void stop(Context context) {
+        if (recorderAllowed(context)) FitnessLocal.getLocalRecordingClient(context).unsubscribe(LocalDataType.TYPE_STEP_COUNT_DELTA);
+    }
+
     // Asking to be counted again changes nothing, and renews what Android would forget after ten days. By the hour, so that a
     // day in which the clocks change still begins at midnight.
     private static void readRecorder(Context context, Consumer<JSONObject> answer) {

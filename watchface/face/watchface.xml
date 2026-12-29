@@ -43,6 +43,9 @@
       <!-- (what lies outside of this is not drawn) -->
       <BoundingBox x="0" y="0" width="450" height="450" />
       <Complication type="RANGED_VALUE">
+        <!-- Nothing of the steps for whoever switched walking off: GoalSource says 1 then. -->
+        <Group name="steps" x="0" y="0" width="450" height="450">
+          <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt; 0 ? 0 : 255" />
         <PartDraw x="0" y="0" width="450" height="450">
           <Variant mode="AMBIENT" target="alpha" value="0" />
           <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="359.9"><Stroke color="#66000000" thickness="22" /></Arc>
@@ -82,6 +85,7 @@
           <Variant mode="AMBIENT" target="alpha" value="0" />
           <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#e6ffffff"><Template>of %s steps<Parameter expression="numberFormat(&quot;#,###&quot;, [COMPLICATION.RANGED_VALUE_MAX])" /></Template></Font></Text>
         </PartText>
+        </Group>
       </Complication>
       <Complication type="EMPTY">
         <PartText x="125" y="356" width="200" height="38">

@@ -97,6 +97,11 @@ public class StepsWidget extends AppWidgetProvider {
             }
             edit.putString(PREF_STATE, said.toString()).putString(PREF_FIGURE, name).apply();
             if (!said.optBoolean("walking")) WatchSteps.forget(app);
+            // Switched off, on whichever device: this phone counts no more either.
+            if (said.optBoolean("hide") && !(!another && had.optBoolean("hide"))) {
+                prefs(app).edit().remove(PREF_DAYS).apply();
+                StepReader.stop(app);
+            }
             StepsTeller.follow(app, said);
             WatchLink.tell(app, said, name, new File(app.getFilesDir(), FIGURE_FILE));
             // (Google Play's copy has no widget to draw, but it tells the person's watch the same)
@@ -240,12 +245,14 @@ public class StepsWidget extends AppWidgetProvider {
     static RemoteViews views(Context app, int layout, Bitmap ring, boolean narrow) {
         RemoteViews views = new RemoteViews(app.getPackageName(), layout);
         JSONObject state = state(app);
-        boolean signed = state.optInt("id") > 0, walking = signed && state.optBoolean("walking"), small = layout == R.layout.widget_steps_small, brief = layout == R.layout.widget_steps_brief, row = brief || layout == R.layout.widget_steps_row, large = layout == R.layout.widget_steps_large;
+        // `hide`: they switched walking off (Jeremy, 2026-12-28), and the widget is about their wampum alone.
+        boolean signed = state.optInt("id") > 0, walking = signed && state.optBoolean("walking"), hide = signed && state.optBoolean("hide"), points = signed && state.has("points"), small = layout == R.layout.widget_steps_small, brief = layout == R.layout.widget_steps_brief, row = brief || layout == R.layout.widget_steps_row, large = layout == R.layout.widget_steps_large;
         int steps = stepsToday(app), goal = Math.max(1, state.optInt("goal", GOAL));
         views.setImageViewBitmap(R.id.widget_ring, ring);
         // (the narrowest card gives its words the room that its height would give the picture)
         if (narrow && layout == R.layout.widget_steps_medium && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) views.setViewLayoutWidth(R.id.widget_ring, 92, android.util.TypedValue.COMPLEX_UNIT_DIP);
-        views.setOnClickPendingIntent(R.id.widget_root, opening(app, 1, "walk"));
+        views.setOnClickPendingIntent(R.id.widget_root, opening(app, 1, hide ? "beads" : "walk"));
+        views.setViewVisibility(R.id.widget_goal, hide && !(brief && points) ? View.GONE : View.VISIBLE);
         if (walking) {
             String count = count(steps);
             SpannableString words = new SpannableString(count + (steps == 1 ? " step" : " steps"));
@@ -255,12 +262,12 @@ public class StepsWidget extends AppWidgetProvider {
             views.setContentDescription(R.id.widget_ring, app.getString(R.string.widget_ring, count, count(goal)));
         } else {
             views.setTextViewText(R.id.widget_steps, app.getString(R.string.widget_name));
-            views.setTextViewText(R.id.widget_goal, app.getString(signed ? (brief ? R.string.widget_begin_short : R.string.widget_begin) : brief ? R.string.widget_sign_in_short : R.string.widget_sign_in));
+            if (hide) views.setTextViewText(R.id.widget_goal, points ? app.getString(R.string.widget_points, count(state.optInt("points"))) : "");
+            else views.setTextViewText(R.id.widget_goal, app.getString(signed ? (brief ? R.string.widget_begin_short : R.string.widget_begin) : brief ? R.string.widget_sign_in_short : R.string.widget_sign_in));
             views.setContentDescription(R.id.widget_ring, "");
         }
         if (brief) return views;
 
-        boolean points = signed && state.has("points");
         views.setViewVisibility(R.id.widget_points_row, points ? View.VISIBLE : View.GONE);
         if (points) {
             views.setTextViewText(R.id.widget_points, app.getString(R.string.widget_points, count(state.optInt("points"))));

@@ -31,12 +31,13 @@ public class WatchActivity extends Activity {
     private static final int STEPS = 2;
     private View drawn;
     private String said = "", ofPhone = "";
-    private boolean busy, on, looked, stepsShut, called;
+    private boolean busy, on, looked, stepsShut, called, faceCalled;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        called = state == null && isCall(getIntent());
+        called = state == null && isCall(getIntent(), "steps");
+        faceCalled = state == null && isCall(getIntent(), "face");
         draw();
     }
 
@@ -44,15 +45,23 @@ public class WatchActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        called = isCall(intent);
+        called = isCall(intent, "steps");
+        faceCalled = isCall(intent, "face");
     }
 
-    /** The press on "Connect my watch" on the phone (WatchApp in app/): Android's question comes without a search for our button. */
-    private static boolean isCall(Intent intent) {
-        return intent != null && intent.getData() != null && "onthissite-watch".equals(intent.getData().getScheme());
+    /**
+     * The presses on "Connect my watch" and "Put the watch face on my watch" on the phone (WatchApp in app/): Android's
+     * question comes without a search for our button.
+     */
+    private static boolean isCall(Intent intent, String what) {
+        return intent != null && intent.getData() != null && "onthissite-watch".equals(intent.getData().getScheme()) && what.equals(intent.getData().getHost());
     }
 
     private void askWhenCalled() {
+        if (faceCalled && looked) {
+            faceCalled = false;
+            if (!on) press();
+        }
         if (!called || !StepsToPhone.wanted(this)) return;
         called = false;
         if (!StepsToPhone.allowed(this)) requestPermissions(new String[] { Manifest.permission.ACTIVITY_RECOGNITION }, STEPS);
