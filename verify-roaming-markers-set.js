@@ -27,8 +27,11 @@ const count = (text, part) => text.split(part).length - 1;
 // 1. One definition for each layer, used for both sources, twin directly above original.
 const twins = [["movingAnimalLayer", '"nli-moving-dog-icons"', "ROAMING_ANIMAL_LAYER_ID"], ["movingWhaleLayer", '"nli-moving-whale-icons"', "ROAMING_WHALE_LAYER_ID"],
   ["movingShipLayer", '"nli-moving-ship-icons"', "ROAMING_SHIP_LAYER_ID"], ["movingLabelLayer", '"nli-moving-feature-labels"', "ROAMING_LABEL_LAYER_ID"]];
-const order = twins.map(([make, original, twin]) => `            style.addLayer(${make}(${original}, MOVING_FEATURE_SOURCE_ID));\n            style.addLayer(${make}(${twin}, ROAMING_FEATURE_SOURCE_ID));\n`).join("");
+// (Whatever moves stands under the names of the places; only its own name stands over them. Jeremy, 2026-12-29.)
+const order = twins.map(([make, original, twin]) => [[original, "MOVING"], [twin, "ROAMING"]].map(([id, kind]) => { const layer = `${make}(${id}, ${kind}_FEATURE_SOURCE_ID)`; return make === "movingLabelLayer" ? `            style.addLayer(${layer});\n` : `            style.addLayerBelow(${layer}, NAMES_BEGIN_LAYER_ID);\n`; }).join("")).join("");
 assert(source.includes(order), "Each twin is added directly after its original, in the originals' order: animals and dog, whale, ship, names");
+assert(source.includes('NAMES_BEGIN_LAYER_ID = "nli-territory-labels"') && source.indexOf('new SymbolLayer("nli-territory-labels"') < source.indexOf('new SymbolLayer("nli-map-labels"') && source.indexOf('new SymbolLayer("nli-map-labels"') < source.indexOf('new SymbolLayer("nli-site-point-labels"'), "every name of a place stands over them");
+assert(/style\.addLayerBelow\(new SymbolLayer\(MY_FIGURE_LAYER_ID,[^;]*NAMES_BEGIN_LAYER_ID\);\s*style\.addLayer\(new SymbolLayer\(MY_FIGURE_WORDS_LAYER_ID,/.test(source), "one's own character stands under the names, what it says over them");
 for (const [make] of twins) {
   assert.equal(count(source, `${make}(`), 3, `${make} is defined once and used twice`);
   assert(method(`    private static SymbolLayer ${make}(String id, String source) {`).includes("return new SymbolLayer(id, source)"), `${make} builds the layer for the source it is given`);

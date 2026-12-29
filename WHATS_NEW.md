@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Names of places stay readable: your character and the animals no longer stand over them. They pass beneath the names, and what your character says is drawn above.
+  Test: Log in, open the map and move close to a place where your character is, or an animal. When it passes the name of a place, you can still read the whole name. Its bubble is as before.
 - The animals on the map are painted anew, in color and with more detail, as they are on the 3D map. Every bird has wings of its own, and the whale is a right whale, the kind that swims off Long Island.
   Test: Open the map and move closer to an animal, such as the turtle or the raccoon. You see its colors and markings. Wait for a bird to fly: an eagle has a white head and tail, a goose a black neck.
 - Walking and steps can be switched off, for anyone who doesn't walk or would rather not see it. The switch is behind the walking figure on the map. It holds on all your devices, and what you walked is kept.

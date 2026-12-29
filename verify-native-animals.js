@@ -14,7 +14,7 @@ assert(!ctx.window.NLI_SHARED_MAP_UTILS.nativeAnimalHtml(ctx.window.NLI_SHARED_M
 assert(source.includes('if (base.startsWith("animal-") && !base.startsWith("animal-dog-walking-") && !base.startsWith("animal-whale-walking-")) normalized.setDensity((int) (2 * android.util.DisplayMetrics.DENSITY_DEFAULT / (base.contains("-flying-") ? WINGS_ROOM : 1f)))'), 'Native animal sprites must retain logical size on high-density screens');
 // (Each of these layers is one definition used for the markers' source and for the animals' own: verify-roaming-markers-set.js.)
 for (const layer of ['dog', 'whale']) {
-  assert(source.includes('style.addLayer(moving'+(layer==='dog'?'Animal':'Whale')+'Layer("nli-moving-'+layer+'-icons", MOVING_FEATURE_SOURCE_ID));'), layer+' layer missing');
+  assert(source.includes('style.addLayerBelow(moving'+(layer==='dog'?'Animal':'Whale')+'Layer("nli-moving-'+layer+'-icons", MOVING_FEATURE_SOURCE_ID), NAMES_BEGIN_LAYER_ID);'), layer+' layer missing');
   const block=source.split('private static SymbolLayer moving'+(layer==='dog'?'Animal':'Whale')+'Layer(String id, String source) {')[1].split('\n    }')[0];
   assert(block.includes('iconSize(Expression.interpolate('), layer+' needs zoom scaling');
   assert(block.includes('Expression.linear(), Expression.zoom()'), layer+' must interpolate on camera zoom');
