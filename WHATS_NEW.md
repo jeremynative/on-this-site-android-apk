@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The animals on the map are painted anew, in color and with more detail, as they are on the 3D map. Every bird has wings of its own, and the whale is a right whale, the kind that swims off Long Island.
+  Test: Open the map and move closer to an animal, such as the turtle or the raccoon. You see its colors and markings. Wait for a bird to fly: an eagle has a white head and tail, a goose a black neck.
 - Walking and steps can be switched off, for anyone who doesn't walk or would rather not see it. The switch is behind the walking figure on the map. It holds on all your devices, and what you walked is kept.
   Test: Log in, press the walking figure on the map and switch Walking and steps off. The walking figure goes from the map, Walk goes from your profile, and the widget shows your wampum without steps. Then open your profile, Account, and switch it on again: your steps are there as before.
 - Your profile shows how to put our watch face on your watch: open your profile, Account, and look for "The watch face for your" watch. One press on the phone opens it on the watch.

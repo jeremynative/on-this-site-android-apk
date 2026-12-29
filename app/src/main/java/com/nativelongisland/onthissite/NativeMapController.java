@@ -433,6 +433,7 @@ final class NativeMapController {
     private static final String[] BIRD_FLAP_ORDER = { "up", "mid", "down", "mid" };
     private static final long BIRD_FLAP_FRAME_MS = 125L;
     private static final float BIRD_FLAP_VIEW_PAD = 0.5f;
+    private static final float WINGS_ROOM = 1.6f; // the website's .nli-animal-flight
     // "nli-icon-animal-<shape>-flying-" -> its frames by name, each as [facing right, facing left].
     private final java.util.Map<String, java.util.Map<String, Bitmap[]>> birdFlapFrames = new java.util.HashMap<>();
     private String[] flappingBirdImages = new String[0];
@@ -442,7 +443,7 @@ final class NativeMapController {
     // Everybody moves as they go, as on the website and in the headset (Jeremy, 2026-12-26: "give them a subtle bounce and
     // angle when moving like in the quest 3 and same with the animals they can get a 2d 3-4 frame animation for movement").
     // An animal has four pictures of a step ("animal-<name>-walking-1" to "-4", from the website's
-    // scripts/draw-animal-steps.mjs); a person's own picture sways over their feet, drawn again for each step.
+    // scripts/draw-animals.py); a person's own picture sways over their feet, drawn again for each step.
     private static final long STEP_MS = 220L;
     private static final int SWAY_STEPS = 12; // 12 x 220 ms = the website's 2.6 s for a left and a right step
     private static final double STEPS_MIN_ZOOM = 10d; // the website's zoom 11: further out nobody could see it
@@ -455,7 +456,7 @@ final class NativeMapController {
     // Near the ground everybody grows as large as one's own figure (Jeremy, 2026-12-27: "allow any animal or bio icon to be
     // zoomed in to the same extent as the user's character size too"). Whoever is in view there has a finer picture, under a
     // name of its own (a picture of another size may not take an old one's name), and gives it back further out. The pictures
-    // are assets/map-icons/fine, drawn by the website's draw-people-icons.mjs and draw-animal-steps.mjs with --fine.
+    // are assets/map-icons/fine, drawn by the website's draw-people-icons.mjs and draw-animals.py.
     private static final String NEAR_PICTURE = "-near";
     private static final double NEAR_GROUND_ZOOM = 16.4d; // the website's 17.4
     private static final float NEAR_VIEW_PAD = 0.3f;
@@ -2940,18 +2941,20 @@ final class NativeMapController {
             try (InputStream input = activity.getAssets().open("assets/map-icons/" + filename)) {
                 Bitmap source = BitmapFactory.decodeStream(input);
                 if (source == null || source.getWidth() < 1 || source.getHeight() < 1) continue;
-                // People are drawn at twice the pixels, which the map shows at the same size: near the ground they are larger
-                // than 64 pixels, and their clothes and hats stay sharp.
+                // People and animals are drawn at twice the pixels, which the map shows at the same size: near the ground they
+                // are larger than 64 pixels, and a phone's screen has three of its own for each.
                 Bitmap own = base.startsWith("person-") ? peoplesOwnPictures.get(base.substring("person-".length())) : null;
-                Bitmap normalized = inSquare(own != null ? own : source, base.startsWith("person-") ? 2 : 1,
+                boolean animal = base.startsWith("animal-") || "dog-moving-icon".equals(base) || "whaling-moving-whale".equals(base);
+                Bitmap normalized = inSquare(own != null ? own : source, animal || base.startsWith("person-") ? 2 : 1,
                     base.startsWith("person-") && !"person-biography-marker".equals(base));
                 // These are fixed-size sprites, not device-density photographs.
                 // Otherwise MapLibre divides their visible size by screen density.
-                if (base.startsWith("animal-") && !base.startsWith("animal-dog-walking-") && !base.startsWith("animal-whale-walking-")) normalized.setDensity(android.util.DisplayMetrics.DENSITY_DEFAULT);
+                // Wings take room: a bird in the air is shown larger than at rest, as on the website, so that its body keeps its size.
+                if (base.startsWith("animal-") && !base.startsWith("animal-dog-walking-") && !base.startsWith("animal-whale-walking-")) normalized.setDensity((int) (2 * android.util.DisplayMetrics.DENSITY_DEFAULT / (base.contains("-flying-") ? WINGS_ROOM : 1f)));
                 boolean aStep = base.startsWith("animal-") && base.contains("-walking-");
                 if (!aStep) style.addImage("nli-icon-" + base, normalized);
                 if (base.startsWith("person-")) keepStepPicture(base, normalized, null);
-                if ("dog-moving-icon".equals(base) || "whaling-moving-whale".equals(base) || base.startsWith("animal-")) {
+                if (animal) {
                     Matrix mirror = new Matrix();
                     mirror.preScale(-1f, 1f);
                     Bitmap mirrored = Bitmap.createBitmap(normalized, 0, 0, normalized.getWidth(), normalized.getHeight(), mirror, true);
