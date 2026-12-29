@@ -1315,6 +1315,8 @@ if (!bundledMobileJs.includes("window.AndroidApp.chooseCommentPhoto(token)")) {
   throw new Error("The bundled mobile runtime must use the token-protected native comment-photo library bridge.");
 }
 requireText("updateNativeSafeInsets(insets);", "Android shell must capture current window insets instead of padding the WebView.");
+requireText("keepPageAboveKeyboard(insets);", "On Android 15 and later the page must end where the keyboard begins, or it covers the box somebody writes in.");
+requireText("insets.getInsets(WindowInsets.Type.ime()).bottom", "The keyboard's height must come from the system.");
 requireText("WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()", "Android shell must include system bars and display cutouts in its safe boundary.");
 requireText("windowInsets.getInsetsIgnoringVisibility(safeTypes)", "Android shell must preserve stable system-bar bounds when bars are temporarily hidden.");
 requireText("windowInsets.getStableInsetBottom()", "Legacy Android devices must preserve the stable bottom navigation inset.");
