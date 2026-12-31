@@ -1,6 +1,10 @@
 package com.nativelongisland.onthissite;
 
 import android.Manifest;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Looper;
 import android.webkit.JavascriptInterface;
 import java.util.concurrent.CountDownLatch;
@@ -62,6 +66,49 @@ class AppBridge {
     public void shareLink(String token, String words, String url) {
         if (!activity.validBridgeToken(token)) return;
         activity.runOnUiThread(() -> activity.shareLink(words, url));
+    }
+
+    /** WebView runs this on its bridge thread. Accept a bounded portrait card, never a file or URL. */
+    @JavascriptInterface
+    public boolean exportWordResult(String token, String jpeg, boolean save) {
+        if (!activity.validBridgeToken(token) || jpeg == null || jpeg.length() > 1500000) return false;
+        try {
+            byte[] input = android.util.Base64.decode(jpeg, android.util.Base64.NO_WRAP);
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(input, 0, input.length, bounds);
+            if (bounds.outWidth != 1080 || bounds.outHeight != 1920 || !"image/jpeg".equals(bounds.outMimeType)) return false;
+            Bitmap card = BitmapFactory.decodeByteArray(input, 0, input.length);
+            if (card == null) return false;
+            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+            try {
+                if (!card.compress(Bitmap.CompressFormat.JPEG, 96, output)) return false;
+            } finally {
+                card.recycle();
+            }
+            byte[] image = output.toByteArray();
+            if (save) {
+                String name = "Native-word-" + System.currentTimeMillis() + ".jpg";
+                return CaptureFileProvider.savePhotoToGallery(activity, image, name) != null;
+            }
+            Uri uri = CaptureFileProvider.savePhotoForSharing(activity, image);
+            if (uri == null) return false;
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.setClipData(android.content.ClipData.newRawUri("", uri));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    activity.startActivity(Intent.createChooser(send, "Share your word result"));
+                } catch (android.content.ActivityNotFoundException error) {
+                    android.widget.Toast.makeText(activity, "Try saving the image instead.", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+            return true;
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     /**

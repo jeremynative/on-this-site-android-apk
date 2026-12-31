@@ -4,6 +4,8 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Share your daily word result as a picture or save it for Instagram Stories. The answer stays hidden.
+  Test: Finish the word on the live map. Press Share image and check the photo options. Press Save Story image and choose the picture in Instagram Story.
 - The keyboard no longer covers what you write. On phones with Android 15 or later it lay over the box in the Feedback form and elsewhere; now the page ends where the keyboard begins.
   Test: Open Feedback and press the Message box. The box, and "Send feedback" under it, stay in view above the keyboard. Close the keyboard: the page fills the screen again. Try the search box and Log in the same way.
 - Names of places stay readable: your character and the animals no longer stand over them. They pass beneath the names, and what your character says is drawn above.

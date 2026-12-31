@@ -11411,8 +11411,8 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
         photo.compress(Bitmap.CompressFormat.JPEG, 92, jpeg);
         String name = "on-this-site-ar-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date()) + ".jpg";
-        Uri saved = savePhotoToGallery(jpeg.toByteArray(), name);
-        Uri shareable = saved != null ? saved : savePhotoForSharing(jpeg.toByteArray());
+        Uri saved = CaptureFileProvider.savePhotoToGallery(this, jpeg.toByteArray(), name);
+        Uri shareable = saved != null ? saved : CaptureFileProvider.savePhotoForSharing(this, jpeg.toByteArray());
         runOnUiThread(() -> showPhotoSaved(photo, shareable, saved != null));
     }
 
@@ -11429,59 +11429,6 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
             paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             paint.setTextSize(width * 0.04f);
             canvas.drawText(scene.title, margin, y - width * 0.05f, paint);
-        }
-    }
-
-    /** Saves a JPEG to Photos in an "On This Site" album; null when this phone won't allow it. */
-    private Uri savePhotoToGallery(byte[] jpeg, String name) {
-        android.content.ContentResolver resolver = getContentResolver();
-        android.content.ContentValues values = new android.content.ContentValues();
-        values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
-        values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-        values.put(android.provider.MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis());
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/On This Site");
-            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
-        }
-        Uri uri = null;
-        try {
-            uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-            if (uri == null) return null;
-            try (OutputStream output = resolver.openOutputStream(uri)) {
-                if (output == null) throw new java.io.IOException("no output stream");
-                output.write(jpeg);
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                android.content.ContentValues ready = new android.content.ContentValues();
-                ready.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
-                resolver.update(uri, ready, null, null);
-            }
-            return uri;
-        } catch (Exception error) {
-            // Before Android 10 saving to Photos needs a storage permission this app doesn't ask for.
-            android.util.Log.w("OnThisSiteAR", "AR photo not saved to Photos: " + error.getMessage());
-            if (uri != null) {
-                try {
-                    resolver.delete(uri, null, null);
-                } catch (RuntimeException ignored) {
-                }
-            }
-            return null;
-        }
-    }
-
-    /** A private copy that can still be shared when Photos is off limits. */
-    private Uri savePhotoForSharing(byte[] jpeg) {
-        try {
-            Uri uri = CaptureFileProvider.createArPhotoUri(this);
-            try (OutputStream output = getContentResolver().openOutputStream(uri)) {
-                if (output == null) throw new java.io.IOException("no output stream");
-                output.write(jpeg);
-            }
-            return uri;
-        } catch (Exception error) {
-            android.util.Log.w("OnThisSiteAR", "AR photo not kept for sharing: " + error.getMessage());
-            return null;
         }
     }
 
