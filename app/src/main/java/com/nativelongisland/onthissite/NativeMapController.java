@@ -206,6 +206,7 @@ final class NativeMapController {
     private static final String ROAMING_ANIMAL_LAYER_ID = "nli-roaming-animal-icons";
     private static final String ROAMING_WHALE_LAYER_ID = "nli-roaming-whale-icons";
     private static final String ROAMING_SHIP_LAYER_ID = "nli-roaming-ship-icons";
+    private static final String PERSON_LABEL_LAYER_ID = "nli-person-names";
     private static final String ROAMING_LABEL_LAYER_ID = "nli-roaming-feature-labels";
     private static final String SATELLITE_SOURCE_ID = "nli-satellite";
     private static final String SATELLITE_LAYER_ID = "nli-satellite-layer";
@@ -1831,6 +1832,7 @@ final class NativeMapController {
             style.addLayerBelow(movingShipLayer(ROAMING_SHIP_LAYER_ID, ROAMING_FEATURE_SOURCE_ID), NAMES_BEGIN_LAYER_ID);
             style.addLayer(movingLabelLayer("nli-moving-feature-labels", MOVING_FEATURE_SOURCE_ID));
             style.addLayer(movingLabelLayer(ROAMING_LABEL_LAYER_ID, ROAMING_FEATURE_SOURCE_ID));
+            style.addLayer(personLabelLayer());
             // One's own character stands over all of them, under the names too, and what it says over everything but the days of the
             // calendar. The page keeps its bubble off the names.
             style.addLayerBelow(new SymbolLayer(MY_FIGURE_LAYER_ID, MY_FIGURE_SOURCE_ID)
@@ -2033,25 +2035,47 @@ final class NativeMapController {
         return sizes[sizes.length - 1][1];
     }
 
-    // The names go up with the heads, at the same zooms.
-    private static Expression movingLabelOffsets() {
+    // MapLibre evaluates text-offset at whole zooms. A paint translation follows
+    // fractional zooms continuously, using the same linear stops as the sprite.
+    private static Expression personLabelTranslation() {
+        float density = android.content.res.Resources.getSystem().getDisplayMetrics().density;
         Expression.Stop[] stops = new Expression.Stop[PERSON_SIZES.length];
-        for (int at = 0; at < stops.length; at++) stops[at] = Expression.stop(PERSON_SIZES[at][0], movingLabelOffset(PERSON_SIZES[at][1], sizeAt(GROWTH_SIZES, PERSON_SIZES[at][0])));
+        for (int at = 0; at < stops.length; at++) {
+            float head = (PERSON_FEET + 33f) * PERSON_SIZES[at][1] / density;
+            stops[at] = Expression.stop(PERSON_SIZES[at][0], Expression.literal(new Float[] { 0f, -head - 7f }));
+        }
         return Expression.interpolate(Expression.linear(), Expression.zoom(), stops);
     }
 
-    // How far over their place a name's last line ends. A person's goes up as the person grows, and stands clear of the head
-    // however many lines it has: written about its own middle, three lines lay over the face. The head is 33 of the
-    // picture's pixels over its middle. A dog's stays where it is until the dog has grown up to it.
-    private static Expression movingLabelOffset(float size, float animals) {
-        float head = (PERSON_FEET + 33f) * size / android.content.res.Resources.getSystem().getDisplayMetrics().density;
-        return Expression.switchCase(Expression.eq(Expression.get("moving_kind"), Expression.literal("biography")),
-            Expression.literal(new Float[] { 0f, -(head + 2f) / 10f }), Expression.literal(new Float[] { 0f, -Math.max(1.7f, 0.9f * animals + 0.4f) }));
+    private static SymbolLayer personLabelLayer() {
+        return new SymbolLayer(PERSON_LABEL_LAYER_ID, MOVING_FEATURE_SOURCE_ID)
+            .withFilter(Expression.all(Expression.eq(Expression.get("show_label"), Expression.literal(true)),
+                Expression.eq(Expression.get("moving_kind"), Expression.literal("biography"))))
+            .withProperties(
+                textField(Expression.get("label")), textFont(new String[] { "Noto Sans Regular" }), textSize(10f),
+                textColor("#1f2d25"), textHaloColor("rgba(255,255,255,0.96)"), textHaloWidth(1.25f),
+                textAnchor(Property.TEXT_ANCHOR_BOTTOM),
+                textOffset(Expression.coalesce(Expression.array(Expression.get("label_offset")), Expression.literal(new Float[] { 0f, 0f }))),
+                textAllowOverlap(true), textIgnorePlacement(true),
+                textTranslate(personLabelTranslation()),
+                textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_VIEWPORT),
+                textOpacity(Expression.coalesce(Expression.get("motion_opacity"), Expression.literal(1f)))
+            );
+    }
+
+    private static Expression movingLabelOffsets() {
+        Expression.Stop[] stops = new Expression.Stop[PERSON_SIZES.length];
+        for (int at = 0; at < stops.length; at++) {
+            float zoom = PERSON_SIZES[at][0], animals = sizeAt(GROWTH_SIZES, zoom);
+            stops[at] = Expression.stop(zoom, Expression.literal(new Float[] { 0f, -Math.max(1.7f, 0.9f * animals + 0.4f) }));
+        }
+        return Expression.interpolate(Expression.linear(), Expression.zoom(), stops);
     }
 
     private static SymbolLayer movingLabelLayer(String id, String source) {
         return new SymbolLayer(id, source)
-            .withFilter(Expression.eq(Expression.get("show_label"), Expression.literal(true)))
+            .withFilter(Expression.all(Expression.eq(Expression.get("show_label"), Expression.literal(true)),
+                Expression.neq(Expression.get("moving_kind"), Expression.literal("biography"))))
             .withProperties(
                 textField(Expression.get("label")), textFont(new String[] { "Noto Sans Regular" }), textSize(10f),
                 textColor("#1f2d25"), textHaloColor("rgba(255,255,255,0.96)"), textHaloWidth(1.25f),
@@ -3836,6 +3860,7 @@ final class NativeMapController {
         setLayerVisibility(style, "nli-moving-dog-icons", !profileMode);
         setLayerVisibility(style, "nli-moving-whale-icons", !profileMode);
         setLayerVisibility(style, "nli-moving-ship-icons", !profileMode);
+        setLayerVisibility(style, PERSON_LABEL_LAYER_ID, !profileMode);
         setLayerVisibility(style, "nli-moving-feature-labels", !profileMode);
         setLayerVisibility(style, ROAMING_ANIMAL_LAYER_ID, !profileMode);
         setLayerVisibility(style, ROAMING_WHALE_LAYER_ID, !profileMode);
@@ -4172,7 +4197,7 @@ final class NativeMapController {
                 "nli-plant-marker-count-labels", "nli-plant-marker-count-badges", "nli-plant-marker-icons", "nli-plant-markers", "nli-story-markers",
                 STORY_PHOTO_COUNT_LAYER_ID, STORY_PHOTO_BADGE_LAYER_ID, STORY_PHOTO_LAYER_ID,
                 STORY_PHOTO_SIDE_COUNT_LAYER_ID, STORY_PHOTO_SIDE_BADGE_LAYER_ID, STORY_PHOTO_SIDE_LAYER_ID, "nli-selected-site-label",
-                "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
+                PERSON_LABEL_LAYER_ID, "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
                 ROAMING_LABEL_LAYER_ID, ROAMING_ANIMAL_LAYER_ID, ROAMING_WHALE_LAYER_ID, ROAMING_SHIP_LAYER_ID,
                 "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
                 "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
@@ -4221,7 +4246,7 @@ final class NativeMapController {
             "nli-plant-marker-count-labels", "nli-plant-marker-count-badges", "nli-plant-marker-icons", "nli-plant-markers", "nli-story-markers",
                 STORY_PHOTO_COUNT_LAYER_ID, STORY_PHOTO_BADGE_LAYER_ID, STORY_PHOTO_LAYER_ID,
                 STORY_PHOTO_SIDE_COUNT_LAYER_ID, STORY_PHOTO_SIDE_BADGE_LAYER_ID, STORY_PHOTO_SIDE_LAYER_ID, "nli-selected-site-label",
-            "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
+            PERSON_LABEL_LAYER_ID, "nli-moving-feature-labels", "nli-moving-biography-canoes", "nli-moving-biography-icons", "nli-moving-dog-icons", "nli-moving-whale-icons", "nli-moving-ship-icons",
                 ROAMING_LABEL_LAYER_ID, ROAMING_ANIMAL_LAYER_ID, ROAMING_WHALE_LAYER_ID, ROAMING_SHIP_LAYER_ID,
             "nli-calendar-event-labels", "nli-exhibit-circles", EVENT_PHOTO_LAYER_ID,
             "nli-biography-path-numbers", "nli-biography-path-points", "nli-biography-path-labels",
