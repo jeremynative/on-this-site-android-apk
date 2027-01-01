@@ -8,8 +8,10 @@ import androidx.wear.watchface.complications.data.ShortTextComplicationData;
 public class BeadsSource extends Source {
     @Override
     ComplicationData data(ComplicationType type, boolean sample) {
-        boolean known = sample || Kept.signed(this) && Kept.state(this).has("points");
-        String points = sample ? "250" : known ? Kept.count(Kept.state(this).optInt("points")) : "–";
+        org.json.JSONObject state = Kept.state(this);
+        String key = state.has("balance") ? "balance" : "points";
+        boolean known = sample || Kept.signed(this) && state.has(key);
+        String points = sample ? "250" : known ? Kept.count(state.optInt(key)) : "–";
         return new ShortTextComplicationData.Builder(text(points), text(getString(R.string.points_long, points)))
             .setTitle(text(getString(R.string.points))).setSmallImage(picture(R.drawable.bead)).setMonochromaticImage(mark(R.drawable.bead)).setTapAction(open()).build();
     }

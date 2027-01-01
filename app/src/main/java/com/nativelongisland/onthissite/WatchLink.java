@@ -42,7 +42,7 @@ final class WatchLink {
             if (id > 0 && had >= 0 && points > had) news = new JSONObject().put("words", app.getString(R.string.watch_earned, points - had)).put("at", System.currentTimeMillis());
             JSONObject state = new JSONObject().put("signed", id > 0);
             if (id > 0) {
-                for (String name : new String[] { "goal", "points", "day", "tasks", "next", "week" }) if (said.has(name)) state.put(name, said.get(name));
+                for (String name : new String[] { "goal", "points", "balance", "earnedToday", "day", "tasks", "next", "week" }) if (said.has(name)) state.put(name, said.get(name));
                 if (news.has("words")) state.put("news", news);
                 if (said.optBoolean("walking")) state.put("walking", true);
                 // (they switched walking off: the watch face shows no steps then)
