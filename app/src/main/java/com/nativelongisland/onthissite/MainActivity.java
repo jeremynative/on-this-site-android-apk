@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
     private static final long ACTIVE_WORK_RECHECK_DELAY_MS = 15000;
     private static final long OFFLINE_COVER_REVEAL_DELAY_MS = 900;
     private static final long LOADING_COVER_MINIMUM_MS = 1500;
-    private static final long LOADING_OUTLINE_COMPLETION_MS = 220;
+    private static final long LOADING_OUTLINE_COMPLETION_MS = 160;
     private static final long LOADING_OUTLINE_COMPLETE_HOLD_MS = 120;
     // The page's number runs to 97% while the map finishes (web PR 1131); the cover holds there until ready.
     private static final float LOADING_OUTLINE_PRE_READY_MAX = 0.97f;
@@ -1038,7 +1038,8 @@ public class MainActivity extends Activity {
     }
 
     private void pollWebLoadingPercent(long now) {
-        if (webView == null || loadingWebPollInFlight || now - loadingWebPolledAt < LOADING_WEB_POLL_MS) return;
+        if (webView == null || loadingWebDoneAt != 0L || loadingWebPollInFlight
+            || now - loadingWebPolledAt < LOADING_WEB_POLL_MS) return;
         loadingWebPolledAt = now;
         loadingWebPollInFlight = true;
         long generation = loadingCoverGeneration;
@@ -1212,8 +1213,10 @@ public class MainActivity extends Activity {
         loadingCoverFadeStarted = true;
         loadingCover.animate()
             .alpha(0f)
-            .setDuration(180)
+            .setDuration(140)
             .withEndAction(() -> {
+                if (BuildConfig.DEBUG) Log.i(LOG_TAG, "Cover timing hidden after "
+                    + (SystemClock.uptimeMillis() - loadingOutlineRevealStartedAt) + " ms");
                 loadingCover.setVisibility(View.GONE);
                 stopLoadingOutlineReveal();
                 if (nativeMapController != null) nativeMapController.finishStartupVisualTracking();
@@ -1431,6 +1434,9 @@ public class MainActivity extends Activity {
             "(function(){try{"
                 + "if(window.__nliNativeMapLayoutInstalled)return true;"
                 + "window.__nliNativeMapLayoutInstalled=true;"
+                // Only pages in a renderer that understands the compact handoff
+                // may send polygon collections as ready-to-draw GeoJSON.
+                + "window.__nliNativeLayerText=1;"
                 + "var token=" + token + ";"
                 + "var style=document.createElement('style');"
                 + "style.id='nli-native-map-style';"
@@ -1716,21 +1722,32 @@ public class MainActivity extends Activity {
                 + "}catch(error){return 'empty:'+String(error&&error.message||error);}})();",
             value -> {
                 if (appShellLoaded || !url.equals(appReadinessProbeUrl)) return;
-                if (BuildConfig.DEBUG) logLoadedAppState();
+                if (BuildConfig.DEBUG && appReadinessProbeAttempts == 0) logLoadedAppState();
                 if (BuildConfig.DEBUG && nativeMapController != null) {
                     Log.i(LOG_TAG, "Startup readiness " + value + " native=" + nativeMapController.startupVisualStatus());
                 }
-                if (value != null && value.contains("ready")) {
+                if ("\"ready\"".equals(value) || "\"camera-ready\"".equals(value)) {
+                    // A fast page can finish between polls. The current page's
+                    // readiness check then confirms the step even if we missed
+                    // its rising percentage. Still reserve 100% for native.
+                    if (!loadingBundledFallback && loadingWebDoneAt == 0L) {
+                        loadingWebPercentSeenRising = true;
+                        loadingWebPercent = 100f;
+                        loadingWebDoneAt = SystemClock.uptimeMillis();
+                    }
                     requestNativeMapViewportSync(0L);
                     if (nativeMapEnabled
                         && !value.contains("camera-ready")
                         && nativeMapController != null
                         && !nativeMapController.isStartupVisualStable(STARTUP_VISUAL_STABLE_MS)
                         && appReadinessProbeAttempts < APP_READINESS_MAX_ATTEMPTS) {
+                        // Recheck both views when the last map change has
+                        // settled, without rounding up to another full poll.
+                        long wait = nativeMapController.startupVisualWaitMs(STARTUP_VISUAL_STABLE_MS);
                         appReadinessProbeAttempts += 1;
                         startupHandler.postDelayed(
                             () -> probeLoadedAppReadiness(url),
-                            APP_READINESS_RETRY_DELAY_MS
+                            Math.min(APP_READINESS_RETRY_DELAY_MS, Math.max(32L, wait))
                         );
                         return;
                     }
