@@ -4,6 +4,9 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Names and destinations stay above people as you zoom in and out.
+  Test: Pinch slowly over a person with a three-line label. Reverse direction and check that the bottom line stays clear of their head.
+
 - Tap wampum on the watch face to see today’s earnings and your current balance.
   Test: Update both apps. Open Account on the phone, then tap wampum on the watch. Compare the total with your available wampum.
 
