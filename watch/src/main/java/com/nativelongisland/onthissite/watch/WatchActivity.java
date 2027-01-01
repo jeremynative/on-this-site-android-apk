@@ -24,6 +24,7 @@ import com.google.android.gms.wearable.Node;
 import com.google.android.gms.wearable.Wearable;
 import com.google.common.util.concurrent.ListenableFuture;
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** The watch app's one page: the figure, the points, what is left today and this week, and the button for the watch face. */
 public class WatchActivity extends Activity {
@@ -161,7 +162,11 @@ public class WatchActivity extends Activity {
             if (ofPhone.isEmpty()) button(page, R.string.open_phone, this::openPhone);
             else words(page, ofPhone, 14, true, 8);
         } else {
-            if (Kept.state(this).has("points")) words(page, getString(R.string.points_long, Kept.count(Kept.state(this).optInt("points"))), 16, true, 4);
+            JSONObject state = Kept.state(this);
+            boolean today = Kept.newYorkDay().equals(state.optString("day")) && state.has("earnedToday");
+            words(page, getString(R.string.points_today, today ? Kept.count(state.optInt("earnedToday")) : "–"), 15, true, 4);
+            words(page, getString(R.string.balance, state.has("balance") ? Kept.count(state.optInt("balance")) : "–"), 16, true, 4);
+            if (!today || !state.has("balance")) words(page, getString(R.string.sync_balance), 13, false, 4);
             String news = Kept.news(this);
             if (!news.isEmpty()) words(page, news, 14, false, 0);
             if (StepsToPhone.wanted(this)) {

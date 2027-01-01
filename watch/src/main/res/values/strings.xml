@@ -8,7 +8,10 @@
     <string name="source_news">What you just earned</string>
     <string name="goal">Goal of %1$s steps today</string>
     <string name="points">Wampum</string>
-    <string name="points_long">%1$s Wampum Earned</string>
+    <string name="points_today">Earned today · %1$s</string>
+    <string name="balance">Total wampum · %1$s</string>
+    <string name="sync_balance">Open the updated phone app to sync your wampum.</string>
+    <string name="points_long">%1$s wampum</string>
     <string name="today">Daily Tasks</string>
     <string name="left">%1$d Left</string>
     <string name="all_done">Done</string>

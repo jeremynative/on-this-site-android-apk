@@ -138,3 +138,9 @@ Local debug APK path:
 `app/build/outputs/apk/debug/app-debug.apk`
 
 Release builds require the same signing environment variables used by GitHub Actions. If they are missing, Gradle intentionally fails instead of creating an APK that would conflict with Obtainium updates.
+
+## Wear OS
+
+Use the [phone APK](https://github.com/jeremynative/on-this-site-android-apk/releases/latest/download/on-this-site-latest.apk) on your phone and the [watch APK](https://github.com/jeremynative/on-this-site-android-apk/releases/download/wear-os/on-this-site-watch.apk) on your paired Wear OS 5 or newer watch. Transfer the watch APK with a Wear OS installer or install it on the watch using ADB. Keep the watch APK off your phone. Google Play testers should install both apps through Play so their signing identities match.
+
+On the phone, open Account and expand Watch app & face. Open On This Site on the watch to see today's earnings and your available wampum. On Wear OS 6 and newer, you can also set the watch face and tap its wampum count to return to the app.
