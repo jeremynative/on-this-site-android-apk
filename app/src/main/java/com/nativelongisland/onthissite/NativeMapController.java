@@ -656,10 +656,14 @@ final class NativeMapController {
         lastStartupVisualChangeAt = SystemClock.uptimeMillis();
     }
 
-    boolean isStartupVisualStable(long stableWindowMs) {
-        if (!styleReady || !startupStateReady || !startupViewportReady) return false;
+    long startupVisualWaitMs(long stableWindowMs) {
+        if (!styleReady || !startupStateReady || !startupViewportReady) return Long.MAX_VALUE;
         long stableFor = SystemClock.uptimeMillis() - lastStartupVisualChangeAt;
-        return stableFor >= Math.max(0L, stableWindowMs);
+        return Math.max(0L, stableWindowMs - stableFor);
+    }
+
+    boolean isStartupVisualStable(long stableWindowMs) {
+        return startupVisualWaitMs(stableWindowMs) == 0L;
     }
 
     String startupVisualStatus() {
@@ -3079,10 +3083,10 @@ final class NativeMapController {
             if (baseSignature.isEmpty() || !baseSignature.equals(drawnBaseSignature)) {
                 read.sitePoints = applyBundledSiteIconKeys(payload.optJSONObject("sitePoints"));
                 JSONObject territories = payload.optJSONObject("territories");
-                read.layers.put(TERRITORY_SOURCE_ID, featureCount(territories) >= BUNDLED_TERRITORY_SLUGS.length
-                    ? territories.toString()
+                read.layers.put(TERRITORY_SOURCE_ID, polygonCount(territories) >= BUNDLED_TERRITORY_SLUGS.length
+                    ? polygonText(territories)
                     : bundledTerritoryGeoJson(false));
-                read.layers.put(SITE_POLYGON_SOURCE_ID, geoJsonText(payload.optJSONObject("sitePolygons")));
+                read.layers.put(SITE_POLYGON_SOURCE_ID, polygonText(payload.optJSONObject("sitePolygons")));
                 read.layers.put(SITE_POINT_SOURCE_ID, geoJsonText(read.sitePoints));
                 read.layers.put(LABEL_SOURCE_ID, geoJsonText(withBundledTerritoryLabels(payload.optJSONObject("labels"))));
                 read.layers.put(BIOGRAPHY_PATH_SOURCE_ID, geoJsonText(payload.optJSONObject("biographyPaths")));
@@ -3153,8 +3157,8 @@ final class NativeMapController {
                 Log.i(LOG_TAG, "Applied native map base state " + payload.optString("mode", "public")
                     + " reason=" + payload.optString("reason", "state")
                     + ": geometryReady=" + authoritativeGeometryReady
-                    + ", territories=" + featureCount(payload.optJSONObject("territories"))
-                    + ", polygons=" + featureCount(payload.optJSONObject("sitePolygons"))
+                    + ", territories=" + polygonCount(payload.optJSONObject("territories"))
+                    + ", polygons=" + polygonCount(payload.optJSONObject("sitePolygons"))
                     + ", points=" + featureCount(sitePoints)
                     + ", customIcons=" + featureCountWithStringProperty(sitePoints, "native_icon_key")
                     + ", unread=" + featureCountWithStringProperty(sitePoints, "unread_icon")
@@ -3678,7 +3682,26 @@ final class NativeMapController {
         return collection == null ? EMPTY_FEATURE_COLLECTION : collection.toString();
     }
 
-    private int featureCount(JSONObject collection) {
+    // MapLibre reads these coordinates itself. The live page can serialize
+    // each collection once, avoiding a second tree of boxed coordinates and
+    // another pass over every vertex in Java. Bundled and older pages send
+    // ordinary FeatureCollections. Points and labels still need native edits.
+    static String polygonText(JSONObject layer) {
+        if (layer == null || !layer.has("geoJson")) return geoJsonText(layer);
+        String text = layer.optString("geoJson", "");
+        if (!text.startsWith("{\"type\":\"FeatureCollection\",\"features\":[")
+                || !text.endsWith("]}") || layer.optInt("count", -1) < 0) {
+            throw new IllegalArgumentException("Invalid polygon layer");
+        }
+        return text;
+    }
+
+    static int polygonCount(JSONObject layer) {
+        return layer != null && layer.has("geoJson")
+            ? layer.optInt("count", 0) : featureCount(layer);
+    }
+
+    private static int featureCount(JSONObject collection) {
         JSONArray features = collection == null ? null : collection.optJSONArray("features");
         return features == null ? 0 : features.length();
     }

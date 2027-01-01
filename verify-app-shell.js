@@ -495,7 +495,12 @@ if (!nativeMapController.includes("mapTapHitRadiusPx()")
 }
 if (!nativeMapController.includes('new SymbolLayer("nli-site-point-labels", SITE_POINT_SOURCE_ID)')
     || !nativeMapController.includes("sitePointLabelLayer.setMinZoom(8.2f)")
-    || !nativeMapController.includes("read.layers.put(TERRITORY_SOURCE_ID, featureCount(territories) >= BUNDLED_TERRITORY_SLUGS.length")
+    || !nativeMapController.includes("read.layers.put(TERRITORY_SOURCE_ID, polygonCount(territories) >= BUNDLED_TERRITORY_SLUGS.length")
+    || !nativeMapController.includes("? polygonText(territories)")
+    || !nativeMapController.includes(": bundledTerritoryGeoJson(false)")
+    || !nativeMapController.includes('read.layers.put(SITE_POLYGON_SOURCE_ID, polygonText(payload.optJSONObject("sitePolygons")))')
+    || !nativeMapController.includes('if (layer == null || !layer.has("geoJson")) return geoJsonText(layer);')
+    || !source.includes("window.__nliNativeLayerText=1;")
     || !nativeMapController.includes("withBundledTerritoryLabels(payload.optJSONObject(\"labels\"))")
     || !nativeMapController.includes("setLayerVisibility(style, TERRITORY_FILL_LAYER_ID, !satelliteBasemap)")
     || !nativeMapController.includes('setLayerVisibility(style, "nli-moving-biography-icons", !profileMode)')) {

@@ -4,6 +4,9 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The map opens faster, especially on phones that take longer to draw the land and place boundaries.
+  Test: Open the app and let the loading screen finish. Check that the boundaries, places and labels appear without moving the map. Try 3D and return to the flat map.
+
 - Tap wampum on the watch face to see today’s earnings and your current balance.
   Test: Update both apps. Open Account on the phone, then tap wampum on the watch. Compare the total with your available wampum.
 
