@@ -361,7 +361,9 @@ for (const layerId of [
 }
 if (!nativeMapController.includes('WATER_LABEL_SOURCE_ID = "nli-water-labels"')
     || !nativeMapController.includes('readAsset("assets/js/water-labels.js")')
-    || !nativeMapController.includes("addSource(style, WATER_LABEL_SOURCE_ID, bundledWaterLabelGeoJson())")
+    || !nativeMapController.includes("addSource(style, WATER_LABEL_SOURCE_ID, EMPTY_FEATURE_COLLECTION)")
+    || !nativeMapController.includes("String names = bundledWaterLabelGeoJson();")
+    || !nativeMapController.includes("setBundledSource(style, WATER_LABEL_SOURCE_ID, names)")
     || !nativeMapController.includes("layer.setMinZoom(minimumZoom)")
     || !nativeMapController.includes("12.2f, 10.5f, 12.5f, 14f")
     || !nativeMapController.includes("Expression.literal(\"Spring\")")
@@ -1156,7 +1158,7 @@ requireText("var archiveReady=offline&&!!document.querySelector('.offline-map-in
 if (!nativeMapController.includes("void beginStartupVisualTracking()")
     || !nativeMapController.includes("boolean isStartupVisualStable(long stableWindowMs)")
     || !nativeMapController.includes("void finishStartupVisualTracking()")
-    || !nativeMapController.includes("if (!usingOnlineArchive) startupStateReady = true;")
+    || !nativeMapController.includes("if (!placesFromPage) startupStateReady = true;")
     || !nativeMapController.includes("markStartupVisualChange();")) {
   throw new Error("Native map startup must track late state, viewport, moving-feature, and camera changes behind the Long Island cover.");
 }

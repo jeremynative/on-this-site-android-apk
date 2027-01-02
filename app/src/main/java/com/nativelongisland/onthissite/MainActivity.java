@@ -388,7 +388,8 @@ public class MainActivity extends Activity {
                 + "var body=document.body;"
                 + "var offline=body&&body.classList.contains('offline-text-mode');"
                 + "var status=(document.getElementById('status')||{}).textContent||'';"
-                + "var archiveReady=offline&&!!document.querySelector('.offline-map-index')&&!!document.querySelector('[data-offline-region]')&&(/\\d+\\s+(?:saved|mapped) places/i.test(status)||!!document.querySelector('#site-list .site-card:not(.empty-state)'));"
+                + "var counted=/\\b[1-9]\\d*\\s+listings loaded\\b/i.test(document.querySelector('.mobile-header-instruction')?.textContent||'');"
+                + "var archiveReady=offline&&!!document.querySelector('.offline-map-index')&&!!document.querySelector('[data-offline-region]')&&(counted||/\\d+\\s+(?:saved|mapped) places/i.test(status)||!!document.querySelector('#site-list .site-card:not(.empty-state)'));"
                 + "return app&&archiveReady?'painted':'waiting';"
                 + "}catch(error){return 'waiting';}})();",
             value -> {
@@ -1717,7 +1718,8 @@ public class MainActivity extends Activity {
                 + "var loaderHidden=!loader||loader.hidden||loader.classList.contains('hidden');"
                 + "var offline=document.body&&document.body.classList.contains('offline-text-mode');"
                 + "var offlineStatus=(document.getElementById('status')||{}).textContent||'';"
-                + "var offlineReady=offline&&!!document.querySelector('.offline-map-index')&&!!document.querySelector('[data-offline-region]')&&(/\\d+\\s+(?:saved|mapped) places/i.test(offlineStatus)||!!document.querySelector('#site-list .site-card:not(.empty-state)'));"
+                + "var counted=/\\b[1-9]\\d*\\s+listings loaded\\b/i.test(document.querySelector('.mobile-header-instruction')?.textContent||'');"
+                + "var offlineReady=offline&&!!document.querySelector('.offline-map-index')&&!!document.querySelector('[data-offline-region]')&&(counted||/\\d+\\s+(?:saved|mapped) places/i.test(offlineStatus)||!!document.querySelector('#site-list .site-card:not(.empty-state)'));"
                 // Once archive content is present, the page's own map
                 // initialization shield can safely replace the native cover.
                 + "var liveStatus=((document.querySelector('.mobile-header-instruction')||{}).textContent||'').trim();"
