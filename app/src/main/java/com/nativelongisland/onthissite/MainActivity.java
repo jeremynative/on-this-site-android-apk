@@ -594,6 +594,13 @@ public class MainActivity extends Activity {
                 }
 
                 @Override
+                public void onQuizPosition(double x, double y, double zoom) {
+                    if (nativeMapEnabled && webView != null && Double.isFinite(zoom)) {
+                        webView.evaluateJavascript("window.NLI_FIGURE_WALKS?.trackQuiz?.(" + x + "," + y + "," + zoom + ")", null);
+                    }
+                }
+
+                @Override
                 public void onGestureChanged(boolean active) {
                     dispatchNativeMapGesture(active);
                 }
@@ -1666,12 +1673,19 @@ public class MainActivity extends Activity {
         webView.evaluateJavascript(script, null);
     }
 
+    private int gestureSerial;
     private void dispatchNativeMapGesture(boolean active) {
         if (webView == null || !nativeMapEnabled) return;
         String script = "(function(){try{var b=window.NLI_NATIVE_MAP_BRIDGE;"
-            + "return b&&b.gestureChanged?b.gestureChanged(" + active + "):false;"
+            + "if(b&&b.gestureChanged)b.gestureChanged(" + active + ");"
+            + (active ? "return window.NLI_FIGURE_WALKS?.quizAnchor?.();" : "window.NLI_FIGURE_WALKS?.trackQuiz?.();")
             + "}catch(e){return false;}})()";
-        webView.evaluateJavascript(script, null);
+        int serial = ++gestureSerial;
+        webView.evaluateJavascript(script, active ? value -> {
+            if (serial == gestureSerial && nativeMapEnabled && nativeMapController != null) {
+                nativeMapController.trackQuiz(value);
+            }
+        } : null);
     }
 
     private void probeLoadedAppReadiness(String url) {
