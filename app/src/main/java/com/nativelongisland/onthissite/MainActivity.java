@@ -359,11 +359,22 @@ public class MainActivity extends Activity {
         requestBundledFallbackPreservingActiveWork("validated-network-unavailable");
     };
     private final Runnable revealBundledFallback = this::probeBundledFallbackPaint;
-    private final Runnable offlineRenderDeadline = () -> {
+    private boolean offlineGraceUsed;
+    private final Runnable offlineRenderDeadline = this::checkOfflineRenderDeadline;
+    private void checkOfflineRenderDeadline() {
         if (webView == null || !loadingBundledFallback || appShellLoaded) return;
+        // A slow first native map draw can delay the WebView callbacks past
+        // the timer. Give the pending probes one turn to report a usable
+        // archive. A renderer that never starts still has a hard deadline.
+        if (!offlineGraceUsed && (webView.getProgress() > 10 || appReadinessProbeActive || offlineRenderProbeAttempts > 0)) {
+            offlineGraceUsed = true;
+            Log.i(LOG_TAG, "Saved map still starting; allowing pending readiness checks to finish.");
+            startupHandler.postDelayed(offlineRenderDeadline, OFFLINE_RENDER_DEADLINE_MS);
+            return;
+        }
         Log.w(LOG_TAG, "Bundled fallback renderer never became available; showing browser compatibility fallback.");
         showWebViewCompatibilityFallback();
-    };
+    }
     private void probeBundledFallbackPaint() {
         if (webView == null || !loadingBundledFallback || appShellLoaded) return;
         // A probe sent before the bundled page commits never gets a callback,
@@ -377,7 +388,8 @@ public class MainActivity extends Activity {
                 + "var body=document.body;"
                 + "var offline=body&&body.classList.contains('offline-text-mode');"
                 + "var status=(document.getElementById('status')||{}).textContent||'';"
-                + "var archiveReady=offline&&!!document.querySelector('.offline-map-index')&&!!document.querySelector('[data-offline-region]')&&(/\\d+\\s+(?:saved|mapped) places/i.test(status)||!!document.querySelector('#site-list .site-card:not(.empty-state)'));"
+                + "var counted=/\\b[1-9]\\d*\\s+listings loaded\\b/i.test(document.querySelector('.mobile-header-instruction')?.textContent||'');"
+                + "var archiveReady=offline&&!!document.querySelector('.offline-map-index')&&!!document.querySelector('[data-offline-region]')&&(counted||/\\d+\\s+(?:saved|mapped) places/i.test(status)||!!document.querySelector('#site-list .site-card:not(.empty-state)'));"
                 + "return app&&archiveReady?'painted':'waiting';"
                 + "}catch(error){return 'waiting';}})();",
             value -> {
@@ -402,8 +414,9 @@ public class MainActivity extends Activity {
                     startupHandler.postDelayed(revealBundledFallback, OFFLINE_COVER_REVEAL_DELAY_MS);
                     return;
                 }
-                Log.w(LOG_TAG, "Bundled fallback did not paint; showing browser compatibility fallback.");
-                showWebViewCompatibilityFallback();
+                // Queued callbacks can arrive together after a slow frame.
+                // Only the wall-clock deadline should offer the browser.
+                Log.i(LOG_TAG, "Waiting for the saved map readiness check.");
             }
         );
     }
@@ -1422,7 +1435,8 @@ public class MainActivity extends Activity {
     private void prepareAndValidateAppShell(WebView view, String url) {
         if (view == null || !isAppShellUrl(url)) return;
         view.evaluateJavascript(
-            "window.__NLI_ANDROID_BRIDGE_TOKEN=" + jsString(bridgeCapabilityToken),
+            "window.__NLI_ANDROID_BRIDGE_TOKEN=" + jsString(bridgeCapabilityToken)
+                + ";if(window.NLI_APP_SOUND)window.NLI_APP_SOUND.syncNative();",
             null
         );
         installNativeMapLayout(view);
@@ -1704,7 +1718,8 @@ public class MainActivity extends Activity {
                 + "var loaderHidden=!loader||loader.hidden||loader.classList.contains('hidden');"
                 + "var offline=document.body&&document.body.classList.contains('offline-text-mode');"
                 + "var offlineStatus=(document.getElementById('status')||{}).textContent||'';"
-                + "var offlineReady=offline&&!!document.querySelector('.offline-map-index')&&!!document.querySelector('[data-offline-region]')&&(/\\d+\\s+(?:saved|mapped) places/i.test(offlineStatus)||!!document.querySelector('#site-list .site-card:not(.empty-state)'));"
+                + "var counted=/\\b[1-9]\\d*\\s+listings loaded\\b/i.test(document.querySelector('.mobile-header-instruction')?.textContent||'');"
+                + "var offlineReady=offline&&!!document.querySelector('.offline-map-index')&&!!document.querySelector('[data-offline-region]')&&(counted||/\\d+\\s+(?:saved|mapped) places/i.test(offlineStatus)||!!document.querySelector('#site-list .site-card:not(.empty-state)'));"
                 // Once archive content is present, the page's own map
                 // initialization shield can safely replace the native cover.
                 + "var liveStatus=((document.querySelector('.mobile-header-instruction')||{}).textContent||'').trim();"
@@ -2360,6 +2375,8 @@ public class MainActivity extends Activity {
         appReadinessProbeUrl = null;
         appReadinessProbeAttempts = 0;
         offlineRenderProbeAttempts = 0;
+        offlineGraceUsed = false;
+        startupHandler.removeCallbacks(offlineRenderDeadline);
         if (nativeMapController != null) {
             nativeMapController.beginStartupVisualTracking();
             nativeMapController.useBundledPlaces();
@@ -2702,6 +2719,17 @@ public class MainActivity extends Activity {
 
     // ---- Listening (shared-listen.js on the website): a recording goes on with the screen off, a film in Android's small
     // window over the phone's other apps (Jeremy, 2026-12-22: "play in the background like a podcast or music player").
+
+    // The web shell may be ready before its bridge token. Mirror the Menu
+    // preference in this install only, without changing device volume.
+    static boolean appSoundEnabled(android.content.Context context) {
+        return context.getSharedPreferences("app_sound", MODE_PRIVATE).getBoolean("enabled", false);
+    }
+
+    void setAppSound(boolean enabled) {
+        if (appSoundEnabled(this) == enabled) return;
+        getSharedPreferences("app_sound", MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply();
+    }
 
     /** A film (a player that has to be seen) plays on the page. */
     private boolean filmPlaying;

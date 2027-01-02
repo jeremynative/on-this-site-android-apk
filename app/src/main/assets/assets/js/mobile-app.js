@@ -536,15 +536,16 @@
     window.visualViewport?.addEventListener("scroll", scheduleSystemSafeAreaSync, { passive: true });
     window.addEventListener("nli-native-insets-changed", () => {
       syncSystemSafeArea();
-      window.requestAnimationFrame(() => {
-        positionMobileMapActionButtons();
-        positionMobileStartupSpotlight();
-        const moreMenu = document.querySelector(".mobile-more-menu[open]");
-        if (moreMenu) fitMobileMoreMenu(moreMenu);
-        const layerMenu = document.querySelector(".mobile-layer-menu[open]");
-        if (layerMenu) fitMobileLayerMenu(layerMenu);
-      });
+      window.requestAnimationFrame(layoutMobileControls);
     });
+    function layoutMobileControls() {
+      positionMobileMapActionButtons();
+      positionMobileStartupSpotlight();
+      const moreMenu = document.querySelector(".mobile-more-menu[open]");
+      if (moreMenu) fitMobileMoreMenu(moreMenu);
+      const layerMenu = document.querySelector(".mobile-layer-menu[open]");
+      if (layerMenu) fitMobileLayerMenu(layerMenu);
+    }
     window.addEventListener("orientationchange", () => window.setTimeout(syncSystemSafeArea, 250));
 
     function isNativeAndroidApp() {
@@ -2611,9 +2612,11 @@
         return response.json();
       });
       // The loading screen waits for the land: the smaller form of it, or the plain one, which the offline copy has.
-      state.landMaskPromise = read(`${LAND_SHAPE_URL}?v=${LAND_SHAPE_VERSION}`)
+      const savedLand = () => read(`${LAND_MASK_URL}?v=${LAND_MASK_VERSION}`);
+      const land = isOfflineTextMode() ? savedLand() : read(`${LAND_SHAPE_URL}?v=${LAND_SHAPE_VERSION}`)
         .then(json => ({ type: "Feature", properties: {}, geometry: GEOMETRY_UTILS.expandShapeRows(json.rows)[0].geojson }))
-        .catch(() => read(`${LAND_MASK_URL}?v=${LAND_MASK_VERSION}`))
+        .catch(savedLand);
+      state.landMaskPromise = land
         .then(mask => {
           state.landMaskData = mask?.type === "Feature" ? mask : null;
           return state.landMaskData;
@@ -8242,6 +8245,7 @@
           const nextZoom = Number(zoom);
           const nextBearing = Number(bearing);
           const nextPitch = Number(pitch);
+          if (!state.map && Number.isFinite(nextZoom)) state.offlineCameraZoom = nextZoom;
           if (!state.map || !center.every(Number.isFinite) || !Number.isFinite(nextZoom)) return false;
           // The hidden native map can't move this one while the 3D map is shown.
           if (state.mobileWebMapShown) return false;
@@ -14494,16 +14498,15 @@
     // already has them.
     function mobileMovingBiographyItem(slug, moments) {
           const article = state.wikiBySlug.get(slug) || { slug, title: mobileBiographyPathPersonName(null, slug) };
-          const configuredPath = BIOGRAPHY_PLACE_PATHS[slug] || null;
-          const configuredPlaces = (configuredPath?.places || [])
-            .filter(place => Array.isArray(place?.coordinates) && place.coordinates.every(Number.isFinite));
-          const path = mobileBiographyTimelineData(article, moments || timelineEventsForSource("wiki", article.id, slug))
-            || mobileBiographyPathData(article)
-            || (configuredPlaces.length ? { ...configuredPath, places: configuredPlaces } : null);
-          // Source review can opt a visual guide out.
+          let path = BIOGRAPHY_PLACE_PATHS[slug];
+          // Source review takes precedence even when a moment has its own coordinates.
           if (path?.animate === false) return null;
-          if (!path?.places?.length) return null;
-          const configuredRoute = mobileBiographyUniqueRoute((path.routePlaces?.length ? path.routePlaces : path.places)
+          // A timeline made entirely of dates cannot replace a walker's only mapped place.
+          const timeline = mobileBiographyTimelineData(article, moments || timelineEventsForSource("wiki", article.id, slug));
+          if (timeline?.places.length) path = timeline;
+          const configuredPlaces = path?.places || [];
+          if (!configuredPlaces.length) return null;
+          const configuredRoute = mobileBiographyUniqueRoute((path.routePlaces?.length ? path.routePlaces : configuredPlaces)
             .map(place => Array.isArray(place) ? place : place?.coordinates && Object.assign(place.coordinates.slice(), { skipToNext: place.skipToNext, skipFromPrevious: place.skipFromPrevious }))
             .filter(coords => Array.isArray(coords) && coords.every(Number.isFinite)));
           const route = mobileBiographyLocalWanderRoute(slug, configuredRoute, path);
@@ -14524,11 +14527,48 @@
           };
     }
 
+    // The title is replaced when the reader switches articles. Keep the control with that title,
+    // so a drag can release the camera without losing the way back to a walker or resetting the article.
+    function syncBiographyTrackingButton() {
+      const title = document.querySelector("#detail.open #detail-title h2");
+      if (!title) return;
+      const slug = state.selectedWikiSlug;
+      const following = Boolean(slug && slug === state.mobileFollowedBiographySlug);
+      let button = title.querySelector(".bio-track");
+      if (!button) {
+        if (!following) return;
+        button = document.createElement("button");
+        button.type = "button";
+        button.className = "bio-track";
+        button.addEventListener("click", event => {
+          event.stopPropagation();
+          if (state.selectedWikiSlug !== slug) return;
+          if (state.mobileFollowedBiographySlug === slug) stopMobileBiographyFollow({ user: true });
+          else refollowBiography(slug);
+        });
+        title.append(button);
+      }
+      const action = following ? "Pause" : "Follow";
+      if (button.dataset.action === action) return;
+      button.dataset.action = action;
+      button.setAttribute("aria-label", following ? "Pause map following" : "Follow on the map");
+    }
+
+    function refollowBiography(slug) {
+      state.mobileBiographyFollowUserStoppedSlug = "";
+      if (!startMobileBiographyFollow(slug)) {
+        showBanner("Turn on biography icons in Labels to follow on the map.");
+        return false;
+      }
+      return true;
+    }
+
     function stopMobileBiographyFollow(options = {}) {
       const slug = state.mobileFollowedBiographySlug;
       if (options.user) state.mapTaken = true;
       if (options.user && slug) state.mobileBiographyFollowUserStoppedSlug = slug;
       state.mobileFollowedBiographySlug = "";
+      if (slug) syncBiographyTrackingButton();
       state.mobileFollowedRoamer = "";
       state.mobileFollowedRoamerAt = null;
       state.mobilePanelFocus = null;
@@ -14536,6 +14576,10 @@
       for (const entry of state.mobileMovingBiographyMarkers.values()) {
         const button = entry.marker?.getElement?.()?.querySelector?.(".mobile-moving-biography-marker");
         if (button) button.dataset.followed = "false";
+      }
+      if (!state.map && !options.user) {
+        state.nativeMovingBiographyItems = [];
+        stopMobileMovingFeatureAnimation();
       }
       if (nativeMapBridgeAvailable()) syncNativeMovingFeaturesToAndroid(performance.now());
     }
@@ -14548,8 +14592,14 @@
     // The map's middle (the part a panel leaves in view) kept on what is followed: a walker or an animal whose page is
     // open. It waits while the map is being moved some other way (the easing that first centers it), then picks up.
     function followMobileCameraTo(coordinates, now = performance.now(), options = {}) {
-      if (!state.map || state.mobileBiographyFollowCameraMoving || !coordinates?.every?.(Number.isFinite)) return;
+      if (state.mobileBiographyFollowCameraMoving || !coordinates?.every?.(Number.isFinite)) return;
       if (!options.force && (now - Number(state.mobileBiographyFollowLastCenteredAt || 0) < MOBILE_MOVING_MARKER_INTERVAL_MS || mobileMapCameraIsInteracting())) return;
+      if (!state.map) {
+        if (!canFollowSavedWalker() || state.androidMapGestureActive) return;
+        window.AndroidApp.syncNativeMapCamera(androidBridgeToken(), coordinates[0], coordinates[1], state.offlineCameraZoom || 12);
+        state.mobileBiographyFollowLastCenteredAt = now;
+        return;
+      }
       state.mobileBiographyFollowCameraMoving = true;
       try {
         state.map.easeTo?.({
@@ -14564,14 +14614,28 @@
       }
     }
 
+    // The saved version has an Android map and a text index, with no browser map.
+    // Send just the reader's walker to the native renderer while the article is open.
+    function canFollowSavedWalker() {
+      return !state.map && isOfflineTextMode() && nativeMapBridgeAvailable()
+        && typeof window.AndroidApp?.syncNativeMapCamera === "function"
+        && typeof window.AndroidApp?.syncNativeMapMovingFeatures === "function";
+    }
+
     function startMobileBiographyFollow(slug) {
       if (!slug || !mobileBiographyIconsEnabled() || state.mobileBiographyFollowUserStoppedSlug === slug) return false;
-      const items = mobileMovingBiographyItems();
+      const saved = canFollowSavedWalker();
+      if (!state.map && !saved) return false;
+      const items = saved ? [mobileMovingBiographyItem(slug)].filter(Boolean) : mobileMovingBiographyItems();
       const item = items.find(candidate => candidate.slug === slug);
       if (!item) return false;
       state.mobileFollowedBiographySlug = slug;
+      syncBiographyTrackingButton();
       state.mobileBiographyFollowLastCenteredAt = 0;
-      ensureMobileMovingBiographyMarkers(items);
+      if (saved) {
+        installNativeMapBridge();
+        state.nativeMovingBiographyItems = items;
+      } else ensureMobileMovingBiographyMarkers(items);
       const now = performance.now();
       const motion = mobileBiographyMotionFor(item, now);
       const marker = state.mobileMovingBiographyMarkers.get(slug)?.marker;
@@ -14717,6 +14781,7 @@
           properties.display_offset = mobileBiographyDrawnOffset(item, motion.coordinates, !properties.on_water);
         }
       });
+      if (!state.map && isOfflineTextMode()) return nativeMapFeatureCollection(features);
       state.hiddenFinds?.forEach(({ at }, kind) => {
         const icon = kind === "bead" ? "animal-wampum-bead" : "animal-little-wigwam";
         if (nativeAppHasMapIcon(icon)) features.push({ type: "Feature", geometry: { type: "Point", coordinates: at }, properties: { native_kind: "bead", native_key: kind, moving_kind: "animal", icon_key: `nli-icon-${icon}`, show_label: false } });
@@ -15319,7 +15384,7 @@
     }
 
     function updateMobileMovingFeatureMarkers(now = performance.now()) {
-      if (!state.map || document.hidden || state.profileMapMode || state.mobileMovingMarkerPauseReasons.size || now < (state.mobileMovingMarkerInteractionUntil || 0)) return;
+      if ((!state.map && !state.nativeMovingBiographyItems?.length) || document.hidden || state.profileMapMode || state.mobileMovingMarkerPauseReasons.size || now < (state.mobileMovingMarkerInteractionUntil || 0)) return;
       if (nativeMapBridgeAvailable()) {
         removeMobileMovingDomMarkers();
         syncNativeMovingFeaturesToAndroid(now, { ifChanged: true });
@@ -15401,7 +15466,7 @@
     }
 
     function recoverMobileMovingFeatureAnimation(now = performance.now()) {
-      if (!state.map || document.hidden || state.profileMapMode) return false;
+      if ((!state.map && !state.nativeMovingBiographyItems?.length) || document.hidden || state.profileMapMode) return false;
       // Android WebViews can resume timers without delivering visibilitychange.
       // Reconcile a stale visibility pause, preserving deliberate pause reasons.
       const hiddenPause = state.mobileMovingMarkerPauseReasons.has("visibility");
@@ -15467,7 +15532,7 @@
     }
 
     function startMobileMovingFeatureAnimation() {
-      if (state.mobileMovingMarkerTimer) return;
+      if (state.mobileMovingMarkerTimer || (!state.map && !state.nativeMovingBiographyItems?.length)) return;
       if (document.hidden) {
         stopMobileMovingFeatureAnimation(performance.now());
         return;
@@ -15593,6 +15658,8 @@
       // At its address as soon as its name shows, as a place is (openSite).
       setMobileContentRoute({ wiki: slug, event: options.timelineEventId || "" }, options);
       article = await fetchWikiDetail(article || slug);
+      // Only a walker needs the saved shoreline. Leave ordinary articles and startup alone.
+      if (article && state.selectedWikiSlug === slug && BIOGRAPHY_PLACE_PATHS[slug] && canFollowSavedWalker() && mobileBiographyIconsEnabled()) await ensureLandMask();
       if (state.selectedWikiSlug !== slug) return;
       if (!article) {
         detailBodyEl.innerHTML = `<p class="summary">This article couldn't be opened. Check your connection, or look for it in the search.</p>`;
@@ -17577,10 +17644,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     detailBodyEl?.addEventListener("click", () => { leftAt[window.location.search] = detailBodyEl.scrollTop; }, true);
     window.addEventListener("popstate", () => {
       if (contributorInvitationEl?.open) dismissContributorInvite();
-      const openMoreMenu = document.querySelector(".mobile-more-menu[open]");
-      if (openMoreMenu) openMoreMenu.removeAttribute("open");
-      const openLayerMenu = document.querySelector(".mobile-layer-menu[open]");
-      if (openLayerMenu) openLayerMenu.removeAttribute("open");
+      openMobileMenu()?.removeAttribute("open");
       const openSheet = document.querySelector(".sheet.open");
       if (openSheet) dismissMobileSheet(openSheet, { clearRoute: false });
       const params = new URLSearchParams(window.location.search);
@@ -17657,14 +17721,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         hideFeatureTip();
         return true;
       }
-      const openMoreMenu = document.querySelector(".mobile-more-menu[open]");
-      if (openMoreMenu) {
-        openMoreMenu.removeAttribute("open");
-        return true;
-      }
-      const openLayerMenu = document.querySelector(".mobile-layer-menu[open]");
-      if (openLayerMenu) {
-        openLayerMenu.removeAttribute("open");
+      const menu = openMobileMenu();
+      if (menu) {
+        menu.removeAttribute("open");
         return true;
       }
       if (registerPanelEl && !registerPanelEl.hidden) {
@@ -17679,6 +17738,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (state.profileMapMode) return toggleMobileProfileMap(activeSheet);
       if (dismissMobileSheet(activeSheet)) return true;
       if (detailEl?.classList.contains("open")) {
+        const contents = detailEl.querySelector('.article-contents:not([hidden]) .article-contents-toggle[aria-expanded="true"]');
+        if (contents) {
+          contents.click();
+          return true;
+        }
         if (state.pagesUnder > 0) { state.pagesUnder -= 1; window.history.back(); }
         else closeDetail();
         return true;
@@ -26106,7 +26170,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         restoreNearbyPanelHeight();
         restoreLandscapePanelWidth({ schedule: false });
         syncLandscapeHeaderControls();
-        positionMobileMapActionButtons();
+        layoutMobileControls();
         window.clearTimeout(mobileViewportMapResizeTimer);
         mobileViewportMapResizeTimer = window.setTimeout(() => {
           positionMobileMapActionButtons();
@@ -26418,6 +26482,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (!requireRegisteredContributor()) return;
       openSheet(suggestSiteSheetEl);
     });
+    const openMobileMenu = () => document.querySelector(".mobile-more-menu[open], .mobile-layer-menu[open]");
     document.addEventListener("click", event => {
       const dismissSiteUpdate = event.target.closest("[data-mobile-dismiss-site-update]");
       if (dismissSiteUpdate) {
@@ -26436,24 +26501,23 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         openAppPage(appPageButton.dataset.appPage);
         return;
       }
-      const menu = document.querySelector(".mobile-more-menu[open]");
-      if (menu && !menu.contains(event.target)) {
+      // Both menus share one Back step. On a switch, let the incoming
+      // toggle close its neighbour. A delayed popstate would close both.
+      const menu = openMobileMenu();
+      if (menu && !event.target.closest(".mobile-more-menu, .mobile-layer-menu")) {
         menu.removeAttribute("open");
         if (window.history.state?.nliMenu) window.history.back();
       }
-      const layerMenu = document.querySelector(".mobile-layer-menu[open]");
-      if (layerMenu && !layerMenu.contains(event.target)) {
-        layerMenu.removeAttribute("open");
-        if (window.history.state?.nliLayerMenu) window.history.back();
-      }
     });
+    const rememberMobileMenu = () => {
+      if (!window.history.state?.nliMenu) window.history.pushState({ nliMenu: true }, "", window.location.href);
+    };
     document.querySelectorAll(".mobile-more-menu").forEach(menu => {
       menu.addEventListener("toggle", () => {
         if (menu.open) {
           document.querySelector(".mobile-layer-menu[open]")?.removeAttribute("open");
-          // A full promo card must never sit over the actionable top menu.
           hideMobileStartupSpotlight();
-          window.history.pushState({ nliMenu: true }, "", window.location.href);
+          rememberMobileMenu();
         }
         fitMobileMoreMenu(menu);
       });
@@ -26462,8 +26526,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       menu.addEventListener("toggle", () => {
         if (menu.open) {
           document.querySelector(".mobile-more-menu[open]")?.removeAttribute("open");
-          // Layer controls are also a full-screen interaction surface.
           hideMobileStartupSpotlight();
+          rememberMobileMenu();
           // The fixed panel moves into place as the native <details> gesture
           // finishes. Briefly arm its bulk buttons so that opening Labels
           // cannot also activate the button that appears under the same touch.
@@ -26473,16 +26537,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           window.setTimeout(() => {
             if (menu.open) syncMobileLayerButtons();
           }, 425);
-          window.history.pushState({ nliLayerMenu: true }, "", window.location.href);
         }
         fitMobileLayerMenu(menu);
       });
-    });
-    window.addEventListener("resize", () => {
-      const menu = document.querySelector(".mobile-more-menu[open]");
-      if (menu) fitMobileMoreMenu(menu);
-      const layerMenu = document.querySelector(".mobile-layer-menu[open]");
-      if (layerMenu) fitMobileLayerMenu(layerMenu);
     });
     function closeMobileSheetFromControl(event) {
       const button = event.target?.closest?.("[data-close-sheet]");
@@ -26873,7 +26930,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
       showMobilePromo(kind);
     }));
-    window.addEventListener("resize", positionMobileStartupSpotlight);
     // A place opened beside its panel stays in the part the panel leaves in view when the phone turns, until a hand
     // moves the map (Jeremy, 2026-12-21). The Android app's own map keeps its middle by itself (its padding); this is the
     // page's map: the iPhone app, and 3D and Hear Our Stories in the Android app. Walkers and animals are followed.

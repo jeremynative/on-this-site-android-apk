@@ -1179,12 +1179,17 @@ final class NativeMapController {
         bundledPageShown = true;
         Style style = map == null ? null : map.getStyle();
         // Before the style is ready addBundledLayers reads the flag; the offline style already has them.
-        if (!styleReady || style == null || !usingOnlineArchive) return;
+        if (!styleReady || style == null) return;
+        if (!usingOnlineArchive) {
+            startupStateReady = true;
+            return;
+        }
         try {
             setBundledSource(style, TERRITORY_SOURCE_ID, bundledTerritoryGeoJson(false));
             setBundledSource(style, SITE_POLYGON_SOURCE_ID, bundledSitePolygonGeoJson());
             setBundledSource(style, SITE_POINT_SOURCE_ID, buildBundledSiteGeoJson());
             setBundledSource(style, LABEL_SOURCE_ID, bundledOfflineLabelGeoJson());
+            startupStateReady = true;
             // A live page that comes back later redraws in full, even with the state it sent before.
             lastStateSignature = "";
             lastBaseStateSignature = "";
@@ -1277,7 +1282,17 @@ final class NativeMapController {
                 : bundledSitePolygonGeoJson());
             addSource(style, SITE_POINT_SOURCE_ID, initialSitePoints);
             addSource(style, LABEL_SOURCE_ID, initialLabels);
-            addSource(style, WATER_LABEL_SOURCE_ID, bundledWaterLabelGeoJson());
+            addSource(style, WATER_LABEL_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
+            // These names only appear at close zoom. Parse them off the UI
+            // thread and ignore results from a superseded style.
+            stateReader.execute(() -> {
+                String names = bundledWaterLabelGeoJson();
+                activity.runOnUiThread(() -> {
+                    if (styleReady && map != null && !stateReader.isShutdown() && map.getStyle() == style) {
+                        setBundledSource(style, WATER_LABEL_SOURCE_ID, names);
+                    }
+                });
+            });
             addSource(style, BIOGRAPHY_PATH_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, EVENT_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
             addSource(style, USER_LOCATION_SOURCE_ID, EMPTY_FEATURE_COLLECTION);
@@ -1920,7 +1935,7 @@ final class NativeMapController {
             // A new style fades its symbols as MapLibre's default does.
             symbolFadeOn = true;
             wakeSymbolFade();
-            if (!usingOnlineArchive) startupStateReady = true;
+            if (!placesFromPage) startupStateReady = true;
             markStartupVisualChange();
             applyModeVisibility(style);
             if (pendingStateJson != null) {
@@ -2119,7 +2134,10 @@ final class NativeMapController {
     }
 
     private void addSource(Style style, String id, String json) {
-        GeoJsonSource source = new GeoJsonSource(id, FeatureCollection.fromJson(json));
+        // The archive already contains GeoJSON. Avoid allocating a complete
+        // Java object tree for every coordinate on the UI thread.
+        GeoJsonSource source = new GeoJsonSource(id);
+        source.setGeoJson(json);
         // Let MapLibre process GeoJSON on its normal worker path. Its forced
         // synchronous mode can invalidate symbol buckets while the camera is
         // scaling, which makes otherwise valid project icons disappear during

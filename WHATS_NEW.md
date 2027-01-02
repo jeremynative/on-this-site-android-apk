@@ -4,6 +4,24 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Android Back closes the article contents list first and keeps your reading place in the saved map.
+  Test: Open a saved article, scroll, show its contents and press Back. The article stays open. Press Back again to return to the map.
+
+- The saved map keeps Follow and Pause in reach and leaves room for Nearby sites and Timeline when you turn your phone sideways.
+  Test: On the saved map, open a walking person's article and tap Pause, then Follow. Open Nearby sites, choose Show map and turn the phone sideways. Check that you can still scroll the list beside the map.
+
+- A person walking near a single place on the map stays available to follow when their article opens.
+  Test: With Biography icons on, open Betty Lewis Cromwell on the map. Tap Pause and then Follow to return to her.
+
+- On the saved map you can switch between Labels and Menu in one tap.
+  Test: Open Menu offline and tap Labels, then tap Menu. The panel you chose should stay open each time.
+
+- The saved map has more time to open on slower devices before the app suggests a browser.
+  Test: Open the app offline and wait for the saved map. Check that no browser warning interrupts a successful start.
+
+- App sound starts off. Use Sound in the map Menu to turn on voices, recordings, game effects, AR sounds and voice guidance.
+  Test: Leave Sound off, open AR and listen for effects. Return to the map and check that Menu still says Sound off after reopening the app.
+
 - A word quiz follows its speaker while you move the map.
   Test: Zoom in on a person and wait for a question. Slowly drag the map and zoom. The bubble should travel with them and still accept your answer.
 

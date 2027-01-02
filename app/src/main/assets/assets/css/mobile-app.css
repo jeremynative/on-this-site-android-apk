@@ -1539,6 +1539,60 @@
       overflow: hidden;
     }
 
+    /* When Show map shares the window with a list, leave a scrollable
+       portion of the list even on short phones with a tall header. */
+    @media (max-height: 720px) {
+      body:not(.tablet-landscape, .mobile-detail-open) .app.panel-normal {
+        grid-template-rows: auto minmax(0, .88fr) auto minmax(0, 1.12fr);
+      }
+      body:not(.tablet-landscape) .app.panel-normal :is(.mobile-map-shell, #map) { min-height: 0; }
+      body:not(.tablet-landscape) .app.panel-normal .mobile-promo-dock {
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      body:not(.tablet-landscape) .app.panel-normal.mobile-map-3d-no-room:not(.mobile-map-actions-hidden) .mobile-promo-dock {
+        left: 66px;
+        max-width: calc(100% - 132px);
+      }
+      body:not(.tablet-landscape) .app.panel-normal .mobile-promo-dock > button {
+        flex: 0 0 36px;
+      }
+    }
+
+    /* Keep the map and the open feed beside one another on a turned
+       phone. Tablets already have a resizable panel of their own. */
+    @media (orientation: landscape) and (min-width: 540px) and (max-height: 560px) {
+      body:not(.tablet-landscape, .mobile-detail-open) .app.panel-normal {
+        grid-template-columns: minmax(0, 1fr) max(312px, 48%);
+        grid-template-rows: auto auto minmax(0, 1fr);
+      }
+      body:not(.tablet-landscape, .mobile-detail-open) .app.panel-normal > header {
+        grid-column: 1 / -1;
+        gap: 4px 10px;
+        padding-block: max(4px, var(--app-top-safe)) 4px;
+      }
+      body:not(.tablet-landscape, .mobile-detail-open) .app.panel-normal > .mobile-map-shell {
+        grid-column: 1;
+        grid-row: 2 / 4;
+      }
+      body:not(.tablet-landscape, .mobile-detail-open) .app.panel-normal > .mobile-view-tabs {
+        grid-column: 2;
+        grid-row: 2;
+        padding: 4px;
+        gap: 4px;
+      }
+      body:not(.tablet-landscape, .mobile-detail-open) .app.panel-normal > :is(.list-panel, .mobile-timeline) {
+        grid-column: 2;
+        grid-row: 3;
+      }
+      body:not(.tablet-landscape) .app.panel-normal :is(.mobile-feed-head, .list-head) { padding: 10px 8px 5px; }
+      body:not(.tablet-landscape) .app.panel-normal header .mobile-header-instruction { display: none; }
+      @media (min-width: 600px) {
+        body:not(.tablet-landscape) .app.panel-normal header { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        body:not(.tablet-landscape) .app.panel-normal header > :not(.title-row, .search-row) { grid-column: 1 / -1; }
+      }
+    }
+
     .app.mobile-map-initializing .mobile-map-shell::after {
       content: "Loading map\2026";
       position: absolute;
@@ -7726,6 +7780,45 @@
       background: #aebcaf;
     }
 
+    #detail .detail-head .bio-track {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 46px;
+      min-height: 46px !important;
+      height: auto !important;
+      padding: 0 12px !important;
+      border: 1px solid #365c4b !important;
+      border-radius: 11px !important;
+      background: #365c4b !important;
+      color: white !important;
+      font-family: inherit !important;
+      font-size: 14px !important;
+      font-weight: 700 !important;
+      line-height: 1.2 !important;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    #detail .detail-head .bio-track[data-action="Pause"] {
+      background: white !important;
+      color: #365c4b !important;
+      border-color: #bfcec5 !important;
+    }
+
+    #detail .detail-head h2:has(> .bio-track) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      overflow-wrap: anywhere;
+    }
+
+    #detail .detail-head .bio-track { min-width: 72px; }
+    #detail .detail-head .bio-track::after { content: attr(data-action); }
+    #detail .detail-head .bio-track:active { filter: brightness(.9); }
+
     .detail-head h2 {
       margin: 2px 0 4px;
       font-size: 21px;
@@ -10247,3 +10340,41 @@ sup.article-footnote a { padding: .25em; font-weight: 600; text-decoration: none
 .social-latest-post-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
 .social-latest-post-link { color: var(--accent); font-weight: 700; text-decoration: underline; }
 .social-latest-post-card:not(:has(.social-latest-post-image)) { grid-template-columns: minmax(0, 1fr); }
+
+    .mobile-menu-intro {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+    }
+    .mobile-menu-counts { flex: 1 1 130px; margin: 2px 4px 4px; color: #3b4a40; font-size: 13px; font-weight: 600; line-height: 1.4; }
+    #mobile-sound-toggle, .mobile-player-sound {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 7px 10px;
+      border: 1px solid #365f4e;
+      border-radius: 10px;
+      background: white;
+      color: #284d3e;
+      font: 700 14px/1.25 system-ui, sans-serif;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    #mobile-sound-toggle { margin-left: auto; min-width: 124px; gap: 7px; }
+    #mobile-sound-toggle::before {
+      content: "";
+      width: 32px;
+      height: 19px;
+      border-radius: 12px;
+      background: radial-gradient(circle at 10px center, white 6px, transparent 7px) #62716b;
+    }
+    #mobile-sound-toggle[aria-checked="true"] { background: #305b48; color: white; }
+    #mobile-sound-toggle[aria-checked="true"]::before {
+      background: radial-gradient(circle at 22px center, #305b48 6px, transparent 7px) white;
+    }
+    iframe[data-muted-player] { display: none !important; }
+    .wide-player:has(> iframe[data-muted-player]) { padding: 0; height: auto; aspect-ratio: auto; }
+    .mobile-player-sound { width: 100%; margin: 8px 0; }

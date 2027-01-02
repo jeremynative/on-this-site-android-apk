@@ -292,6 +292,10 @@ public class OnThisSiteNavigationActivity extends Activity {
     }
 
     private void toggleVoiceGuidance() {
+        if (!MainActivity.appSoundEnabled(this)) {
+            Toast.makeText(this, "Turn on app sound in the map Menu for voice guidance.", Toast.LENGTH_LONG).show();
+            return;
+        }
         voiceGuidanceMuted = !voiceGuidanceMuted;
         getSharedPreferences(NAVIGATION_PREFERENCES, MODE_PRIVATE)
             .edit()
@@ -307,7 +311,7 @@ public class OnThisSiteNavigationActivity extends Activity {
 
     private void applyAudioGuidance() {
         if (navigator != null) {
-            navigator.setAudioGuidance(voiceGuidanceMuted
+            navigator.setAudioGuidance(voiceGuidanceMuted || !MainActivity.appSoundEnabled(this)
                 ? Navigator.AudioGuidance.SILENT
                 : Navigator.AudioGuidance.VOICE_ALERTS_AND_GUIDANCE | Navigator.AudioGuidance.BLUETOOTH_AUDIO);
         }
@@ -316,6 +320,11 @@ public class OnThisSiteNavigationActivity extends Activity {
 
     private void updateAudioToggleButton() {
         if (audioToggleButton == null) return;
+        if (!MainActivity.appSoundEnabled(this)) {
+            audioToggleButton.setText("🔇");
+            audioToggleButton.setContentDescription("App sound is off. Turn it on in the map Menu for voice guidance.");
+            return;
+        }
         audioToggleButton.setText(voiceGuidanceMuted ? "🔇" : "🔊");
         audioToggleButton.setContentDescription(voiceGuidanceMuted
             ? "Turn on voice guidance"
