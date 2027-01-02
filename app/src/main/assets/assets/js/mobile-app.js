@@ -536,15 +536,16 @@
     window.visualViewport?.addEventListener("scroll", scheduleSystemSafeAreaSync, { passive: true });
     window.addEventListener("nli-native-insets-changed", () => {
       syncSystemSafeArea();
-      window.requestAnimationFrame(() => {
-        positionMobileMapActionButtons();
-        positionMobileStartupSpotlight();
-        const moreMenu = document.querySelector(".mobile-more-menu[open]");
-        if (moreMenu) fitMobileMoreMenu(moreMenu);
-        const layerMenu = document.querySelector(".mobile-layer-menu[open]");
-        if (layerMenu) fitMobileLayerMenu(layerMenu);
-      });
+      window.requestAnimationFrame(layoutMobileControls);
     });
+    function layoutMobileControls() {
+      positionMobileMapActionButtons();
+      positionMobileStartupSpotlight();
+      const moreMenu = document.querySelector(".mobile-more-menu[open]");
+      if (moreMenu) fitMobileMoreMenu(moreMenu);
+      const layerMenu = document.querySelector(".mobile-layer-menu[open]");
+      if (layerMenu) fitMobileLayerMenu(layerMenu);
+    }
     window.addEventListener("orientationchange", () => window.setTimeout(syncSystemSafeArea, 250));
 
     function isNativeAndroidApp() {
@@ -14523,11 +14524,48 @@
           };
     }
 
+    // The title is replaced when the reader switches articles. Keep the control with that title,
+    // so a drag can release the camera without losing the way back to a walker or resetting the article.
+    function syncBiographyTrackingButton() {
+      const title = document.querySelector("#detail.open #detail-title h2");
+      if (!title) return;
+      const slug = state.selectedWikiSlug;
+      const following = Boolean(slug && slug === state.mobileFollowedBiographySlug);
+      let button = title.querySelector(".bio-track");
+      if (!button) {
+        if (!following) return;
+        button = document.createElement("button");
+        button.type = "button";
+        button.className = "bio-track";
+        button.addEventListener("click", event => {
+          event.stopPropagation();
+          if (state.selectedWikiSlug !== slug) return;
+          if (state.mobileFollowedBiographySlug === slug) stopMobileBiographyFollow({ user: true });
+          else refollowBiography(slug);
+        });
+        title.append(button);
+      }
+      const action = following ? "Pause" : "Follow";
+      if (button.dataset.action === action) return;
+      button.dataset.action = action;
+      button.setAttribute("aria-label", following ? "Pause map following" : "Follow on the map");
+    }
+
+    function refollowBiography(slug) {
+      state.mobileBiographyFollowUserStoppedSlug = "";
+      if (!startMobileBiographyFollow(slug)) {
+        showBanner("Turn on biography icons in Labels to follow on the map.");
+        return false;
+      }
+      return true;
+    }
+
     function stopMobileBiographyFollow(options = {}) {
       const slug = state.mobileFollowedBiographySlug;
       if (options.user) state.mapTaken = true;
       if (options.user && slug) state.mobileBiographyFollowUserStoppedSlug = slug;
       state.mobileFollowedBiographySlug = "";
+      if (slug) syncBiographyTrackingButton();
       state.mobileFollowedRoamer = "";
       state.mobileFollowedRoamerAt = null;
       state.mobilePanelFocus = null;
@@ -14569,6 +14607,7 @@
       const item = items.find(candidate => candidate.slug === slug);
       if (!item) return false;
       state.mobileFollowedBiographySlug = slug;
+      syncBiographyTrackingButton();
       state.mobileBiographyFollowLastCenteredAt = 0;
       ensureMobileMovingBiographyMarkers(items);
       const now = performance.now();
@@ -26097,7 +26136,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         restoreNearbyPanelHeight();
         restoreLandscapePanelWidth({ schedule: false });
         syncLandscapeHeaderControls();
-        positionMobileMapActionButtons();
+        layoutMobileControls();
         window.clearTimeout(mobileViewportMapResizeTimer);
         mobileViewportMapResizeTimer = window.setTimeout(() => {
           positionMobileMapActionButtons();
@@ -26467,12 +26506,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         }
         fitMobileLayerMenu(menu);
       });
-    });
-    window.addEventListener("resize", () => {
-      const menu = document.querySelector(".mobile-more-menu[open]");
-      if (menu) fitMobileMoreMenu(menu);
-      const layerMenu = document.querySelector(".mobile-layer-menu[open]");
-      if (layerMenu) fitMobileLayerMenu(layerMenu);
     });
     function closeMobileSheetFromControl(event) {
       const button = event.target?.closest?.("[data-close-sheet]");
@@ -26863,7 +26896,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       }
       showMobilePromo(kind);
     }));
-    window.addEventListener("resize", positionMobileStartupSpotlight);
     // A place opened beside its panel stays in the part the panel leaves in view when the phone turns, until a hand
     // moves the map (Jeremy, 2026-12-21). The Android app's own map keeps its middle by itself (its padding); this is the
     // page's map: the iPhone app, and 3D and Hear Our Stories in the Android app. Walkers and animals are followed.

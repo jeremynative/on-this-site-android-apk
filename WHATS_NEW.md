@@ -4,6 +4,9 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The saved map keeps Follow and Pause in reach and leaves room for Nearby sites and Timeline when you turn your phone sideways.
+  Test: On the saved map, open a walking person's article and tap Pause, then Follow. Open Nearby sites, choose Show map and turn the phone sideways. Check that you can still scroll the list beside the map.
+
 - A person walking near a single place on the map stays available to follow when their article opens.
   Test: With Biography icons on, open Betty Lewis Cromwell on the map. Tap Pause and then Follow to return to her.
 
