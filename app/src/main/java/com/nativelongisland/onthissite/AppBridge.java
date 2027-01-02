@@ -282,6 +282,12 @@ class AppBridge {
         activity.runOnUiThread(() -> activity.syncNativeMapCamera(longitude, latitude, zoom, bearing, tilt));
     }
 
+    @JavascriptInterface
+    public void setAppSound(String token, boolean enabled) {
+        if (!activity.validBridgeToken(token)) return;
+        activity.runOnUiThread(() -> activity.setAppSound(enabled));
+    }
+
     /** What plays on the page (shared-listen.js); see MainActivity.setListening. */
     @JavascriptInterface
     public void setListening(String token, String stateJson) {

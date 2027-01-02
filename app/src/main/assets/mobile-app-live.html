@@ -15,7 +15,7 @@
   <link rel="manifest" href="mobile-manifest.webmanifest">
   <link rel="preconnect" href="https://directus.nativelongisland.com">
   <link href="assets/vendor/maplibre-gl/maplibre-gl.css?v=ab1e70d59ec4" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/mobile-app.css?v=aa05be1c84bb">
+  <link rel="stylesheet" href="assets/css/mobile-app.css?v=2172ec8051a3">
   <link rel="stylesheet" href="assets/css/shared-research-question.css?v=1ddb9b10cb30">
   <link rel="stylesheet" href="assets/css/shared-plant-insights.css?v=70518b5cdce9">
   <link rel="stylesheet" href="assets/css/shared-learning-hub.css?v=68275118e269">
@@ -27,7 +27,7 @@
   <template id="nli-tour-features-runtime"><script src="assets/js/shared-map-tour-features.3bdbe18ea823.js?v=3bdbe18ea823" defer></script></template>
   <template id="nli-prints-runtime"><link rel="stylesheet" href="assets/css/prints.css?v=a1ec8e373a71"><script src="assets/js/shared-print-support-utils.7112383d1f79.js?v=7112383d1f79" defer></script></template>
   <template id="nli-wampum-runtime"><link rel="stylesheet" href="assets/css/wampum.css?v=1f6981b8b6f8"><script src="assets/js/shared-wampum.6cefc7f29467.js?v=6cefc7f29467" defer></script></template>
-  <template id="nli-garden-runtime"><link rel="stylesheet" href="assets/css/garden.css?v=85a73abe9f09"><script src="assets/js/garden.78e7ee10ee92.js?v=78e7ee10ee92" defer></script><script src="assets/js/plant-shapes.48632146e5e2.js?v=48632146e5e2" defer></script><script src="assets/js/garden-scene.00aea243b33a.js?v=00aea243b33a" defer></script></template>
+  <template id="nli-garden-runtime"><link rel="stylesheet" href="assets/css/garden.css?v=85a73abe9f09"><script src="assets/js/garden.a18d5bbf4f52.js?v=a18d5bbf4f52" defer></script><script src="assets/js/plant-shapes.48632146e5e2.js?v=48632146e5e2" defer></script><script src="assets/js/garden-scene.00aea243b33a.js?v=00aea243b33a" defer></script></template>
   <template id="nli-story-runtime"><link rel="stylesheet" href="assets/css/smoke-story.css?v=620b528b3ad6"><script src="assets/js/smoke-story.312d5a096a59.js?v=312d5a096a59" defer></script></template>
   <template id="nli-support-stories-runtime"><link rel="stylesheet" href="assets/css/support-stories.css?v=80c9b8ac5236"><script src="assets/js/shared-support-stories.af370dd02a03.js?v=af370dd02a03" defer></script></template>
   <template id="nli-donations-runtime"><link rel="stylesheet" href="assets/css/donations.css?v=18127e7ba533"><script src="assets/js/shared-donations.35ec2f169776.js?v=35ec2f169776" defer></script></template>
@@ -260,6 +260,7 @@
         <details class="mobile-more-menu">
           <summary>Menu</summary>
           <div class="mobile-more-grid">
+            <div class="mobile-menu-intro"><button id="mobile-sound-toggle" type="button" role="switch" aria-label="App sound" aria-checked="false" disabled>Sound off</button></div>
             <button class="ghost-button mobile-landscape-menu-action" data-app-page="about" type="button">About</button>
             <button class="ghost-button mobile-landscape-menu-action" id="feedback-open-menu" type="button">Feedback</button>
             <button class="ghost-button mobile-landscape-menu-action" id="map-story-open-menu" type="button" hidden>Add to map</button>
@@ -806,7 +807,7 @@
   <script src="assets/js/shared-search-utils.6fcc59af95db.js?v=6fcc59af95db" defer></script>
   <script src="assets/js/shared-lifecycle-utils.026e67b471e8.js?v=026e67b471e8" defer></script>
   <script src="assets/js/shared-profile-utils.ac89f5607083.js?v=ac89f5607083" defer></script>
-  <script src="assets/js/shared-map-story-utils.739d90757f11.js?v=739d90757f11" defer></script>
+  <script src="assets/js/shared-map-story-utils.12bb4bace954.js?v=12bb4bace954" defer></script>
   <script src="assets/js/shared-learning-card-utils.bb2abc5b265d.js?v=bb2abc5b265d" defer></script>
   <script src="assets/js/shared-learning-paths.js?v=34e1c71ee030" defer></script>
   <script src="assets/js/shared-learning-hub.bef8ba02be2f.js?v=bef8ba02be2f" defer></script>
@@ -823,7 +824,7 @@
   <script src="assets/js/shared-calendar-utils.b6ddf86ae8c5.js?v=b6ddf86ae8c5" defer></script>
   <script src="assets/js/shared-geometry-utils.5ad3efef8c37.js?v=5ad3efef8c37" defer></script>
   <script src="assets/js/shared-route-utils.04830e7f9a6f.js?v=04830e7f9a6f" defer></script>
-  <script src="assets/js/shared-html-utils.562d2def95c9.js?v=562d2def95c9" defer></script>
+  <script src="assets/js/shared-html-utils.f3ae35eef756.js?v=f3ae35eef756" defer></script>
   <script src="assets/js/shared-directus-client.bd5fdd417d88.js?v=bd5fdd417d88" defer></script>
   <script src="assets/js/shared-scan-spaces.bb69cc8ccd1b.js?v=bb69cc8ccd1b" defer></script>
   <script src="assets/js/shared-map-idle.4c9bb42ec624.js?v=4c9bb42ec624" defer></script>

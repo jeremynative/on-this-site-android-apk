@@ -1422,7 +1422,8 @@ public class MainActivity extends Activity {
     private void prepareAndValidateAppShell(WebView view, String url) {
         if (view == null || !isAppShellUrl(url)) return;
         view.evaluateJavascript(
-            "window.__NLI_ANDROID_BRIDGE_TOKEN=" + jsString(bridgeCapabilityToken),
+            "window.__NLI_ANDROID_BRIDGE_TOKEN=" + jsString(bridgeCapabilityToken)
+                + ";if(window.NLI_APP_SOUND)window.NLI_APP_SOUND.syncNative();",
             null
         );
         installNativeMapLayout(view);
@@ -2702,6 +2703,17 @@ public class MainActivity extends Activity {
 
     // ---- Listening (shared-listen.js on the website): a recording goes on with the screen off, a film in Android's small
     // window over the phone's other apps (Jeremy, 2026-12-22: "play in the background like a podcast or music player").
+
+    // The web shell may be ready before its bridge token. Mirror the Menu
+    // preference in this install only, without changing device volume.
+    static boolean appSoundEnabled(android.content.Context context) {
+        return context.getSharedPreferences("app_sound", MODE_PRIVATE).getBoolean("enabled", false);
+    }
+
+    void setAppSound(boolean enabled) {
+        if (appSoundEnabled(this) == enabled) return;
+        getSharedPreferences("app_sound", MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply();
+    }
 
     /** A film (a player that has to be seen) plays on the page. */
     private boolean filmPlaying;

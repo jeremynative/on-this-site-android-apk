@@ -541,6 +541,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     private Session session;
     private boolean installRequested;
     private boolean resumed;
+    private volatile boolean soundEnabled;
     private int availabilityChecks;
     private int resumeRetries;
     private boolean textureBound;
@@ -1242,6 +1243,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
     @Override
     protected void onResume() {
         super.onResume();
+        soundEnabled = MainActivity.appSoundEnabled(this);
         resumed = true;
         compass.start(sensors);
         startLight();
@@ -1563,6 +1565,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     @Override
     protected void onPause() {
+        soundEnabled = false;
         super.onPause();
         pausedSinceAsk = true;
         stopArVideo();
@@ -5483,8 +5486,21 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         android.util.Log.i("OnThisSiteAR", "Shell midden: found" + (first ? ", and now in Place" : ""));
     }
 
+    private void playEffect(android.media.AudioTrack track, float seconds) throws InterruptedException {
+        try {
+            // Sample generation happens on a worker. The activity can have
+            // paused or the user can have muted the app while it was busy.
+            if (!soundEnabled) return;
+            track.play();
+            Thread.sleep((long) (seconds * 1000) + 300);
+        } finally {
+            track.release();
+        }
+    }
+
     /** Shells clinking as they land: short bright knocks at uneven pitches over half a second. */
     private void clinks() {
+        if (!soundEnabled) return;
         new Thread(() -> {
             try {
                 int rate = 22050;
@@ -5515,9 +5531,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     .setBufferSizeInBytes(samples.length * 2).build();
                 track.write(samples, 0, samples.length);
                 track.setVolume(0.6f);
-                track.play();
-                Thread.sleep((long) (seconds * 1000) + 300);
-                track.release();
+                playEffect(track, seconds);
             } catch (Exception | LinkageError error) {
                 android.util.Log.w("OnThisSiteAR", "No clinks: " + error);
             }
@@ -5868,6 +5882,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** A soft rising chime as a point wakes: three bell tones a fifth and an octave apart, fading slowly. */
     private void chime() {
+        if (!soundEnabled) return;
         new Thread(() -> {
             try {
                 int rate = 22050;
@@ -5895,9 +5910,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     .setBufferSizeInBytes(samples.length * 2).build();
                 track.write(samples, 0, samples.length);
                 track.setVolume(0.5f);
-                track.play();
-                Thread.sleep((long) (seconds * 1000) + 300);
-                track.release();
+                playEffect(track, seconds);
             } catch (Exception | LinkageError error) {
                 android.util.Log.w("OnThisSiteAR", "No chime: " + error);
             }
@@ -6243,6 +6256,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** A soft rustle of leaves: a few short bursts of filtered noise, fading. */
     private void rustle() {
+        if (!soundEnabled) return;
         new Thread(() -> {
             try {
                 int rate = 22050;
@@ -6278,9 +6292,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     .setBufferSizeInBytes(samples.length * 2).build();
                 track.write(samples, 0, samples.length);
                 track.setVolume(0.6f);
-                track.play();
-                Thread.sleep((long) (seconds * 1000) + 300);
-                track.release();
+                playEffect(track, seconds);
             } catch (Exception | LinkageError error) {
                 android.util.Log.w("OnThisSiteAR", "No rustle: " + error);
             }
@@ -7051,6 +7063,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
      * few haptic knocks over it. Any thread.
      */
     private void rumble(boolean sticker, float seconds, float volume) {
+        if (!soundEnabled) return;
         new Thread(() -> {
             try {
                 int rate = 22050;
@@ -7066,9 +7079,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
                     .setBufferSizeInBytes(samples.length * 2).build();
                 track.write(samples, 0, samples.length);
                 track.setVolume(volume);
-                track.play();
-                Thread.sleep((long) (seconds * 1000) + 300);
-                track.release();
+                playEffect(track, seconds);
             } catch (Exception | LinkageError error) {
                 android.util.Log.w("OnThisSiteAR", "No rumble: " + error);
             }
@@ -11169,7 +11180,10 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
         infoText.setVisibility(body.length() > 0 ? View.VISIBLE : View.GONE);
         setCredit(item);
         infoActions.removeAllViews();
-        if (!item.audio.isEmpty()) infoActions.addView(button("Play", v -> playAudio(item)));
+        if (!item.audio.isEmpty()) infoActions.addView(button(soundEnabled ? "Play" : "Sound off", v -> {
+            if (soundEnabled) playAudio(item);
+            else toast("Turn on app sound in the map Menu to listen.");
+        }));
         if ("place".equals(item.action) && (placeButton.getVisibility() == View.VISIBLE || qaSuggestion)) {
             addSuggestionTiles();
             pointOutPlace();
@@ -12794,6 +12808,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** The crackle's loudness and side, ten times a second, from where the nearest fire is. */
     private void updateFireSound(Pose cameraPose) {
+        if (!soundEnabled) return;
         long now = SystemClock.uptimeMillis();
         if (now - fireCheckedAt < 100) return;
         fireCheckedAt = now;
@@ -13034,6 +13049,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** The bow's release sound, ready for the first shot. */
     private void loadBowSound() {
+        if (!soundEnabled) return;
         if (bowPool != null) return;
         bowPool = new android.media.SoundPool.Builder().setMaxStreams(3)
             .setAudioAttributes(new android.media.AudioAttributes.Builder()
@@ -13050,6 +13066,7 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** The string's twang and the arrow's swish, louder and a touch higher the further it was drawn. */
     private void playBowRelease(float pull) {
+        if (!soundEnabled) return;
         android.media.SoundPool pool = bowPool;
         if (pool == null || !bowSoundReady) return;
         float volume = 0.35f + 0.65f * pull;
@@ -14692,11 +14709,14 @@ public class ArActivity extends Activity implements GLSurfaceView.Renderer {
 
     private void playAudio(ArScene.Item item) {
         stopAudio();
+        if (!soundEnabled) return;
         try {
             player = new MediaPlayer();
             if (item.audio.startsWith("https://")) {
                 player.setDataSource(item.audio);
-                player.setOnPreparedListener(MediaPlayer::start);
+                player.setOnPreparedListener(ready -> {
+                    if (soundEnabled && player == ready) ready.start();
+                });
                 player.setOnCompletionListener(MediaPlayer::release);
                 player.prepareAsync();
                 return;
