@@ -113,6 +113,7 @@ final class NativeMapController {
         }
         void onCameraChanged(double longitude, double latitude, double zoom, double bearing, double tilt);
         void onGestureChanged(boolean active);
+        default void onQuizPosition(double x, double y, double zoom) {}
     }
 
     private static final String LOG_TAG = "OnThisSiteNativeMap";
@@ -300,6 +301,30 @@ final class NativeMapController {
     private final float routedGestureTouchSlop;
     private boolean suppressNextCameraCallback;
     private boolean cameraGestureAwaitingIdle;
+    private LatLng quizAnchor;
+
+    // Read a single anchor at touch-down. No whole-map refreshes while dragging.
+    void trackQuiz(String value) {
+        if (!cameraGestureAwaitingIdle || value == null || !value.startsWith("[")) return;
+        try {
+            JSONArray coordinates = new JSONArray(value);
+            double lng = coordinates.getDouble(0), lat = coordinates.getDouble(1);
+            if (Math.abs(lng) <= 180 && Math.abs(lat) < 86) {
+                quizAnchor = new LatLng(lat, lng);
+                projectQuiz();
+            }
+        } catch (org.json.JSONException ignored) { /* No active question. */ }
+    }
+
+    private void projectQuiz() {
+        if (quizAnchor == null || !cameraGestureAwaitingIdle || map == null || listener == null) return;
+        int width = mapView.getWidth(), height = mapView.getHeight();
+        if (width <= 0 || height <= 0) return;
+        PointF point = map.getProjection().toScreenLocation(quizAnchor);
+        if (Float.isFinite(point.x) && Float.isFinite(point.y)) {
+            listener.onQuizPosition(point.x / width, point.y / height, map.getCameraPosition().zoom);
+        }
+    }
     private int searchFocusGeneration;
     private boolean suppressNextMapTap;
     private LatLng pendingMapTapPoint;
@@ -843,6 +868,7 @@ final class NativeMapController {
                 routedGestureDownY = rootY;
                 if (map != null) stableCamera = map.getCameraPosition();
                 cameraIntentRevision += 1;
+                quizAnchor = null;
                 cameraGestureAwaitingIdle = true;
                 if (listener != null) listener.onGestureChanged(true);
             }
@@ -1118,6 +1144,7 @@ final class NativeMapController {
         });
         map.addOnCameraMoveListener(() -> {
             cameraMoving = true;
+            projectQuiz();
             applyHeldMovingFeatures();
         });
         mapView.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
