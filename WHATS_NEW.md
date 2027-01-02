@@ -4,6 +4,9 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- A person walking near a single place on the map stays available to follow when their article opens.
+  Test: With Biography icons on, open Betty Lewis Cromwell on the map. Tap Pause and then Follow to return to her.
+
 - On the saved map you can switch between Labels and Menu in one tap.
   Test: Open Menu offline and tap Labels, then tap Menu. The panel you chose should stay open each time.
 

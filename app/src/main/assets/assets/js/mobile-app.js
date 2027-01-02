@@ -14494,16 +14494,15 @@
     // already has them.
     function mobileMovingBiographyItem(slug, moments) {
           const article = state.wikiBySlug.get(slug) || { slug, title: mobileBiographyPathPersonName(null, slug) };
-          const configuredPath = BIOGRAPHY_PLACE_PATHS[slug] || null;
-          const configuredPlaces = (configuredPath?.places || [])
-            .filter(place => Array.isArray(place?.coordinates) && place.coordinates.every(Number.isFinite));
-          const path = mobileBiographyTimelineData(article, moments || timelineEventsForSource("wiki", article.id, slug))
-            || mobileBiographyPathData(article)
-            || (configuredPlaces.length ? { ...configuredPath, places: configuredPlaces } : null);
-          // Source review can opt a visual guide out.
+          let path = BIOGRAPHY_PLACE_PATHS[slug];
+          // Source review takes precedence even when a moment has its own coordinates.
           if (path?.animate === false) return null;
-          if (!path?.places?.length) return null;
-          const configuredRoute = mobileBiographyUniqueRoute((path.routePlaces?.length ? path.routePlaces : path.places)
+          // A timeline made entirely of dates cannot replace a walker's only mapped place.
+          const timeline = mobileBiographyTimelineData(article, moments || timelineEventsForSource("wiki", article.id, slug));
+          if (timeline?.places.length) path = timeline;
+          const configuredPlaces = path?.places || [];
+          if (!configuredPlaces.length) return null;
+          const configuredRoute = mobileBiographyUniqueRoute((path.routePlaces?.length ? path.routePlaces : configuredPlaces)
             .map(place => Array.isArray(place) ? place : place?.coordinates && Object.assign(place.coordinates.slice(), { skipToNext: place.skipToNext, skipFromPrevious: place.skipFromPrevious }))
             .filter(coords => Array.isArray(coords) && coords.every(Number.isFinite)));
           const route = mobileBiographyLocalWanderRoute(slug, configuredRoute, path);
