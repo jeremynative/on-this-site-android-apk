@@ -17577,10 +17577,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
     detailBodyEl?.addEventListener("click", () => { leftAt[window.location.search] = detailBodyEl.scrollTop; }, true);
     window.addEventListener("popstate", () => {
       if (contributorInvitationEl?.open) dismissContributorInvite();
-      const openMoreMenu = document.querySelector(".mobile-more-menu[open]");
-      if (openMoreMenu) openMoreMenu.removeAttribute("open");
-      const openLayerMenu = document.querySelector(".mobile-layer-menu[open]");
-      if (openLayerMenu) openLayerMenu.removeAttribute("open");
+      openMobileMenu()?.removeAttribute("open");
       const openSheet = document.querySelector(".sheet.open");
       if (openSheet) dismissMobileSheet(openSheet, { clearRoute: false });
       const params = new URLSearchParams(window.location.search);
@@ -17657,14 +17654,9 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         hideFeatureTip();
         return true;
       }
-      const openMoreMenu = document.querySelector(".mobile-more-menu[open]");
-      if (openMoreMenu) {
-        openMoreMenu.removeAttribute("open");
-        return true;
-      }
-      const openLayerMenu = document.querySelector(".mobile-layer-menu[open]");
-      if (openLayerMenu) {
-        openLayerMenu.removeAttribute("open");
+      const menu = openMobileMenu();
+      if (menu) {
+        menu.removeAttribute("open");
         return true;
       }
       if (registerPanelEl && !registerPanelEl.hidden) {
@@ -26418,6 +26410,7 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (!requireRegisteredContributor()) return;
       openSheet(suggestSiteSheetEl);
     });
+    const openMobileMenu = () => document.querySelector(".mobile-more-menu[open], .mobile-layer-menu[open]");
     document.addEventListener("click", event => {
       const dismissSiteUpdate = event.target.closest("[data-mobile-dismiss-site-update]");
       if (dismissSiteUpdate) {
@@ -26436,24 +26429,23 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
         openAppPage(appPageButton.dataset.appPage);
         return;
       }
-      const menu = document.querySelector(".mobile-more-menu[open]");
-      if (menu && !menu.contains(event.target)) {
+      // Both menus share one Back step. On a switch, let the incoming
+      // toggle close its neighbour. A delayed popstate would close both.
+      const menu = openMobileMenu();
+      if (menu && !event.target.closest(".mobile-more-menu, .mobile-layer-menu")) {
         menu.removeAttribute("open");
         if (window.history.state?.nliMenu) window.history.back();
       }
-      const layerMenu = document.querySelector(".mobile-layer-menu[open]");
-      if (layerMenu && !layerMenu.contains(event.target)) {
-        layerMenu.removeAttribute("open");
-        if (window.history.state?.nliLayerMenu) window.history.back();
-      }
     });
+    const rememberMobileMenu = () => {
+      if (!window.history.state?.nliMenu) window.history.pushState({ nliMenu: true }, "", window.location.href);
+    };
     document.querySelectorAll(".mobile-more-menu").forEach(menu => {
       menu.addEventListener("toggle", () => {
         if (menu.open) {
           document.querySelector(".mobile-layer-menu[open]")?.removeAttribute("open");
-          // A full promo card must never sit over the actionable top menu.
           hideMobileStartupSpotlight();
-          window.history.pushState({ nliMenu: true }, "", window.location.href);
+          rememberMobileMenu();
         }
         fitMobileMoreMenu(menu);
       });
@@ -26462,8 +26454,8 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       menu.addEventListener("toggle", () => {
         if (menu.open) {
           document.querySelector(".mobile-more-menu[open]")?.removeAttribute("open");
-          // Layer controls are also a full-screen interaction surface.
           hideMobileStartupSpotlight();
+          rememberMobileMenu();
           // The fixed panel moves into place as the native <details> gesture
           // finishes. Briefly arm its bulk buttons so that opening Labels
           // cannot also activate the button that appears under the same touch.
@@ -26473,7 +26465,6 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
           window.setTimeout(() => {
             if (menu.open) syncMobileLayerButtons();
           }, 425);
-          window.history.pushState({ nliLayerMenu: true }, "", window.location.href);
         }
         fitMobileLayerMenu(menu);
       });

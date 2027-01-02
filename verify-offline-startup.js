@@ -30,4 +30,8 @@ for (const key of ["offlineReady", "archiveReady"]) {
 }
 assert.match(java, /if \(!offlineGraceUsed && [^{]+\{\s+offlineGraceUsed = true;/);
 assert.match(java, /offlineRenderProbeAttempts = 0;\s+offlineGraceUsed = false;/);
-console.log("Saved map startup checks passed with and without nearby cards.");
+const runtime = fs.readFileSync("app/src/main/assets/assets/js/mobile-app.js", "utf8");
+assert.equal(runtime.includes("nliLayerMenu"), false, "Both menus share the same history entry");
+assert.equal((runtime.match(/rememberMobileMenu\(\);/g) || []).length, 2);
+assert(runtime.includes('!event.target.closest(".mobile-more-menu, .mobile-layer-menu")'));
+console.log("Saved map startup and shared menu history checks passed.");

@@ -4,6 +4,9 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- On the saved map you can switch between Labels and Menu in one tap.
+  Test: Open Menu offline and tap Labels, then tap Menu. The panel you chose should stay open each time.
+
 - The saved map has more time to open on slower devices before the app suggests a browser.
   Test: Open the app offline and wait for the saved map. Check that no browser warning interrupts a successful start.
 
