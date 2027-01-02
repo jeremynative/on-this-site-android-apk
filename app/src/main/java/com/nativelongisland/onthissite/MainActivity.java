@@ -359,11 +359,22 @@ public class MainActivity extends Activity {
         requestBundledFallbackPreservingActiveWork("validated-network-unavailable");
     };
     private final Runnable revealBundledFallback = this::probeBundledFallbackPaint;
-    private final Runnable offlineRenderDeadline = () -> {
+    private boolean offlineGraceUsed;
+    private final Runnable offlineRenderDeadline = this::checkOfflineRenderDeadline;
+    private void checkOfflineRenderDeadline() {
         if (webView == null || !loadingBundledFallback || appShellLoaded) return;
+        // A slow first native map draw can delay the WebView callbacks past
+        // the timer. Give the pending probes one turn to report a usable
+        // archive. A renderer that never starts still has a hard deadline.
+        if (!offlineGraceUsed && (webView.getProgress() > 10 || appReadinessProbeActive || offlineRenderProbeAttempts > 0)) {
+            offlineGraceUsed = true;
+            Log.i(LOG_TAG, "Saved map still starting; allowing pending readiness checks to finish.");
+            startupHandler.postDelayed(offlineRenderDeadline, OFFLINE_RENDER_DEADLINE_MS);
+            return;
+        }
         Log.w(LOG_TAG, "Bundled fallback renderer never became available; showing browser compatibility fallback.");
         showWebViewCompatibilityFallback();
-    };
+    }
     private void probeBundledFallbackPaint() {
         if (webView == null || !loadingBundledFallback || appShellLoaded) return;
         // A probe sent before the bundled page commits never gets a callback,
@@ -402,8 +413,9 @@ public class MainActivity extends Activity {
                     startupHandler.postDelayed(revealBundledFallback, OFFLINE_COVER_REVEAL_DELAY_MS);
                     return;
                 }
-                Log.w(LOG_TAG, "Bundled fallback did not paint; showing browser compatibility fallback.");
-                showWebViewCompatibilityFallback();
+                // Queued callbacks can arrive together after a slow frame.
+                // Only the wall-clock deadline should offer the browser.
+                Log.i(LOG_TAG, "Waiting for the saved map readiness check.");
             }
         );
     }
@@ -2361,6 +2373,8 @@ public class MainActivity extends Activity {
         appReadinessProbeUrl = null;
         appReadinessProbeAttempts = 0;
         offlineRenderProbeAttempts = 0;
+        offlineGraceUsed = false;
+        startupHandler.removeCallbacks(offlineRenderDeadline);
         if (nativeMapController != null) {
             nativeMapController.beginStartupVisualTracking();
             nativeMapController.useBundledPlaces();

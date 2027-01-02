@@ -4,6 +4,9 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- The saved map has more time to open on slower devices before the app suggests a browser.
+  Test: Open the app offline and wait for the saved map. Check that no browser warning interrupts a successful start.
+
 - App sound starts off. Use Sound in the map Menu to turn on voices, recordings, game effects, AR sounds and voice guidance.
   Test: Leave Sound off, open AR and listen for effects. Return to the map and check that Menu still says Sound off after reopening the app.
 
