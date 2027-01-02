@@ -2612,9 +2612,11 @@
         return response.json();
       });
       // The loading screen waits for the land: the smaller form of it, or the plain one, which the offline copy has.
-      state.landMaskPromise = read(`${LAND_SHAPE_URL}?v=${LAND_SHAPE_VERSION}`)
+      const savedLand = () => read(`${LAND_MASK_URL}?v=${LAND_MASK_VERSION}`);
+      const land = isOfflineTextMode() ? savedLand() : read(`${LAND_SHAPE_URL}?v=${LAND_SHAPE_VERSION}`)
         .then(json => ({ type: "Feature", properties: {}, geometry: GEOMETRY_UTILS.expandShapeRows(json.rows)[0].geojson }))
-        .catch(() => read(`${LAND_MASK_URL}?v=${LAND_MASK_VERSION}`))
+        .catch(savedLand);
+      state.landMaskPromise = land
         .then(mask => {
           state.landMaskData = mask?.type === "Feature" ? mask : null;
           return state.landMaskData;
@@ -8243,6 +8245,7 @@
           const nextZoom = Number(zoom);
           const nextBearing = Number(bearing);
           const nextPitch = Number(pitch);
+          if (!state.map && Number.isFinite(nextZoom)) state.offlineCameraZoom = nextZoom;
           if (!state.map || !center.every(Number.isFinite) || !Number.isFinite(nextZoom)) return false;
           // The hidden native map can't move this one while the 3D map is shown.
           if (state.mobileWebMapShown) return false;
@@ -14574,6 +14577,10 @@
         const button = entry.marker?.getElement?.()?.querySelector?.(".mobile-moving-biography-marker");
         if (button) button.dataset.followed = "false";
       }
+      if (!state.map && !options.user) {
+        state.nativeMovingBiographyItems = [];
+        stopMobileMovingFeatureAnimation();
+      }
       if (nativeMapBridgeAvailable()) syncNativeMovingFeaturesToAndroid(performance.now());
     }
 
@@ -14585,8 +14592,14 @@
     // The map's middle (the part a panel leaves in view) kept on what is followed: a walker or an animal whose page is
     // open. It waits while the map is being moved some other way (the easing that first centers it), then picks up.
     function followMobileCameraTo(coordinates, now = performance.now(), options = {}) {
-      if (!state.map || state.mobileBiographyFollowCameraMoving || !coordinates?.every?.(Number.isFinite)) return;
+      if (state.mobileBiographyFollowCameraMoving || !coordinates?.every?.(Number.isFinite)) return;
       if (!options.force && (now - Number(state.mobileBiographyFollowLastCenteredAt || 0) < MOBILE_MOVING_MARKER_INTERVAL_MS || mobileMapCameraIsInteracting())) return;
+      if (!state.map) {
+        if (!canFollowSavedWalker() || state.androidMapGestureActive) return;
+        window.AndroidApp.syncNativeMapCamera(androidBridgeToken(), coordinates[0], coordinates[1], state.offlineCameraZoom || 12);
+        state.mobileBiographyFollowLastCenteredAt = now;
+        return;
+      }
       state.mobileBiographyFollowCameraMoving = true;
       try {
         state.map.easeTo?.({
@@ -14601,15 +14614,28 @@
       }
     }
 
+    // The saved version has an Android map and a text index, with no browser map.
+    // Send just the reader's walker to the native renderer while the article is open.
+    function canFollowSavedWalker() {
+      return !state.map && isOfflineTextMode() && nativeMapBridgeAvailable()
+        && typeof window.AndroidApp?.syncNativeMapCamera === "function"
+        && typeof window.AndroidApp?.syncNativeMapMovingFeatures === "function";
+    }
+
     function startMobileBiographyFollow(slug) {
       if (!slug || !mobileBiographyIconsEnabled() || state.mobileBiographyFollowUserStoppedSlug === slug) return false;
-      const items = mobileMovingBiographyItems();
+      const saved = canFollowSavedWalker();
+      if (!state.map && !saved) return false;
+      const items = saved ? [mobileMovingBiographyItem(slug)].filter(Boolean) : mobileMovingBiographyItems();
       const item = items.find(candidate => candidate.slug === slug);
       if (!item) return false;
       state.mobileFollowedBiographySlug = slug;
       syncBiographyTrackingButton();
       state.mobileBiographyFollowLastCenteredAt = 0;
-      ensureMobileMovingBiographyMarkers(items);
+      if (saved) {
+        installNativeMapBridge();
+        state.nativeMovingBiographyItems = items;
+      } else ensureMobileMovingBiographyMarkers(items);
       const now = performance.now();
       const motion = mobileBiographyMotionFor(item, now);
       const marker = state.mobileMovingBiographyMarkers.get(slug)?.marker;
@@ -14755,6 +14781,7 @@
           properties.display_offset = mobileBiographyDrawnOffset(item, motion.coordinates, !properties.on_water);
         }
       });
+      if (!state.map && isOfflineTextMode()) return nativeMapFeatureCollection(features);
       state.hiddenFinds?.forEach(({ at }, kind) => {
         const icon = kind === "bead" ? "animal-wampum-bead" : "animal-little-wigwam";
         if (nativeAppHasMapIcon(icon)) features.push({ type: "Feature", geometry: { type: "Point", coordinates: at }, properties: { native_kind: "bead", native_key: kind, moving_kind: "animal", icon_key: `nli-icon-${icon}`, show_label: false } });
@@ -15357,7 +15384,7 @@
     }
 
     function updateMobileMovingFeatureMarkers(now = performance.now()) {
-      if (!state.map || document.hidden || state.profileMapMode || state.mobileMovingMarkerPauseReasons.size || now < (state.mobileMovingMarkerInteractionUntil || 0)) return;
+      if ((!state.map && !state.nativeMovingBiographyItems?.length) || document.hidden || state.profileMapMode || state.mobileMovingMarkerPauseReasons.size || now < (state.mobileMovingMarkerInteractionUntil || 0)) return;
       if (nativeMapBridgeAvailable()) {
         removeMobileMovingDomMarkers();
         syncNativeMovingFeaturesToAndroid(now, { ifChanged: true });
@@ -15439,7 +15466,7 @@
     }
 
     function recoverMobileMovingFeatureAnimation(now = performance.now()) {
-      if (!state.map || document.hidden || state.profileMapMode) return false;
+      if ((!state.map && !state.nativeMovingBiographyItems?.length) || document.hidden || state.profileMapMode) return false;
       // Android WebViews can resume timers without delivering visibilitychange.
       // Reconcile a stale visibility pause, preserving deliberate pause reasons.
       const hiddenPause = state.mobileMovingMarkerPauseReasons.has("visibility");
@@ -15505,7 +15532,7 @@
     }
 
     function startMobileMovingFeatureAnimation() {
-      if (state.mobileMovingMarkerTimer) return;
+      if (state.mobileMovingMarkerTimer || (!state.map && !state.nativeMovingBiographyItems?.length)) return;
       if (document.hidden) {
         stopMobileMovingFeatureAnimation(performance.now());
         return;
@@ -15631,6 +15658,8 @@
       // At its address as soon as its name shows, as a place is (openSite).
       setMobileContentRoute({ wiki: slug, event: options.timelineEventId || "" }, options);
       article = await fetchWikiDetail(article || slug);
+      // Only a walker needs the saved shoreline. Leave ordinary articles and startup alone.
+      if (article && state.selectedWikiSlug === slug && BIOGRAPHY_PLACE_PATHS[slug] && canFollowSavedWalker() && mobileBiographyIconsEnabled()) await ensureLandMask();
       if (state.selectedWikiSlug !== slug) return;
       if (!article) {
         detailBodyEl.innerHTML = `<p class="summary">This article couldn't be opened. Check your connection, or look for it in the search.</p>`;

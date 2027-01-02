@@ -34,4 +34,55 @@ const runtime = fs.readFileSync("app/src/main/assets/assets/js/mobile-app.js", "
 assert.equal(runtime.includes("nliLayerMenu"), false, "Both menus share the same history entry");
 assert.equal((runtime.match(/rememberMobileMenu\(\);/g) || []).length, 2);
 assert(runtime.includes('!event.target.closest(".mobile-more-menu, .mobile-layer-menu")'));
-console.log("Saved map startup and shared menu history checks passed.");
+
+
+// The saved map has no WebGL map object. Exercise its actual packaged
+// controllers with a native-only camera and no network or speaker.
+{
+  const root = "app/src/main/assets/";
+  const runtime = fs.readFileSync(root + "assets/js/mobile-app.js", "utf8");
+  const extract = name => {
+    const start = runtime.indexOf("    function " + name + "(");
+    assert.notEqual(start, -1, name);
+    return runtime.slice(start, runtime.indexOf("\n    }", start) + 6);
+  };
+  const calls = [];
+  const betty = {slug: "betty"};
+  const state = {
+    map: null, mobileMovingBiographyMarkers: new Map(), nativeMovingBiographyItems: [],
+    mobileBiographyFollowUserStoppedSlug: "", mobileMovingMarkerPauseReasons: new Set()
+  };
+  const ctx = {
+    state, window: { AndroidApp: { syncNativeMapCamera: (...args) => calls.push(args), syncNativeMapMovingFeatures() {} } },
+    document: {hidden:false}, isOfflineTextMode: () => true, nativeMapBridgeAvailable: () => true,
+    androidBridgeToken: () => "mock", mobileBiographyIconsEnabled: () => true,
+    mobileMovingBiographyItem: slug => slug === betty.slug ? betty : null,
+    mobileBiographyMotionFor: () => ({coordinates: [-72.432, 40.884]}),
+    installNativeMapBridge() {}, syncBiographyTrackingButton() {}, syncNativeMovingFeaturesToAndroid() {},
+    startMobileMovingFeatureAnimation() {}, stopMobileMovingFeatureAnimation() {},
+    performance: { now: () => 800 }, mobileMapCameraIsInteracting: () => false,
+    MOBILE_MOVING_MARKER_INTERVAL_MS: 120, removeMobileMovingDomMarkers() {}
+  };
+  vm.runInNewContext(["canFollowSavedWalker","startMobileBiographyFollow","stopMobileBiographyFollow",
+    "followMobileCameraTo","syncMobileFollowedBiographyCamera","updateMobileMovingFeatureMarkers"].map(extract).join("\n"), ctx);
+  assert.equal(ctx.startMobileBiographyFollow("missing"), false);
+  assert.equal(ctx.startMobileBiographyFollow(betty.slug), true);
+  assert.equal(state.nativeMovingBiographyItems.length, 1);
+  assert.deepEqual(calls[0], ["mock", -72.432, 40.884, 12]);
+  ctx.updateMobileMovingFeatureMarkers(1200);
+  assert.equal(calls.length, 2);
+  ctx.stopMobileBiographyFollow({user:true});
+  ctx.updateMobileMovingFeatureMarkers(1800);
+  assert.equal(calls.length, 2);
+  assert.equal(ctx.startMobileBiographyFollow(betty.slug), false);
+  state.mobileBiographyFollowUserStoppedSlug = "";
+  state.offlineCameraZoom = 14;
+  assert.equal(ctx.startMobileBiographyFollow(betty.slug), true);
+  assert.equal(calls.at(-1)[3], 14);
+  ctx.stopMobileBiographyFollow();
+  assert.equal(state.nativeMovingBiographyItems.length, 0);
+  ctx.nativeMapBridgeAvailable = () => false;
+  assert.equal(ctx.startMobileBiographyFollow(betty.slug), false);
+  assert.equal(JSON.parse(fs.readFileSync(root + "long-island-land-mask-lite.json", "utf8")).type, "Feature");
+}
+console.log("Saved map startup, map following and menu checks passed.");
