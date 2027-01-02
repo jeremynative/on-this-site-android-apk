@@ -17738,6 +17738,11 @@ ${window.NLI_BLOG_PRESENTATION?.mediaHtml({slug:post.slug,featured_image_url:pos
       if (state.profileMapMode) return toggleMobileProfileMap(activeSheet);
       if (dismissMobileSheet(activeSheet)) return true;
       if (detailEl?.classList.contains("open")) {
+        const contents = detailEl.querySelector('.article-contents:not([hidden]) .article-contents-toggle[aria-expanded="true"]');
+        if (contents) {
+          contents.click();
+          return true;
+        }
         if (state.pagesUnder > 0) { state.pagesUnder -= 1; window.history.back(); }
         else closeDetail();
         return true;

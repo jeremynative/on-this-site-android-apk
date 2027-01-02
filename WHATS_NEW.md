@@ -4,6 +4,9 @@ Obtainium and GitHub show these lines with each release. Every change to the app
 words for the people who use it, and under it an indented `Test:` line: what to press, and what should happen. The release
 works out by itself which lines are new (`scripts/release-notes.js`).
 
+- Android Back closes the article contents list first and keeps your reading place in the saved map.
+  Test: Open a saved article, scroll, show its contents and press Back. The article stays open. Press Back again to return to the map.
+
 - The saved map keeps Follow and Pause in reach and leaves room for Nearby sites and Timeline when you turn your phone sideways.
   Test: On the saved map, open a walking person's article and tap Pause, then Follow. Open Nearby sites, choose Show map and turn the phone sideways. Check that you can still scroll the list beside the map.
 

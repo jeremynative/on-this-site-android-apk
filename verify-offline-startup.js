@@ -85,4 +85,21 @@ assert(runtime.includes('!event.target.closest(".mobile-more-menu, .mobile-layer
   assert.equal(ctx.startMobileBiographyFollow(betty.slug), false);
   assert.equal(JSON.parse(fs.readFileSync(root + "long-island-land-mask-lite.json", "utf8")).type, "Feature");
 }
-console.log("Saved map startup, map following and menu checks passed.");
+
+// Back dismisses the contents menu before leaving the current article.
+{
+  const start = runtime.indexOf('      if (detailEl?.classList.contains("open")) {',runtime.indexOf("window.onAndroidBackPressed ="));
+  const branch = runtime.slice(start,runtime.indexOf("\n      }",start)+8);
+  assert.ok(branch.includes("closeDetail()"));
+  let open = true, left = false;
+  const back = vm.runInNewContext("(() => {" + branch + "})", {
+    state:{pagesUnder:0}, closeDetail(){left=true;},
+    detailEl:{classList:{contains:()=>true},querySelector:()=>open?{click(){open=false;}}:null}
+  });
+  assert.equal(back(),true);
+  assert.equal(open,false);
+  assert.equal(left,false);
+  assert.equal(back(),true);
+  assert.equal(left,true);
+}
+console.log("Saved map startup, map following, menu and Back checks passed.");
